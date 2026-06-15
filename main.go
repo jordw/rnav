@@ -12,8 +12,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -22,6 +24,7 @@ import (
 
 	"github.com/jordw/rnav/internal/cmdspec"
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
+	"github.com/jordw/rnav/internal/plan"
 	"github.com/jordw/rnav/internal/refs"
 	"github.com/jordw/rnav/internal/search"
 )
@@ -52,6 +55,12 @@ func main() {
 		return
 	case "files":
 		runFiles(args[1:])
+		return
+	case "plan":
+		runPlan(args[1:])
+		return
+	case "commit":
+		runCommit(args[1:])
 		return
 	}
 
@@ -232,6 +241,106 @@ func printSymbol(s *ondemand.SymbolInfo) {
 		body = readLineRange(s.File, int(s.StartLine), int(s.EndLine))
 	}
 	fmt.Println(body)
+}
+
+// runPlan compiles a rename intent into a Plan and renders the candidate hunks
+// as a ballot (DESIGN.md §5/§6): the agent votes a bit-vector, then commits.
+func runPlan(args []string) {
+	oldName, newName := parseRenameIntent("plan", args)
+	root, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav plan:", err)
+		os.Exit(1)
+	}
+	pl, err := plan.Rename(root, oldName, newName)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav plan:", err)
+		os.Exit(1)
+	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	for _, h := range pl.Hunks {
+		fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, h.File, h.Line, h.Text)
+	}
+	tw.Flush()
+	fmt.Fprintf(os.Stderr,
+		"\nplan %s — %d candidate hunks (rename %s->%s). Vote a bit-vector, then:\n  rnav commit rename %s->%s <mask> [--verify]\n",
+		handle(pl.Intent), len(pl.Hunks), oldName, newName, oldName, newName)
+}
+
+// runCommit re-derives the Plan from the intent (pure) and applies the accepted
+// hunks via the hash-guarded splice. --verify runs a build afterward.
+func runCommit(args []string) {
+	verify := false
+	var pos []string
+	for _, a := range args {
+		if a == "--verify" {
+			verify = true
+			continue
+		}
+		pos = append(pos, a)
+	}
+	oldName, newName := parseRenameIntent("commit", pos)
+	mask := ""
+	if len(pos) >= 3 {
+		mask = pos[2]
+	}
+	root, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav commit:", err)
+		os.Exit(1)
+	}
+	pl, err := plan.Rename(root, oldName, newName)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav commit:", err)
+		os.Exit(1)
+	}
+	n, err := pl.Apply(mask)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved under the plan? re-plan):", err)
+		os.Exit(1)
+	}
+	fmt.Fprintf(os.Stderr, "committed %d/%d hunks: rename %s->%s\n", n, len(pl.Hunks), oldName, newName)
+	if verify {
+		runVerify(root)
+	}
+}
+
+// parseRenameIntent extracts Old/New from `<cmd> rename Old->New ...`.
+func parseRenameIntent(cmd string, args []string) (oldName, newName string) {
+	if len(args) < 2 || args[0] != "rename" {
+		fmt.Fprintf(os.Stderr, "rnav %s: usage: %s rename Old->New%s\n", cmd, cmd,
+			map[string]string{"commit": " <mask> [--verify]"}[cmd])
+		os.Exit(2)
+	}
+	o, n, err := plan.ParseRename(args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav "+cmd+":", err)
+		os.Exit(2)
+	}
+	return o, n
+}
+
+func handle(intent string) string {
+	h := fnv.New32a()
+	h.Write([]byte(intent))
+	return fmt.Sprintf("%06x", h.Sum32())
+}
+
+// runVerify runs the cheapest real correctness signal after a splice
+// (DESIGN.md §5): a build. The build-based check §12.0 identified as the
+// trustworthy accuracy oracle, here applied inline.
+func runVerify(root string) {
+	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
+		fmt.Fprintln(os.Stderr, "verify: no go.mod — build check skipped")
+		return
+	}
+	c := exec.Command("go", "build", "./...")
+	c.Dir = root
+	if out, err := c.CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "verify: BUILD FAILED\n%s", out)
+		os.Exit(1)
+	}
+	fmt.Fprintln(os.Stderr, "verify: build OK")
 }
 
 // runFiles searches file content (fulltext) or matches file paths (glob,

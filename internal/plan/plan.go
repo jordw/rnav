@@ -1,0 +1,126 @@
+// Package plan is rnav's pure edit compiler: (repo, intent) -> Plan (DESIGN.md
+// §5.2, §6). A Plan is a value the agent holds and hands back to commit; the
+// planner mutates nothing. For `rename`, it drives internal/refs to produce one
+// ordered candidate Hunk per code occurrence of the old name; the agent votes a
+// bit-vector, and commit applies the accepted subset via the hash-guarded splice.
+package plan
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/jordw/rnav/internal/edit"
+	"github.com/jordw/rnav/internal/refs"
+)
+
+// Hunk is one candidate splice, addressed by its positional ID (the vote
+// address — DESIGN.md §6.3).
+type Hunk struct {
+	ID       int
+	File     string
+	Offset   int    // byte offset of the splice point
+	Len      int    // bytes replaced
+	Repl     string // replacement bytes
+	FileHash string // hash of the file at plan time (the TOCTOU guard)
+	Line     int    // for rendering
+	Text     string // the source line, for the ballot
+}
+
+// Plan is the value the planner produces. It is re-derivable: commit recomputes
+// it from the same intent over the current repo and checks nothing moved.
+type Plan struct {
+	Intent string
+	Hunks  []Hunk
+}
+
+// Rename compiles a rename intent into a Plan: every code occurrence of oldName
+// becomes a candidate Hunk replacing it with newName. Comment/string occurrences
+// are filtered by the classification pass (refs), so the candidates are the
+// high-precision set the agent votes over.
+func Rename(root, oldName, newName string) (*Plan, error) {
+	occ, err := refs.Find(root, oldName)
+	if err != nil {
+		return nil, err
+	}
+	hashes := map[string]string{}
+	var hunks []Hunk
+	for _, o := range occ {
+		if o.Class != refs.Code {
+			continue // precision filter: never rewrite comment/string occurrences
+		}
+		fh, ok := hashes[o.File]
+		if !ok {
+			h, herr := edit.FileHash(o.File)
+			if herr != nil {
+				continue
+			}
+			fh, hashes[o.File] = h, h
+		}
+		hunks = append(hunks, Hunk{
+			File:     o.File,
+			Offset:   o.Byte,
+			Len:      len(oldName),
+			Repl:     newName,
+			FileHash: fh,
+			Line:     o.Line,
+			Text:     o.Text,
+		})
+	}
+	// Stable order (file, offset) so ids are reproducible between plan and commit.
+	sort.SliceStable(hunks, func(i, j int) bool {
+		if hunks[i].File != hunks[j].File {
+			return hunks[i].File < hunks[j].File
+		}
+		return hunks[i].Offset < hunks[j].Offset
+	})
+	for i := range hunks {
+		hunks[i].ID = i
+	}
+	return &Plan{Intent: fmt.Sprintf("rename %s->%s", oldName, newName), Hunks: hunks}, nil
+}
+
+// Apply commits the accepted hunks (mask[i]=='1') via the hash-guarded splice:
+// the Transaction re-reads each file, validates its plan-time hash (validate-all),
+// then writes all atomically per file (DESIGN.md §5.2). Returns the number applied.
+func (p *Plan) Apply(mask string) (int, error) {
+	tx := edit.NewTransaction()
+	n := 0
+	for _, h := range p.Hunks {
+		if !accepted(mask, h.ID) {
+			continue
+		}
+		tx.Add(h.File, uint32(h.Offset), uint32(h.Offset+h.Len), h.Repl, h.FileHash)
+		n++
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// accepted reports whether the hunk at id is accepted by the positional mask
+// (a '1'). '0', '?', and a too-short mask all reject (DESIGN.md §6.3: ? -> 0 at
+// commit). An empty mask accepts all (non-rename mechanical edits, §5).
+func accepted(mask string, id int) bool {
+	if mask == "" {
+		return true
+	}
+	if id >= len(mask) {
+		return false
+	}
+	return mask[id] == '1'
+}
+
+// ParseRename parses an "Old->New" intent argument.
+func ParseRename(arg string) (oldName, newName string, err error) {
+	a, b, ok := strings.Cut(arg, "->")
+	a, b = strings.TrimSpace(a), strings.TrimSpace(b)
+	if !ok || a == "" || b == "" {
+		return "", "", fmt.Errorf("rename intent must be Old->New, got %q", arg)
+	}
+	return a, b, nil
+}

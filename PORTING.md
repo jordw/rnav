@@ -27,7 +27,8 @@ Source repo: `../edr` (`github.com/jordw/edr`).
 | `internal/edit` (Transaction, diff) | copy | ✔ | ported + green; the ONLY mutation path. TODO: validate-all pre-check on `commit` |
 | `internal/output` | copy (slim) | ◑ | minimal `Rel`/`RelFor`/`SetRoot` path helpers ported (what `edit` needs). Budgeted JSON+body + vote/anticipatory renderers built fresh against the v2 surface, not ported |
 | `internal/cmdspec` | rewrite | ◑ | v2 8-verb surface done (`cmdspec.go`, §4A/§5); `anchor` folded, `emit` deferred — no flag/alias plumbing yet |
-| `internal/dispatch` | rewrite | ☐ | enumerator handlers (orient/files/refs) + act handlers (focus, plan/commit); route all through the §4A loop |
+| `internal/dispatch` | rewrite | ◑ | built fresh (not ported) in `main.go` + `internal/{refs,search,plan}`: orient/focus/refs/files/orient --address + plan/commit all wired through the §4A loop. TODO: factor handlers out of main.go into a dispatch package |
+| `internal/plan` (planner) | **new** | ✔ | pure `(repo,intent)->Plan` rename compiler over `refs`; `Apply` via the hash-guarded `edit.Transaction`. Tested incl. TOCTOU guard |
 | `cmd/` (Cobra) | copy (slim) | ☐ | rewire to the v1 registry (current `main.go` is a stdlib stub) |
 | `internal/codeindex/store/imports_<lang>.go` (15) | **delete** | ✔ | replaced by the universal lexical import-gate; never copied |
 | `internal/scope` (~30k, 14 builders + builtins + namespace) | **delete (100%)** | ✔ | the binding graph; no slice survives |

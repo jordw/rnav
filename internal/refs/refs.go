@@ -41,8 +41,9 @@ func (c Class) String() string {
 // Occurrence is one word-bounded occurrence of the target name.
 type Occurrence struct {
 	File  string
-	Line  int    // 1-based
-	Col   int    // 1-based byte column
+	Line  int   // 1-based
+	Col   int   // 1-based byte column
+	Byte  int   // byte offset of the occurrence start (for splicing)
 	Class Class
 	Text  string // the trimmed source line
 }
@@ -90,6 +91,7 @@ func scanFile(path string, data []byte, name string) []Occurrence {
 			File:  path,
 			Line:  ln,
 			Col:   col,
+			Byte:  off,
 			Class: classOf(off, ranges),
 			Text:  strings.TrimSpace(lines.text(data, ln)),
 		})
