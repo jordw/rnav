@@ -20,8 +20,8 @@ Source repo: `../edr` (`github.com/jordw/edr`).
 | `internal/atomic`, `internal/status`, `internal/langspec` | copy | ✔ | scope-free leaf deps of ondemand; ported, green |
 | `internal/codeindex/walk` | copy | ✔ | ported, green |
 | `internal/codeindex/staleness` | copy (trim) | ✔ | ported full + green; dirty-tracker trim (§11.4) deferred |
-| `internal/codeindex/ondemand` (parsers, signatures, langs) | copy + extend | ☐ | **BLOCKED** on a scope-free `codeindex(root)` facade — ondemand's source is scope-free but calls `codeindex.*` (LoadAllSymbols/Query/TrigramTracker/ReadImportGraph…), which route through `store` → `scope` |
-| `internal/codeindex` (root facade) | rewrite | ☐ | provide the ~17 facade fns ondemand needs, scope-free; stub the import-graph path (replaced by lexical gate) |
+| `internal/codeindex/ondemand` (parsers, signatures, langs) | copy + extend | ◑ | ported (28 src files); `orient` runs on-demand across all 14 langs, scope-free. TODO: port tests; add import-span + alias-edge extractors (§4.1) |
+| `internal/codeindex` (root facade) | rewrite | ◑ | scope-free facade done (`codeindex.go`): real walk/tracker + the symbol/trigram types; persistent-index path STUBBED (HasSymbolIndex→false forces on-demand) so the scope-coupled `store` is not needed yet |
 | `internal/codeindex/store` (trigram + symbol index) | **rewrite, not copy** | ☐ | **finding:** `store` is the on-disk persistence of `scope.Result` (`store.go` 869 LOC / 51 scope uses, `binwire.go`, `reconcile.go` — the binding-graph blob). The trigram/symbol files (`format`/`build`/`symbols`) are scope-free, but the package's core type is scope. Porting scope-free = rewriting the store's data model around a binding-less symbol record. Manifest's "copy" was optimistic. |
 | lexical import-gate | **new** | ☐ | universal; trigram over extracted import spans, on-demand (§6.1) — replaces `ReadImportGraph` |
 | `internal/edit` (Transaction, diff) | copy | ☐ | becomes the ONLY mutation path; add the validate-all pre-check to `commit` |

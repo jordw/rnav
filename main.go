@@ -10,12 +10,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"text/tabwriter"
 
 	"github.com/jordw/rnav/internal/cmdspec"
+	"github.com/jordw/rnav/internal/codeindex/ondemand"
 )
 
 func main() {
@@ -32,9 +35,51 @@ func main() {
 		os.Exit(2)
 	}
 
-	// Phase 1 read core not yet ported — see PORTING.md.
+	switch cmd.Name {
+	case "orient":
+		runOrient(args[1:])
+		return
+	}
+
+	// Remaining read core not yet wired — see PORTING.md.
 	fmt.Fprintf(os.Stderr, "rnav %s: not implemented yet (Phase 1 — see PORTING.md)\n", cmd.Name)
 	os.Exit(2)
+}
+
+// runOrient lists symbols via the on-demand structural parser (no persistent
+// index, no scope). With an arg it name-searches; bare, it lists all symbols.
+func runOrient(args []string) {
+	root, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav orient:", err)
+		os.Exit(1)
+	}
+	od := ondemand.NewOnDemand(root)
+	ctx := context.Background()
+
+	var syms []ondemand.SymbolInfo
+	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
+		syms, err = od.SearchSymbols(ctx, args[0])
+	} else {
+		syms, err = od.AllSymbols(ctx)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav orient:", err)
+		os.Exit(1)
+	}
+
+	sort.Slice(syms, func(i, j int) bool {
+		if syms[i].File != syms[j].File {
+			return syms[i].File < syms[j].File
+		}
+		return syms[i].StartLine < syms[j].StartLine
+	})
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	for _, s := range syms {
+		fmt.Fprintf(tw, "%s:%d\t%s\t%s\n", s.File, s.StartLine, s.Type, s.Name)
+	}
+	tw.Flush()
+	fmt.Fprintf(os.Stderr, "\n%d symbols\n", len(syms))
 }
 
 func printSurface(w io.Writer) {
