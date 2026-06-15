@@ -472,20 +472,22 @@ func handle(intent string) string {
 }
 
 // runVerify runs the cheapest real correctness signal after a splice
-// (DESIGN.md §5): a build. The build-based check §12.0 identified as the
-// trustworthy accuracy oracle, here applied inline.
+// (DESIGN.md §5): the build-based check §12.0 identified as the trustworthy
+// accuracy oracle, applied inline. Uses `go vet ./...` rather than `go build`
+// because a rename routinely touches _test.go files, which `go build` does NOT
+// compile — vet type-checks tests too (found while dogfooding a rename in edr).
 func runVerify(root string) {
 	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
 		fmt.Fprintln(os.Stderr, "verify: no go.mod — build check skipped")
 		return
 	}
-	c := exec.Command("go", "build", "./...")
+	c := exec.Command("go", "vet", "./...")
 	c.Dir = root
 	if out, err := c.CombinedOutput(); err != nil {
-		fmt.Fprintf(os.Stderr, "verify: BUILD FAILED\n%s", out)
+		fmt.Fprintf(os.Stderr, "verify: BUILD/VET FAILED (includes test files)\n%s", out)
 		os.Exit(1)
 	}
-	fmt.Fprintln(os.Stderr, "verify: build OK")
+	fmt.Fprintln(os.Stderr, "verify: build+vet OK (incl. tests)")
 }
 
 // runFiles searches file content (fulltext) or matches file paths (glob,
