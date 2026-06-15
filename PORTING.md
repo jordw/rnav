@@ -1,0 +1,39 @@
+# Porting rnav from edr
+
+The carry-over manifest from [DESIGN.md §9.1](DESIGN.md). **Copy** = lift mostly
+verbatim (rewire the module path `github.com/jordw/edr` → `github.com/jordw/rnav`,
+prune `scope` coupling); **Rewrite** = same role, new implementation; **Delete** =
+absent in rnav; **New** = no edr ancestor.
+
+Source repo: `../edr` (`github.com/jordw/edr`).
+
+| edr path | action | status | notes |
+|---|---|---|---|
+| `internal/lexkit` | copy | ☐ | the finishable lexer layer; foundation |
+| `internal/codeindex/ondemand` (parsers, signatures, langs) | copy + extend | ☐ | structural extraction stays; **add** import-span + alias-edge extractors (§4.1) |
+| lexical import-gate | **new** | ☐ | universal; trigram over extracted import spans, on-demand (§6.1) — no per-language code |
+| `internal/codeindex/store` (trigram: format/build/query; walk) | copy | ☐ | retrieval substrate |
+| `internal/codeindex/staleness` | copy (trim) | ☐ | keep external-change detection; drop the dirty-tracker write-log (§11.4) |
+| `internal/edit` (Transaction, diff) | copy | ☐ | becomes the ONLY mutation path; add the validate-all pre-check to `commit` |
+| `internal/output` | copy | ☐ | budgeted JSON+body; add vote-candidate + anticipatory renderers |
+| `internal/cmdspec` | rewrite | ◑ | locked v1 verbs done (`cmdspec.go`); drop the write category — no flag/alias plumbing yet |
+| `internal/dispatch` | rewrite | ☐ | read handlers port; edit handlers become `plan`/`commit`/`emit` |
+| `cmd/` (Cobra) | copy (slim) | ☐ | rewire to the v1 registry (current `main.go` is a stdlib stub) |
+| `internal/codeindex/store/imports_<lang>.go` (15) | **delete** | ✔ | replaced by the universal lexical import-gate; never copied |
+| `internal/scope` (~30k, 14 builders + builtins + namespace) | **delete (100%)** | ✔ | the binding graph; no slice survives |
+| semantic write dispatch, cross-file rename, move/insert verbs | delete | ✔ | replaced by planner → vote → commit |
+| `internal/session` checkpoint/undo/build-state | delete | ☐ | git is undo; keep delta-read dedup only |
+| Python in-process binding | copy (defer) | ☐ | over the same dispatch core; the stateful `Plan` path is deferred (§5.1, §12.7) |
+
+Legend: ☐ not started · ◑ in progress · ✔ done (incl. "decided not to carry").
+
+## Phase 0 gates (do before deleting 30k LOC / building the edit half)
+
+Per [DESIGN.md §12](DESIGN.md), retire the contested claims first:
+
+- **12.0** — acceptance-vote cost + accuracy experiment (≤1.3 tokens/hunk, ≥0.98 precision/recall, `?` < 10%).
+- **12.1** — recall residual after widening + the **input-token cost** of the widest round on hot names.
+- **12.3** — incremental-index feasibility (bounded reparse + cross-file invalidation).
+- **12.6** — multi-line C++ templates/macros via replace-identity on a real corpus.
+
+(12.2 is decided — lexical import-gate, no resolvers.)

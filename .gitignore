@@ -1,0 +1,9 @@
+# build output
+/rnav
+
+# go test binaries / coverage
+*.test
+*.out
+
+# editor / OS cruft
+.DS_Store
