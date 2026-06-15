@@ -1,10 +1,16 @@
 // Package cmdspec is the canonical command registry for rnav.
 //
 // Every command, flag, and category lives here; the CLI, dispatch routing, and
-// help surface all derive from this registry. The v1 verb surface is LOCKED
-// (see DESIGN.md §5): rnav is one-shot and stateless — pure Read queries, an
-// Edit story that is a `plan -> commit` compiler, and two Meta commands. There
-// is no server-side staging buffer and no write category beyond plan/commit/emit.
+// help surface all derive from this registry. The v2 verb surface is 8 verbs
+// organized by the core loop (DESIGN.md §4A: enumerate → render → vote → act):
+//
+//   - Enumerators (CategoryRead): orient, files, refs — produce candidates.
+//   - Acts: focus (read, CategoryRead); plan + commit (edit, CategoryEdit).
+//   - Meta: index, status.
+//
+// rnav is one-shot and stateless: a Plan is a value the agent hands back to
+// commit; there is no server-side staging buffer. Folded/deferred since v1
+// (DESIGN.md §5): `anchor` → `orient --address`; `emit` → deferred.
 package cmdspec
 
 // Category groups commands by mutation semantics.
@@ -57,13 +63,14 @@ var Registry = []Command{
 		Name:     "orient",
 		Category: CategoryRead,
 		Args:     "[path]",
-		Summary:  "Repo / directory overview and symbol listing.",
+		Summary:  "Repo / directory overview, symbol listing, and address resolution.",
 		Flags: []Flag{
 			{"grep", "<re>", "filter symbols by name (regex)"},
 			{"body", "<str>", "filter symbols whose body contains the string"},
 			{"glob", "<pat>", "restrict to files matching the glob"},
 			{"lang", "<id>", "restrict to one language"},
 			{"kind", "<k>", "restrict to one symbol kind"},
+			{"address", "", "resolve the target to its shortest unique handle (former anchor; §7)"},
 			{"budget", "<n>", "cap output size (tokens)"},
 		},
 	},
@@ -92,14 +99,9 @@ var Registry = []Command{
 		Summary:  "Candidate reference hunks for the acceptance vote (DESIGN.md §6.3).",
 		Flags: []Flag{
 			{"round", "<tight|wide|widest>", "pin one widening round (default: auto-widen)"},
+			{"ballot", "", "render candidates in the §6.3 vote wire format (surfaced vote, §4A.1)"},
 			{"budget", "<n>", "cap output size (tokens)"},
 		},
-	},
-	{
-		Name:     "anchor",
-		Category: CategoryRead,
-		Args:     "<target>",
-		Summary:  "Resolve a symbol to its shortest unique, legible address (DESIGN.md §7).",
 	},
 
 	// --- Edit (one-shot plan -> commit; no CLI buffer) ---
@@ -123,15 +125,8 @@ var Registry = []Command{
 			{"dry-run", "", "show what would change without writing"},
 		},
 	},
-	{
-		Name:     "emit",
-		Category: CategoryEdit,
-		Args:     "<handle>",
-		Summary:  "Render the Plan as a unified-diff artifact (review/interop only — never an apply path).",
-		Flags: []Flag{
-			{"o", "<file>", "write the diff to a file"},
-		},
-	},
+	// emit (Plan → unified-diff artifact) is DEFERRED in v2 (DESIGN.md §5): it
+	// touches no loop edge and is never an apply path. Revive only on interop demand.
 
 	// --- Meta ---
 	{

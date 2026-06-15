@@ -7,6 +7,13 @@ absent in rnav; **New** = no edr ancestor.
 
 Source repo: `../edr` (`github.com/jordw/edr`).
 
+> **Spec vs. source self-sufficiency.** The *design* is now self-contained in this repo
+> ([DESIGN.md](DESIGN.md) — §4A is the authoritative shape); you do **not** need the edr
+> repo to understand or design rnav. But the **copy** rows below are a physical source
+> port — they still require the edr *source tree* present at port-time (or vendored in).
+> The runtime has no edr dependency; only the §12 harness (`experiments/vote/`) shells out
+> to the `edr` *binary* as a measurement oracle, and that is throwaway.
+
 | edr path | action | status | notes |
 |---|---|---|---|
 | `internal/lexkit` | copy | ☐ | the finishable lexer layer; foundation |
@@ -16,8 +23,8 @@ Source repo: `../edr` (`github.com/jordw/edr`).
 | `internal/codeindex/staleness` | copy (trim) | ☐ | keep external-change detection; drop the dirty-tracker write-log (§11.4) |
 | `internal/edit` (Transaction, diff) | copy | ☐ | becomes the ONLY mutation path; add the validate-all pre-check to `commit` |
 | `internal/output` | copy | ☐ | budgeted JSON+body; add vote-candidate + anticipatory renderers |
-| `internal/cmdspec` | rewrite | ◑ | locked v1 verbs done (`cmdspec.go`); drop the write category — no flag/alias plumbing yet |
-| `internal/dispatch` | rewrite | ☐ | read handlers port; edit handlers become `plan`/`commit`/`emit` |
+| `internal/cmdspec` | rewrite | ◑ | v2 8-verb surface done (`cmdspec.go`, §4A/§5); `anchor` folded, `emit` deferred — no flag/alias plumbing yet |
+| `internal/dispatch` | rewrite | ☐ | enumerator handlers (orient/files/refs) + act handlers (focus, plan/commit); route all through the §4A loop |
 | `cmd/` (Cobra) | copy (slim) | ☐ | rewire to the v1 registry (current `main.go` is a stdlib stub) |
 | `internal/codeindex/store/imports_<lang>.go` (15) | **delete** | ✔ | replaced by the universal lexical import-gate; never copied |
 | `internal/scope` (~30k, 14 builders + builtins + namespace) | **delete (100%)** | ✔ | the binding graph; no slice survives |

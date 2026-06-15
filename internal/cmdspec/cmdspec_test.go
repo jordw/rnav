@@ -2,19 +2,21 @@ package cmdspec
 
 import "testing"
 
-// TestRegistrySurface pins the locked v1 verb set (DESIGN.md §5). Changing this
-// set is a deliberate design decision, not an incidental edit — update both the
-// registry and this test together.
+// TestRegistrySurface pins the v2 8-verb surface (DESIGN.md §4A/§5). Changing
+// this set is a deliberate design decision, not an incidental edit — update both
+// the registry and this test together. `anchor` folded into `orient --address`
+// and `emit` is deferred (DESIGN.md §5).
 func TestRegistrySurface(t *testing.T) {
 	want := map[string]Category{
+		// Enumerators + the read act.
 		"orient": CategoryRead,
 		"focus":  CategoryRead,
 		"files":  CategoryRead,
 		"refs":   CategoryRead,
-		"anchor": CategoryRead,
+		// The edit act (plan = ballot/dry-run half, commit = apply half).
 		"plan":   CategoryEdit,
 		"commit": CategoryEdit,
-		"emit":   CategoryEdit,
+		// Meta.
 		"index":  CategoryMeta,
 		"status": CategoryMeta,
 	}

@@ -1,19 +1,29 @@
 # rnav — Design
 
-> Status: **implementation spec (v1)**, hardened by adversarial review against the edr
-> codebase. Successor to `edr`; new repo to follow.
+> Status: **implementation spec — v2 (loop-centric revision)**. Successor to `edr`; repo
+> stood up at `github.com/jordw/rnav`. Hardened by adversarial review against the edr
+> codebase and by a measurement session (the §12 harness lives in `experiments/vote/`).
 >
-> Rationale lives in §1-§4 and §8-§11. The **buildable contract** lives in §5 (command
-> surface), §5.2 (data model), §6.3 (vote wire format), §7 (handle resolution), §9.1
-> (carry-over manifest) and §12 (gate protocols).
+> **Read this first.** The organizing principle is the **one loop** — *enumerate → render →
+> vote → act* — specified in **§4A**, which supersedes the read/edit/meta framing. The
+> command surface (§5) is now **8 verbs** organized by loop role, and the **vote is the
+> load-bearing primitive** (a general triage channel), not a rename subroutine. The detailed
+> mechanics below remain valid as written: data model (§5.2), vote wire format (§6.3), handle
+> resolution (§7), carry-over manifest (§9.1), gate protocols (§12).
 >
-> Settled since the design draft: no CLI staging buffer (§5/§5.1); vote rounds are
-> tool-internal (§6.2/§6.3); handles are shortest-legible-disambiguator with a
-> `file:symbol` fallback (§7); `commit --verify` exists (§5); the import graph is a universal
-> **lexical import-gate** with no per-language resolvers and no `scope` coupling (§6.1,
-> §12.2), so `scope/` is deleted 100%. The architectural surface is settled; the remaining
-> unknowns are the **empirical gates** in §12 (vote cost/accuracy 12.0, recall residual
-> 12.1), not design forks.
+> **v2 amendments (what changed since v1):** (1) §4A core loop is authoritative; (2) §5
+> surface = 8 verbs — `anchor` folds into `orient --address`, `emit` is deferred; (3)
+> precision comes from **token classification**, not locality — locality is an *ordering*
+> signal only (§4A.2, §6.2); (4) the vote has two modes, **tool-internal** (edit selection)
+> and **surfaced** (retrieval/triage), §4A.1; (5) §10.1–10.2 record measured findings —
+> widest-round recall = 100% on Go/TS/Ruby, and lexical *beats* scope on TS barrels.
+>
+> Settled since the v1 draft: no CLI staging buffer (§5/§5.1); handles are
+> shortest-legible-disambiguator with a `file:symbol` fallback (§7); `commit --verify` exists
+> (§5); the import graph is a universal **lexical import-gate** with no per-language resolvers
+> and no `scope` coupling (§6.1, §12.2), so `scope/` is deleted 100%. The remaining unknowns
+> are the **empirical gates** in §12 — vote accuracy at scale (12.0) and the surfaced-triage
+> bet — not design forks. Phase-0 gate status is tracked in §10.2.
 
 ## 1. What rnav is
 
@@ -120,38 +130,126 @@ skipping), `idents`, `strings`, `balanced` (delimiter matching), `scope` (a gene
   `reconcile.go` (declaration merging) — the binding graph (~30k LOC).
 - `imports_<lang>.go` (15) — replaced by the universal lexical import-gate above.
 
+## 4A. The core loop — v2 revision (authoritative shape)
+
+rnav's whole job collapses to one loop: **enumerate → render → vote → act**. This is the
+organizing principle; the command surface (§5) is sugar over it. Every operation — rename,
+search, dead-code cleanup, a single-region edit — is an instance, differing only in two
+pluggable boxes (the *enumerator* and the *act*). The middle — render, vote, expand — is one
+mechanism, written once, shared by everything.
+
+```
+   query ─────────▶ ENUMERATE     lexical · total recall · no scope
+  (a predicate)         │  Candidate[] {file, line, span, class}
+                        ▼
+                     RENDER        classify-filter · budget · order
+                        │  ballot:  [id] loc kind / ctx
+                        ▼
+   YOU ───────────▶ VOTE           read ballot, emit "110?01"
+                   │ "?" ↺ expand │ accepted id set
+                        ▼
+                     ACT           focus · splice · drop · run
+                        │  result + new repo state
+                        ▼
+                 (loop again, or done)
+```
+
+**The typed edges are the contract:**
+
+| edge | carries | producer |
+|---|---|---|
+| `query → ENUMERATE` | a predicate: *content* \| *name/kind* \| *refs-to* \| *ref-count* \| *one region* | agent (cheap) |
+| `ENUMERATE → RENDER` | `Candidate[]` — total-recall, every textual hit, classification-tagged | tool |
+| `RENDER → VOTE` | a ballot in §6.3 wire format — filtered by *class*, budgeted, ordered | tool |
+| `VOTE → ACT` | a bit-vector → accepted-id set — **the only thing the agent emits**, ~1 tok/item | agent (cheap) |
+| `ACT → repo` | a typed action over the accepted set, hash-guarded splice (§5.2) | tool |
+
+**Same shape, different tasks — only ENUMERATE and ACT change:**
+
+| task | ENUMERATE (predicate) | ACT | render+vote+expand |
+|---|---|---|---|
+| rename | token occurrences | splice new name | identical |
+| search | content match | focus | identical |
+| dead-code | ref-count == 0 | drop | identical |
+| add-param | callsites of `f(` | splice arg | identical |
+
+**The agent touches exactly one edge — the VOTE edge.** It reads a rendered ballot and emits
+a bit-vector; enumerate, render, classify, splice are all tool. That is "the tool gets out of
+the way" (§1) made literal: the agent's entire surface area against rnav is a positional
+bitstring over a list. The cost and the safety both concentrate off the happy path: the `?` →
+expand branch (where real judgment is spent) and the splice (which must be hash-guarded).
+
+### 4A.1 The vote has two modes
+
+The v1 draft kept the vote tool-internal (§6.3). It is actually a general **cheap
+agent-judged subset-selection** primitive with two modes:
+
+- **tool-internal** — the agent wants the *result*, not to orchestrate the rounds. Right for
+  edit-selection (rename: `plan` runs the rounds internally, the agent votes, `commit`
+  applies). This is the §6.2/§6.3 path.
+- **surfaced** — the agent's triage *is* the operation. Right for retrieval: `files`/`refs`
+  return a ballot, the agent votes, the accepted set is focused/acted on. This generalizes the
+  vote to search-result triage, dead-code, and lint-finding triage — arguably more of agent
+  work than editing is.
+
+The vote fits *selection over an enumerable set with roughly-independent per-item judgment*.
+It does **not** fit authoring (write new bytes), open-ended reasoning (no candidate list), or
+joint-constraint selection (1 bit cannot express coupling between items). The vote is an
+*available* return mode, never mandatory — forcing a 1-bit channel onto a nuanced task is a
+failure mode. The surfaced mode is a **bet, not yet measured** (§10.1); build it so it can be
+tested cheaply, do not assume it.
+
+### 4A.2 Layering rule: recall in the base, precision from classification, locality for ordering only
+
+The measurement session (§10.1) produced one load-bearing rule for the candidate stack:
+
+- **Recall lives in the total-recall lexical base.** Every textual occurrence is enumerated;
+  nothing is filtered out of the base. Measured: widest-round recall = 100% on Go/TS/Ruby.
+- **Precision comes from token *classification*** (comment / string / is-def / kind) — which
+  the lexers already produce, and which costs **zero recall** (a comment is never a real ref).
+  This is the cheap road to ~90% candidate precision.
+- **Locality (same-dir / import-gate) is an *ordering and cost* signal only — never
+  load-bearing for recall.** Measured: dir-scoping tanks recall on exported symbols
+  (`Rel` → 0.03). The moment locality decides *membership*, recall collapses.
+
+So: never buy precision with locality; buy it with classification. Locality only reorders the
+rounds so the cheap precise ones usually suffice (§6.2).
+
 ## 5. Command surface
 
-Verbs are **locked for v1** (the registry is the first file written). Everything is
-one-shot and stateless: there is **no server-side staging buffer** (a `Plan` is a value the
-agent holds and hands back to `commit` — §5.2).
+The surface is **8 verbs, organized by loop role (§4A)**. Everything is one-shot and
+stateless: a `Plan` is a value the agent holds and hands back to `commit` — **no server-side
+staging buffer** (§5.2).
 
-**Read (pure):**
+**Enumerators** (query → candidates; any can render a ballot — §4A.1):
 
-| Command | Args / flags | Returns |
-|---|---|---|
-| `orient [path]` | `--grep <re>`, `--body <str>`, `--glob`, `--lang`, `--kind`, `--budget <n>` | overview / symbol list |
-| `focus <target>` | `target = handle \| file \| file:symbol \| file:a-b`; `--sig`, `--skeleton`, `--expand deps`, `--budget <n>` | region + anticipatory context |
-| `files <pattern>` | fulltext, or path-glob (auto-detected when pattern has `**`/`*/`) | matches |
-| `refs <target>` | `--round tight\|wide\|widest` (default: auto-widen, §6.2); `--budget <n>` | candidate hunks for the vote (§6.3) |
-| `anchor <target>` | — | minimal unique address for the symbol (§7) |
+| Command | Predicate | Args / flags | Returns |
+|---|---|---|---|
+| `orient [path]` | symbol name / kind / structure; also resolves a symbol's address (the former `anchor`) | `--grep <re>`, `--body <str>`, `--glob`, `--lang`, `--kind`, `--address`, `--budget <n>` | overview / symbol list / handle |
+| `files <pattern>` | content fulltext, or path-glob (auto when pattern has `**`/`*/`) | `--budget <n>` | matches |
+| `refs <target>` | refs-to — the canonical vote enumerator | `--round tight\|wide\|widest` (default auto-widen, §6.2); `--ballot`; `--budget <n>` | candidate hunks / ballot (§6.3) |
 
-**Edit (one-shot `plan -> commit`; no CLI buffer):**
+**Acts** (selection → effect):
 
-| Command | Args / flags | Effect |
-|---|---|---|
-| `plan <intent>` | `--in <target>`, `--files <glob>`; intent = a mechanical edit (`replace` / `drop` / `move` / `rename`) | compiles `(repo,intent) -> Plan` (§5.2); **mutates nothing**; prints the plan as a diff + a plan `handle` |
-| `commit <handle> [accept_mask]` | `--verify` (build/typecheck after splice), `--dry-run` | re-derive the Plan from the handle (pure), check `repo_guard`, **validate-all-pre-hashes then write-all** splice, reparse touched files |
-| `emit <handle>` | `-o <file>` | render the Plan as a unified-diff *artifact* — review/interop only, **never** an apply path (rnav never shells out to mutate) |
+| Command | Act | Args / flags | Effect |
+|---|---|---|---|
+| `focus <target>` | read the selection (the dominant act) | `target = handle \| file \| file:symbol \| file:a-b`; `--sig`, `--skeleton`, `--expand deps`, `--budget <n>` | region + anticipatory context |
+| `plan <intent>` | edit, dry-run half: produce the ballot + Plan, pure | `--in <target>`, `--files <glob>`; intent = `replace` / `drop` / `move` / `rename` | compiles `(repo,intent) -> Plan` (§5.2); **mutates nothing**; prints diff + plan `handle` |
+| `commit <handle> [accept_mask]` | edit, apply half: mask → hash-guarded splice | `--verify` (build/typecheck), `--dry-run` | re-derive Plan, check `repo_guard`, **validate-all then write-all**, reparse touched files |
 
-`rename` is `plan rename Old->New` driven by the vote loop (§6.1/§6.3): `plan` emits ordered
-candidate hunks, the agent returns a vote bit-vector, `commit <handle> <mask>` applies the
-accepted set. `accept_mask` defaults to all-accept for non-rename mechanical edits. Prefer
-`commit --verify` for any rename — it is the cheapest real correctness signal (well-formed
-!= compiles), and read-back alone does not catch type errors.
+**Meta:** `index` (full or touched-file reparse), `status` (index freshness + external-change
+detection).
 
-**Meta:** `index` (full or touched-file reparse), `status` (index freshness +
-external-change detection).
+`rename` is `plan rename Old->New` driven by the tool-internal vote (§4A.1, §6.1/§6.3): `plan`
+emits ordered candidate hunks, the agent returns a vote bit-vector, `commit <handle> <mask>`
+applies the accepted set. `accept_mask` defaults to all-accept for non-rename mechanical
+edits. Prefer `commit --verify` for any rename — the cheapest real correctness signal
+(well-formed != compiles); read-back alone does not catch type errors.
+
+**Folded / deferred (v2, §4A):** `anchor` → an `orient --address` mode (addressing is a
+*property of every candidate*, not a stage in the loop). `emit` (Plan → unified-diff artifact
+for `git apply` interop) → **deferred**: it touches no loop edge and is "never an apply path";
+revive only if interop demand appears.
 
 ### 5.1 Python API (agent-scripting)
 
@@ -456,7 +554,7 @@ Path-level plan for standing the new repo up from edr. **Copy** = lift mostly ve
 | `internal/edit` (Transaction, diff) | copy | becomes the ONLY mutation path; add the validate-all pre-check to `commit` |
 | `internal/output` | copy | budgeted JSON+body; add vote-candidate + anticipatory renderers |
 | `internal/cmdspec` | rewrite | drop the write category; locked v1 verbs (§5) |
-| `internal/dispatch` | rewrite | read handlers port; edit handlers become `plan`/`commit`/`emit` |
+| `internal/dispatch` | rewrite | enumerator handlers (orient/files/refs) + act handlers (focus, plan/commit); route through the §4A loop |
 | `cmd/` (Cobra) | copy (slim) | rewire to the v1 registry |
 | `internal/codeindex/store/imports_<lang>.go` (15) | **delete** | replaced by the universal lexical import-gate (§6.1); only used `scope.Result` as an import-decl carrier |
 | `internal/scope` (~30k, 14 builders + builtins + namespace) | **delete (100%)** | the binding graph; no slice survives |
@@ -477,9 +575,61 @@ Measured this session on real repos:
 - **Parser-free structural span recovery 69-81%** — gap is definitional (structural vs
   semantic span), not error.
 
-**Honest framing:** these prove the *uncontested* half (read/navigation, span boundaries).
-Every *contested* claim — filter sufficiency, agent-verification cost, multi-file
-atomicity, incremental index — is deferred to §11/§12 and not yet measured.
+### 10.1 — v2 measurement session (`experiments/vote/` harness)
+
+Measured against ~85 real rename targets across Go, TypeScript and Ruby, using edr's
+scope-correct rename as an oracle (caveats below):
+
+- **Widest-round recall = 100%** — every scope-correct site is a textual token occurrence the
+  lexical widest round finds; 0 misses across all 85 targets and three languages. This is the
+  result the scope-graph deletion rests on: lexical + vote recovers the references the binding
+  graph was built for.
+- **Lexical *beats* scope on the case it was feared to lose.** On TS re-export barrels
+  (`export { compute } from "./lib"`), edr's scope engine missed the real re-exports and
+  hallucinated 7 references in unrelated projects; the lexical round got it exactly right. The
+  feared residual-(a) (barrels, `alias_method`) turned out to be a *precision* problem (reject
+  noise — the vote's job), not a recall problem: an alias defines a *new* name callers use, and
+  that name doesn't change, so every real site still carries the token.
+- **Locality is not a recall filter.** Same-directory scope retains only ~0.45–0.81 of the
+  oracle, and as little as 0.03 on hot exported symbols (`Rel`). Use locality for ordering, not
+  membership (§4A.2).
+- **Candidate precision ~0.75 raw** (unfiltered grep), and the residual noise is almost
+  entirely comments / string literals / non-source lines — removable by *classification* at
+  zero recall cost. ~90% is a realistic target for the classification-filtered round; not yet
+  built or measured.
+- **Median (non-rename) edit:** the `plan→commit` addressing+splice helps *situationally* — big
+  on ambiguous anchors (a 14-char `--in`-scoped anchor vs a ~60-char file-unique blob), nil
+  when the anchor is already unique. The hash-guarded splice guarantees *faithful*, not
+  *correct*: a stray-newline authoring slip applied cleanly and still compiled. The vote's leap
+  is bounded to multi-site *selection*; normal edits get modestly nicer plumbing, not a new
+  capability.
+
+**Oracle caveat (important):** edr's scope engine — the oracle — is itself unreliable on common
+names (it conflated same-named symbols across unrelated fixtures every time). So recall-vs-edr
+is a *lower bound* ("rnav ≥ edr"), not certified completeness. For trustworthy §12.0/§12.1
+numbers the oracle must be **build-based** (apply the rename, compile), not edr.
+
+**Untested:** true token-hidden dispatch (`send(:x)`, reflection, macros) — absent from the
+fixture corpus, so the detect-and-warn posture (§11.1, §12.1) is neither confirmed nor refuted.
+And the *surfaced*-vote / triage bet (§4A.1) is unmeasured.
+
+### 10.2 — Phase-0 gate status
+
+- **12.0 (vote accuracy at scale):** harness built (`experiments/vote/`); one hand-voted target
+  passed (precision/recall 1.0, ~1 tok/site). The at-scale, real-model run against the pass bar
+  (≥0.98, `?`<10%) is **not done** — and needs the build-based oracle above.
+- **12.1 (recall residual):** widest-round recall validated at 100% on Go/TS/Ruby; residual-(a)
+  untested; input-cost on hot names measured (large at widest scope, collapses with the tight
+  round). **Partially retired.**
+- **12.2 (lexical import-gate):** decided (no resolvers).
+- **12.3 / 12.6 (incremental index, C++ templates):** untouched.
+
+Per §13, the edit half is **not yet greenlit** — the gates above are not fully retired.
+
+**Honest framing:** these prove the *uncontested* half (read/navigation, span boundaries) and
+now the *recall* half (lexical widest round = total recall). Still contested and unmeasured:
+vote accuracy at scale, the surfaced-triage bet, multi-file atomicity, the incremental index —
+deferred to §11/§12.
 
 ## 11. Known risks & honest limitations
 
@@ -585,10 +735,11 @@ atomicity, incremental index — is deferred to §11/§12 and not yet measured.
   committing to delete 30k LOC and build the edit half.
 - **Phase 1 — read core.** Lexers + structural engine + index + `orient`/`focus`/`files`.
   Proven value; foundation for everything.
-- **Phase 2 — addressing + refs.** Handles, heuristic `refs` + capped filter, `anchor`.
+- **Phase 2 — addressing + refs.** Handles, heuristic `refs` + classification filter (§4A.2),
+  `orient --address`, the surfaced-vote ballot (§4A.1).
 - **Phase 3 — edit compiler.** Pure planner + rnav's own hermetic splice (validate-all-then-
-  write-all) + the `emit` diff artifact. Golden-diff tests. Index refresh reuses the existing
-  external-change reparse, so no new precise-reindex machinery yet.
+  write-all). Golden-diff tests. Index refresh reuses the existing external-change reparse, so
+  no new precise-reindex machinery yet. (`emit` deferred — §5.)
 - **Phase 4 — commit optimizations.** Precise in-process re-index of touched files + the
   staging-buffer state machine — gated on 12.3/12.4. Multi-file journaling only if 12.0 shows
   it's needed.
