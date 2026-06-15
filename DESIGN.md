@@ -626,6 +626,15 @@ And the *surfaced*-vote / triage bet (§4A.1) is unmeasured.
   certify accuracy, switch to a **build-based oracle** (apply rename → compile) — which is also
   exactly what `commit --verify` provides inline in production. Cost retired; accuracy pending
   the build-based oracle (or accepted inline via `--verify`).
+  **Dogfooding caveat (edr, `Query→Lookup`): `--verify` validates CONSISTENCY, not INTENT.**
+  A globally-consistent over-rename *builds*. Accept-all of `Query` renamed the `store.Query`
+  function AND the same-named `codeindex.Query` alias (+ all its callers) → built fine; the
+  discriminated vote renamed only `store.Query` and kept the alias → also built. Both compile;
+  they differ in *intent*, which only the vote encodes. So `--verify` catches *inconsistent*
+  votes (missed site → undefined, name collision) but NOT a consistent over-rename. This is §8
+  ("well-formed ≠ correct") made concrete: the build is a real but partial backstop — the agent's
+  vote, not `--verify`, is what carries which symbol was meant. (The hunk-granular splice handled
+  the same-line `Query = store.Query` correctly: reject the LHS var, accept the RHS reference.)
 - **12.1 (recall residual):** widest-round recall validated at 100% on Go/TS/Ruby; residual-(a)
   untested; input-cost on hot names measured (large at widest scope, collapses with the tight
   round). **Partially retired.**

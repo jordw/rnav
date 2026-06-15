@@ -59,3 +59,10 @@ rnav commit rename Old --to New <mask> --verify           # apply the voted subs
 - rnav never resolves bindings/types. For a rename it shows you the lexical
   candidates; *you* judge which are real. That's the point — the tool addresses
   and applies; you decide.
+- **rnav matches names literally and word-bounded** — no fuzzy/semantic lookup.
+  `refs MarkDirty` finds nothing if the method is actually `Mark`. So get the
+  *exact* name first: `orient <name>` (defs rank first) or `focus <file>` (the
+  file's outline lists every symbol with its real name).
+- When a name belongs to several symbols (e.g. a method on multiple types), the
+  ballot mixes them — that's when the vote earns its keep: accept the target's
+  refs, reject the rest, and `--verify` catches any mistake.
