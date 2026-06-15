@@ -12,26 +12,33 @@ thinking for it.
 
 ## Status
 
-**Read core works.** The enumerators and the read act all run — on-demand, scope-free,
-across 14 languages, test-locked:
+**The full loop works.** Every corner runs — on-demand, scope-free, across 14 languages,
+test-locked. No persistent index yet (everything is on-demand; the trigram store is a
+future speed layer), no binding/scope graph (deleted — the agent's vote recovers it).
+
+Read / enumerate:
 
 - `orient [name]` — list / search symbols; `orient --address <sym>` for the shortest handle
 - `focus <file:symbol | file | file:a-b | symbol>` — read a region
 - `refs <symbol> [--ballot]` — reference candidates, classified (code vs comment/string)
 - `files <pattern>` — fulltext, or path-glob (auto-detected on `**` / `*/`)
 
-The **edit half** (`plan`/`commit` → vote → splice) is not built yet: it is gated on the
-`internal/edit` port and on retiring the §12.0 vote-accuracy gate (DESIGN.md §10.2, §13).
-The persistent trigram index is a future speed layer — everything currently runs on-demand.
-The port plan lives in [PORTING.md](PORTING.md); the §12 measurement harness and findings
-in [`experiments/vote/`](experiments/vote/).
+Edit / rename-by-vote:
+
+- `plan rename Old->New` — compile the candidate hunks (comment/string filtered), render the ballot
+- `commit rename Old->New <mask> [--verify]` — apply the voted subset via the hash-guarded
+  splice; `--verify` builds afterward (catches an incomplete vote)
 
 ```
-go build -o rnav .                    # pure Go, no C compiler needed
-./rnav orient --address ParseKind     # try it
-./rnav refs SomeSymbol                # classified reference candidates
+go build -o rnav .
+./rnav refs SomeSymbol                       # classified reference candidates
+./rnav plan rename Old->New                  # the vote ballot
+./rnav commit rename Old->New 1101 --verify  # apply the vote, then build-check
 go test ./...
 ```
+
+The port plan lives in [PORTING.md](PORTING.md); the §12 measurement harness and findings
+in [`experiments/vote/`](experiments/vote/).
 
 ## The core loop
 
