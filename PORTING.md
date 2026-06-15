@@ -16,11 +16,14 @@ Source repo: `../edr` (`github.com/jordw/edr`).
 
 | edr path | action | status | notes |
 |---|---|---|---|
-| `internal/lexkit` | copy | ☐ | the finishable lexer layer; foundation |
-| `internal/codeindex/ondemand` (parsers, signatures, langs) | copy + extend | ☐ | structural extraction stays; **add** import-span + alias-edge extractors (§4.1) |
-| lexical import-gate | **new** | ☐ | universal; trigram over extracted import spans, on-demand (§6.1) — no per-language code |
-| `internal/codeindex/store` (trigram: format/build/query; walk) | copy | ☐ | retrieval substrate |
-| `internal/codeindex/staleness` | copy (trim) | ☐ | keep external-change detection; drop the dirty-tracker write-log (§11.4) |
+| `internal/lexkit` | copy | ✔ | ported verbatim (823 LOC, stdlib-only); builds + tests green |
+| `internal/atomic`, `internal/status`, `internal/langspec` | copy | ✔ | scope-free leaf deps of ondemand; ported, green |
+| `internal/codeindex/walk` | copy | ✔ | ported, green |
+| `internal/codeindex/staleness` | copy (trim) | ✔ | ported full + green; dirty-tracker trim (§11.4) deferred |
+| `internal/codeindex/ondemand` (parsers, signatures, langs) | copy + extend | ☐ | **BLOCKED** on a scope-free `codeindex(root)` facade — ondemand's source is scope-free but calls `codeindex.*` (LoadAllSymbols/Query/TrigramTracker/ReadImportGraph…), which route through `store` → `scope` |
+| `internal/codeindex` (root facade) | rewrite | ☐ | provide the ~17 facade fns ondemand needs, scope-free; stub the import-graph path (replaced by lexical gate) |
+| `internal/codeindex/store` (trigram + symbol index) | **rewrite, not copy** | ☐ | **finding:** `store` is the on-disk persistence of `scope.Result` (`store.go` 869 LOC / 51 scope uses, `binwire.go`, `reconcile.go` — the binding-graph blob). The trigram/symbol files (`format`/`build`/`symbols`) are scope-free, but the package's core type is scope. Porting scope-free = rewriting the store's data model around a binding-less symbol record. Manifest's "copy" was optimistic. |
+| lexical import-gate | **new** | ☐ | universal; trigram over extracted import spans, on-demand (§6.1) — replaces `ReadImportGraph` |
 | `internal/edit` (Transaction, diff) | copy | ☐ | becomes the ONLY mutation path; add the validate-all pre-check to `commit` |
 | `internal/output` | copy | ☐ | budgeted JSON+body; add vote-candidate + anticipatory renderers |
 | `internal/cmdspec` | rewrite | ◑ | v2 8-verb surface done (`cmdspec.go`, §4A/§5); `anchor` folded, `emit` deferred — no flag/alias plumbing yet |
