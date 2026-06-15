@@ -24,8 +24,8 @@ Source repo: `../edr` (`github.com/jordw/edr`).
 | `internal/codeindex` (root facade) | rewrite | ◑ | scope-free facade done (`codeindex.go`): real walk/tracker + the symbol/trigram types; persistent-index path STUBBED (HasSymbolIndex→false forces on-demand) so the scope-coupled `store` is not needed yet |
 | `internal/codeindex/store` (trigram + symbol index) | **rewrite, not copy** | ☐ | **finding:** `store` is the on-disk persistence of `scope.Result` (`store.go` 869 LOC / 51 scope uses, `binwire.go`, `reconcile.go` — the binding-graph blob). The trigram/symbol files (`format`/`build`/`symbols`) are scope-free, but the package's core type is scope. Porting scope-free = rewriting the store's data model around a binding-less symbol record. Manifest's "copy" was optimistic. |
 | lexical import-gate | **new** | ☐ | universal; trigram over extracted import spans, on-demand (§6.1) — replaces `ReadImportGraph` |
-| `internal/edit` (Transaction, diff) | copy | ☐ | becomes the ONLY mutation path; add the validate-all pre-check to `commit` |
-| `internal/output` | copy | ☐ | budgeted JSON+body; add vote-candidate + anticipatory renderers |
+| `internal/edit` (Transaction, diff) | copy | ✔ | ported + green; the ONLY mutation path. TODO: validate-all pre-check on `commit` |
+| `internal/output` | copy (slim) | ◑ | minimal `Rel`/`RelFor`/`SetRoot` path helpers ported (what `edit` needs). Budgeted JSON+body + vote/anticipatory renderers built fresh against the v2 surface, not ported |
 | `internal/cmdspec` | rewrite | ◑ | v2 8-verb surface done (`cmdspec.go`, §4A/§5); `anchor` folded, `emit` deferred — no flag/alias plumbing yet |
 | `internal/dispatch` | rewrite | ☐ | enumerator handlers (orient/files/refs) + act handlers (focus, plan/commit); route all through the §4A loop |
 | `cmd/` (Cobra) | copy (slim) | ☐ | rewire to the v1 registry (current `main.go` is a stdlib stub) |
