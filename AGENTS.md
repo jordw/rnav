@@ -21,7 +21,7 @@ rnav focus <Symbol>                  # resolve a bare name, then read it
 rnav refs <Symbol>                   # reference candidates, code-classified
 rnav refs <Symbol> --ballot          # §6.3 vote wire format
 
-rnav files <text>                    # fulltext search (per-file counts)
+rnav files <text>                    # fulltext search — matching lines (file:line: text)
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --ballot           # numbered, for triage
 ```

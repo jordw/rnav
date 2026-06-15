@@ -19,25 +19,37 @@ func IsGlob(pattern string) bool {
 	return strings.Contains(pattern, "**") || strings.Contains(pattern, "*/")
 }
 
-// FileMatch is one matched file. Count is the occurrence count for fulltext, 0
-// for glob matches.
+// FileMatch is one matched file (glob mode).
 type FileMatch struct {
-	Path  string
-	Count int
+	Path string
 }
 
-// Fulltext returns repo files whose content contains pattern, with per-file
-// occurrence counts.
-func Fulltext(root, pattern string) ([]FileMatch, error) {
+// LineMatch is one matching line (fulltext mode) — the grep-like result an agent
+// needs to locate work, not just a per-file count.
+type LineMatch struct {
+	Path string
+	Line int // 1-based
+	Text string
+}
+
+// Fulltext returns every line whose content contains pattern, across the repo.
+func Fulltext(root, pattern string) ([]LineMatch, error) {
 	pat := []byte(pattern)
-	var out []FileMatch
+	nl := []byte{'\n'}
+	var out []LineMatch
 	err := codeindex.RepoFiles(root, func(path string) error {
 		data, rerr := os.ReadFile(path)
-		if rerr != nil {
+		if rerr != nil || !bytes.Contains(data, pat) {
 			return nil
 		}
-		if n := bytes.Count(data, pat); n > 0 {
-			out = append(out, FileMatch{Path: path, Count: n})
+		for n, line := range bytes.Split(data, nl) {
+			if bytes.Contains(line, pat) {
+				out = append(out, LineMatch{
+					Path: path,
+					Line: n + 1,
+					Text: strings.TrimRight(string(line), "\r"),
+				})
+			}
 		}
 		return nil
 	})

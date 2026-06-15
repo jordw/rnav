@@ -658,38 +658,55 @@ func runFiles(args []string) {
 		os.Exit(1)
 	}
 
-	glob := search.IsGlob(pattern)
-	var matches []search.FileMatch
-	if glob {
-		matches, err = search.Glob(root, pattern)
-	} else {
-		matches, err = search.Fulltext(root, pattern)
+	const cap = 100 // line output is capped; an agent narrows the pattern if truncated
+
+	if search.IsGlob(pattern) {
+		matches, gerr := search.Glob(root, pattern)
+		if gerr != nil {
+			fmt.Fprintln(os.Stderr, "rnav files:", gerr)
+			os.Exit(1)
+		}
+		sort.Slice(matches, func(i, j int) bool { return matches[i].Path < matches[j].Path })
+		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+		for i, m := range matches {
+			if ballot {
+				fmt.Fprintf(tw, "[%d] %s\n", i, m.Path)
+			} else {
+				fmt.Fprintln(tw, m.Path)
+			}
+		}
+		tw.Flush()
+		fmt.Fprintf(os.Stderr, "\n%d files (glob: %q)\n", len(matches), pattern)
+		return
 	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "rnav files:", err)
+
+	// Fulltext: show matching lines (grep-like file:line: text), capped.
+	lines, ferr := search.Fulltext(root, pattern)
+	if ferr != nil {
+		fmt.Fprintln(os.Stderr, "rnav files:", ferr)
 		os.Exit(1)
 	}
-	sort.Slice(matches, func(i, j int) bool { return matches[i].Path < matches[j].Path })
-
+	files := map[string]struct{}{}
+	for _, l := range lines {
+		files[l.Path] = struct{}{}
+	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	for i, m := range matches {
-		switch {
-		case ballot && glob:
-			fmt.Fprintf(tw, "[%d] %s\n", i, m.Path)
-		case ballot:
-			fmt.Fprintf(tw, "[%d] %s\t%d\n", i, m.Path, m.Count)
-		case glob:
-			fmt.Fprintf(tw, "%s\n", m.Path)
-		default:
-			fmt.Fprintf(tw, "%s\t%d\n", m.Path, m.Count)
+	for i, l := range lines {
+		if i >= cap {
+			break
+		}
+		if ballot {
+			fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", i, l.Path, l.Line, strings.TrimSpace(l.Text))
+		} else {
+			fmt.Fprintf(tw, "%s:%d\t%s\n", l.Path, l.Line, strings.TrimSpace(l.Text))
 		}
 	}
 	tw.Flush()
-	mode := "fulltext"
-	if glob {
-		mode = "glob"
+	more := ""
+	if len(lines) > cap {
+		more = fmt.Sprintf(" (showing first %d — narrow the pattern for the rest)", cap)
 	}
-	fmt.Fprintf(os.Stderr, "\n%d files (%s: %q)\n", len(matches), mode, pattern)
+	fmt.Fprintf(os.Stderr, "\n%d matches in %d files (fulltext: %q)%s\n", len(lines), len(files), pattern, more)
 }
 
 // runRefs enumerates occurrences of a name, classified. Code occurrences are the
