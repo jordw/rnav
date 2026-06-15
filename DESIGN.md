@@ -615,9 +615,17 @@ And the *surfaced*-vote / triage bet (§4A.1) is unmeasured.
 
 ### 10.2 — Phase-0 gate status
 
-- **12.0 (vote accuracy at scale):** harness built (`experiments/vote/`); one hand-voted target
-  passed (precision/recall 1.0, ~1 tok/site). The at-scale, real-model run against the pass bar
-  (≥0.98, `?`<10%) is **not done** — and needs the build-based oracle above.
+- **12.0 (vote accuracy):** 6-target hand-voted run (127 candidates, low→high noise).
+  **Cost metrics PASS decisively: 1.0 token/hunk and 0% `?`-rate on every target** (bar ≤1.3,
+  <10%) — the output-economy bet is confirmed across noise levels. **Accuracy vs the `refs-to`
+  oracle is confounded, exactly as §10.1 predicted:** clean (non-alias) targets scored
+  precision/recall 1.0, but alias/interface targets diverged *because the oracle is wrong*, not
+  the vote — `refs-to` over-includes alias-var callers that don't change on rename (Query
+  R=0.33, DirFiles R=0.75) and under-includes the interface decl a rename must touch (GetSymbol
+  P=0.93). So the run **proves `refs-to` is the wrong instrument** for the accuracy bar. To
+  certify accuracy, switch to a **build-based oracle** (apply rename → compile) — which is also
+  exactly what `commit --verify` provides inline in production. Cost retired; accuracy pending
+  the build-based oracle (or accepted inline via `--verify`).
 - **12.1 (recall residual):** widest-round recall validated at 100% on Go/TS/Ruby; residual-(a)
   untested; input-cost on hot names measured (large at widest scope, collapses with the tight
   round). **Partially retired.**
