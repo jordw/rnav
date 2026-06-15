@@ -82,18 +82,29 @@ func parseGrepLine(line string) (Candidate, bool) {
 	}, true
 }
 
-// parseRefsLoc parses the `path:line:col` token that leads each `edr refs-to`
-// reference line.
-func parseRefsLoc(field string) (Site, bool) {
+// parseRefsLoc parses the location token that leads each `edr refs-to` reference
+// line. edr uses TWO formats: cross-file refs are `path:line:col`, but same-file
+// refs OMIT the path and print just `line:col`. defaultFile (the declaration's
+// file, from the refs-to header) supplies the path for the same-file form —
+// without this, same-file refs are mis-keyed and vanish from recall.
+func parseRefsLoc(field, defaultFile string) (Site, bool) {
 	parts := strings.Split(field, ":")
-	if len(parts) < 2 {
+	switch {
+	case len(parts) == 2: // line:col — same-file ref, path omitted
+		ln, err := strconv.Atoi(parts[0])
+		if err != nil {
+			return Site{}, false
+		}
+		return Site{File: defaultFile, Line: ln}, true
+	case len(parts) >= 3: // path:line:col (path may itself contain colons)
+		ln, err := strconv.Atoi(parts[len(parts)-2])
+		if err != nil {
+			return Site{}, false
+		}
+		return Site{File: strings.Join(parts[:len(parts)-2], ":"), Line: ln}, true
+	default:
 		return Site{}, false
 	}
-	ln, err := strconv.Atoi(parts[1])
-	if err != nil {
-		return Site{}, false
-	}
-	return Site{File: parts[0], Line: ln}, true
 }
 
 // widestRound returns every word-bounded lexical occurrence of the symbol token
@@ -140,6 +151,7 @@ func oracleSites(root string, t Target) (map[string]bool, error) {
 	set := map[string]bool{}
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(make([]byte, 0, 1<<20), 64<<20)
+	declFile := t.File
 	first := true
 	for sc.Scan() {
 		line := sc.Text()
@@ -151,8 +163,13 @@ func oracleSites(root string, t Target) (map[string]bool, error) {
 					Line int `json:"line"`
 				} `json:"decl"`
 			}
-			if json.Unmarshal([]byte(line), &hdr) == nil && hdr.Decl.Line > 0 {
-				set[Site{File: hdr.File, Line: hdr.Decl.Line}.Key()] = true
+			if json.Unmarshal([]byte(line), &hdr) == nil {
+				if hdr.File != "" {
+					declFile = hdr.File
+				}
+				if hdr.Decl.Line > 0 {
+					set[Site{File: declFile, Line: hdr.Decl.Line}.Key()] = true
+				}
 			}
 			continue
 		}
@@ -160,7 +177,7 @@ func oracleSites(root string, t Target) (map[string]bool, error) {
 		if len(fields) == 0 {
 			continue
 		}
-		if s, ok := parseRefsLoc(fields[0]); ok {
+		if s, ok := parseRefsLoc(fields[0], declFile); ok {
 			set[s.Key()] = true
 		}
 	}

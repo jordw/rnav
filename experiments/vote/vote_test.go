@@ -41,9 +41,15 @@ func TestParseGrepLine(t *testing.T) {
 }
 
 func TestParseRefsLoc(t *testing.T) {
-	s, ok := parseRefsLoc("cmd/commands.go:362:26")
+	// cross-file form: path:line:col
+	s, ok := parseRefsLoc("cmd/commands.go:362:26", "decl.go")
 	if !ok || s.File != "cmd/commands.go" || s.Line != 362 {
-		t.Fatalf("parseRefsLoc = %+v ok=%v", s, ok)
+		t.Fatalf("cross-file: parseRefsLoc = %+v ok=%v", s, ok)
+	}
+	// same-file form: line:col (path omitted) → falls back to declFile
+	s, ok = parseRefsLoc("132:16", "internal/dispatch/dispatch_search.go")
+	if !ok || s.File != "internal/dispatch/dispatch_search.go" || s.Line != 132 {
+		t.Fatalf("same-file: parseRefsLoc = %+v ok=%v", s, ok)
 	}
 }
 
