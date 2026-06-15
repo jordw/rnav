@@ -15,6 +15,8 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strconv"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/jordw/rnav/internal/cmdspec"
@@ -38,6 +40,9 @@ func main() {
 	switch cmd.Name {
 	case "orient":
 		runOrient(args[1:])
+		return
+	case "focus":
+		runFocus(args[1:])
 		return
 	}
 
@@ -80,6 +85,125 @@ func runOrient(args []string) {
 	}
 	tw.Flush()
 	fmt.Fprintf(os.Stderr, "\n%d symbols\n", len(syms))
+}
+
+// runFocus reads a region via the on-demand parser. Targets:
+//
+//	file:Symbol  → the symbol's body          Symbol  → resolve, then body
+//	file:a-b     → that line range            file    → the file's outline
+func runFocus(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "rnav focus: needs a target (file | file:symbol | file:a-b | symbol)")
+		os.Exit(2)
+	}
+	target := args[0]
+	root, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav focus:", err)
+		os.Exit(1)
+	}
+	od := ondemand.NewOnDemand(root)
+	ctx := context.Background()
+
+	file, rest, hasColon := strings.Cut(target, ":")
+	switch {
+	case !hasColon:
+		// A file path → outline it; otherwise a bare symbol name → resolve it.
+		if fi, statErr := os.Stat(target); statErr == nil && !fi.IsDir() {
+			focusOutline(ctx, od, target)
+			return
+		}
+		sym, rerr := od.ResolveSymbol(ctx, target)
+		if rerr != nil || sym == nil {
+			fmt.Fprintf(os.Stderr, "rnav focus: symbol %q not found\n", target)
+			os.Exit(1)
+		}
+		printSymbol(sym)
+	case isLineRange(rest):
+		focusLines(file, rest)
+	default:
+		sym, gerr := od.GetSymbol(ctx, file, rest)
+		if gerr != nil || sym == nil {
+			fmt.Fprintf(os.Stderr, "rnav focus: %s not found in %s\n", rest, file)
+			os.Exit(1)
+		}
+		printSymbol(sym)
+	}
+}
+
+func printSymbol(s *ondemand.SymbolInfo) {
+	fmt.Printf("%s:%d-%d  %s %s\n", s.File, s.StartLine, s.EndLine, s.Type, s.Name)
+	// The lookup path carries metadata but not Body; render the source from the
+	// file by line range (what a read command actually wants).
+	body := s.Body
+	if strings.TrimSpace(body) == "" {
+		body = readLineRange(s.File, int(s.StartLine), int(s.EndLine))
+	}
+	fmt.Println(body)
+}
+
+func readLineRange(file string, lo, hi int) string {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(string(data), "\n")
+	if lo < 1 {
+		lo = 1
+	}
+	if hi > len(lines) {
+		hi = len(lines)
+	}
+	if lo > hi {
+		return ""
+	}
+	return strings.Join(lines[lo-1:hi], "\n")
+}
+
+func focusOutline(ctx context.Context, od *ondemand.OnDemand, file string) {
+	syms, err := od.GetSymbolsByFile(ctx, file)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav focus:", err)
+		os.Exit(1)
+	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	for _, s := range syms {
+		fmt.Fprintf(tw, "%d\t%s\t%s\n", s.StartLine, s.Type, s.Name)
+	}
+	tw.Flush()
+	fmt.Fprintf(os.Stderr, "\n%s — %d symbols\n", file, len(syms))
+}
+
+// isLineRange reports whether s looks like "a-b" (two line numbers).
+func isLineRange(s string) bool {
+	a, b, ok := strings.Cut(s, "-")
+	if !ok {
+		return false
+	}
+	_, ea := strconv.Atoi(a)
+	_, eb := strconv.Atoi(b)
+	return ea == nil && eb == nil
+}
+
+func focusLines(file, rng string) {
+	a, b, _ := strings.Cut(rng, "-")
+	lo, _ := strconv.Atoi(a)
+	hi, _ := strconv.Atoi(b)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav focus:", err)
+		os.Exit(1)
+	}
+	lines := strings.Split(string(data), "\n")
+	if lo < 1 {
+		lo = 1
+	}
+	if hi > len(lines) {
+		hi = len(lines)
+	}
+	for i := lo; i <= hi; i++ {
+		fmt.Printf("%d\t%s\n", i, lines[i-1])
+	}
 }
 
 func printSurface(w io.Writer) {
