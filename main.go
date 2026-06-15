@@ -23,6 +23,7 @@ import (
 	"github.com/jordw/rnav/internal/cmdspec"
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
 	"github.com/jordw/rnav/internal/refs"
+	"github.com/jordw/rnav/internal/search"
 )
 
 func main() {
@@ -48,6 +49,9 @@ func main() {
 		return
 	case "refs":
 		runRefs(args[1:])
+		return
+	case "files":
+		runFiles(args[1:])
 		return
 	}
 
@@ -228,6 +232,49 @@ func printSymbol(s *ondemand.SymbolInfo) {
 		body = readLineRange(s.File, int(s.StartLine), int(s.EndLine))
 	}
 	fmt.Println(body)
+}
+
+// runFiles searches file content (fulltext) or matches file paths (glob,
+// auto-detected when the pattern has ** or */) — DESIGN.md §5.
+func runFiles(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "rnav files: needs a pattern (fulltext, or a path glob)")
+		os.Exit(2)
+	}
+	pattern := args[0]
+	root, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav files:", err)
+		os.Exit(1)
+	}
+
+	glob := search.IsGlob(pattern)
+	var matches []search.FileMatch
+	if glob {
+		matches, err = search.Glob(root, pattern)
+	} else {
+		matches, err = search.Fulltext(root, pattern)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav files:", err)
+		os.Exit(1)
+	}
+	sort.Slice(matches, func(i, j int) bool { return matches[i].Path < matches[j].Path })
+
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	for _, m := range matches {
+		if glob {
+			fmt.Fprintf(tw, "%s\n", m.Path)
+		} else {
+			fmt.Fprintf(tw, "%s\t%d\n", m.Path, m.Count)
+		}
+	}
+	tw.Flush()
+	mode := "fulltext"
+	if glob {
+		mode = "glob"
+	}
+	fmt.Fprintf(os.Stderr, "\n%d files (%s: %q)\n", len(matches), mode, pattern)
 }
 
 // runRefs enumerates occurrences of a name, classified. Code occurrences are the
