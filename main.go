@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,6 +59,17 @@ func main() {
 // runOrient lists symbols via the on-demand structural parser (no persistent
 // index, no scope). With an arg it name-searches; bare, it lists all symbols.
 func runOrient(args []string) {
+	address := false
+	pos := ""
+	for _, a := range args {
+		switch {
+		case a == "--address":
+			address = true
+		case pos == "" && !strings.HasPrefix(a, "-"):
+			pos = a
+		}
+	}
+
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav orient:", err)
@@ -66,9 +78,18 @@ func runOrient(args []string) {
 	od := ondemand.NewOnDemand(root)
 	ctx := context.Background()
 
+	if address {
+		if pos == "" {
+			fmt.Fprintln(os.Stderr, "rnav orient --address: needs a target (symbol | file:symbol)")
+			os.Exit(2)
+		}
+		resolveAddress(ctx, od, root, pos)
+		return
+	}
+
 	var syms []ondemand.SymbolInfo
-	if len(args) > 0 && args[0] != "" && args[0][0] != '-' {
-		syms, err = od.SearchSymbols(ctx, args[0])
+	if pos != "" {
+		syms, err = od.SearchSymbols(ctx, pos)
 	} else {
 		syms, err = od.AllSymbols(ctx)
 	}
@@ -89,6 +110,69 @@ func runOrient(args []string) {
 	}
 	tw.Flush()
 	fmt.Fprintf(os.Stderr, "\n%d symbols\n", len(syms))
+}
+
+// resolveAddress prints the shortest unique, legible handle for a symbol
+// (DESIGN.md §7): bare name if globally unique, else Receiver.name, else
+// path:name. Given an ambiguous bare name it prints one handle per match.
+func resolveAddress(ctx context.Context, od *ondemand.OnDemand, root, target string) {
+	all, err := od.AllSymbols(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav orient --address:", err)
+		os.Exit(1)
+	}
+	nameCount := map[string]int{}
+	qualCount := map[string]int{}
+	for _, s := range all {
+		nameCount[s.Name]++
+		if s.Receiver != "" {
+			qualCount[s.Receiver+"."+s.Name]++
+		}
+	}
+
+	wantFile, wantName := "", target
+	if i := strings.LastIndexByte(target, ':'); i >= 0 {
+		wantFile, wantName = target[:i], target[i+1:]
+	}
+	var matches []ondemand.SymbolInfo
+	for _, s := range all {
+		if s.Name != wantName {
+			continue
+		}
+		if wantFile != "" && !strings.HasSuffix(s.File, wantFile) {
+			continue
+		}
+		matches = append(matches, s)
+	}
+	if len(matches) == 0 {
+		fmt.Fprintf(os.Stderr, "rnav orient --address: no symbol %q\n", target)
+		os.Exit(1)
+	}
+	for _, s := range matches {
+		fmt.Println(addressOf(s, root, nameCount, qualCount))
+	}
+	if len(matches) > 1 {
+		fmt.Fprintf(os.Stderr, "\n%d symbols named %q — handles above disambiguate\n", len(matches), wantName)
+	}
+}
+
+func addressOf(s ondemand.SymbolInfo, root string, nameCount, qualCount map[string]int) string {
+	if nameCount[s.Name] == 1 {
+		return s.Name // bare name is globally unique and legible
+	}
+	if s.Receiver != "" {
+		if q := s.Receiver + "." + s.Name; qualCount[q] == 1 {
+			return q
+		}
+	}
+	return relPath(s.File, root) + ":" + s.Name
+}
+
+func relPath(path, root string) string {
+	if r, err := filepath.Rel(root, path); err == nil {
+		return r
+	}
+	return path
 }
 
 // runFocus reads a region via the on-demand parser. Targets:
