@@ -281,6 +281,7 @@ func printSymbol(s *ondemand.SymbolInfo) {
 func runPlan(args []string) {
 	args, scope := takeFlagValue(args, "--in")
 	args, round := takeFlagValue(args, "--round")
+	args, expand := takeFlagValue(args, "--expand")
 	oldName, newName := parseRenameIntent("plan", args)
 	root, err := os.Getwd()
 	if err != nil {
@@ -292,6 +293,14 @@ func runPlan(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
 	}
+
+	// --expand <ids|all>: re-render the named hunks with the enclosing symbol's
+	// full body (the §6.3 expand for hunks the agent voted '?'), then stop.
+	if expand != "" {
+		renderExpanded(pl, expand, root)
+		return
+	}
+
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	for _, h := range pl.Hunks {
 		fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, h.File, h.Line, h.Text)
@@ -305,6 +314,68 @@ func runPlan(args []string) {
 	fmt.Fprintf(os.Stderr,
 		"\nplan %s — %d candidate hunks (rename %s->%s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s->%s%s <mask> [--verify]\n",
 		handle(pl.Intent), len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
+}
+
+// renderExpanded shows the named hunks with their enclosing symbol's full body
+// (DESIGN.md §6.3 expand). spec is a comma-list of ids, or "all". This is the
+// re-vote material for hunks the agent marked '?': enough context to decide.
+func renderExpanded(pl *plan.Plan, spec, root string) {
+	want := parseIDs(spec, len(pl.Hunks))
+	od := ondemand.NewOnDemand(root)
+	ctx := context.Background()
+	for _, h := range pl.Hunks {
+		if !want[h.ID] {
+			continue
+		}
+		lo, hi := h.Line-6, h.Line+6 // fallback window
+		label := "±6 lines"
+		if sym := enclosingSymbol(ctx, od, relPath(h.File, root), h.Line); sym != nil {
+			lo, hi = int(sym.StartLine), int(sym.EndLine)
+			label = sym.Type + " " + sym.Name
+		}
+		fmt.Printf("[%d] %s:%d  (in %s)\n", h.ID, h.File, h.Line, label)
+		for _, line := range strings.Split(readLineRange(h.File, lo, hi), "\n") {
+			fmt.Printf("    %s\n", line)
+		}
+		fmt.Println()
+	}
+}
+
+// enclosingSymbol returns the smallest symbol in file whose line range contains
+// line, or nil. (GetSymbolsByFile + containment — robust where GetContainerAt
+// isn't.)
+func enclosingSymbol(ctx context.Context, od *ondemand.OnDemand, file string, line int) *ondemand.SymbolInfo {
+	syms, err := od.GetSymbolsByFile(ctx, file)
+	if err != nil {
+		return nil
+	}
+	var best *ondemand.SymbolInfo
+	for i := range syms {
+		s := &syms[i]
+		if int(s.StartLine) <= line && line <= int(s.EndLine) {
+			if best == nil || (s.EndLine-s.StartLine) < (best.EndLine-best.StartLine) {
+				best = s
+			}
+		}
+	}
+	return best
+}
+
+// parseIDs parses a comma-list of hunk ids (or "all") into a set.
+func parseIDs(spec string, n int) map[int]bool {
+	out := map[int]bool{}
+	if spec == "all" {
+		for i := 0; i < n; i++ {
+			out[i] = true
+		}
+		return out
+	}
+	for _, p := range strings.Split(spec, ",") {
+		if id, err := strconv.Atoi(strings.TrimSpace(p)); err == nil {
+			out[id] = true
+		}
+	}
+	return out
 }
 
 // runCommit re-derives the Plan from the intent (pure) and applies the accepted
