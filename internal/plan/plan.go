@@ -7,6 +7,7 @@ package plan
 
 import (
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -37,8 +38,10 @@ type Plan struct {
 // Rename compiles a rename intent into a Plan: every code occurrence of oldName
 // becomes a candidate Hunk replacing it with newName. Comment/string occurrences
 // are filtered by the classification pass (refs), so the candidates are the
-// high-precision set the agent votes over.
-func Rename(root, oldName, newName string) (*Plan, error) {
+// high-precision set the agent votes over. scope ("" = repo-wide) restricts
+// candidates to a file or directory (--in, DESIGN.md §5) — the manual answer to
+// the widest-round ballot on common names.
+func Rename(root, oldName, newName, scope string) (*Plan, error) {
 	occ, err := refs.Find(root, oldName)
 	if err != nil {
 		return nil, err
@@ -48,6 +51,9 @@ func Rename(root, oldName, newName string) (*Plan, error) {
 	for _, o := range occ {
 		if o.Class != refs.Code {
 			continue // precision filter: never rewrite comment/string occurrences
+		}
+		if !inScope(o.File, root, scope) {
+			continue
 		}
 		fh, ok := hashes[o.File]
 		if !ok {
@@ -100,6 +106,32 @@ func (p *Plan) Apply(mask string) (int, error) {
 		return 0, err
 	}
 	return n, nil
+}
+
+// inScope reports whether a file is within the --in scope. scope "" means
+// repo-wide (everything in). Otherwise scope is matched against the repo-relative
+// path as: exact path, a basename, a path suffix, or a containing directory.
+func inScope(file, root, scope string) bool {
+	if scope == "" {
+		return true
+	}
+	rel := file
+	if r, err := filepath.Rel(root, file); err == nil {
+		rel = r
+	}
+	scope = strings.TrimSuffix(scope, "/")
+	switch {
+	case rel == scope: // exact file
+		return true
+	case filepath.Base(rel) == scope: // basename, e.g. --in plan.go
+		return true
+	case strings.HasSuffix(rel, "/"+scope): // path suffix, e.g. --in plan/plan.go
+		return true
+	case strings.HasPrefix(rel, scope+"/"): // directory, e.g. --in internal/plan
+		return true
+	default:
+		return false
+	}
 }
 
 // accepted reports whether the hunk at id is accepted by the positional mask

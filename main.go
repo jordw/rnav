@@ -279,13 +279,14 @@ func printSymbol(s *ondemand.SymbolInfo) {
 // runPlan compiles a rename intent into a Plan and renders the candidate hunks
 // as a ballot (DESIGN.md §5/§6): the agent votes a bit-vector, then commits.
 func runPlan(args []string) {
+	args, scope := takeFlagValue(args, "--in")
 	oldName, newName := parseRenameIntent("plan", args)
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
 	}
-	pl, err := plan.Rename(root, oldName, newName)
+	pl, err := plan.Rename(root, oldName, newName, scope)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
@@ -295,34 +296,39 @@ func runPlan(args []string) {
 		fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, h.File, h.Line, h.Text)
 	}
 	tw.Flush()
+	inNote := ""
+	if scope != "" {
+		inNote = " --in " + scope
+	}
 	fmt.Fprintf(os.Stderr,
-		"\nplan %s — %d candidate hunks (rename %s->%s). Vote a bit-vector, then:\n  rnav commit rename %s->%s <mask> [--verify]\n",
-		handle(pl.Intent), len(pl.Hunks), oldName, newName, oldName, newName)
+		"\nplan %s — %d candidate hunks (rename %s->%s%s). Vote a bit-vector, then:\n  rnav commit rename %s->%s%s <mask> [--verify]\n",
+		handle(pl.Intent), len(pl.Hunks), oldName, newName, inNote, oldName, newName, inNote)
 }
 
 // runCommit re-derives the Plan from the intent (pure) and applies the accepted
 // hunks via the hash-guarded splice. --verify runs a build afterward.
 func runCommit(args []string) {
 	verify := false
-	var pos []string
+	var rest []string
 	for _, a := range args {
 		if a == "--verify" {
 			verify = true
 			continue
 		}
-		pos = append(pos, a)
+		rest = append(rest, a)
 	}
-	oldName, newName := parseRenameIntent("commit", pos)
+	rest, scope := takeFlagValue(rest, "--in")
+	oldName, newName := parseRenameIntent("commit", rest)
 	mask := ""
-	if len(pos) >= 3 {
-		mask = pos[2]
+	if len(rest) >= 3 {
+		mask = rest[2]
 	}
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
 	}
-	pl, err := plan.Rename(root, oldName, newName)
+	pl, err := plan.Rename(root, oldName, newName, scope)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
@@ -351,6 +357,20 @@ func parseRenameIntent(cmd string, args []string) (oldName, newName string) {
 		os.Exit(2)
 	}
 	return o, n
+}
+
+// takeFlagValue removes `--flag value` from args and returns the remaining args
+// plus the value ("" if absent).
+func takeFlagValue(args []string, flag string) (rest []string, value string) {
+	for i := 0; i < len(args); i++ {
+		if args[i] == flag && i+1 < len(args) {
+			value = args[i+1]
+			i++ // skip the value
+			continue
+		}
+		rest = append(rest, args[i])
+	}
+	return rest, value
 }
 
 func handle(intent string) string {

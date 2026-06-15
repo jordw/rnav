@@ -21,6 +21,26 @@ func TestParseRename(t *testing.T) {
 	}
 }
 
+func TestInScope(t *testing.T) {
+	root, f := "/repo", "/repo/internal/plan/plan.go"
+	for _, c := range []struct {
+		scope string
+		want  bool
+	}{
+		{"", true},                      // repo-wide
+		{"plan.go", true},               // basename
+		{"plan/plan.go", true},          // path suffix
+		{"internal/plan", true},         // directory
+		{"internal/plan/plan.go", true}, // exact
+		{"internal/refs", false},        // other dir
+		{"refs.go", false},              // other basename
+	} {
+		if got := inScope(f, root, c.scope); got != c.want {
+			t.Errorf("inScope(scope=%q) = %v, want %v", c.scope, got, c.want)
+		}
+	}
+}
+
 func TestAccepted(t *testing.T) {
 	if !accepted("", 5) {
 		t.Error("empty mask should accept all")
