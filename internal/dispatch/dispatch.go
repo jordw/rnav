@@ -265,7 +265,8 @@ func runPlan(args []string) {
 	args, scope := takeFlagValue(args, "--in")
 	args, round := takeFlagValue(args, "--round")
 	args, expand := takeFlagValue(args, "--expand")
-	oldName, newName := parseRenameIntent("plan", args)
+	args, toNew := takeFlagValue(args, "--to")
+	oldName, newName := parseRenameIntent("plan", args, toNew)
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
@@ -295,7 +296,7 @@ func runPlan(args []string) {
 		wider = fmt.Sprintf(" (%d more in wider rounds — re-run with --round wide|widest)", pl.Total-len(pl.Hunks))
 	}
 	fmt.Fprintf(os.Stderr,
-		"\nplan %s — %d candidate hunks (rename %s->%s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s->%s%s <mask> [--verify]\n",
+		"\nplan %s — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
 		handle(pl.Intent), len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
 }
 
@@ -374,7 +375,8 @@ func runCommit(args []string) {
 	}
 	rest, scope := takeFlagValue(rest, "--in")
 	rest, round := takeFlagValue(rest, "--round")
-	oldName, newName := parseRenameIntent("commit", rest)
+	rest, toNew := takeFlagValue(rest, "--to")
+	oldName, newName := parseRenameIntent("commit", rest, toNew)
 	mask := ""
 	if len(rest) >= 3 {
 		mask = rest[2]
@@ -400,17 +402,26 @@ func runCommit(args []string) {
 	}
 }
 
-// parseRenameIntent extracts Old/New from `<cmd> rename Old->New ...`.
-func parseRenameIntent(cmd string, args []string) (oldName, newName string) {
-	if len(args) < 2 || args[0] != "rename" {
-		fmt.Fprintf(os.Stderr, "rnav %s: usage: %s rename Old->New%s\n", cmd, cmd,
-			map[string]string{"commit": " <mask> [--verify]"}[cmd])
+// parseRenameIntent extracts Old/New from either form:
+//
+//	rename Old --to New     (shell-safe; preferred)
+//	rename Old->New         (must be quoted in a shell — '>' is redirection)
+func parseRenameIntent(cmd string, args []string, toNew string) (oldName, newName string) {
+	usage := func() {
+		fmt.Fprintf(os.Stderr, "rnav %s: usage: %s rename Old --to New%s  (or quoted 'Old->New')\n",
+			cmd, cmd, map[string]string{"commit": " <mask> [--verify]"}[cmd])
 		os.Exit(2)
 	}
-	o, n, err := plan.ParseRename(args[1])
+	if len(args) < 2 || args[0] != "rename" {
+		usage()
+	}
+	if toNew != "" { // rename Old --to New
+		return args[1], toNew
+	}
+	o, n, err := plan.ParseRename(args[1]) // rename Old->New
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav "+cmd+":", err)
-		os.Exit(2)
+		usage()
 	}
 	return o, n
 }

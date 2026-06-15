@@ -1,0 +1,61 @@
+# Using rnav (agent cheatsheet)
+
+rnav is an agent-first code tool: cheap retrieval + addressing + safe edits, no
+binding/scope graph (the agent's vote recovers correctness). One loop —
+**enumerate → render → vote → act** (DESIGN.md §4A). Run everything from the repo
+root; rnav is on PATH.
+
+## Read / enumerate
+
+```
+rnav orient                         # all symbols in the repo
+rnav orient <name>                  # symbols whose name matches
+rnav orient <name> --address        # shortest unique handle(s) for <name>
+rnav orient <name> --ballot         # numbered, for triage
+
+rnav focus <file>:<Symbol>          # read a symbol's source
+rnav focus <file>                    # the file's outline (symbols + lines)
+rnav focus <file>:<a>-<b>            # a line range
+rnav focus <Symbol>                  # resolve a bare name, then read it
+
+rnav refs <Symbol>                   # reference candidates, code-classified
+rnav refs <Symbol> --ballot          # §6.3 vote wire format
+
+rnav files <text>                    # fulltext search (per-file counts)
+rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
+rnav files <text> --ballot           # numbered, for triage
+```
+
+`refs`/`files`/`orient` filter comments and string literals out of code results
+automatically (the classification precision filter, §4A.2).
+
+## Edit / rename-by-vote
+
+Renaming is a three-step loop. The candidate set is **every code occurrence** of
+the name (comment/string occurrences are filtered out). Use `rename Old --to New`
+— **not** `Old->New`, whose `>` is shell redirection unless quoted.
+
+```
+rnav plan rename Old --to New                 # render the candidate hunks as a ballot
+rnav plan rename Old --to New --in <scope>    # scope to a file or directory
+rnav plan rename Old --to New --round tight|wide|widest   # locality rounds (default widest)
+rnav plan rename Old --to New --expand <ids|all>          # full enclosing symbol for '?' hunks
+
+# read the ballot, decide which hunks are real, then commit a positional bit-vector
+# (1 = rename here, 0 = skip). Pass the SAME --in/--round you planned with.
+rnav commit rename Old --to New <mask> --verify           # apply the voted subset, then build
+```
+
+- `commit` re-derives the plan and applies only the accepted hunks via a
+  hash-guarded splice (it fails loud if the repo moved since `plan`).
+- **Always `--verify` a rename** — it builds afterward and is the real correctness
+  signal (catches a missed or wrong site). A blank/absent mask accepts all.
+- Comments and string literals are never candidates, so they're left untouched.
+
+## Notes
+
+- First command in a repo builds a symbol index under `~/.rnav/repos/`; later
+  commands reuse it (much faster). Everything also works with no index (on-demand).
+- rnav never resolves bindings/types. For a rename it shows you the lexical
+  candidates; *you* judge which are real. That's the point — the tool addresses
+  and applies; you decide.
