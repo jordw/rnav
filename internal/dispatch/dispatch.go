@@ -17,6 +17,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/jordw/rnav/internal/atomic"
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
 	"github.com/jordw/rnav/internal/plan"
@@ -291,6 +292,10 @@ func printSymbol(s *ondemand.SymbolInfo) {
 // runPlan compiles a rename intent into a Plan and renders the candidate hunks
 // as a ballot (DESIGN.md §5/§6): the agent votes a bit-vector, then commits.
 func runPlan(args []string) {
+	if firstPositional(args) == "replace" {
+		runPlanReplace(args)
+		return
+	}
 	args, scope := takeFlagValue(args, "--in")
 	args, round := takeFlagValue(args, "--round")
 	args, expand := takeFlagValue(args, "--expand")
@@ -393,6 +398,14 @@ func parseIDs(spec string, n int) map[int]bool {
 // runCommit re-derives the Plan from the intent (pure) and applies the accepted
 // hunks via the hash-guarded splice. --verify runs a build afterward.
 func runCommit(args []string) {
+	switch firstPositional(args) {
+	case "replace":
+		runCommitReplace(args)
+		return
+	case "create":
+		runCommitCreate(args)
+		return
+	}
 	verify := false
 	var rest []string
 	for _, a := range args {
@@ -429,6 +442,117 @@ func runCommit(args []string) {
 	if verify {
 		runVerify(root)
 	}
+}
+
+// runPlanReplace previews a literal find/replace (the `replace` content edit).
+func runPlanReplace(args []string) {
+	oldS, newS, scope := replaceFlags(args)
+	root := mustWd("plan")
+	pl, err := plan.Replace(root, oldS, newS, scope)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav plan:", err)
+		os.Exit(1)
+	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	for _, h := range pl.Hunks {
+		fmt.Fprintf(tw, "%s:%d\t%s\n", h.File, h.Line, h.Text)
+	}
+	tw.Flush()
+	fmt.Fprintf(os.Stderr, "\nplan — %d occurrence(s) of the old text%s. Apply:\n  rnav commit replace --old <…> --new <…>%s --verify\n",
+		len(pl.Hunks), inNote(scope), inNote(scope))
+}
+
+// runCommitReplace applies a literal find/replace, all-accept (no vote — the
+// agent named exactly what to change), then optionally builds.
+func runCommitReplace(args []string) {
+	args, verify := takeFlag(args, "--verify")
+	oldS, newS, scope := replaceFlags(args)
+	root := mustWd("commit")
+	pl, err := plan.Replace(root, oldS, newS, scope)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav commit:", err)
+		os.Exit(1)
+	}
+	n, err := pl.Apply("") // empty mask = accept all
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved? re-plan):", err)
+		os.Exit(1)
+	}
+	fmt.Fprintf(os.Stderr, "replaced %d occurrence(s)%s\n", n, inNote(scope))
+	if verify {
+		runVerify(root)
+	}
+}
+
+// runCommitCreate writes a new file atomically (creating parent dirs).
+func runCommitCreate(args []string) {
+	args, verify := takeFlag(args, "--verify")
+	args, content := takeFlagValue(args, "--content")
+	// args is now [create, <path>]
+	if len(args) < 2 {
+		fmt.Fprintln(os.Stderr, "rnav commit: usage: commit create <path> --content <text|@file>")
+		os.Exit(2)
+	}
+	path := args[1]
+	root := mustWd("commit")
+	abs := path
+	if !filepath.IsAbs(path) {
+		abs = filepath.Join(root, path)
+	}
+	body := []byte(loadArg(content))
+	if err := atomic.WriteFile(abs, body); err != nil {
+		fmt.Fprintln(os.Stderr, "rnav commit:", err)
+		os.Exit(1)
+	}
+	fmt.Fprintf(os.Stderr, "created %s (%d bytes)\n", path, len(body))
+	if verify {
+		runVerify(root)
+	}
+}
+
+// replaceFlags pulls --old/--new/--in (each value may be @file) from a replace
+// command's args.
+func replaceFlags(args []string) (oldS, newS, scope string) {
+	args, scope = takeFlagValue(args, "--in")
+	args, o := takeFlagValue(args, "--old")
+	_, n := takeFlagValue(args, "--new")
+	return loadArg(o), loadArg(n), scope
+}
+
+// loadArg returns a flag value, reading from a file if it starts with '@'.
+func loadArg(v string) string {
+	if strings.HasPrefix(v, "@") {
+		if data, err := os.ReadFile(v[1:]); err == nil {
+			return string(data)
+		}
+	}
+	return v
+}
+
+// firstPositional returns the first non-flag arg (the intent verb), or "".
+func firstPositional(args []string) string {
+	for _, a := range args {
+		if !strings.HasPrefix(a, "-") {
+			return a
+		}
+	}
+	return ""
+}
+
+func mustWd(cmd string) string {
+	root, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav "+cmd+":", err)
+		os.Exit(1)
+	}
+	return root
+}
+
+func inNote(scope string) string {
+	if scope == "" {
+		return ""
+	}
+	return " --in " + scope
 }
 
 // parseRenameIntent extracts Old/New from either form:

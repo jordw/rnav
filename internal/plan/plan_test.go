@@ -126,6 +126,40 @@ func TestApply_AcceptedSubset(t *testing.T) {
 	}
 }
 
+func TestLineHelpers(t *testing.T) {
+	data := []byte("aaa\nbb foo\nc")
+	if got := lineAt(data, 7); got != 2 { // offset 7 is the 'f' of foo on line 2
+		t.Errorf("lineAt = %d, want 2", got)
+	}
+	if got := lineTextAt(data, 7); got != "bb foo" {
+		t.Errorf("lineTextAt = %q, want %q", got, "bb foo")
+	}
+}
+
+func TestReplace_MultiOccurrence(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.go")
+	if err := os.WriteFile(f, []byte("a := foo\nb := foo\nc := bar\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := Replace(dir, "foo", "FOO", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.Hunks) != 2 {
+		t.Fatalf("got %d hunks, want 2", len(pl.Hunks))
+	}
+	if pl.Hunks[0].Line != 1 || pl.Hunks[1].Line != 2 {
+		t.Errorf("hunk lines = %d,%d want 1,2", pl.Hunks[0].Line, pl.Hunks[1].Line)
+	}
+	if _, err := pl.Apply(""); err != nil { // all-accept
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(f); string(got) != "a := FOO\nb := FOO\nc := bar\n" {
+		t.Errorf("result = %q", got)
+	}
+}
+
 func TestApply_HashGuardRejectsStaleFile(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "x.txt")

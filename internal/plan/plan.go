@@ -6,11 +6,14 @@
 package plan
 
 import (
+	"bytes"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/edit"
 	"github.com/jordw/rnav/internal/refs"
 )
@@ -143,6 +146,78 @@ func firstSeg(dir string) string {
 		return dir[:i]
 	}
 	return dir
+}
+
+// Replace compiles a literal find/replace into a Plan: every occurrence of
+// oldStr within scope becomes a Hunk replacing it with newStr (DESIGN.md §5,
+// the `replace` intent — the median content edit). Unlike rename it is literal
+// (not word-bounded) and unclassified — a content edit changes exactly the bytes
+// the agent named, comments and strings included. Committed all-accept (no vote).
+func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
+	if oldStr == "" {
+		return nil, fmt.Errorf("replace: --old must be non-empty")
+	}
+	ob := []byte(oldStr)
+	var hunks []Hunk
+	err := codeindex.RepoFiles(root, func(path string) error {
+		if !inScope(path, root, scope) {
+			return nil
+		}
+		data, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return nil
+		}
+		if !bytes.Contains(data, ob) {
+			return nil
+		}
+		fh, herr := edit.FileHash(path)
+		if herr != nil {
+			return nil
+		}
+		for off := 0; off+len(ob) <= len(data); {
+			i := bytes.Index(data[off:], ob)
+			if i < 0 {
+				break
+			}
+			pos := off + i
+			hunks = append(hunks, Hunk{
+				File: path, Offset: pos, Len: len(ob), Repl: newStr,
+				FileHash: fh, Line: lineAt(data, pos), Text: lineTextAt(data, pos),
+			})
+			off = pos + len(ob)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(hunks, func(i, j int) bool {
+		if hunks[i].File != hunks[j].File {
+			return hunks[i].File < hunks[j].File
+		}
+		return hunks[i].Offset < hunks[j].Offset
+	})
+	for i := range hunks {
+		hunks[i].ID = i
+	}
+	return &Plan{Intent: "replace", Hunks: hunks, Total: len(hunks)}, nil
+}
+
+// lineAt returns the 1-based line number of byte offset pos.
+func lineAt(data []byte, pos int) int {
+	return 1 + bytes.Count(data[:pos], []byte{'\n'})
+}
+
+// lineTextAt returns the trimmed text of the line containing byte offset pos.
+func lineTextAt(data []byte, pos int) string {
+	start := bytes.LastIndexByte(data[:pos], '\n') + 1
+	end := pos
+	if i := bytes.IndexByte(data[pos:], '\n'); i >= 0 {
+		end = pos + i
+	} else {
+		end = len(data)
+	}
+	return strings.TrimSpace(string(data[start:end]))
 }
 
 // Apply commits the accepted hunks (mask[i]=='1') via the hash-guarded splice:

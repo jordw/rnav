@@ -50,7 +50,30 @@ rnav commit rename Old --to New <mask> --verify           # apply the voted subs
   hash-guarded splice (it fails loud if the repo moved since `plan`).
 - **Always `--verify` a rename** — it builds afterward and is the real correctness
   signal (catches a missed or wrong site). A blank/absent mask accepts all.
+  Note: `--verify` confirms the result *compiles*; it does not confirm you renamed
+  the *right* symbol — that's the vote's job.
 - Comments and string literals are never candidates, so they're left untouched.
+
+## Edit / content changes (non-rename)
+
+For an ordinary edit — change a line, rewrite a region — use `replace` (a literal
+find/replace; no vote, applied all-accept). Scope with `--in` so the old text is
+unique:
+
+```
+rnav plan   replace --in <file> --old '<text>' --new '<text>'           # preview
+rnav commit replace --in <file> --old '<text>' --new '<text>' --verify  # apply + build
+```
+
+`--old`/`--new`/`--content` accept `@file` to load a value from a file (use this
+for multi-line edits to dodge shell quoting). `replace` is *literal* (not
+word-bounded, not classified) — it changes exactly the bytes you name.
+
+Create a file (atomic, makes parent dirs):
+
+```
+rnav commit create <path> --content '<text>'          # or --content @body.txt
+```
 
 ## Notes
 
