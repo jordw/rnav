@@ -629,7 +629,16 @@ And the *surfaced*-vote / triage bet (§4A.1) is unmeasured.
 - **12.1 (recall residual):** widest-round recall validated at 100% on Go/TS/Ruby; residual-(a)
   untested; input-cost on hot names measured (large at widest scope, collapses with the tight
   round). **Partially retired.**
-- **12.2 (lexical import-gate):** decided (no resolvers).
+- **12.2 (lexical import-gate): REVERSED — dropped in favor of locality.** The import-gate
+  was the planned tight-round filter (§6.1/§6.2), but imports are not a clean *cross-language*
+  signal: C/C++ `#include` is textual + transitive, Ruby has autoload/metaprogramming, dynamic
+  languages have none, and same-file/same-package refs import nothing in *any* language (§6.1
+  even hedged: "ordering signal, not a precision guarantee"). The tight round is now built on
+  **locality** (modal directory → same top-level segment → repo-wide), which IS universal (every
+  language has files/dirs), free (paths are in hand), and pure-ordering (zero recall cost; the
+  widest round is the backstop). Implemented as `plan/commit --round tight|wide|widest`. The
+  import-gate survives only as an optional, deferred precision booster for import-clean languages
+  — not a requirement, maybe never. So §6.1/§6.2's import-gate prose is superseded by locality.
 - **12.3 / 12.6 (incremental index, C++ templates):** untouched.
 
 Per §13, the edit half is **not yet greenlit** — the gates above are not fully retired.
