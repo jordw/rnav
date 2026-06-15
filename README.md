@@ -12,14 +12,24 @@ thinking for it.
 
 ## Status
 
-Early scaffold (read core not yet ported). The command surface is defined in
-`internal/cmdspec` ([DESIGN.md §4A/§5](DESIGN.md)); handlers are stubbed pending the
-Phase 1 read core. The port plan from edr lives in [PORTING.md](PORTING.md); the §12
-measurement harness and findings live in [`experiments/vote/`](experiments/vote/).
+**Read core works.** The enumerators and the read act all run — on-demand, scope-free,
+across 14 languages, test-locked:
+
+- `orient [name]` — list / search symbols; `orient --address <sym>` for the shortest handle
+- `focus <file:symbol | file | file:a-b | symbol>` — read a region
+- `refs <symbol> [--ballot]` — reference candidates, classified (code vs comment/string)
+- `files <pattern>` — fulltext, or path-glob (auto-detected on `**` / `*/`)
+
+The **edit half** (`plan`/`commit` → vote → splice) is not built yet: it is gated on the
+`internal/edit` port and on retiring the §12.0 vote-accuracy gate (DESIGN.md §10.2, §13).
+The persistent trigram index is a future speed layer — everything currently runs on-demand.
+The port plan lives in [PORTING.md](PORTING.md); the §12 measurement harness and findings
+in [`experiments/vote/`](experiments/vote/).
 
 ```
-go build -o rnav .   # pure Go, no C compiler needed
-./rnav --help        # the command surface
+go build -o rnav .                    # pure Go, no C compiler needed
+./rnav orient --address ParseKind     # try it
+./rnav refs SomeSymbol                # classified reference candidates
 go test ./...
 ```
 
