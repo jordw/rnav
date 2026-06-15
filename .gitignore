@@ -1,5 +1,7 @@
 # build output
 /rnav
+# experiment harness binaries (DESIGN.md §12 gates)
+/vote
 
 # go test binaries / coverage
 *.test
