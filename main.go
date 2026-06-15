@@ -23,6 +23,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/jordw/rnav/internal/cmdspec"
+	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
 	"github.com/jordw/rnav/internal/plan"
 	"github.com/jordw/rnav/internal/refs"
@@ -90,6 +91,7 @@ func runOrient(args []string) {
 	}
 	od := ondemand.NewOnDemand(root)
 	ctx := context.Background()
+	ensureIndex(od, root)
 
 	if address {
 		if pos == "" {
@@ -123,6 +125,36 @@ func runOrient(args []string) {
 	}
 	tw.Flush()
 	fmt.Fprintf(os.Stderr, "\n%d symbols\n", len(syms))
+}
+
+// indexExtractor adapts the ondemand structural parser to the store's symbol
+// extractor (ondemand.Parse → []SymbolEntry) for index building.
+func indexExtractor() codeindex.SymbolExtractFn {
+	return func(path string, data []byte) []codeindex.SymbolEntry {
+		syms := ondemand.Parse(path, data)
+		if len(syms) == 0 {
+			return nil
+		}
+		out := make([]codeindex.SymbolEntry, len(syms))
+		for i, s := range syms {
+			out[i] = codeindex.SymbolEntry{
+				Name:      s.Name,
+				Kind:      codeindex.ParseKind(s.Type),
+				StartLine: s.StartLine,
+				EndLine:   s.EndLine,
+				StartByte: s.StartByte,
+				EndByte:   s.EndByte,
+			}
+		}
+		return out
+	}
+}
+
+// ensureIndex builds/refreshes the persistent trigram+symbol index so the
+// ondemand-backed handlers query it instead of re-parsing on demand. Idempotent
+// per process; falls back transparently to live parsing if anything fails.
+func ensureIndex(od *ondemand.OnDemand, root string) {
+	codeindex.EnsureFreshTrigram(root, od.EdrDir(), indexExtractor())
 }
 
 // resolveAddress prints the shortest unique, legible handle for a symbol
@@ -205,6 +237,7 @@ func runFocus(args []string) {
 	}
 	od := ondemand.NewOnDemand(root)
 	ctx := context.Background()
+	ensureIndex(od, root)
 
 	file, rest, hasColon := strings.Cut(target, ":")
 	switch {

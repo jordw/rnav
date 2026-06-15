@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 )
 
-// HomeEdrDir returns the per-repo edr data directory under ~/.edr/repos/.
+// HomeEdrDir returns the per-repo edr data directory under ~/.rnav/repos/.
 // The directory is keyed by a hash of the absolute repo root path plus the
-// basename for human readability: ~/.edr/repos/<hash12>_<basename>/
+// basename for human readability: ~/.rnav/repos/<hash12>_<basename>/
 // Creates the directory if it doesn't exist.
 // Respects EDR_HOME env var as an override for the base directory.
 // Falls back to <root>/.edr/ if the home directory is unavailable.
@@ -27,10 +27,10 @@ func HomeEdrDir(repoRoot string) string {
 	if override := os.Getenv("EDR_HOME"); override != "" {
 		base = override
 	} else if home, err := os.UserHomeDir(); err == nil {
-		base = filepath.Join(home, ".edr")
+		base = filepath.Join(home, ".rnav")
 	} else {
 		// Fallback: in-repo .edr/ (containers, no home dir)
-		dir := filepath.Join(abs, ".edr")
+		dir := filepath.Join(abs, ".rnav")
 		os.MkdirAll(dir, 0700)
 		return dir
 	}

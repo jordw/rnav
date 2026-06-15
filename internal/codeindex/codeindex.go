@@ -1,162 +1,86 @@
-// Package codeindex is rnav's index facade.
+// Package codeindex is rnav's index facade. It re-exports the scope-free trigram
+// + symbol index (internal/codeindex/store) so the ondemand symbol layer and the
+// command handlers depend on codeindex alone. The persistent index is now wired
+// (no longer stubbed): EnsureFreshTrigram builds/refreshes it, and ondemand uses
+// it when present, falling back to live structural parsing otherwise.
 //
-// In v2 the persistent store (edr's scope.bin) is NOT ported — it was the
-// on-disk serialization of the deleted scope/binding graph, and the symbol and
-// scope code were entangled at the package level (PORTING.md). This facade
-// provides the symbol/trigram API the `ondemand` symbol layer calls, with the
-// persistent-index path STUBBED so `orient`/`focus` run on pure on-demand
-// structural parsing (DESIGN.md §1, §4A). The real scope-free trigram/symbol
-// store is a later port — the speed layer, not a correctness dependency.
+// What is NOT here: the scope/binding graph (deleted) and the import-graph
+// resolvers (replaced by the lexical gate, §6.1). ReadImportGraph returns nil
+// until/unless an import graph is built; callers nil-guard it.
 package codeindex
 
 import (
-	"errors"
+	"sync"
 
 	"github.com/jordw/rnav/internal/codeindex/staleness"
+	"github.com/jordw/rnav/internal/codeindex/store"
 	"github.com/jordw/rnav/internal/codeindex/walk"
 )
 
-// === real: walk + dirty tracker (scope-free, ported) ===
+// === walk + staleness re-exports ===
 
-// Tracker is the canonical dirty-list tracker for index freshness.
-type Tracker = staleness.Tracker
+type (
+	Tracker  = staleness.Tracker
+	Snapshot = staleness.Snapshot
+	Diff     = staleness.Diff
+)
 
 var (
-	// RepoFiles is the canonical parallel, gitignore-aware repo walker.
-	RepoFiles = walk.RepoFiles
-	// DirFiles is the single-directory walker.
-	DirFiles = walk.DirFiles
-	// IsAlwaysIgnoredPath reports paths never indexed regardless of .gitignore.
+	RepoFiles           = walk.RepoFiles
+	DirFiles            = walk.DirFiles
 	IsAlwaysIgnoredPath = walk.IsAlwaysIgnoredPath
+	OpenTracker         = staleness.OpenTracker
 )
 
-// DirtyTrackerName names the trigram index's dirty-list tracker.
-const DirtyTrackerName = "trigram.dirty"
-
-// TrigramTracker opens the dirty-list tracker for the trigram index.
+// TrigramTracker opens the trigram index's dirty-list tracker.
 func TrigramTracker(edrDir string) *Tracker {
-	return staleness.OpenTracker(edrDir, DirtyTrackerName)
+	return staleness.OpenTracker(edrDir, store.DirtyTrackerName)
 }
 
-// === types the symbol layer needs (scope-free, from edr store/format.go) ===
+// === trigram + symbol index re-exports (store) ===
 
-// SymbolKind enumerates structural symbol kinds (no binding semantics).
-type SymbolKind uint8
-
-const (
-	KindFunction  SymbolKind = 0
-	KindMethod    SymbolKind = 1
-	KindStruct    SymbolKind = 2
-	KindClass     SymbolKind = 3
-	KindInterface SymbolKind = 4
-	KindType      SymbolKind = 5
-	KindVariable  SymbolKind = 6
-	KindConstant  SymbolKind = 7
-	KindEnum      SymbolKind = 8
-	KindImpl      SymbolKind = 9
+type (
+	SymbolEntry     = store.SymbolEntry
+	SymbolWithID    = store.SymbolWithID
+	FileEntry       = store.FileEntry
+	SymbolKind      = store.SymbolKind
+	Header          = store.Header
+	Trigram         = store.Trigram
+	ImportGraphData = store.ImportGraphData
+	SymbolExtractFn = store.SymbolExtractFn
+	SymbolExtractor = store.SymbolExtractFn
 )
 
-var stringToKind = map[string]SymbolKind{
-	"function": KindFunction, "method": KindMethod, "struct": KindStruct,
-	"class": KindClass, "interface": KindInterface, "type": KindType,
-	"variable": KindVariable, "constant": KindConstant, "enum": KindEnum,
-	"impl": KindImpl,
+var (
+	HasSymbolIndex        = store.HasSymbolIndex
+	IsComplete            = store.IsComplete
+	ReadHeader            = store.ReadHeader
+	LoadAllSymbols        = store.LoadAllSymbols
+	LookupSymbols         = store.LookupSymbols
+	LookupSymbolsWithIDs  = store.LookupSymbolsWithIDs
+	QueryTrigrams         = store.QueryTrigrams
+	Query                 = store.Query
+	IndexedPaths          = store.IndexedPaths
+	ReadImportGraph       = store.ReadImportGraph
+	InvalidateSymbolCache = store.InvalidateSymbolCache
+	BuildFullFromWalk     = store.BuildFullFromWalk
+	ParseKind             = store.ParseKind
+)
+
+// EnsureFreshTrigram builds or incrementally refreshes the trigram+symbol index
+// for edrDir against the current filesystem. Idempotent per process per edrDir;
+// the caller passes its own symbol extractor (parser → []SymbolEntry).
+var trigramOnce sync.Map // edrDir -> *sync.Once
+
+func EnsureFreshTrigram(root, edrDir string, extractor SymbolExtractFn) {
+	v, _ := trigramOnce.LoadOrStore(edrDir, &sync.Once{})
+	v.(*sync.Once).Do(func() {
+		// No index yet -> full build; otherwise incrementally reconcile. (Tick
+		// only patches an existing index, so the first build must be full.)
+		if !store.HasSymbolIndex(edrDir) {
+			_ = store.BuildFullFromWalk(root, edrDir, walk.RepoFiles, nil, extractor)
+			return
+		}
+		store.IncrementalTick(root, edrDir, walk.RepoFiles, extractor)
+	})
 }
-
-var kindToString = map[SymbolKind]string{
-	KindFunction: "function", KindMethod: "method", KindStruct: "struct",
-	KindClass: "class", KindInterface: "interface", KindType: "type",
-	KindVariable: "variable", KindConstant: "constant", KindEnum: "enum",
-	KindImpl: "impl",
-}
-
-// String renders the kind name.
-func (k SymbolKind) String() string {
-	if s, ok := kindToString[k]; ok {
-		return s
-	}
-	return "function"
-}
-
-// ParseKind maps a kind string to a SymbolKind (defaulting to function).
-func ParseKind(s string) SymbolKind {
-	if k, ok := stringToKind[s]; ok {
-		return k
-	}
-	return KindFunction
-}
-
-// SymbolEntry is one structural symbol record.
-type SymbolEntry struct {
-	FileID    uint32
-	Name      string
-	Kind      SymbolKind
-	StartLine uint32
-	EndLine   uint32
-	StartByte uint32
-	EndByte   uint32
-}
-
-// SymbolWithID is a SymbolEntry plus its index position.
-type SymbolWithID struct {
-	SymbolEntry
-	IndexID uint32
-}
-
-// FileEntry is one indexed file record.
-type FileEntry struct {
-	Path  string
-	Mtime int64
-	Size  int64
-}
-
-// Header mirrors the persisted index header (unused in on-demand mode).
-type Header struct {
-	Version      uint32
-	NumFiles     uint32
-	NumTrigrams  uint32
-	GitMtime     int64
-	FileTableOff uint64
-	PostingOff   uint64
-	NumSymbols   uint32
-	SymbolOff    uint64
-	NamePostOff  uint64
-	NumNameKeys  uint32
-}
-
-// Trigram is a 3-byte index key.
-type Trigram [3]byte
-
-// SymbolExtractFn is the parser callback the symbol layer passes to the index.
-type SymbolExtractFn func(path string, data []byte) []SymbolEntry
-
-// ImportGraphData is stubbed: the persistent, scope-derived import graph is
-// replaced by the lexical import-gate (DESIGN.md §6.1). ReadImportGraph returns
-// nil and callers nil-guard it, so these methods are never invoked.
-type ImportGraphData struct{}
-
-func (g *ImportGraphData) Inbound(relPath string) int        { return 0 }
-func (g *ImportGraphData) Importers(relPath string) []string { return nil }
-func (g *ImportGraphData) Imports(relPath string) []string   { return nil }
-
-// === stubbed persistent index — forces the on-demand parse path ===
-//
-// HasSymbolIndex/IsComplete return false so the symbol layer always parses
-// files structurally on demand (DESIGN.md §4A). The trigram-query stubs make
-// `files` fulltext a no-op until the scope-free store is ported.
-
-var errNoIndex = errors.New("codeindex: persistent index not built (on-demand mode)")
-
-func HasSymbolIndex(edrDir string) bool                         { return false }
-func IsComplete(repoRoot, edrDir string) bool                   { return false }
-func ReadHeader(edrDir string) (*Header, error)                 { return nil, errNoIndex }
-func LoadAllSymbols(edrDir string) ([]SymbolEntry, []FileEntry) { return nil, nil }
-func LookupSymbols(edrDir, name string) []SymbolEntry           { return nil }
-func LookupSymbolsWithIDs(edrDir, name string) []SymbolWithID   { return nil }
-func QueryTrigrams(query string) []Trigram                      { return nil }
-func Query(edrDir string, queryTrigrams []Trigram) ([]string, bool) {
-	return nil, false
-}
-func IndexedPaths(edrDir string) map[string]struct{} { return nil }
-func ReadImportGraph(edrDir string) *ImportGraphData  { return nil }
-func InvalidateSymbolCache()                          {}
