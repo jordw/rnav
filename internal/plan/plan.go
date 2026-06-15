@@ -33,6 +33,7 @@ type Hunk struct {
 type Plan struct {
 	Intent string
 	Hunks  []Hunk
+	Total  int // total code candidates before round filtering (for "N more in wider rounds")
 }
 
 // Rename compiles a rename intent into a Plan: every code occurrence of oldName
@@ -41,7 +42,7 @@ type Plan struct {
 // high-precision set the agent votes over. scope ("" = repo-wide) restricts
 // candidates to a file or directory (--in, DESIGN.md §5) — the manual answer to
 // the widest-round ballot on common names.
-func Rename(root, oldName, newName, scope string) (*Plan, error) {
+func Rename(root, oldName, newName, scope, round string) (*Plan, error) {
 	occ, err := refs.Find(root, oldName)
 	if err != nil {
 		return nil, err
@@ -73,6 +74,8 @@ func Rename(root, oldName, newName, scope string) (*Plan, error) {
 			Text:     o.Text,
 		})
 	}
+	total := len(hunks)
+	hunks = filterRound(hunks, root, round)
 	// Stable order (file, offset) so ids are reproducible between plan and commit.
 	sort.SliceStable(hunks, func(i, j int) bool {
 		if hunks[i].File != hunks[j].File {
@@ -83,7 +86,63 @@ func Rename(root, oldName, newName, scope string) (*Plan, error) {
 	for i := range hunks {
 		hunks[i].ID = i
 	}
-	return &Plan{Intent: fmt.Sprintf("rename %s->%s", oldName, newName), Hunks: hunks}, nil
+	return &Plan{Intent: fmt.Sprintf("rename %s->%s", oldName, newName), Hunks: hunks, Total: total}, nil
+}
+
+// filterRound narrows hunks by locality (DESIGN.md §6.2) — a universal signal
+// (every language has files/dirs), pure ordering so it costs no recall (the
+// widest round is the backstop). The locality center is the modal directory (the
+// symbol's home, where decl + same-package callers cluster):
+//
+//	tight  — same directory as the center
+//	wide   — same top-level path segment as the center
+//	widest — everything (default)
+func filterRound(hunks []Hunk, root, round string) []Hunk {
+	if (round != "tight" && round != "wide") || len(hunks) == 0 {
+		return hunks // "", "widest", or anything unrecognized → no narrowing
+	}
+	dirCount := map[string]int{}
+	for _, h := range hunks {
+		dirCount[dirOf(h.File, root)]++
+	}
+	center, best := "", -1
+	for d, c := range dirCount {
+		if c > best || (c == best && d < center) { // deterministic tie-break
+			center, best = d, c
+		}
+	}
+	centerTop := firstSeg(center)
+
+	var out []Hunk
+	for _, h := range hunks {
+		d := dirOf(h.File, root)
+		switch round {
+		case "tight":
+			if d == center {
+				out = append(out, h)
+			}
+		case "wide":
+			if firstSeg(d) == centerTop {
+				out = append(out, h)
+			}
+		}
+	}
+	return out
+}
+
+func dirOf(file, root string) string {
+	rel := file
+	if r, err := filepath.Rel(root, file); err == nil {
+		rel = r
+	}
+	return filepath.Dir(rel)
+}
+
+func firstSeg(dir string) string {
+	if i := strings.IndexByte(dir, filepath.Separator); i >= 0 {
+		return dir[:i]
+	}
+	return dir
 }
 
 // Apply commits the accepted hunks (mask[i]=='1') via the hash-guarded splice:

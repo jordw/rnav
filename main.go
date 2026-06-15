@@ -280,13 +280,14 @@ func printSymbol(s *ondemand.SymbolInfo) {
 // as a ballot (DESIGN.md §5/§6): the agent votes a bit-vector, then commits.
 func runPlan(args []string) {
 	args, scope := takeFlagValue(args, "--in")
+	args, round := takeFlagValue(args, "--round")
 	oldName, newName := parseRenameIntent("plan", args)
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
 	}
-	pl, err := plan.Rename(root, oldName, newName, scope)
+	pl, err := plan.Rename(root, oldName, newName, scope, round)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
@@ -296,13 +297,14 @@ func runPlan(args []string) {
 		fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, h.File, h.Line, h.Text)
 	}
 	tw.Flush()
-	inNote := ""
-	if scope != "" {
-		inNote = " --in " + scope
+	flags := renameFlags(scope, round)
+	wider := ""
+	if pl.Total > len(pl.Hunks) {
+		wider = fmt.Sprintf(" (%d more in wider rounds — re-run with --round wide|widest)", pl.Total-len(pl.Hunks))
 	}
 	fmt.Fprintf(os.Stderr,
-		"\nplan %s — %d candidate hunks (rename %s->%s%s). Vote a bit-vector, then:\n  rnav commit rename %s->%s%s <mask> [--verify]\n",
-		handle(pl.Intent), len(pl.Hunks), oldName, newName, inNote, oldName, newName, inNote)
+		"\nplan %s — %d candidate hunks (rename %s->%s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s->%s%s <mask> [--verify]\n",
+		handle(pl.Intent), len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
 }
 
 // runCommit re-derives the Plan from the intent (pure) and applies the accepted
@@ -318,6 +320,7 @@ func runCommit(args []string) {
 		rest = append(rest, a)
 	}
 	rest, scope := takeFlagValue(rest, "--in")
+	rest, round := takeFlagValue(rest, "--round")
 	oldName, newName := parseRenameIntent("commit", rest)
 	mask := ""
 	if len(rest) >= 3 {
@@ -328,7 +331,7 @@ func runCommit(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
 	}
-	pl, err := plan.Rename(root, oldName, newName, scope)
+	pl, err := plan.Rename(root, oldName, newName, scope, round)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
@@ -371,6 +374,19 @@ func takeFlagValue(args []string, flag string) (rest []string, value string) {
 		rest = append(rest, args[i])
 	}
 	return rest, value
+}
+
+// renameFlags renders the --in/--round flags back into the commit hint so the
+// agent commits with the same scope the plan used (ids only align if so).
+func renameFlags(scope, round string) string {
+	s := ""
+	if scope != "" {
+		s += " --in " + scope
+	}
+	if round != "" {
+		s += " --round " + round
+	}
+	return s
 }
 
 func handle(intent string) string {

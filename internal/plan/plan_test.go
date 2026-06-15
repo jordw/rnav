@@ -41,6 +41,31 @@ func TestInScope(t *testing.T) {
 	}
 }
 
+func TestFilterRound(t *testing.T) {
+	root := "/r"
+	h := func(f string) Hunk { return Hunk{File: f} }
+	hunks := []Hunk{
+		h("/r/internal/plan/a.go"),
+		h("/r/internal/plan/b.go"), // modal dir: internal/plan (2)
+		h("/r/internal/refs/c.go"), // internal/refs
+		h("/r/cmd/main.go"),        // cmd
+	}
+	for _, c := range []struct {
+		round string
+		want  int
+	}{
+		{"tight", 2},   // internal/plan (the modal dir)
+		{"wide", 3},    // internal/* (plan + refs)
+		{"widest", 4},  // everything
+		{"", 4},        // default = no narrowing
+		{"bogus", 4},   // unrecognized = no narrowing (not empty!)
+	} {
+		if got := len(filterRound(hunks, root, c.round)); got != c.want {
+			t.Errorf("filterRound(%q) = %d, want %d", c.round, got, c.want)
+		}
+	}
+}
+
 func TestAccepted(t *testing.T) {
 	if !accepted("", 5) {
 		t.Error("empty mask should accept all")
