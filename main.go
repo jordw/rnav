@@ -21,6 +21,7 @@ import (
 
 	"github.com/jordw/rnav/internal/cmdspec"
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
+	"github.com/jordw/rnav/internal/refs"
 )
 
 func main() {
@@ -43,6 +44,9 @@ func main() {
 		return
 	case "focus":
 		runFocus(args[1:])
+		return
+	case "refs":
+		runRefs(args[1:])
 		return
 	}
 
@@ -140,6 +144,69 @@ func printSymbol(s *ondemand.SymbolInfo) {
 		body = readLineRange(s.File, int(s.StartLine), int(s.EndLine))
 	}
 	fmt.Println(body)
+}
+
+// runRefs enumerates occurrences of a name, classified. Code occurrences are the
+// candidates; comment/string occurrences are filtered (the §4A.2 precision
+// filter). --ballot renders the §6.3 vote wire format.
+func runRefs(args []string) {
+	ballot := false
+	target := ""
+	for _, a := range args {
+		switch {
+		case a == "--ballot":
+			ballot = true
+		case target == "" && !strings.HasPrefix(a, "-"):
+			target = a
+		}
+	}
+	if target == "" {
+		fmt.Fprintln(os.Stderr, "rnav refs: needs a target (file:symbol | symbol)")
+		os.Exit(2)
+	}
+	name := target
+	if i := strings.LastIndexByte(target, ':'); i >= 0 {
+		name = target[i+1:]
+	}
+
+	root, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav refs:", err)
+		os.Exit(1)
+	}
+	occ, err := refs.Find(root, name)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav refs:", err)
+		os.Exit(1)
+	}
+
+	var code []refs.Occurrence
+	var nComment, nString int
+	for _, o := range occ {
+		switch o.Class {
+		case refs.Code:
+			code = append(code, o)
+		case refs.Comment:
+			nComment++
+		case refs.String:
+			nString++
+		}
+	}
+
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	if ballot {
+		for i, o := range code {
+			fmt.Fprintf(tw, "[%d] %s:%d\tkind=code\n", i, o.File, o.Line)
+			fmt.Fprintf(tw, "  %s\n", o.Text)
+		}
+	} else {
+		for _, o := range code {
+			fmt.Fprintf(tw, "%s:%d\t%s\n", o.File, o.Line, o.Text)
+		}
+	}
+	tw.Flush()
+	fmt.Fprintf(os.Stderr, "\n%s: %d code candidates (filtered %d comment + %d string by classification)\n",
+		name, len(code), nComment, nString)
 }
 
 func readLineRange(file string, lo, hi int) string {
