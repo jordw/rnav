@@ -50,11 +50,14 @@ func Run(name string, args []string) bool {
 // on-demand structural parsing). With an arg it name-searches; bare, it lists all.
 func runOrient(args []string) {
 	address := false
+	ballot := false
 	pos := ""
 	for _, a := range args {
 		switch {
 		case a == "--address":
 			address = true
+		case a == "--ballot":
+			ballot = true
 		case pos == "" && !strings.HasPrefix(a, "-"):
 			pos = a
 		}
@@ -96,8 +99,12 @@ func runOrient(args []string) {
 		return syms[i].StartLine < syms[j].StartLine
 	})
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	for _, s := range syms {
-		fmt.Fprintf(tw, "%s:%d\t%s\t%s\n", s.File, s.StartLine, s.Type, s.Name)
+	for i, s := range syms {
+		if ballot {
+			fmt.Fprintf(tw, "[%d] %s:%d\t%s\t%s\n", i, s.File, s.StartLine, s.Type, s.Name)
+		} else {
+			fmt.Fprintf(tw, "%s:%d\t%s\t%s\n", s.File, s.StartLine, s.Type, s.Name)
+		}
 	}
 	tw.Flush()
 	fmt.Fprintf(os.Stderr, "\n%d symbols\n", len(syms))
@@ -422,6 +429,18 @@ func takeFlagValue(args []string, flag string) (rest []string, value string) {
 	return rest, value
 }
 
+// takeFlag removes a boolean --flag from args and reports whether it was present.
+func takeFlag(args []string, flag string) (rest []string, present bool) {
+	for _, a := range args {
+		if a == flag {
+			present = true
+			continue
+		}
+		rest = append(rest, a)
+	}
+	return rest, present
+}
+
 // renameFlags renders the --in/--round flags back into the commit hint so the
 // agent commits with the same scope the plan used (ids only align if so).
 func renameFlags(scope, round string) string {
@@ -461,6 +480,7 @@ func runVerify(root string) {
 // runFiles searches file content (fulltext) or matches file paths (glob,
 // auto-detected when the pattern has ** or */) — DESIGN.md §5.
 func runFiles(args []string) {
+	args, ballot := takeFlag(args, "--ballot")
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "rnav files: needs a pattern (fulltext, or a path glob)")
 		os.Exit(2)
@@ -486,10 +506,15 @@ func runFiles(args []string) {
 	sort.Slice(matches, func(i, j int) bool { return matches[i].Path < matches[j].Path })
 
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	for _, m := range matches {
-		if glob {
+	for i, m := range matches {
+		switch {
+		case ballot && glob:
+			fmt.Fprintf(tw, "[%d] %s\n", i, m.Path)
+		case ballot:
+			fmt.Fprintf(tw, "[%d] %s\t%d\n", i, m.Path, m.Count)
+		case glob:
 			fmt.Fprintf(tw, "%s\n", m.Path)
-		} else {
+		default:
 			fmt.Fprintf(tw, "%s\t%d\n", m.Path, m.Count)
 		}
 	}

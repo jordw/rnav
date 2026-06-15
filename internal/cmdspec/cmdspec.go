@@ -71,6 +71,7 @@ var Registry = []Command{
 			{"lang", "<id>", "restrict to one language"},
 			{"kind", "<k>", "restrict to one symbol kind"},
 			{"address", "", "resolve the target to its shortest unique handle (former anchor; §7)"},
+			{"ballot", "", "number the results for triage (surfaced vote, §4A.1)"},
 			{"budget", "<n>", "cap output size (tokens)"},
 		},
 	},
@@ -91,6 +92,9 @@ var Registry = []Command{
 		Category: CategoryRead,
 		Args:     "<pattern>",
 		Summary:  "Fulltext search, or path-glob (auto-detected when the pattern has ** or */).",
+		Flags: []Flag{
+			{"ballot", "", "number the results for triage (surfaced vote, §4A.1)"},
+		},
 	},
 	{
 		Name:     "refs",
