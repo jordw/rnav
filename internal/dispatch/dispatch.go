@@ -92,7 +92,23 @@ func runOrient(args []string) {
 		os.Exit(1)
 	}
 
-	sort.Slice(syms, func(i, j int) bool {
+	sort.SliceStable(syms, func(i, j int) bool {
+		if pos != "" {
+			// Relevance ranking for a name search (the bare listing stays by
+			// path): exact name match first, then non-test, then the larger span
+			// (a real definition's body over a one-line alias/re-export), then path.
+			if ei, ej := syms[i].Name == pos, syms[j].Name == pos; ei != ej {
+				return ei
+			}
+			if ti, tj := isTestish(syms[i]), isTestish(syms[j]); ti != tj {
+				return !ti
+			}
+			si := syms[i].EndLine - syms[i].StartLine
+			sj := syms[j].EndLine - syms[j].StartLine
+			if si != sj {
+				return si > sj
+			}
+		}
 		if syms[i].File != syms[j].File {
 			return syms[i].File < syms[j].File
 		}
@@ -108,6 +124,19 @@ func runOrient(args []string) {
 	}
 	tw.Flush()
 	fmt.Fprintf(os.Stderr, "\n%d symbols\n", len(syms))
+}
+
+// isTestish reports whether a symbol is test/benchmark scaffolding — ranked
+// below real definitions in name searches.
+func isTestish(s ondemand.SymbolInfo) bool {
+	if strings.HasPrefix(s.Name, "Test") || strings.HasPrefix(s.Name, "Benchmark") ||
+		strings.HasPrefix(s.Name, "Example") || strings.HasPrefix(s.Name, "test") {
+		return true
+	}
+	base := strings.ToLower(filepath.Base(s.File))
+	return strings.Contains(base, "_test.") || strings.Contains(base, ".test.") ||
+		strings.HasPrefix(base, "test_") ||
+		strings.Contains(s.File, "/test/") || strings.Contains(s.File, "/tests/")
 }
 
 // indexExtractor adapts the ondemand structural parser to the store's symbol
