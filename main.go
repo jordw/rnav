@@ -6,6 +6,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"io"
 	"os"
@@ -15,7 +16,15 @@ import (
 	"github.com/jordw/rnav/internal/dispatch"
 )
 
+// agentDoc is the agent cheatsheet, embedded so the installed binary can write
+// it into ~/.claude/CLAUDE.md (rnav install) without needing the source tree.
+//
+//go:embed AGENTS.md
+var agentDoc string
+
 func main() {
+	dispatch.SetAgentDoc(agentDoc)
+
 	args := os.Args[1:]
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		printSurface(os.Stdout)

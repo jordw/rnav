@@ -40,6 +40,21 @@ go test ./...
 The port plan lives in [PORTING.md](PORTING.md); the §12 measurement harness and findings
 in [`experiments/vote/`](experiments/vote/).
 
+## Install
+
+```
+make install            # build → ~/.local/bin, then write the agent instructions
+make uninstall          # remove the block, then the binary
+make instructions       # refresh just the CLAUDE.md block (after AGENTS.md changes)
+```
+
+`make install` drops `rnav` on `PATH` (override with `BIN=...`) and runs `rnav install`,
+which writes a hash-versioned managed block — sourced from [AGENTS.md](AGENTS.md) — into
+`~/.claude/CLAUDE.md` so an agent session routes file ops through rnav. The block is
+re-stamped only when the instructions change; re-running is a no-op. `rnav install
+--print` shows the block, `--target <path>` manages a different file, `--uninstall`
+removes it.
+
 ## The core loop
 
 rnav is one loop — **enumerate → render → vote → act** — and the 8 verbs are sugar over

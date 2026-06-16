@@ -150,6 +150,18 @@ var Registry = []Command{
 		Args:     "",
 		Summary:  "Index freshness and external-change detection.",
 	},
+	{
+		Name:     "install",
+		Category: CategoryMeta,
+		Args:     "",
+		Summary:  "Write rnav's agent instructions into ~/.claude/CLAUDE.md (a hash-versioned managed block).",
+		Flags: []Flag{
+			{"target", "<path>", "file to manage (default: ~/.claude/CLAUDE.md)"},
+			{"uninstall", "", "remove the managed block instead of writing it"},
+			{"print", "", "print the block to stdout; write nothing"},
+			{"dry-run", "", "report what would change without writing"},
+		},
+	},
 }
 
 // Lookup returns the command with the given name, or nil if none matches.

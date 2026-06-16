@@ -41,6 +41,8 @@ func Run(name string, args []string) bool {
 		runPlan(args)
 	case "commit":
 		runCommit(args)
+	case "install":
+		runInstall(args)
 	default:
 		return false
 	}
