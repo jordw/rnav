@@ -307,13 +307,14 @@ func runPlan(args []string) {
 	args, round := takeFlagValue(args, "--round")
 	args, expand := takeFlagValue(args, "--expand")
 	args, toNew := takeFlagValue(args, "--to")
+	args, includeText := takeFlag(args, "--include-text")
 	oldName, newName := parseRenameIntent("plan", args, toNew)
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
 	}
-	pl, err := plan.Rename(root, oldName, newName, scope, round)
+	pl, err := plan.Rename(root, oldName, newName, scope, round, includeText)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
@@ -328,10 +329,16 @@ func runPlan(args []string) {
 
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	for _, h := range pl.Hunks {
-		fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, h.File, h.Line, h.Text)
+		if includeText {
+			// Show the class so the reviewer can tell a real reference from a
+			// comment/string mention before voting it.
+			fmt.Fprintf(tw, "[%d] %s:%d\t%s\t%s\n", h.ID, h.File, h.Line, h.Class, h.Text)
+		} else {
+			fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, h.File, h.Line, h.Text)
+		}
 	}
 	tw.Flush()
-	flags := renameFlags(scope, round)
+	flags := renameFlags(scope, round, includeText)
 	wider := ""
 	if pl.Total > len(pl.Hunks) {
 		wider = fmt.Sprintf(" (%d more in wider rounds — re-run with --round wide|widest)", pl.Total-len(pl.Hunks))
@@ -429,6 +436,7 @@ func runCommit(args []string) {
 	rest, scope := takeFlagValue(rest, "--in")
 	rest, round := takeFlagValue(rest, "--round")
 	rest, toNew := takeFlagValue(rest, "--to")
+	rest, includeText := takeFlag(rest, "--include-text")
 	oldName, newName := parseRenameIntent("commit", rest, toNew)
 	mask := ""
 	if len(rest) >= 3 {
@@ -439,7 +447,7 @@ func runCommit(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
 	}
-	pl, err := plan.Rename(root, oldName, newName, scope, round)
+	pl, err := plan.Rename(root, oldName, newName, scope, round, includeText)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
@@ -744,13 +752,16 @@ func takeFlag(args []string, flag string) (rest []string, present bool) {
 
 // renameFlags renders the --in/--round flags back into the commit hint so the
 // agent commits with the same scope the plan used (ids only align if so).
-func renameFlags(scope, round string) string {
+func renameFlags(scope, round string, includeText bool) string {
 	s := ""
 	if scope != "" {
 		s += " --in " + scope
 	}
 	if round != "" {
 		s += " --round " + round
+	}
+	if includeText {
+		s += " --include-text"
 	}
 	return s
 }

@@ -40,6 +40,7 @@ rnav plan rename Old --to New                 # render the candidate hunks as a 
 rnav plan rename Old --to New --in <scope>    # scope to a file or directory
 rnav plan rename Old --to New --round tight|wide|widest   # locality rounds (default widest)
 rnav plan rename Old --to New --expand <ids|all>          # full enclosing symbol for '?' hunks
+rnav plan rename Old --to New --include-text              # ALSO vote comment/string occurrences (class-tagged)
 
 # read the ballot, decide which hunks are real, then commit a positional bit-vector
 # (1 = rename here, 0 = skip). Pass the SAME --in/--round you planned with.
@@ -52,7 +53,13 @@ rnav commit rename Old --to New <mask> --verify           # apply the voted subs
   signal (catches a missed or wrong site). A blank/absent mask accepts all.
   Note: `--verify` confirms the result *compiles*; it does not confirm you renamed
   the *right* symbol — that's the vote's job.
-- Comments and string literals are never candidates, so they're left untouched.
+- By default comments and string literals are never candidates, so they're left
+  untouched. To sweep a token out of **code + prose/artifacts in one reviewed
+  pass** (renaming a project-wide concept, retiring a name everywhere), add
+  `--include-text`: the ballot then includes comment/string occurrences, each
+  tagged `code`/`comment`/`string` so you vote them deliberately (a comment may
+  use the word in a sense you don't want changed). Safer than a literal `replace`
+  sweep — every hit is classified, voted, and hash-guarded.
 
 ## Edit / content changes (non-rename)
 

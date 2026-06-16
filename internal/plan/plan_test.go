@@ -3,6 +3,7 @@ package plan
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jordw/rnav/internal/edit"
@@ -111,7 +112,7 @@ func TestRename_StringHitsWarnSignal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pl, err := Rename(dir, "Query", "Lookup", "", "")
+	pl, err := Rename(dir, "Query", "Lookup", "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,6 +132,74 @@ func TestRename_StringHitsWarnSignal(t *testing.T) {
 		if h.Line == 4 {
 			t.Errorf("hunk at line 4 would rewrite the string literal")
 		}
+	}
+}
+
+func TestRename_IncludeText(t *testing.T) {
+	dir := t.TempDir()
+	src := "package p\n" +
+		"// Query is the entry point.\n" + // comment occurrence
+		"func Query() {}\n" + // code occurrence (def)
+		"func dispatch(name string) {\n" +
+		"\tif name == \"Query\" { // string occurrence\n" +
+		"\t\tQuery()\n" + // code occurrence (call)
+		"\t}\n" +
+		"}\n"
+	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Code-only: 2 code hunks, the string surfaced as a warning, comment dropped.
+	codeOnly, err := Rename(dir, "Query", "Lookup", "", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(codeOnly.Hunks) != 2 {
+		t.Errorf("code-only: %d hunks, want 2", len(codeOnly.Hunks))
+	}
+	if len(codeOnly.StringHits) != 1 {
+		t.Errorf("code-only: %d StringHits, want 1", len(codeOnly.StringHits))
+	}
+
+	// --include-text: comment + string become votable hunks too (2 code + 1
+	// comment + 1 string = 4), tagged by class, and no StringHits warning.
+	withText, err := Rename(dir, "Query", "Lookup", "", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(withText.Hunks) != 4 {
+		t.Fatalf("include-text: %d hunks, want 4", len(withText.Hunks))
+	}
+	if len(withText.StringHits) != 0 {
+		t.Errorf("include-text: StringHits should be empty (strings are hunks now), got %d", len(withText.StringHits))
+	}
+	classes := map[string]int{}
+	for _, h := range withText.Hunks {
+		classes[h.Class]++
+	}
+	if classes["code"] != 2 || classes["comment"] != 1 || classes["string"] != 1 {
+		t.Errorf("include-text class mix = %v, want code:2 comment:1 string:1", classes)
+	}
+
+	// Applying a class-discriminated mask must rewrite only the chosen hunks.
+	// Accept code + string, reject the comment, and verify the comment is untouched.
+	var mask []byte
+	for _, h := range withText.Hunks {
+		if h.Class == "comment" {
+			mask = append(mask, '0')
+		} else {
+			mask = append(mask, '1')
+		}
+	}
+	if _, err := withText.Apply(string(mask)); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "a.go"))
+	if !strings.Contains(string(got), "// Query is the entry point.") {
+		t.Error("comment hunk was rejected but the comment changed")
+	}
+	if strings.Contains(string(got), "func Query()") {
+		t.Error("code hunk accepted but def not renamed")
 	}
 }
 

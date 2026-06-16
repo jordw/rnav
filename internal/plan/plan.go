@@ -29,6 +29,7 @@ type Hunk struct {
 	FileHash string // hash of the file at plan time (the TOCTOU guard)
 	Line     int    // for rendering
 	Text     string // the source line, for the ballot
+	Class    string // "code" | "comment" | "string" — the occurrence class (--include-text)
 }
 
 // SiteRef is a location that the rename did NOT touch but that the agent may
@@ -59,7 +60,15 @@ type Plan struct {
 // high-precision set the agent votes over. scope ("" = repo-wide) restricts
 // candidates to a file or directory (--in, DESIGN.md §5) — the manual answer to
 // the widest-round ballot on common names.
-func Rename(root, oldName, newName, scope, round string) (*Plan, error) {
+//
+// includeText (--include-text) widens the candidate set to comment and string
+// occurrences too, each tagged with its Class, so a single reviewed ballot can
+// sweep a token out of code AND prose/artifacts in one pass — instead of a
+// code-only rename plus a separate, unguarded `replace` for the comments. The
+// non-code hunks are still voted (a comment may mention the word in a sense you
+// don't want renamed), so precision stays with the agent. When off, the old
+// behavior holds: code-only, with string hits surfaced as a warning (StringHits).
+func Rename(root, oldName, newName, scope, round string, includeText bool) (*Plan, error) {
 	occ, err := refs.Find(root, oldName)
 	if err != nil {
 		return nil, err
@@ -68,16 +77,16 @@ func Rename(root, oldName, newName, scope, round string) (*Plan, error) {
 	var hunks []Hunk
 	var stringHits []SiteRef
 	for _, o := range occ {
-		if o.Class != refs.Code {
-			// Never rewrite comment/string occurrences. String-literal hits in
-			// scope are the detect-and-warn signal (token-hidden dispatch) —
-			// collect them; comments are noise and dropped.
-			if o.Class == refs.String && inScope(o.File, root, scope) {
-				stringHits = append(stringHits, SiteRef{File: o.File, Line: o.Line, Text: o.Text})
-			}
+		if !inScope(o.File, root, scope) {
 			continue
 		}
-		if !inScope(o.File, root, scope) {
+		if o.Class != refs.Code && !includeText {
+			// Code-only mode: never rewrite comment/string occurrences. String
+			// hits are the detect-and-warn signal (token-hidden dispatch);
+			// comments are dropped.
+			if o.Class == refs.String {
+				stringHits = append(stringHits, SiteRef{File: o.File, Line: o.Line, Text: o.Text})
+			}
 			continue
 		}
 		fh, ok := hashes[o.File]
@@ -96,6 +105,7 @@ func Rename(root, oldName, newName, scope, round string) (*Plan, error) {
 			FileHash: fh,
 			Line:     o.Line,
 			Text:     o.Text,
+			Class:    classLabel(o.Class),
 		})
 	}
 	total := len(hunks)
@@ -225,6 +235,19 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 }
 
 // lineAt returns the 1-based line number of byte offset pos.
+// classLabel maps a refs occurrence class to the Hunk.Class tag shown on the
+// ballot, so a reviewer can tell a code reference from a comment/string mention.
+func classLabel(c refs.Class) string {
+	switch c {
+	case refs.Comment:
+		return "comment"
+	case refs.String:
+		return "string"
+	default:
+		return "code"
+	}
+}
+
 // Drop compiles a deletion of the inclusive line range [lo,hi] in file into a
 // single-hunk Plan. It is range-addressed — the selection is the line span, so
 // the caller never reproduces the bytes (the answer to "deletes are clumsy as

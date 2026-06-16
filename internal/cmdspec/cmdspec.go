@@ -120,6 +120,7 @@ var Registry = []Command{
 			{"new", "<text|@file>", "replace: the replacement text"},
 			{"round", "<tight|wide|widest>", "rename: locality round (default widest)"},
 			{"expand", "<ids|all>", "rename: re-render hunks with their enclosing symbol"},
+			{"include-text", "", "rename: also vote comment/string occurrences (class-tagged); one pass for code + prose"},
 		},
 	},
 	{
