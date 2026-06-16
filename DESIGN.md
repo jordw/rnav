@@ -635,6 +635,19 @@ And the *surfaced*-vote / triage bet (§4A.1) is unmeasured.
   ("well-formed ≠ correct") made concrete: the build is a real but partial backstop — the agent's
   vote, not `--verify`, is what carries which symbol was meant. (The hunk-granular splice handled
   the same-line `Query = store.Query` correctly: reject the LHS var, accept the RHS reference.)
+  **Native rnav reproduction (build-verified, no edr in the loop): `codeindex.Tracker`.**
+  `codeindex.Tracker` is a type *alias* of `staleness.Tracker`; `plan rename Tracker` renders 12
+  candidate hunks mixing both symbols (the alias decl + its `*Tracker` return-type use, vs the
+  real `staleness.Tracker` struct + its 9 methods). The **discriminated vote** (mask
+  `101000000000`, 2/12 hunks) renamed only the alias and left `staleness.Tracker` untouched →
+  `build+vet OK`; **accept-all** (12/12) additionally renamed the underlying struct + methods →
+  *also* `build+vet OK` (globally consistent over-rename). Same alias-collision finding as
+  `Query→Lookup`, now confirmed end-to-end through rnav's own `commit --verify`, and again the
+  same-line `Tracker = staleness.Tracker` split correctly (accept LHS alias-name [0], reject RHS
+  `staleness.Tracker` [1]). This is the §12.0 accuracy demonstration the build-based oracle
+  (`experiments/buildoracle.sh`) cannot make alone: the oracle scores *consistency*, the vote
+  carries *intent*.)
+
 - **12.1 (recall residual):** widest-round recall validated at 100% on Go/TS/Ruby; residual-(a)
   untested; input-cost on hot names measured (large at widest scope, collapses with the tight
   round). **Partially retired.**
