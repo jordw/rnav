@@ -10,12 +10,12 @@ import (
 
 // Query returns candidate file paths that might contain all query trigrams.
 // Returns nil, false if no index exists.
-func Query(edrDir string, queryTrigrams []Trigram) ([]string, bool) {
+func Query(rnavDir string, queryTrigrams []Trigram) ([]string, bool) {
 	if len(queryTrigrams) == 0 {
 		return nil, false
 	}
 
-	f, err := os.Open(filepath.Join(edrDir, TrigramFile))
+	f, err := os.Open(filepath.Join(rnavDir, TrigramFile))
 	if err != nil {
 		return nil, false
 	}

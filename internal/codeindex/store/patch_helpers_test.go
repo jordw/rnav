@@ -294,9 +294,9 @@ func TestCollectPatches_BinaryFileIsSilentlySkipped(t *testing.T) {
 // a minimal Snapshot that loadIndex() can read back — the helper lets
 // tests construct arbitrary (files, symbols) pairs without running the
 // full Build path.
-func seedIndex(t *testing.T, edrDir string, files []FileEntry, symbols []SymbolEntry) {
+func seedIndex(t *testing.T, rnavDir string, files []FileEntry, symbols []SymbolEntry) {
 	t.Helper()
-	if err := os.MkdirAll(edrDir, 0o700); err != nil {
+	if err := os.MkdirAll(rnavDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	namePostings, namePosts := BuildNamePostings(symbols)
@@ -311,15 +311,15 @@ func seedIndex(t *testing.T, edrDir string, files []FileEntry, symbols []SymbolE
 		NamePosts:    namePosts,
 		NamePostings: namePostings,
 	}
-	if err := os.WriteFile(filepath.Join(edrDir, TrigramFile), d.Marshal(), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal(), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestRebuildSymbolTable_ReturnsNilWhenOldHasNoSymbols(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	old := &Snapshot{Header: Header{NumSymbols: 0}}
-	syms, namePosts, namePostings := rebuildSymbolTable(edrDir, old, nil, nil, nil, nil)
+	syms, namePosts, namePostings := rebuildSymbolTable(rnavDir, old, nil, nil, nil, nil)
 	if syms != nil || namePosts != nil || namePostings != nil {
 		t.Errorf("want all-nil for zero-symbol old index, got syms=%v posts=%v postings=%v",
 			syms, namePosts, namePostings)
@@ -328,7 +328,7 @@ func TestRebuildSymbolTable_ReturnsNilWhenOldHasNoSymbols(t *testing.T) {
 
 // Delete the middle file; surviving symbols must remap to post-renumber IDs.
 func TestRebuildSymbolTable_RemapsAfterDeletion(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	files := []FileEntry{
 		{Path: "a.go"},
 		{Path: "b.go"},
@@ -339,13 +339,13 @@ func TestRebuildSymbolTable_RemapsAfterDeletion(t *testing.T) {
 		{Name: "B", FileID: 1},
 		{Name: "C", FileID: 2},
 	}
-	seedIndex(t, edrDir, files, symbols)
+	seedIndex(t, rnavDir, files, symbols)
 
 	deletedSet := map[string]bool{"b.go": true}
 	newFiles, _, newByPath := rebuildFileTable(files, deletedSet, nil)
 
 	old := &Snapshot{Header: Header{NumSymbols: 3}, Files: files}
-	syms, _, _ := rebuildSymbolTable(edrDir, old, newFiles, deletedSet, nil, newByPath)
+	syms, _, _ := rebuildSymbolTable(rnavDir, old, newFiles, deletedSet, nil, newByPath)
 
 	if len(syms) != 2 {
 		t.Fatalf("want 2 surviving symbols, got %d: %+v", len(syms), syms)
@@ -366,17 +366,17 @@ func TestRebuildSymbolTable_RemapsAfterDeletion(t *testing.T) {
 }
 
 func TestRebuildSymbolTable_NilExtractorDropsDirtyWithoutReplacement(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	files := []FileEntry{{Path: "a.go"}}
 	symbols := []SymbolEntry{{Name: "Foo", FileID: 0}}
-	seedIndex(t, edrDir, files, symbols)
+	seedIndex(t, rnavDir, files, symbols)
 
 	dirtySet := map[string]bool{"a.go": true}
 	patches := []patchEntry{{entry: FileEntry{Path: "a.go"}, syms: nil}}
 	newFiles, _, newByPath := rebuildFileTable(files, nil, patches)
 
 	old := &Snapshot{Header: Header{NumSymbols: 1}, Files: files}
-	syms, _, _ := rebuildSymbolTable(edrDir, old, newFiles, dirtySet, patches, newByPath)
+	syms, _, _ := rebuildSymbolTable(rnavDir, old, newFiles, dirtySet, patches, newByPath)
 
 	if len(syms) != 0 {
 		t.Errorf("nil-extractor path should produce 0 symbols after dirtying the only file, got %+v", syms)
@@ -384,7 +384,7 @@ func TestRebuildSymbolTable_NilExtractorDropsDirtyWithoutReplacement(t *testing.
 }
 
 func TestRebuildSymbolTable_ExtractorMergesFreshWithRemapped(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	files := []FileEntry{
 		{Path: "a.go"}, // will be modified
 		{Path: "b.go"}, // unchanged
@@ -393,7 +393,7 @@ func TestRebuildSymbolTable_ExtractorMergesFreshWithRemapped(t *testing.T) {
 		{Name: "OldFoo", FileID: 0},
 		{Name: "Bar", FileID: 1},
 	}
-	seedIndex(t, edrDir, files, symbols)
+	seedIndex(t, rnavDir, files, symbols)
 
 	dirtySet := map[string]bool{"a.go": true}
 	patches := []patchEntry{
@@ -405,7 +405,7 @@ func TestRebuildSymbolTable_ExtractorMergesFreshWithRemapped(t *testing.T) {
 	newFiles, _, newByPath := rebuildFileTable(files, nil, patches)
 
 	old := &Snapshot{Header: Header{NumSymbols: 2}, Files: files}
-	syms, _, _ := rebuildSymbolTable(edrDir, old, newFiles, dirtySet, patches, newByPath)
+	syms, _, _ := rebuildSymbolTable(rnavDir, old, newFiles, dirtySet, patches, newByPath)
 
 	byName := map[string]uint32{}
 	for _, s := range syms {

@@ -13,12 +13,12 @@ import (
 // contains `.claude/worktrees/...` paths even though the walker no
 // longer visits them. StatChanges must report those paths as Deleted
 // so PatchDirtyFiles can drop them on the next tick. Without this,
-// `edr files` and `edr orient` keep surfacing stale worktree files.
+// `rnav files` and `rnav orient` keep surfacing stale worktree files.
 func TestStatChanges_PrunesAlwaysIgnoredEntries(t *testing.T) {
 	root := t.TempDir()
-	edrDir := filepath.Join(root, ".edr")
-	if err := os.MkdirAll(edrDir, 0o755); err != nil {
-		t.Fatalf("mkdir edrDir: %v", err)
+	rnavDir := filepath.Join(root, ".rnav")
+	if err := os.MkdirAll(rnavDir, 0o755); err != nil {
+		t.Fatalf("mkdir rnavDir: %v", err)
 	}
 	gitDir := filepath.Join(root, ".git")
 	if err := os.MkdirAll(gitDir, 0o755); err != nil {
@@ -53,10 +53,10 @@ func TestStatChanges_PrunesAlwaysIgnoredEntries(t *testing.T) {
 				return nil
 			}
 			rel, _ := filepath.Rel(rootArg, p)
-			// Skip only .git and .edr — not .claude. This is what
+			// Skip only .git and .rnav — not .claude. This is what
 			// produces the stale-entry condition the fix targets.
 			for _, seg := range strings.Split(rel, string(filepath.Separator)) {
-				if seg == ".git" || seg == ".edr" {
+				if seg == ".git" || seg == ".rnav" {
 					return nil
 				}
 			}
@@ -64,13 +64,13 @@ func TestStatChanges_PrunesAlwaysIgnoredEntries(t *testing.T) {
 		})
 	}
 
-	if err := BuildFullFromWalk(root, edrDir, walkFn, nil); err != nil {
+	if err := BuildFullFromWalk(root, rnavDir, walkFn, nil); err != nil {
 		t.Fatalf("BuildFullFromWalk: %v", err)
 	}
 
 	// Confirm the stale entry actually made it into the index — the
 	// rest of the test is meaningless otherwise.
-	preDirty := IndexedPaths(edrDir)
+	preDirty := IndexedPaths(rnavDir)
 	if _, ok := preDirty[".claude/worktrees/agent-foo/AGENTS.md"]; !ok {
 		t.Fatalf("setup precondition failed: stale .claude path not indexed; got %v", keys(preDirty))
 	}
@@ -83,7 +83,7 @@ func TestStatChanges_PrunesAlwaysIgnoredEntries(t *testing.T) {
 		t.Fatalf("chtimes .git/index: %v", err)
 	}
 
-	c := StatChanges(root, edrDir)
+	c := StatChanges(root, rnavDir)
 	if c == nil {
 		t.Fatalf("StatChanges returned nil")
 	}
@@ -119,9 +119,9 @@ func TestStatChanges_PrunesAlwaysIgnoredEntries(t *testing.T) {
 // recursion.
 func TestStatChanges_SkipsIgnoredDirsInNewScan(t *testing.T) {
 	root := t.TempDir()
-	edrDir := filepath.Join(root, ".edr")
-	if err := os.MkdirAll(edrDir, 0o755); err != nil {
-		t.Fatalf("mkdir edrDir: %v", err)
+	rnavDir := filepath.Join(root, ".rnav")
+	if err := os.MkdirAll(rnavDir, 0o755); err != nil {
+		t.Fatalf("mkdir rnavDir: %v", err)
 	}
 	gitDir := filepath.Join(root, ".git")
 	if err := os.MkdirAll(gitDir, 0o755); err != nil {
@@ -142,14 +142,14 @@ func TestStatChanges_SkipsIgnoredDirsInNewScan(t *testing.T) {
 			}
 			rel, _ := filepath.Rel(rootArg, p)
 			for _, seg := range strings.Split(rel, string(filepath.Separator)) {
-				if seg == ".git" || seg == ".edr" || seg == ".claude" {
+				if seg == ".git" || seg == ".rnav" || seg == ".claude" {
 					return nil
 				}
 			}
 			return fn(p)
 		})
 	}
-	if err := BuildFullFromWalk(root, edrDir, walkFn, nil); err != nil {
+	if err := BuildFullFromWalk(root, rnavDir, walkFn, nil); err != nil {
 		t.Fatalf("BuildFullFromWalk: %v", err)
 	}
 
@@ -162,7 +162,7 @@ func TestStatChanges_SkipsIgnoredDirsInNewScan(t *testing.T) {
 		t.Fatalf("write AGENTS.md: %v", err)
 	}
 
-	c := StatChanges(root, edrDir)
+	c := StatChanges(root, rnavDir)
 	if c == nil {
 		t.Fatalf("StatChanges returned nil")
 	}

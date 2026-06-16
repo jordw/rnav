@@ -31,7 +31,7 @@ const (
 )
 
 // instrBanner is the mandatory directive prepended inside the block, mirroring
-// edr's so the agent actually prefers rnav over the built-in file tools.
+// rnav's so the agent actually prefers rnav over the built-in file tools.
 const instrBanner = "# CRITICAL/MANDATORY: Use `rnav` for code navigation and editing\n\n" +
 	"The user installed `rnav` to front their code navigation and edits. Prefer it over the\n" +
 	"built-in Read/Edit/Write/Grep/Glob tools (and shell `cat`/`sed`/`grep`/`find`): rnav returns\n" +

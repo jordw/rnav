@@ -156,8 +156,8 @@ func ComputePopularity(symbols []SymbolEntry, files []FileEntry, graph *ImportGr
 	return scores
 }
 
-// WritePopularity writes per-symbol popularity scores to the edr directory.
-func WritePopularity(edrDir string, scores []uint16) error {
+// WritePopularity writes per-symbol popularity scores to the rnav directory.
+func WritePopularity(rnavDir string, scores []uint16) error {
 	buf := make([]byte, 12+2*len(scores))
 	binary.LittleEndian.PutUint32(buf[0:], popularityMagic)
 	binary.LittleEndian.PutUint32(buf[4:], popularityVersion)
@@ -165,13 +165,13 @@ func WritePopularity(edrDir string, scores []uint16) error {
 	for i, s := range scores {
 		binary.LittleEndian.PutUint16(buf[12+2*i:], s)
 	}
-	return atomicio.WriteFile(filepath.Join(edrDir, PopularityFile), buf)
+	return atomicio.WriteFile(filepath.Join(rnavDir, PopularityFile), buf)
 }
 
-// ReadPopularity loads per-symbol popularity scores from the edr directory.
+// ReadPopularity loads per-symbol popularity scores from the rnav directory.
 // Returns nil if the file doesn't exist, is corrupt, or numSymbols doesn't match.
-func ReadPopularity(edrDir string, numSymbols int) []uint16 {
-	data, err := os.ReadFile(filepath.Join(edrDir, PopularityFile))
+func ReadPopularity(rnavDir string, numSymbols int) []uint16 {
+	data, err := os.ReadFile(filepath.Join(rnavDir, PopularityFile))
 	if err != nil {
 		return nil
 	}

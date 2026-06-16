@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// walker mirrors the shape the rest of edr passes around — walk every
+// walker mirrors the shape the rest of rnav passes around — walk every
 // file under root, invoke fn with the absolute path.
 func walker() WalkFn {
 	return func(root string, fn func(string) error) error {
@@ -237,8 +237,8 @@ func TestCheck_RapidSameTickWrite_KnownLimitation(t *testing.T) {
 }
 
 func TestTracker_MarkDirtyClear(t *testing.T) {
-	edrDir := t.TempDir()
-	tr := OpenTracker(edrDir, "test")
+	rnavDir := t.TempDir()
+	tr := OpenTracker(rnavDir, "test")
 	if tr.IsDirty() {
 		t.Errorf("fresh tracker reports dirty")
 	}
@@ -269,8 +269,8 @@ func TestTracker_MarkDirtyClear(t *testing.T) {
 }
 
 func TestTracker_IgnoresLegacyBoolAndEmptyLines(t *testing.T) {
-	edrDir := t.TempDir()
-	tr := OpenTracker(edrDir, "test")
+	rnavDir := t.TempDir()
+	tr := OpenTracker(rnavDir, "test")
 	// Simulate a legacy dirty file.
 	if err := os.WriteFile(tr.Path(), []byte("1\n\nfoo.go\n\n"), 0o600); err != nil {
 		t.Fatalf("write legacy: %v", err)
@@ -281,15 +281,15 @@ func TestTracker_IgnoresLegacyBoolAndEmptyLines(t *testing.T) {
 	}
 }
 
-// Load-bearing: edr is run in parallel from multiple agent processes
+// Load-bearing: rnav is run in parallel from multiple agent processes
 // against the same repo. Concurrent O_APPEND writes under PIPE_BUF
 // must not lose markers. This test exercises the in-process goroutine
 // case; it also guards against future "optimizations" that replace
 // O_APPEND with read-merge-rewrite (which is what the old idx.MarkDirty
 // did, and which silently dropped markers under contention).
 func TestTracker_ConcurrentMark_Union(t *testing.T) {
-	edrDir := t.TempDir()
-	tr := OpenTracker(edrDir, "test")
+	rnavDir := t.TempDir()
+	tr := OpenTracker(rnavDir, "test")
 
 	const goroutines = 8
 	const perG = 25

@@ -21,101 +21,101 @@ import (
 // expected score is easy to compute by hand.
 
 func TestWriteReadPopularity_RoundTrip(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	scores := []uint16{0, 1, 42, 65535}
-	if err := WritePopularity(edrDir, scores); err != nil {
+	if err := WritePopularity(rnavDir, scores); err != nil {
 		t.Fatalf("WritePopularity: %v", err)
 	}
-	got := ReadPopularity(edrDir, len(scores))
+	got := ReadPopularity(rnavDir, len(scores))
 	if !reflect.DeepEqual(got, scores) {
 		t.Errorf("round-trip mismatch: got %v, want %v", got, scores)
 	}
 }
 
 func TestWriteReadPopularity_Empty(t *testing.T) {
-	edrDir := t.TempDir()
-	if err := WritePopularity(edrDir, []uint16{}); err != nil {
+	rnavDir := t.TempDir()
+	if err := WritePopularity(rnavDir, []uint16{}); err != nil {
 		t.Fatalf("WritePopularity empty: %v", err)
 	}
 	// An empty slice round-trips, but ReadPopularity's nil-vs-empty
 	// distinction matters less than the numSymbols gate. When the
 	// caller says 0, we should get back something the caller can
 	// safely range over.
-	got := ReadPopularity(edrDir, 0)
+	got := ReadPopularity(rnavDir, 0)
 	if len(got) != 0 {
 		t.Errorf("expected empty slice, got %v", got)
 	}
 }
 
 func TestReadPopularity_MissingFile(t *testing.T) {
-	edrDir := t.TempDir()
-	if got := ReadPopularity(edrDir, 5); got != nil {
+	rnavDir := t.TempDir()
+	if got := ReadPopularity(rnavDir, 5); got != nil {
 		t.Errorf("missing file: got %v, want nil", got)
 	}
 }
 
 func TestReadPopularity_BadMagic(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	// Valid header shape, wrong magic.
 	buf := make([]byte, 12)
 	binary.LittleEndian.PutUint32(buf[0:], 0xDEADBEEF) // not popularityMagic
 	binary.LittleEndian.PutUint32(buf[4:], 1)
 	binary.LittleEndian.PutUint32(buf[8:], 0)
-	if err := os.WriteFile(filepath.Join(edrDir, PopularityFile), buf, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(rnavDir, PopularityFile), buf, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := ReadPopularity(edrDir, 0); got != nil {
+	if got := ReadPopularity(rnavDir, 0); got != nil {
 		t.Errorf("bad magic: got %v, want nil", got)
 	}
 }
 
 func TestReadPopularity_WrongVersion(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	buf := make([]byte, 12)
 	binary.LittleEndian.PutUint32(buf[0:], popularityMagic)
 	binary.LittleEndian.PutUint32(buf[4:], 999) // unknown version
 	binary.LittleEndian.PutUint32(buf[8:], 0)
-	if err := os.WriteFile(filepath.Join(edrDir, PopularityFile), buf, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(rnavDir, PopularityFile), buf, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := ReadPopularity(edrDir, 0); got != nil {
+	if got := ReadPopularity(rnavDir, 0); got != nil {
 		t.Errorf("wrong version: got %v, want nil", got)
 	}
 }
 
 func TestReadPopularity_SymbolCountMismatch(t *testing.T) {
-	edrDir := t.TempDir()
-	if err := WritePopularity(edrDir, []uint16{1, 2, 3}); err != nil {
+	rnavDir := t.TempDir()
+	if err := WritePopularity(rnavDir, []uint16{1, 2, 3}); err != nil {
 		t.Fatal(err)
 	}
 	// Written with 3 symbols; caller asks for 5 → stale, return nil.
-	if got := ReadPopularity(edrDir, 5); got != nil {
+	if got := ReadPopularity(rnavDir, 5); got != nil {
 		t.Errorf("symbol count mismatch: got %v, want nil", got)
 	}
 }
 
 func TestReadPopularity_TruncatedPayload(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	buf := make([]byte, 12)
 	binary.LittleEndian.PutUint32(buf[0:], popularityMagic)
 	binary.LittleEndian.PutUint32(buf[4:], popularityVersion)
 	binary.LittleEndian.PutUint32(buf[8:], 10) // claims 10 scores
 	// But we only write the header — 20 bytes of payload are missing.
-	if err := os.WriteFile(filepath.Join(edrDir, PopularityFile), buf, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(rnavDir, PopularityFile), buf, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := ReadPopularity(edrDir, 10); got != nil {
+	if got := ReadPopularity(rnavDir, 10); got != nil {
 		t.Errorf("truncated payload: got %v, want nil", got)
 	}
 }
 
 func TestReadPopularity_ShorterThanHeader(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	// 4 bytes — shorter than the 12-byte header.
-	if err := os.WriteFile(filepath.Join(edrDir, PopularityFile), []byte{1, 2, 3, 4}, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(rnavDir, PopularityFile), []byte{1, 2, 3, 4}, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := ReadPopularity(edrDir, 0); got != nil {
+	if got := ReadPopularity(rnavDir, 0); got != nil {
 		t.Errorf("sub-header file: got %v, want nil", got)
 	}
 }

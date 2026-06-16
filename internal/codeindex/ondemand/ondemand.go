@@ -19,7 +19,7 @@ import (
 // Parses files with tree-sitter on demand. No pre-built index, no staleness.
 type OnDemand struct {
 	root   string
-	edrDir string
+	rnavDir string
 
 	mu        sync.RWMutex
 	cache     map[string]*cachedFile // abs path -> parsed result
@@ -38,17 +38,17 @@ func NewOnDemand(root string) *OnDemand {
 	if normalized, err := NormalizeRoot(root); err == nil {
 		root = normalized
 	}
-	edrDir := HomeEdrDir(root)
+	rnavDir := HomeRnavDir(root)
 	return &OnDemand{
 		root:      root,
-		edrDir:    edrDir,
+		rnavDir:    rnavDir,
 		cache:     make(map[string]*cachedFile),
 		fileCount: -1,
 	}
 }
 
 func (o *OnDemand) Root() string   { return o.root }
-func (o *OnDemand) EdrDir() string { return o.edrDir }
+func (o *OnDemand) RnavDir() string { return o.rnavDir }
 func (o *OnDemand) Close() error   { return nil }
 
 func (o *OnDemand) ResolvePath(path string) (string, error) {
@@ -371,10 +371,10 @@ func (o *OnDemand) ResolveSymbol(ctx context.Context, name string) (*SymbolInfo,
 	// Fast path: use symbol index if available.
 	// With per-file dirty tracking, we use indexed results for clean files
 	// and skip entries from dirty files (they'll be found by parseCandidateFiles).
-	if entries := codeindex.LookupSymbolsWithIDs(o.edrDir, name); len(entries) > 0 {
-		_, files := codeindex.LoadAllSymbols(o.edrDir)
+	if entries := codeindex.LookupSymbolsWithIDs(o.rnavDir, name); len(entries) > 0 {
+		_, files := codeindex.LoadAllSymbols(o.rnavDir)
 		// Load dirty set once instead of per-candidate disk reads.
-		dirtyList := codeindex.TrigramTracker(o.edrDir).Dirty()
+		dirtyList := codeindex.TrigramTracker(o.rnavDir).Dirty()
 		dirtySet := make(map[string]bool, len(dirtyList))
 		for _, f := range dirtyList {
 			dirtySet[f] = true
@@ -418,7 +418,7 @@ func (o *OnDemand) ResolveSymbol(ctx context.Context, name string) (*SymbolInfo,
 		}
 	}
 	if len(candidates) == 0 {
-		return nil, fmt.Errorf("symbol %q not found (try: edr files %q for text search)", name, name)
+		return nil, fmt.Errorf("symbol %q not found (try: rnav files %q for text search)", name, name)
 	}
 	if len(candidates) == 1 {
 		return &candidates[0], nil
@@ -433,8 +433,8 @@ func (o *OnDemand) SearchSymbols(ctx context.Context, pattern string, limit ...i
 	}
 
 	// Fast path: scan symbol names from index
-	if !codeindex.TrigramTracker(o.edrDir).IsDirty() && codeindex.HasSymbolIndex(o.edrDir) {
-		allSyms, files := codeindex.LoadAllSymbols(o.edrDir)
+	if !codeindex.TrigramTracker(o.rnavDir).IsDirty() && codeindex.HasSymbolIndex(o.rnavDir) {
+		allSyms, files := codeindex.LoadAllSymbols(o.rnavDir)
 		if allSyms != nil {
 			lowerPattern := strings.ToLower(pattern)
 			var results []SymbolInfo
@@ -476,8 +476,8 @@ func (o *OnDemand) SearchSymbols(ctx context.Context, pattern string, limit ...i
 
 func (o *OnDemand) AllSymbols(ctx context.Context) ([]SymbolInfo, error) {
 	// Fast path: read from symbol index
-	if !codeindex.TrigramTracker(o.edrDir).IsDirty() && codeindex.HasSymbolIndex(o.edrDir) {
-		allSyms, files := codeindex.LoadAllSymbols(o.edrDir)
+	if !codeindex.TrigramTracker(o.rnavDir).IsDirty() && codeindex.HasSymbolIndex(o.rnavDir) {
+		allSyms, files := codeindex.LoadAllSymbols(o.rnavDir)
 		if allSyms != nil {
 			results := make([]SymbolInfo, 0, len(allSyms))
 			for _, s := range allSyms {
@@ -515,13 +515,13 @@ func (o *OnDemand) FilteredSymbols(ctx context.Context, dir, symbolType, namePat
 	}
 
 	// Fast path: use symbol index when available.
-	// Trust the index only when (a) no explicit dirty marker from edr edits
+	// Trust the index only when (a) no explicit dirty marker from rnav edits
 	// and (b) filesystem mtime/size for files in scope still matches the ondemand.
 	// The second check catches files modified by other processes (editors,
-	// other agents, git operations) that do not touch edr's dirty file.
-	if codeindex.HasSymbolIndex(o.edrDir) {
-		explicitDirty := codeindex.TrigramTracker(o.edrDir).Dirty()
-		_, files := codeindex.LoadAllSymbols(o.edrDir)
+	// other agents, git operations) that do not touch rnav's dirty file.
+	if codeindex.HasSymbolIndex(o.rnavDir) {
+		explicitDirty := codeindex.TrigramTracker(o.rnavDir).Dirty()
+		_, files := codeindex.LoadAllSymbols(o.rnavDir)
 		fsStale := detectFilesystemStale(o.root, files, absDir)
 		dirty := mergeDirtyPaths(explicitDirty, fsStale)
 
@@ -577,7 +577,7 @@ func (o *OnDemand) FilteredSymbols(ctx context.Context, dir, symbolType, namePat
 // filteredSymbolsDirtyPatch uses the symbol index for clean files and
 // re-parses only the dirty files, then merges and filters the results.
 func (o *OnDemand) filteredSymbolsDirtyPatch(ctx context.Context, absDir, symbolType, namePattern string, dirtyFiles []string) ([]SymbolInfo, error) {
-	allSyms, files := codeindex.LoadAllSymbols(o.edrDir)
+	allSyms, files := codeindex.LoadAllSymbols(o.rnavDir)
 	if allSyms == nil {
 		return nil, nil
 	}
@@ -690,7 +690,7 @@ func mergeDirtyPaths(explicit, fsStale []string) []string {
 }
 
 func (o *OnDemand) filteredSymbolsFromIndex(namePattern, symbolType string) ([]SymbolInfo, error) {
-	allSyms, files := codeindex.LoadAllSymbols(o.edrDir)
+	allSyms, files := codeindex.LoadAllSymbols(o.rnavDir)
 	if allSyms == nil {
 		return nil, nil
 	}
@@ -750,11 +750,11 @@ func (o *OnDemand) Stats(ctx context.Context) (files int, symbols int, err error
 // no index is available.
 func (o *OnDemand) parseCandidateFiles(ctx context.Context, text string) map[string]*cachedFile {
 	tris := codeindex.QueryTrigrams(strings.ToLower(text))
-	indexed := codeindex.IndexedPaths(o.edrDir)
+	indexed := codeindex.IndexedPaths(o.rnavDir)
 
 	var candidatePaths []string
 	if indexed != nil && len(tris) > 0 {
-		if paths, ok := codeindex.Query(o.edrDir, tris); ok {
+		if paths, ok := codeindex.Query(o.rnavDir, tris); ok {
 			for _, rel := range paths {
 				abs := filepath.Join(o.root, rel)
 				if Supported(abs) {
@@ -775,7 +775,7 @@ func (o *OnDemand) parseCandidateFiles(ctx context.Context, text string) map[str
 	if len(tris) == 0 && len(text) >= 2 {
 		tris = codeindex.QueryTrigrams(" " + strings.ToLower(text))
 		if len(tris) > 0 {
-			if paths, ok := codeindex.Query(o.edrDir, tris); ok {
+			if paths, ok := codeindex.Query(o.rnavDir, tris); ok {
 				for _, rel := range paths {
 					abs := filepath.Join(o.root, rel)
 					if Supported(abs) {
@@ -795,7 +795,7 @@ func (o *OnDemand) parseCandidateFiles(ctx context.Context, text string) map[str
 
 	// Build per-file dirty set for targeted re-checking.
 	dirtySet := make(map[string]bool)
-	for _, f := range codeindex.TrigramTracker(o.edrDir).Dirty() {
+	for _, f := range codeindex.TrigramTracker(o.rnavDir).Dirty() {
 		dirtySet[f] = true
 	}
 

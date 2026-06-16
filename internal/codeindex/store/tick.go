@@ -10,8 +10,8 @@ import (
 )
 
 // Staleness returns true if the index is out of date with .git/ondemand.
-func Staleness(repoRoot, edrDir string) bool {
-	h, err := ReadHeader(edrDir)
+func Staleness(repoRoot, rnavDir string) bool {
+	h, err := ReadHeader(rnavDir)
 	if err != nil {
 		return true
 	}
@@ -22,11 +22,11 @@ func Staleness(repoRoot, edrDir string) bool {
 //
 //  1. If .git/index hasn't moved, the fast path returns immediately.
 //  2. Otherwise acquire a non-blocking advisory lock on
-//     edrDir/.tick.lock. If another edr process is already patching
-//     the same edrDir, the lock try fails and this tick skips — the
+//     rnavDir/.tick.lock. If another rnav process is already patching
+//     the same rnavDir, the lock try fails and this tick skips — the
 //     holder will stamp the new git mtime on its way out, and this
 //     process's next tick will trip the fast path. This is the
-//     parallel-agent safety net: two ticks on the same edrDir used
+//     parallel-agent safety net: two ticks on the same rnavDir used
 //     to both rewrite trigram.idx and silently drop each other's
 //     symbol extractions via atomic.WriteFile's last-writer-wins.
 //  3. With the lock held, run staleness.Check (via StatChanges) to
@@ -45,25 +45,25 @@ func Staleness(repoRoot, edrDir string) bool {
 // Time budget: this is called on the hot path (every command), but
 // the stat walk is parallel and bounded (~60–70 ms on 93k files).
 // PatchDirtyFiles is cheap when the dirty set is small. When a large
-// rewrite hits, the caller should prefer `edr index` for a full rebuild.
+// rewrite hits, the caller should prefer `rnav index` for a full rebuild.
 //
 // The Staleness fast path intentionally runs before the lock acquire:
 // it's a single .git/index stat and one index-header read, both
 // read-only, so there's nothing to serialize. Locking the fast path
 // would turn every command into a rendezvous point.
-func IncrementalTick(root, edrDir string, walkFn func(root string, fn func(path string) error) error, extractSymbols SymbolExtractFn) {
+func IncrementalTick(root, rnavDir string, walkFn func(root string, fn func(path string) error) error, extractSymbols SymbolExtractFn) {
 	// Fast path: skip the lock + walk only when nothing on disk has
 	// changed AND no edits are queued. Without the tracker check
 	// here, edit-marked files (rename, write, smart edit) would never
-	// be re-extracted across processes — the next `edr rename` would
+	// be re-extracted across processes — the next `rnav rename` would
 	// see a stale symbol index, miss cross-file refs, and silently
 	// undercount rewrites.
-	if !Staleness(root, edrDir) && !staleness.OpenTracker(edrDir, DirtyTrackerName).IsDirty() {
+	if !Staleness(root, rnavDir) && !staleness.OpenTracker(rnavDir, DirtyTrackerName).IsDirty() {
 		return
 	}
-	unlock, ok := acquireTickLock(edrDir)
+	unlock, ok := acquireTickLock(rnavDir)
 	if !ok {
-		// Another edr process is patching the same edrDir. Skip this
+		// Another rnav process is patching the same rnavDir. Skip this
 		// tick — the holder will stamp the mtime and our next call
 		// will hit the fast path above.
 		return
@@ -74,14 +74,14 @@ func IncrementalTick(root, edrDir string, walkFn func(root string, fn func(path 
 	// caught us up. Without this, two ticks racing for the lock both
 	// end up doing the full StatChanges walk back-to-back — correct
 	// but wasteful.
-	if !Staleness(root, edrDir) && !staleness.OpenTracker(edrDir, DirtyTrackerName).IsDirty() {
+	if !Staleness(root, rnavDir) && !staleness.OpenTracker(rnavDir, DirtyTrackerName).IsDirty() {
 		return
 	}
 	// Find what changed on disk. Deleted files must be pruned from
 	// the symbol table or queries will return phantom symbols.
 	// New and modified files should have their symbols re-extracted
 	// so the index doesn't bleed coverage between full rebuilds.
-	changes := StatChanges(root, edrDir)
+	changes := StatChanges(root, rnavDir)
 	if changes != nil {
 		var dirty []string
 		dirty = append(dirty, changes.Modified...)
@@ -89,10 +89,10 @@ func IncrementalTick(root, edrDir string, walkFn func(root string, fn func(path 
 		dirty = append(dirty, changes.Added...)
 		// Include any edit-marked files so the patch covers edits
 		// made since the last successful build.
-		dirty = append(dirty, staleness.OpenTracker(edrDir, DirtyTrackerName).Dirty()...)
+		dirty = append(dirty, staleness.OpenTracker(rnavDir, DirtyTrackerName).Dirty()...)
 		dirty = dedupStrings(dirty)
 		if len(dirty) > 0 {
-			PatchDirtyFiles(root, edrDir, dirty, extractSymbols)
+			PatchDirtyFiles(root, rnavDir, dirty, extractSymbols)
 			// PatchDirtyFiles stamps the new git mtime via the
 			// rewritten header; no further stamp needed.
 			return
@@ -100,7 +100,7 @@ func IncrementalTick(root, edrDir string, walkFn func(root string, fn func(path 
 	}
 	// Nothing changed for known files — stamp mtime so the fast path
 	// trips next time.
-	stampMtime(root, edrDir)
+	stampMtime(root, rnavDir)
 }
 
 // dedupStrings returns a sorted de-duplicated copy. Local helper to
@@ -124,8 +124,8 @@ func dedupStrings(in []string) []string {
 
 // stampMtime updates the git mtime in the index header without rebuilding.
 // This is a 68-byte read + write — effectively free.
-func stampMtime(root, edrDir string) {
-	path := filepath.Join(edrDir, TrigramFile)
+func stampMtime(root, rnavDir string) {
+	path := filepath.Join(rnavDir, TrigramFile)
 	f, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		return

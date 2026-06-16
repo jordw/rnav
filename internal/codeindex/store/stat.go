@@ -16,8 +16,8 @@ import (
 // only converts the trigram on-disk format into a Snapshot and lets
 // staleness do the diff. Costs ~66ms on a 93k-file repo (Linux kernel).
 // Returns nil if no index exists.
-func StatChanges(root, edrDir string) *staleness.Diff {
-	snap := snapshotFromTrigram(edrDir)
+func StatChanges(root, rnavDir string) *staleness.Diff {
+	snap := snapshotFromTrigram(rnavDir)
 	if snap == nil {
 		return nil
 	}
@@ -27,8 +27,8 @@ func StatChanges(root, edrDir string) *staleness.Diff {
 // snapshotFromTrigram mmaps the trigram index and parses the file
 // table into a staleness.Snapshot. Returns nil when no index exists or
 // the file is too small to contain even a v2 header.
-func snapshotFromTrigram(edrDir string) *staleness.Snapshot {
-	f, err := os.Open(filepath.Join(edrDir, TrigramFile))
+func snapshotFromTrigram(rnavDir string) *staleness.Snapshot {
+	f, err := os.Open(filepath.Join(rnavDir, TrigramFile))
 	if err != nil {
 		return nil
 	}

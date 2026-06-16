@@ -8,7 +8,7 @@ import (
 )
 
 // Real-repo benchmarks: hand-written parsers vs current RegexParse.
-// Set EDR_RUBY_REPO / EDR_TS_REPO to override defaults.
+// Set RNAV_RUBY_REPO / RNAV_TS_REPO to override defaults.
 
 func collectFiles(root, ext string, limit int) [][]byte {
 	var out [][]byte
@@ -36,7 +36,7 @@ func collectFiles(root, ext string, limit int) [][]byte {
 }
 
 func rubyRepo() string {
-	if v := os.Getenv("EDR_RUBY_REPO"); v != "" {
+	if v := os.Getenv("RNAV_RUBY_REPO"); v != "" {
 		return v
 	}
 	home, _ := os.UserHomeDir()
@@ -44,7 +44,7 @@ func rubyRepo() string {
 }
 
 func tsRepo() string {
-	if v := os.Getenv("EDR_TS_REPO"); v != "" {
+	if v := os.Getenv("RNAV_TS_REPO"); v != "" {
 		return v
 	}
 	home, _ := os.UserHomeDir()
@@ -157,32 +157,32 @@ func corpusRoot(env, rel string) string {
 }
 
 func BenchmarkC_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_C_REPO", "linux/kernel"), ".c", 2000, func(s []byte) int { return len(ParseCpp(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_C_REPO", "linux/kernel"), ".c", 2000, func(s []byte) int { return len(ParseCpp(s).Symbols) })
 }
 func BenchmarkCpp_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_CPP_REPO", "pytorch/aten/src"), ".cpp", 2000, func(s []byte) int { return len(ParseCpp(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_CPP_REPO", "pytorch/aten/src"), ".cpp", 2000, func(s []byte) int { return len(ParseCpp(s).Symbols) })
 }
 func BenchmarkCSharp_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_CS_REPO", "roslyn/src"), ".cs", 2000, func(s []byte) int { return len(ParseCSharp(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_CS_REPO", "roslyn/src"), ".cs", 2000, func(s []byte) int { return len(ParseCSharp(s).Symbols) })
 }
 func BenchmarkJava_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_JAVA_REPO", "spring-framework"), ".java", 2000, func(s []byte) int { return len(ParseJava(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_JAVA_REPO", "spring-framework"), ".java", 2000, func(s []byte) int { return len(ParseJava(s).Symbols) })
 }
 func BenchmarkKotlin_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_KT_REPO", "kotlin/compiler"), ".kt", 2000, func(s []byte) int { return len(ParseKotlin(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_KT_REPO", "kotlin/compiler"), ".kt", 2000, func(s []byte) int { return len(ParseKotlin(s).Symbols) })
 }
 func BenchmarkRust_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_RUST_REPO", "tokio"), ".rs", 2000, func(s []byte) int { return len(ParseRust(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_RUST_REPO", "tokio"), ".rs", 2000, func(s []byte) int { return len(ParseRust(s).Symbols) })
 }
 func BenchmarkSwift_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_SWIFT_REPO", "vapor"), ".swift", 2000, func(s []byte) int { return len(ParseSwift(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_SWIFT_REPO", "vapor"), ".swift", 2000, func(s []byte) int { return len(ParseSwift(s).Symbols) })
 }
 func BenchmarkPHP_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_PHP_REPO", "laravel"), ".php", 2000, func(s []byte) int { return len(ParsePHP(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_PHP_REPO", "laravel"), ".php", 2000, func(s []byte) int { return len(ParsePHP(s).Symbols) })
 }
 func BenchmarkLua_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_LUA_REPO", "neovim"), ".lua", 2000, func(s []byte) int { return len(ParseLua(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_LUA_REPO", "neovim"), ".lua", 2000, func(s []byte) int { return len(ParseLua(s).Symbols) })
 }
 func BenchmarkZig_Handwritten(b *testing.B) {
-	benchParser(b, corpusRoot("EDR_ZIG_REPO", "zig/lib"), ".zig", 2000, func(s []byte) int { return len(ParseZig(s).Symbols) })
+	benchParser(b, corpusRoot("RNAV_ZIG_REPO", "zig/lib"), ".zig", 2000, func(s []byte) int { return len(ParseZig(s).Symbols) })
 }

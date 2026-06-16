@@ -25,13 +25,13 @@ var errAbort = errors.New("walk: aborted")
 
 // alwaysIgnore contains repo metadata names that are always skipped regardless of .gitignore.
 var alwaysIgnore = []string{
-	".git", ".edr", ".claude",
+	".git", ".rnav", ".claude",
 }
 
 // IsAlwaysIgnoredPath reports whether rel contains a path segment in
-// alwaysIgnore (.git, .edr, .claude). Used by callers — notably the
+// alwaysIgnore (.git, .rnav, .claude). Used by callers — notably the
 // symbol index — to prune stale entries that point into directories
-// the walker no longer visits, so reports like `edr orient` don't
+// the walker no longer visits, so reports like `rnav orient` don't
 // surface .claude/worktrees files just because they were indexed
 // before the ignore policy covered them.
 func IsAlwaysIgnoredPath(rel string) bool {
@@ -63,10 +63,10 @@ var DefaultIgnore = []string{
 }
 
 // IgnoreFilter filters already-collected repo-relative paths the same way a
-// live walk would: dropping always-ignored segments (.git/.edr/.claude),
+// live walk would: dropping always-ignored segments (.git/.rnav/.claude),
 // gitignored files and anything beneath a gitignored directory, or — when the
 // repo has no .gitignore — DefaultIgnore directory names. It exists for callers
-// (notably `edr files`) that query the persisted trigram index, whose entries
+// (notably `rnav files`) that query the persisted trigram index, whose entries
 // can outlive a .gitignore change the live walk already honors.
 type IgnoreFilter struct {
 	gi *GitIgnoreMatcher
@@ -310,7 +310,7 @@ func walkPaths(root string, onPath func(path string) error) error {
 // shouldIgnoreDir returns true if a directory should be skipped.
 // Uses .gitignore when available, falls back to DefaultIgnore.
 func shouldIgnoreDir(name, path, root string, gitignore *GitIgnoreMatcher) bool {
-	// Always skip edr/git internals and agent worktree containers.
+	// Always skip rnav/git internals and agent worktree containers.
 	for _, ign := range alwaysIgnore {
 		if name == ign {
 			return true

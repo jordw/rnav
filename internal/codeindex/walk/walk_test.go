@@ -46,7 +46,7 @@ func TestRepoFiles_GitIgnoreAndAlwaysIgnored(t *testing.T) {
 	mkfile(t, root, "tmp/inside.txt", []byte("also nope"))
 	// Always-ignored directories.
 	mkfile(t, root, ".git/config", []byte("x"))
-	mkfile(t, root, ".edr/session.json", []byte("x"))
+	mkfile(t, root, ".rnav/session.json", []byte("x"))
 	mkfile(t, root, ".claude/note.md", []byte("x"))
 	// Nested subtree.
 	mkfile(t, root, "pkg/a.txt", []byte("a"))
@@ -216,7 +216,7 @@ func TestIsAlwaysIgnoredPath(t *testing.T) {
 		// Bare segments at top level — the user's reported case.
 		{".claude/worktrees/agent-a04ff5ea/AGENTS.md", true},
 		{".git/index", true},
-		{".edr/sessions/abc.json", true},
+		{".rnav/sessions/abc.json", true},
 
 		// Mid-path segments — a nested .git (worktree under a non-ignored
 		// dir) should still be caught.
@@ -307,7 +307,7 @@ func TestIgnoreFilter(t *testing.T) {
 		{"build/out.o", true},       // build/ dir-only
 		{"src/build/keep.go", true}, // build/ unanchored: matches a "build" segment at any depth
 		{".git/config", true},       // always-ignored
-		{".edr/index", true},        // always-ignored
+		{".rnav/index", true},        // always-ignored
 	}
 	for _, c := range cases {
 		if got := f.Ignored(c.rel); got != c.want {

@@ -12,7 +12,7 @@ import (
 // tiebreaker computed the span via uint32 subtraction, which underflowed for
 // the malformed symbol and made it always win.
 //
-// Reproducer (against vscode): edr edit src/vs/base/common/lifecycle.ts:dispose
+// Reproducer (against vscode): rnav edit src/vs/base/common/lifecycle.ts:dispose
 // --move-after src/vs/base/common/async.ts:AsyncIterableSource crashed with
 // "slice bounds out of range [10222:0]".
 func TestGetSymbol_SkipsOverloadDeclarations(t *testing.T) {

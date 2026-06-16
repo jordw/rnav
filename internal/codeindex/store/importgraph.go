@@ -136,13 +136,13 @@ func BuildImportGraph(files []string, rawEdges [][2]string) *ImportGraphData {
 	}
 }
 
-// WriteImportGraph writes the graph to the edr directory.
-func WriteImportGraph(edrDir string, g *ImportGraphData) error {
+// WriteImportGraph writes the graph to the rnav directory.
+func WriteImportGraph(rnavDir string, g *ImportGraphData) error {
 	// Atomic write via tmp+rename: a process killed mid-write must not
 	// leave a truncated import_graph.bin that ReadImportGraph would
 	// half-parse. Matches the contract every other index file under
-	// edrDir already follows.
-	path := filepath.Join(edrDir, ImportGraphFile)
+	// rnavDir already follows.
+	path := filepath.Join(rnavDir, ImportGraphFile)
 	return atomicio.WriteVia(path, func(w io.Writer) error {
 		// Header
 		if err := binary.Write(w, binary.LittleEndian, uint32(importGraphMagic)); err != nil {
@@ -185,10 +185,10 @@ func WriteImportGraph(edrDir string, g *ImportGraphData) error {
 	})
 }
 
-// ReadImportGraph loads the graph from the edr directory.
+// ReadImportGraph loads the graph from the rnav directory.
 // Returns nil if the file doesn't exist or is corrupt.
-func ReadImportGraph(edrDir string) *ImportGraphData {
-	path := filepath.Join(edrDir, ImportGraphFile)
+func ReadImportGraph(rnavDir string) *ImportGraphData {
+	path := filepath.Join(rnavDir, ImportGraphFile)
 	data, err := os.ReadFile(path)
 	if err != nil || len(data) < 16 {
 		return nil
@@ -254,8 +254,8 @@ func ReadImportGraph(edrDir string) *ImportGraphData {
 	}
 }
 
-// HasImportGraph returns true if an import graph exists in the edr directory.
-func HasImportGraph(edrDir string) bool {
-	_, err := os.Stat(filepath.Join(edrDir, ImportGraphFile))
+// HasImportGraph returns true if an import graph exists in the rnav directory.
+func HasImportGraph(rnavDir string) bool {
+	_, err := os.Stat(filepath.Join(rnavDir, ImportGraphFile))
 	return err == nil
 }

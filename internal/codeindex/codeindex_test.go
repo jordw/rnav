@@ -8,15 +8,15 @@ import (
 	"testing"
 )
 
-// TestEnsureFreshTrigram_FirstBuildRunsOnce verifies the per-edrDir sync.Once
-// orchestration: many goroutines racing on the first build for the same edrDir
+// TestEnsureFreshTrigram_FirstBuildRunsOnce verifies the per-rnavDir sync.Once
+// orchestration: many goroutines racing on the first build for the same rnavDir
 // trigger exactly one full build (the extractor sees each source file once, not
 // once-per-goroutine), and the index exists afterwards. Run with -race to also
 // catch data races on the trigramOnce map.
 func TestEnsureFreshTrigram_FirstBuildRunsOnce(t *testing.T) {
 	root := t.TempDir()
-	edrDir := filepath.Join(t.TempDir(), "index")
-	if err := os.MkdirAll(edrDir, 0o755); err != nil {
+	rnavDir := filepath.Join(t.TempDir(), "index")
+	if err := os.MkdirAll(rnavDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "a.go"), []byte("package p\nfunc F() {}\n"), 0o644); err != nil {
@@ -35,12 +35,12 @@ func TestEnsureFreshTrigram_FirstBuildRunsOnce(t *testing.T) {
 	for i := 0; i < goroutines; i++ {
 		go func() {
 			defer wg.Done()
-			EnsureFreshTrigram(root, edrDir, extractor)
+			EnsureFreshTrigram(root, rnavDir, extractor)
 		}()
 	}
 	wg.Wait()
 
-	if !HasSymbolIndex(edrDir) {
+	if !HasSymbolIndex(rnavDir) {
 		t.Fatal("expected a symbol index to exist after EnsureFreshTrigram")
 	}
 	// One source file, one full build → the extractor runs exactly once.
@@ -51,7 +51,7 @@ func TestEnsureFreshTrigram_FirstBuildRunsOnce(t *testing.T) {
 }
 
 // TestEnsureFreshTrigram_DistinctDirsBuildIndependently confirms the once-gate
-// is keyed per edrDir, not global: two different index dirs each get built.
+// is keyed per rnavDir, not global: two different index dirs each get built.
 func TestEnsureFreshTrigram_DistinctDirsBuildIndependently(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "a.go"), []byte("package p\nfunc F() {}\n"), 0o644); err != nil {
@@ -62,12 +62,12 @@ func TestEnsureFreshTrigram_DistinctDirsBuildIndependently(t *testing.T) {
 	}
 
 	for _, name := range []string{"idxA", "idxB"} {
-		edrDir := filepath.Join(t.TempDir(), name)
-		if err := os.MkdirAll(edrDir, 0o755); err != nil {
+		rnavDir := filepath.Join(t.TempDir(), name)
+		if err := os.MkdirAll(rnavDir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		EnsureFreshTrigram(root, edrDir, extractor)
-		if !HasSymbolIndex(edrDir) {
+		EnsureFreshTrigram(root, rnavDir, extractor)
+		if !HasSymbolIndex(rnavDir) {
 			t.Errorf("%s: expected an index after build", name)
 		}
 	}

@@ -51,7 +51,7 @@ func (t *Transaction) Add(file string, startByte, endByte uint32, replacement, e
 //
 // Limitation: not crash-atomic across files. A process kill or power
 // loss between two successful per-file renames leaves the completed
-// files mutated, the remaining files unchanged, and ".edr-backup-*"
+// files mutated, the remaining files unchanged, and ".rnav-backup-*"
 // files stranded next to the touched files. Callers needing all-or-
 // nothing crash semantics across files must journal externally.
 func (t *Transaction) Commit() error {
@@ -148,7 +148,7 @@ func (t *Transaction) Commit() error {
 		if revalidateHash != res.origHash {
 			return rollback(fmt.Errorf("transaction: file %s was modified externally between read and write (expected %s, got %s)", file, res.origHash, revalidateHash))
 		}
-		backupFile, err := os.CreateTemp(filepath.Dir(file), ".edr-backup-*")
+		backupFile, err := os.CreateTemp(filepath.Dir(file), ".rnav-backup-*")
 		if err != nil {
 			return rollback(fmt.Errorf("transaction: create backup for %s: %w", file, err))
 		}
@@ -160,7 +160,7 @@ func (t *Transaction) Commit() error {
 		backupFile.Close()
 
 		// Write new content via temp file + rename for crash safety
-		tmpFile, err := os.CreateTemp(filepath.Dir(file), ".edr-edit-*")
+		tmpFile, err := os.CreateTemp(filepath.Dir(file), ".rnav-edit-*")
 		if err != nil {
 			os.Remove(backupFile.Name())
 			return rollback(fmt.Errorf("transaction: create temp for %s: %w", file, err))

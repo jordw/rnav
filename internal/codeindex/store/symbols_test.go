@@ -235,18 +235,18 @@ func TestHasSymbolIndex_TrueOnlyWhenV3WithSymbols(t *testing.T) {
 // TestLookupSymbols_HitsCacheReadsFromDisk exercises the full disk path:
 // seed an index, clear the cache, look up a name, verify results.
 func TestLookupSymbols_HitsCacheReadsFromDisk(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	files := []FileEntry{{Path: "a.go", Size: 100}}
 	symbols := []SymbolEntry{
 		{FileID: 0, Name: "Foo", Kind: KindFunction, StartLine: 1, EndLine: 2, StartByte: 0, EndByte: 10},
 		{FileID: 0, Name: "Bar", Kind: KindStruct, StartLine: 5, EndLine: 6, StartByte: 20, EndByte: 30},
 		{FileID: 0, Name: "Foo", Kind: KindFunction, StartLine: 10, EndLine: 11, StartByte: 40, EndByte: 50},
 	}
-	seedIndex(t, edrDir, files, symbols)
+	seedIndex(t, rnavDir, files, symbols)
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
 
-	got := LookupSymbols(edrDir, "Foo")
+	got := LookupSymbols(rnavDir, "Foo")
 	if len(got) != 2 {
 		t.Fatalf("LookupSymbols(Foo) = %d, want 2", len(got))
 	}
@@ -259,23 +259,23 @@ func TestLookupSymbols_HitsCacheReadsFromDisk(t *testing.T) {
 	// Second call should hit the cache — same results. We can't directly
 	// assert "didn't touch disk", but hitting the function twice ensures the
 	// cache-return branch of loadSymbolIndexCached gets executed.
-	got2 := LookupSymbols(edrDir, "Bar")
+	got2 := LookupSymbols(rnavDir, "Bar")
 	if len(got2) != 1 || got2[0].Name != "Bar" {
 		t.Errorf("cached LookupSymbols(Bar) = %+v, want one Bar", got2)
 	}
 
-	if miss := LookupSymbols(edrDir, "missing"); len(miss) != 0 {
+	if miss := LookupSymbols(rnavDir, "missing"); len(miss) != 0 {
 		t.Errorf("LookupSymbols(missing) = %+v, want empty", miss)
 	}
 }
 
 // TestLookupSymbols_ReturnsNilWhenNoIndex covers the HasSymbolIndex=false
-// guard — LookupSymbols must not panic on a brand-new edrDir.
+// guard — LookupSymbols must not panic on a brand-new rnavDir.
 func TestLookupSymbols_ReturnsNilWhenNoIndex(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
-	if got := LookupSymbols(edrDir, "Foo"); got != nil {
+	if got := LookupSymbols(rnavDir, "Foo"); got != nil {
 		t.Errorf("no-index LookupSymbols = %+v, want nil", got)
 	}
 }
@@ -283,30 +283,30 @@ func TestLookupSymbols_ReturnsNilWhenNoIndex(t *testing.T) {
 // TestLookupSymbolsByHash_RoundTripsViaDisk verifies the hash-keyed disk
 // lookup returns the same entries as the name-keyed one.
 func TestLookupSymbolsByHash_RoundTripsViaDisk(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	files := []FileEntry{{Path: "a.go", Size: 100}}
 	symbols := []SymbolEntry{
 		{FileID: 0, Name: "Alpha", Kind: KindFunction, EndByte: 10},
 		{FileID: 0, Name: "Beta", Kind: KindFunction, EndByte: 20},
 	}
-	seedIndex(t, edrDir, files, symbols)
+	seedIndex(t, rnavDir, files, symbols)
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
 
-	got := LookupSymbolsByHash(edrDir, NameHash("Alpha"))
+	got := LookupSymbolsByHash(rnavDir, NameHash("Alpha"))
 	if len(got) != 1 || got[0].Name != "Alpha" {
 		t.Errorf("LookupSymbolsByHash(Alpha) = %+v, want one Alpha", got)
 	}
-	if got := LookupSymbolsByHash(edrDir, NameHash("missing")); len(got) != 0 {
+	if got := LookupSymbolsByHash(rnavDir, NameHash("missing")); len(got) != 0 {
 		t.Errorf("LookupSymbolsByHash(missing) = %+v, want empty", got)
 	}
 }
 
 func TestLookupSymbolsByHash_ReturnsNilWhenNoIndex(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
-	if got := LookupSymbolsByHash(edrDir, NameHash("Foo")); got != nil {
+	if got := LookupSymbolsByHash(rnavDir, NameHash("Foo")); got != nil {
 		t.Errorf("no-index LookupSymbolsByHash = %+v, want nil", got)
 	}
 }
@@ -314,23 +314,23 @@ func TestLookupSymbolsByHash_ReturnsNilWhenNoIndex(t *testing.T) {
 // TestLookupSymbolsWithIDs_DiskReturnsIDs verifies the ID-returning disk
 // lookup pairs each symbol with a valid position into the cached table.
 func TestLookupSymbolsWithIDs_DiskReturnsIDs(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	files := []FileEntry{{Path: "a.go", Size: 100}}
 	symbols := []SymbolEntry{
 		{FileID: 0, Name: "Target", Kind: KindFunction, StartLine: 1, EndByte: 10},
 		{FileID: 0, Name: "Other", Kind: KindFunction, StartLine: 2, EndByte: 20},
 		{FileID: 0, Name: "Target", Kind: KindFunction, StartLine: 3, EndByte: 30},
 	}
-	seedIndex(t, edrDir, files, symbols)
+	seedIndex(t, rnavDir, files, symbols)
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
 
-	got := LookupSymbolsWithIDs(edrDir, "Target")
+	got := LookupSymbolsWithIDs(rnavDir, "Target")
 	if len(got) != 2 {
 		t.Fatalf("LookupSymbolsWithIDs(Target) = %d, want 2", len(got))
 	}
 	// IndexID must be valid for the cached symbol table.
-	allSyms, _ := LoadAllSymbols(edrDir)
+	allSyms, _ := LoadAllSymbols(rnavDir)
 	for _, e := range got {
 		if int(e.IndexID) >= len(allSyms) {
 			t.Fatalf("IndexID %d out of range (len=%d)", e.IndexID, len(allSyms))
@@ -342,10 +342,10 @@ func TestLookupSymbolsWithIDs_DiskReturnsIDs(t *testing.T) {
 }
 
 func TestLookupSymbolsWithIDs_ReturnsNilWhenNoIndex(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
-	if got := LookupSymbolsWithIDs(edrDir, "Foo"); got != nil {
+	if got := LookupSymbolsWithIDs(rnavDir, "Foo"); got != nil {
 		t.Errorf("no-index LookupSymbolsWithIDs = %+v, want nil", got)
 	}
 }
@@ -353,7 +353,7 @@ func TestLookupSymbolsWithIDs_ReturnsNilWhenNoIndex(t *testing.T) {
 // TestLoadAllSymbols_ReturnsEntireTable covers the whole-table loader that
 // ondemand.go uses to enumerate indexed symbols.
 func TestLoadAllSymbols_ReturnsEntireTable(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	files := []FileEntry{
 		{Path: "a.go", Size: 100},
 		{Path: "b.go", Size: 200},
@@ -363,11 +363,11 @@ func TestLoadAllSymbols_ReturnsEntireTable(t *testing.T) {
 		{FileID: 1, Name: "B1", Kind: KindFunction, EndByte: 20},
 		{FileID: 1, Name: "B2", Kind: KindStruct, EndByte: 30},
 	}
-	seedIndex(t, edrDir, files, symbols)
+	seedIndex(t, rnavDir, files, symbols)
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
 
-	gotSyms, gotFiles := LoadAllSymbols(edrDir)
+	gotSyms, gotFiles := LoadAllSymbols(rnavDir)
 	if len(gotSyms) != 3 {
 		t.Fatalf("LoadAllSymbols returned %d symbols, want 3", len(gotSyms))
 	}
@@ -386,10 +386,10 @@ func TestLoadAllSymbols_ReturnsEntireTable(t *testing.T) {
 }
 
 func TestLoadAllSymbols_ReturnsNilNilWhenNoIndex(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
-	syms, files := LoadAllSymbols(edrDir)
+	syms, files := LoadAllSymbols(rnavDir)
 	if syms != nil || files != nil {
 		t.Errorf("no-index LoadAllSymbols = (%+v, %+v), want (nil, nil)", syms, files)
 	}
@@ -400,17 +400,17 @@ func TestLoadAllSymbols_ReturnsNilNilWhenNoIndex(t *testing.T) {
 // size are silently dropped. This guards against corrupt on-disk indices
 // leaking through to callers.
 func TestLoadSymbolIndexCached_GhostFilter(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 	files := []FileEntry{{Path: "a.go", Size: 50}}
 	symbols := []SymbolEntry{
 		{FileID: 0, Name: "Live", Kind: KindFunction, EndByte: 30},   // in-range
 		{FileID: 0, Name: "Ghost", Kind: KindFunction, EndByte: 999}, // past EOF
 	}
-	seedIndex(t, edrDir, files, symbols)
+	seedIndex(t, rnavDir, files, symbols)
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
 
-	gotSyms, _ := LoadAllSymbols(edrDir)
+	gotSyms, _ := LoadAllSymbols(rnavDir)
 	if len(gotSyms) != 1 {
 		t.Fatalf("ghost filter produced %d symbols, want 1: %+v", len(gotSyms), gotSyms)
 	}
@@ -423,34 +423,34 @@ func TestLoadSymbolIndexCached_GhostFilter(t *testing.T) {
 // honors invalidation — a seed/load/reseed/load sequence must reflect the
 // second seed rather than returning stale results.
 func TestInvalidateSymbolCache_ForcesReload(t *testing.T) {
-	edrDir := t.TempDir()
-	seedIndex(t, edrDir,
+	rnavDir := t.TempDir()
+	seedIndex(t, rnavDir,
 		[]FileEntry{{Path: "a.go", Size: 100}},
 		[]SymbolEntry{{FileID: 0, Name: "First", Kind: KindFunction, EndByte: 10}},
 	)
 	InvalidateSymbolCache()
 	t.Cleanup(InvalidateSymbolCache)
 
-	if got := LookupSymbols(edrDir, "First"); len(got) != 1 {
+	if got := LookupSymbols(rnavDir, "First"); len(got) != 1 {
 		t.Fatalf("first seed not visible: got %+v", got)
 	}
 
 	// Reseed with a different symbol; without invalidation, the cached view
 	// would still see "First".
-	seedIndex(t, edrDir,
+	seedIndex(t, rnavDir,
 		[]FileEntry{{Path: "a.go", Size: 100}},
 		[]SymbolEntry{{FileID: 0, Name: "Second", Kind: KindFunction, EndByte: 10}},
 	)
-	if got := LookupSymbols(edrDir, "Second"); len(got) != 0 {
+	if got := LookupSymbols(rnavDir, "Second"); len(got) != 0 {
 		t.Fatal("without invalidation the re-seed should not be visible")
 	}
 
 	InvalidateSymbolCache()
-	got := LookupSymbols(edrDir, "Second")
+	got := LookupSymbols(rnavDir, "Second")
 	if len(got) != 1 || got[0].Name != "Second" {
 		t.Fatalf("after invalidate, LookupSymbols(Second) = %+v, want one Second", got)
 	}
-	if stale := LookupSymbols(edrDir, "First"); len(stale) != 0 {
+	if stale := LookupSymbols(rnavDir, "First"); len(stale) != 0 {
 		t.Errorf("after invalidate, old name still visible: %+v", stale)
 	}
 }

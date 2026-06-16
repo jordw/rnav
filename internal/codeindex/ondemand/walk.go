@@ -228,8 +228,8 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 		cfg.glob == "" && cfg.lang == "" && cfg.search == "" && grepRe == nil
 	budgetChars := cfg.budget * 4
 	if noFilters && budgetChars > 0 {
-		if edrDir := db.EdrDir(); edrDir != "" {
-			if result, stats, ok := repoMapLazy(ctx, db, root, edrDir, cfg, budgetChars); ok {
+		if rnavDir := db.RnavDir(); rnavDir != "" {
+			if result, stats, ok := repoMapLazy(ctx, db, root, rnavDir, cfg, budgetChars); ok {
 				return result, stats, nil
 			}
 		}
@@ -342,11 +342,11 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 
 		// Trigram pre-filter: skip indexed files the index says can't match.
 		// Unindexed files are left in byFile for the full body-search below.
-		if edrDir := HomeEdrDir(root); edrDir != "" {
+		if rnavDir := HomeRnavDir(root); rnavDir != "" {
 			queryTris := codeindex.QueryTrigrams(searchLower)
-			indexed := codeindex.IndexedPaths(edrDir)
+			indexed := codeindex.IndexedPaths(rnavDir)
 			if indexed != nil {
-				if candidates, ok := codeindex.Query(edrDir, queryTris); ok {
+				if candidates, ok := codeindex.Query(rnavDir, queryTris); ok {
 					candidateSet := make(map[string]struct{}, len(candidates))
 					for _, c := range candidates {
 						candidateSet[filepath.Join(root, c)] = struct{}{}
@@ -481,8 +481,8 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 	for _, f := range fileOrder {
 		symCount[f] = len(byFile[f])
 	}
-	edrDir := HomeEdrDir(root)
-	importGraph := codeindex.ReadImportGraph(edrDir)
+	rnavDir := HomeRnavDir(root)
+	importGraph := codeindex.ReadImportGraph(rnavDir)
 	sort.SliceStable(fileOrder, func(i, j int) bool {
 		ri, _ := filepath.Rel(root, fileOrder[i])
 		rj, _ := filepath.Rel(root, fileOrder[j])
@@ -703,18 +703,18 @@ var langExtensions = map[string][]string{
 // Parses files in render order (code first, shallow first) and stops when
 // the budget is filled. Returns (text, stats, true) on success, or ("", _, false)
 // if the index isn't available/complete.
-func repoMapLazy(ctx context.Context, db SymbolStore, root, edrDir string, cfg repoMapConfig, budgetChars int) (string, RepoMapStats, bool) {
-	if !codeindex.IsComplete(root, edrDir) {
+func repoMapLazy(ctx context.Context, db SymbolStore, root, rnavDir string, cfg repoMapConfig, budgetChars int) (string, RepoMapStats, bool) {
+	if !codeindex.IsComplete(root, rnavDir) {
 		return "", RepoMapStats{}, false
 	}
 
 	// Fast path: if symbol index exists, use it directly (no file parsing)
-	if codeindex.HasSymbolIndex(edrDir) {
-		return repoMapFromSymbolIndex(root, edrDir, cfg, budgetChars)
+	if codeindex.HasSymbolIndex(rnavDir) {
+		return repoMapFromSymbolIndex(root, rnavDir, cfg, budgetChars)
 	}
 
 	// Fallback: use file list from trigram index + lazy parsing
-	indexed := codeindex.IndexedPaths(edrDir)
+	indexed := codeindex.IndexedPaths(rnavDir)
 	if indexed == nil {
 		return "", RepoMapStats{}, false
 	}
@@ -820,7 +820,7 @@ func repoMapLazy(ctx context.Context, db SymbolStore, root, edrDir string, cfg r
 	// For totalFiles/totalSymbols in truncated case: we know totalFiles from index,
 	// but totalSymbols is approximate (only counted parsed files).
 	// Use index header for file count.
-	if h, err := codeindex.ReadHeader(edrDir); err == nil {
+	if h, err := codeindex.ReadHeader(rnavDir); err == nil {
 		totalFiles = int(h.NumFiles)
 	}
 
@@ -875,8 +875,8 @@ func repoMapLazy(ctx context.Context, db SymbolStore, root, edrDir string, cfg r
 
 // repoMapFromSymbolIndex builds a repo map purely from the persistent symbol ondemand.
 // No file parsing — reads symbols from the index, groups by file, sorts, renders with budget.
-func repoMapFromSymbolIndex(root, edrDir string, cfg repoMapConfig, budgetChars int) (string, RepoMapStats, bool) {
-	allSyms, files := codeindex.LoadAllSymbols(edrDir)
+func repoMapFromSymbolIndex(root, rnavDir string, cfg repoMapConfig, budgetChars int) (string, RepoMapStats, bool) {
+	allSyms, files := codeindex.LoadAllSymbols(rnavDir)
 	if allSyms == nil {
 		return "", RepoMapStats{}, false
 	}
@@ -917,7 +917,7 @@ func repoMapFromSymbolIndex(root, edrDir string, cfg repoMapConfig, budgetChars 
 
 	// Sort file IDs by render order: code first, non-test first,
 	// then by import count (most-imported first), then shallow, then alpha.
-	importGraph := codeindex.ReadImportGraph(edrDir)
+	importGraph := codeindex.ReadImportGraph(rnavDir)
 	fileIDs := make([]uint32, 0, len(byFile))
 	for id, fs := range byFile {
 		if len(fs.syms) > 0 {
@@ -1041,7 +1041,7 @@ func repoMapFromSymbolIndex(root, edrDir string, cfg repoMapConfig, budgetChars 
 	}
 
 	// Use header for accurate total file count
-	if h, err := codeindex.ReadHeader(edrDir); err == nil {
+	if h, err := codeindex.ReadHeader(rnavDir); err == nil {
 		totalFiles = int(h.NumFiles)
 	}
 

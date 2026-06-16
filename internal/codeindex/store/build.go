@@ -145,26 +145,26 @@ func tokenizeIdents(body []byte) []string {
 }
 
 // BuildFullFromWalk builds a complete index by walking the repo. No time limit.
-func BuildFullFromWalk(root, edrDir string, walkFn func(root string, fn func(path string) error) error, progress func(int, int), extractSymbols ...SymbolExtractFn) error {
+func BuildFullFromWalk(root, rnavDir string, walkFn func(root string, fn func(path string) error) error, progress func(int, int), extractSymbols ...SymbolExtractFn) error {
 	var symFn SymbolExtractFn
 	if len(extractSymbols) > 0 {
 		symFn = extractSymbols[0]
 	}
-	return BuildFullFromWalkWithImports(root, edrDir, walkFn, progress, symFn, nil, nil)
+	return BuildFullFromWalkWithImports(root, rnavDir, walkFn, progress, symFn, nil, nil)
 }
 
 // BuildFullFromWalkWithImports builds a complete trigram index and optionally
 // an import graph in a single walk. Import extraction runs in the worker pool
 // (no redundant file reads) and the graph is written atomically with the ondemand.
-func BuildFullFromWalkWithImports(root, edrDir string, walkFn func(root string, fn func(path string) error) error, progress func(int, int), extractSymbols SymbolExtractFn, extractImports ImportExtractFn, resolveImports ImportResolveFn) error {
+func BuildFullFromWalkWithImports(root, rnavDir string, walkFn func(root string, fn func(path string) error) error, progress func(int, int), extractSymbols SymbolExtractFn, extractImports ImportExtractFn, resolveImports ImportResolveFn) error {
 	// Serialize against any concurrent IncrementalTick or peer full
-	// rebuild on the same edrDir. The trigram, import graph, ref graph,
+	// rebuild on the same rnavDir. The trigram, import graph, ref graph,
 	// and popularity files are written separately and form one logical
 	// snapshot; without this lock, two writers race per-file and a
 	// reader can observe e.g. fresh trigram.idx alongside a peer's
 	// import_graph.bin. Blocking (vs the tick's try-and-skip) because
 	// the caller explicitly asked for a fresh full ondemand.
-	unlock, err := acquireTickLockBlocking(edrDir)
+	unlock, err := acquireTickLockBlocking(rnavDir)
 	if err != nil {
 		return fmt.Errorf("acquiring index lock: %w", err)
 	}
@@ -199,7 +199,7 @@ func BuildFullFromWalkWithImports(root, edrDir string, walkFn func(root string, 
 	total := len(paths)
 
 	// Load old index to reuse trigrams+symbols for unchanged files.
-	old := loadIndex(edrDir)
+	old := loadIndex(rnavDir)
 	type oldFileData struct {
 		entry FileEntry
 		tris  []Trigram
@@ -239,7 +239,7 @@ func BuildFullFromWalkWithImports(root, edrDir string, walkFn func(root string, 
 	// Load old import graph to carry forward edges for reused files.
 	var oldGraph *ImportGraphData
 	if extractImports != nil {
-		oldGraph = ReadImportGraph(edrDir)
+		oldGraph = ReadImportGraph(rnavDir)
 	}
 	var oldForward map[uint32][]uint32
 	if oldGraph != nil {
@@ -301,7 +301,7 @@ func BuildFullFromWalkWithImports(root, edrDir string, walkFn func(root string, 
 
 	// Fast path: nothing changed — skip rebuild entirely.
 	if len(needIndex) == 0 && old != nil && old.Header.NumSymbols > 0 {
-		staleness.OpenTracker(edrDir, DirtyTrackerName).Clear()
+		staleness.OpenTracker(rnavDir, DirtyTrackerName).Clear()
 		return nil
 	}
 
@@ -413,7 +413,7 @@ func BuildFullFromWalkWithImports(root, edrDir string, walkFn func(root string, 
 		NamePosts:    namePosts,
 		NamePostings: namePostData,
 	}
-	if err := atomicio.WriteFile(filepath.Join(edrDir, TrigramFile), d.Marshal()); err != nil {
+	if err := atomicio.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal()); err != nil {
 		return fmt.Errorf("writing index: %w", err)
 	}
 
@@ -455,7 +455,7 @@ func BuildFullFromWalkWithImports(root, edrDir string, walkFn func(root string, 
 		allEdges := append(oldEdges, resolvedEdges...)
 		if len(allEdges) > 0 {
 			graph := BuildImportGraph(allRelPaths, allEdges)
-			WriteImportGraph(edrDir, graph)
+			WriteImportGraph(rnavDir, graph)
 		}
 	}
 
@@ -473,18 +473,18 @@ func BuildFullFromWalkWithImports(root, edrDir string, walkFn func(root string, 
 			}
 		}
 		rg := BuildRefGraphV2(uint32(len(allSymbols)), perSymIdents)
-		WriteRefGraph(edrDir, rg)
+		WriteRefGraph(rnavDir, rg)
 	}
 
 	// Compute and write per-symbol popularity scores.
 	// Requires both import graph and ref graph.
-	importGraph := ReadImportGraph(edrDir)
-	refGraph := ReadRefGraph(edrDir)
+	importGraph := ReadImportGraph(rnavDir)
+	refGraph := ReadRefGraph(rnavDir)
 	if importGraph != nil && refGraph != nil && len(allSymbols) > 0 {
 		popScores := ComputePopularity(allSymbols, files, importGraph, refGraph)
-		WritePopularity(edrDir, popScores)
+		WritePopularity(rnavDir, popScores)
 	}
 
-	staleness.OpenTracker(edrDir, DirtyTrackerName).Clear()
+	staleness.OpenTracker(rnavDir, DirtyTrackerName).Clear()
 	return nil
 }

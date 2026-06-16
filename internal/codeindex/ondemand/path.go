@@ -44,7 +44,7 @@ func ResolvePath(root, path string) (string, error) {
 
 // ResolvePathReadOnly is like ResolvePath but allows absolute paths outside the
 // repo root. Relative paths that escape the root are still rejected.
-// Agent sandbox security is handled by the agent harness, not edr.
+// Agent sandbox security is handled by the agent harness, not rnav.
 func ResolvePathReadOnly(root, path string) (string, error) {
 	return resolvePathInner(root, path, true)
 }

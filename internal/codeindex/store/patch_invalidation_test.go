@@ -20,40 +20,40 @@ import (
 //     absent.
 //
 // None of the three is remapped in place. Invalidation trades
-// freshness for correctness — the next `edr index` rebuilds them.
+// freshness for correctness — the next `rnav index` rebuilds them.
 
 // seedMinimalIndex writes a near-empty but loadable trigram.idx so
 // loadIndexTrigrams returns non-nil and PatchDirtyFiles reaches its
 // invalidation block.
-func seedMinimalIndex(t *testing.T, edrDir string) {
+func seedMinimalIndex(t *testing.T, rnavDir string) {
 	t.Helper()
-	if err := os.MkdirAll(edrDir, 0o700); err != nil {
+	if err := os.MkdirAll(rnavDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	d := &Snapshot{
 		Header: Header{NumFiles: 0, NumTrigrams: 0},
 	}
-	if err := os.WriteFile(filepath.Join(edrDir, TrigramFile), d.Marshal(), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal(), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestPatchInvalidates_RefGraph(t *testing.T) {
 	root := t.TempDir()
-	edrDir := filepath.Join(root, ".edr")
-	seedMinimalIndex(t, edrDir)
+	rnavDir := filepath.Join(root, ".rnav")
+	seedMinimalIndex(t, rnavDir)
 
 	rg := BuildRefGraphV2(2, [][]string{{"foo"}, {"bar"}})
-	if err := WriteRefGraph(edrDir, rg); err != nil {
+	if err := WriteRefGraph(rnavDir, rg); err != nil {
 		t.Fatalf("WriteRefGraph: %v", err)
 	}
-	if !HasRefGraph(edrDir) {
+	if !HasRefGraph(rnavDir) {
 		t.Fatal("pre-condition: refs.bin not written")
 	}
 
-	PatchDirtyFiles(root, edrDir, nil, nil)
+	PatchDirtyFiles(root, rnavDir, nil, nil)
 
-	if HasRefGraph(edrDir) {
+	if HasRefGraph(rnavDir) {
 		t.Error("refs.bin must be removed after PatchDirtyFiles; " +
 			"symbol IDs renumber and the graph's InvSymIDs now point at wrong symbols")
 	}
@@ -61,20 +61,20 @@ func TestPatchInvalidates_RefGraph(t *testing.T) {
 
 func TestPatchInvalidates_ImportGraph(t *testing.T) {
 	root := t.TempDir()
-	edrDir := filepath.Join(root, ".edr")
-	seedMinimalIndex(t, edrDir)
+	rnavDir := filepath.Join(root, ".rnav")
+	seedMinimalIndex(t, rnavDir)
 
 	ig := BuildImportGraph([]string{"a.go", "b.go"}, [][2]string{{"a.go", "b.go"}})
-	if err := WriteImportGraph(edrDir, ig); err != nil {
+	if err := WriteImportGraph(rnavDir, ig); err != nil {
 		t.Fatalf("WriteImportGraph: %v", err)
 	}
-	if !HasImportGraph(edrDir) {
+	if !HasImportGraph(rnavDir) {
 		t.Fatal("pre-condition: import_graph.bin not written")
 	}
 
-	PatchDirtyFiles(root, edrDir, nil, nil)
+	PatchDirtyFiles(root, rnavDir, nil, nil)
 
-	if HasImportGraph(edrDir) {
+	if HasImportGraph(rnavDir) {
 		t.Error("import_graph.bin must be removed after PatchDirtyFiles; " +
 			"its path list is frozen — deleted files stay as phantoms, new files are missing")
 	}
@@ -85,15 +85,15 @@ func TestPatchInvalidates_ImportGraph(t *testing.T) {
 // doesn't silently regress alongside the other two.
 func TestPatchInvalidates_Popularity(t *testing.T) {
 	root := t.TempDir()
-	edrDir := filepath.Join(root, ".edr")
-	seedMinimalIndex(t, edrDir)
+	rnavDir := filepath.Join(root, ".rnav")
+	seedMinimalIndex(t, rnavDir)
 
-	popPath := filepath.Join(edrDir, PopularityFile)
+	popPath := filepath.Join(rnavDir, PopularityFile)
 	if err := os.WriteFile(popPath, []byte("dummy popularity data"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	PatchDirtyFiles(root, edrDir, nil, nil)
+	PatchDirtyFiles(root, rnavDir, nil, nil)
 
 	if _, err := os.Stat(popPath); !os.IsNotExist(err) {
 		t.Errorf("popularity.bin must be removed after PatchDirtyFiles; stat err=%v", err)

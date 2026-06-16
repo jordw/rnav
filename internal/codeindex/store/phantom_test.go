@@ -12,7 +12,7 @@ import (
 // the phantom-symbols bug class: before IncrementalTick learned to
 // call PatchDirtyFiles on Diff.Deleted, a deleted file's symbols
 // lingered in the symbol table forever. Queries would find them,
-// dispatch would try to open the nonexistent path, and edr would
+// dispatch would try to open the nonexistent path, and rnav would
 // return stale references.
 //
 // Scenario:
@@ -29,9 +29,9 @@ import (
 // wiring. Do not gut it.
 func TestPhantomSymbols_PruneOnDelete(t *testing.T) {
 	root := t.TempDir()
-	edrDir := filepath.Join(root, ".edr")
-	if err := os.MkdirAll(edrDir, 0o755); err != nil {
-		t.Fatalf("mkdir edrDir: %v", err)
+	rnavDir := filepath.Join(root, ".rnav")
+	if err := os.MkdirAll(rnavDir, 0o755); err != nil {
+		t.Fatalf("mkdir rnavDir: %v", err)
 	}
 	// Fake a .git/index so gitIndexMtime returns something non-zero.
 	gitDir := filepath.Join(root, ".git")
@@ -62,14 +62,14 @@ func TestPhantomSymbols_PruneOnDelete(t *testing.T) {
 			}
 			// Use relative-path segment matching rather than substring —
 			// substring matches would skip the whole repo if rootArg
-			// itself contained ".edr" or ".git" (e.g. a tempdir named
+			// itself contained ".rnav" or ".git" (e.g. a tempdir named
 			// that way in CI).
 			rel, relErr := filepath.Rel(rootArg, p)
 			if relErr != nil {
 				return nil
 			}
 			for _, seg := range strings.Split(rel, string(filepath.Separator)) {
-				if seg == ".edr" || seg == ".git" {
+				if seg == ".rnav" || seg == ".git" {
 					return nil
 				}
 			}
@@ -104,12 +104,12 @@ func TestPhantomSymbols_PruneOnDelete(t *testing.T) {
 		return out
 	}
 
-	if err := BuildFullFromWalk(root, edrDir, walkFn, nil, extractSymbols); err != nil {
+	if err := BuildFullFromWalk(root, rnavDir, walkFn, nil, extractSymbols); err != nil {
 		t.Fatalf("BuildFullFromWalk: %v", err)
 	}
 
 	// Sanity: phantomSymbol is findable right after build.
-	d := loadIndex(edrDir)
+	d := loadIndex(rnavDir)
 	if d == nil {
 		t.Fatalf("loadIndex returned nil after build")
 	}
@@ -129,11 +129,11 @@ func TestPhantomSymbols_PruneOnDelete(t *testing.T) {
 	// Pass the extractor so modify/add paths also cover their gap;
 	// the delete path works either way. See TestPatchSymbols_* for
 	// those paths in isolation.
-	IncrementalTick(root, edrDir, walkFn, extractSymbols)
+	IncrementalTick(root, rnavDir, walkFn, extractSymbols)
 
 	// The deleted file's symbols must be pruned. If they survive,
 	// IncrementalTick isn't wired to PatchDirtyFiles — regression.
-	d2 := loadIndex(edrDir)
+	d2 := loadIndex(rnavDir)
 	if d2 == nil {
 		t.Fatalf("loadIndex returned nil after tick")
 	}

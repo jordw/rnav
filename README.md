@@ -4,11 +4,12 @@
 code as cheaply as possible, and makes its edits safe — without doing the agent's
 thinking for it.
 
-> Successor to [`edr`](https://github.com/jordw/edr). The thesis inverts edr's:
-> edr made the *tool* smart (a scope/binding graph) so the agent could stay dumb;
-> rnav bets the *agent* is the semantic engine and supplies cheap retrieval,
-> addressing, labeling, and budgeting over a context too big to hold — then gets
-> out of the way. See [DESIGN.md](DESIGN.md).
+> **The thesis:** don't make the *tool* smart (a scope/binding graph that
+> approximates semantics forever); bet the *agent* is the semantic engine and give
+> it cheap retrieval, addressing, labeling, and budgeting over a context too big to
+> hold — then get out of the way and let it read and decide. See [DESIGN.md](DESIGN.md).
+> (rnav descends from an earlier tool, [`edr`](https://github.com/jordw/edr), which
+> took the tool-smart bet; the design rationale throughout DESIGN.md contrasts the two.)
 
 ## Status
 
@@ -39,8 +40,7 @@ go build -o rnav .
 go test ./...
 ```
 
-The port plan lives in [PORTING.md](PORTING.md); the §12 measurement harness and findings
-in [`experiments/vote/`](experiments/vote/).
+The §12 measurement harness and findings live in [`experiments/vote/`](experiments/vote/).
 
 ## Install
 

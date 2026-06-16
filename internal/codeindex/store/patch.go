@@ -36,8 +36,8 @@ type patchEntry struct {
 // bug class. When nil, the legacy drop-only behavior is preserved so
 // non-dispatch callers (bench, tests) don't need to know about the
 // extractor.
-func PatchDirtyFiles(root, edrDir string, dirty []string, extractSymbols SymbolExtractFn) {
-	old := loadIndexTrigrams(edrDir)
+func PatchDirtyFiles(root, rnavDir string, dirty []string, extractSymbols SymbolExtractFn) {
+	old := loadIndexTrigrams(rnavDir)
 	if old == nil {
 		return
 	}
@@ -59,14 +59,14 @@ func PatchDirtyFiles(root, edrDir string, dirty []string, extractSymbols SymbolE
 		Trigrams: entries,
 		Postings: postings,
 	}
-	if syms, namePosts, namePostings := rebuildSymbolTable(edrDir, old, files, dirtySet, patches, newByPath); syms != nil {
+	if syms, namePosts, namePostings := rebuildSymbolTable(rnavDir, old, files, dirtySet, patches, newByPath); syms != nil {
 		d.Symbols = syms
 		d.NamePosts = namePosts
 		d.NamePostings = namePostings
 		d.Header.NumSymbols = uint32(len(syms))
 		d.Header.NumNameKeys = uint32(len(namePosts))
 	}
-	atomicio.WriteFile(filepath.Join(edrDir, TrigramFile), d.Marshal())
+	atomicio.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal())
 	InvalidateSymbolCache()
 	// Auxiliary indices are invalidated by any patch. None of them
 	// survive a remap in place:
@@ -77,11 +77,11 @@ func PatchDirtyFiles(root, edrDir string, dirty []string, extractSymbols SymbolE
 	//   - import_graph.bin: frozen path list. Deleted files stay as
 	//     phantom importers; new files are missing.
 	// Invalidation trades freshness for correctness — next full
-	// `edr index` rebuilds them.
-	os.Remove(filepath.Join(edrDir, PopularityFile))
-	os.Remove(filepath.Join(edrDir, RefGraphFile))
-	os.Remove(filepath.Join(edrDir, ImportGraphFile))
-	staleness.OpenTracker(edrDir, DirtyTrackerName).Clear()
+	// `rnav index` rebuilds them.
+	os.Remove(filepath.Join(rnavDir, PopularityFile))
+	os.Remove(filepath.Join(rnavDir, RefGraphFile))
+	os.Remove(filepath.Join(rnavDir, ImportGraphFile))
+	staleness.OpenTracker(rnavDir, DirtyTrackerName).Clear()
 }
 
 // collectPatches stats+reads each dirty file and re-extracts trigrams
@@ -198,11 +198,11 @@ func rebuildTrigramMap(old *Snapshot, dirtySet map[string]bool, oldIDToNewID map
 // Returns (nil, nil, nil) when the old index had no symbols — ticks
 // are coverage-preserving, never coverage-initiating. Starting a
 // symbol table from a patch is the full-index path's job.
-func rebuildSymbolTable(edrDir string, old *Snapshot, files []FileEntry, dirtySet map[string]bool, patches []patchEntry, newByPath map[string]uint32) ([]SymbolEntry, []NamePostEntry, []byte) {
+func rebuildSymbolTable(rnavDir string, old *Snapshot, files []FileEntry, dirtySet map[string]bool, patches []patchEntry, newByPath map[string]uint32) ([]SymbolEntry, []NamePostEntry, []byte) {
 	if old.Header.NumSymbols == 0 {
 		return nil, nil, nil
 	}
-	full := loadIndex(edrDir)
+	full := loadIndex(rnavDir)
 	if full == nil || len(full.Symbols) == 0 {
 		return nil, nil, nil
 	}

@@ -5,13 +5,13 @@ import (
 	"path/filepath"
 )
 
-// TickLockFile is the filename of the per-edrDir advisory lock that
+// TickLockFile is the filename of the per-rnavDir advisory lock that
 // serializes IncrementalTick's critical section. Exported so tests in
 // the same repo can sanity-check its presence.
 const TickLockFile = ".tick.lock"
 
 // acquireTickLock attempts a non-blocking exclusive lock on
-// edrDir/.tick.lock. Returns (unlock, true) when the caller owns the
+// rnavDir/.tick.lock. Returns (unlock, true) when the caller owns the
 // lock; returns (nil, false) when another process holds it. The
 // caller is expected to skip the tick in the second case — next time
 // through, the fast path will already be satisfied by the holder's
@@ -21,13 +21,13 @@ const TickLockFile = ".tick.lock"
 // tick_lock_windows.go), so if the holder crashes the kernel
 // releases it on fd close. No stale-lock cleanup needed.
 //
-// edrDir is created if missing so the lock file has a home even on
+// rnavDir is created if missing so the lock file has a home even on
 // the first tick of a brand-new repo.
-func acquireTickLock(edrDir string) (unlock func(), ok bool) {
-	if err := os.MkdirAll(edrDir, 0o700); err != nil {
+func acquireTickLock(rnavDir string) (unlock func(), ok bool) {
+	if err := os.MkdirAll(rnavDir, 0o700); err != nil {
 		return nil, false
 	}
-	path := filepath.Join(edrDir, TickLockFile)
+	path := filepath.Join(rnavDir, TickLockFile)
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, false
@@ -43,17 +43,17 @@ func acquireTickLock(edrDir string) (unlock func(), ok bool) {
 }
 
 // acquireTickLockBlocking takes a blocking exclusive lock on
-// edrDir/.tick.lock. Used by the full-rebuild path
+// rnavDir/.tick.lock. Used by the full-rebuild path
 // (BuildFullFromWalkWithImports) where skipping on contention would
 // silently produce a partial result: the user explicitly asked for
 // a full rebuild, so we wait for the lock rather than punt to whatever
 // the concurrent writer leaves behind. Returns (nil, err) if the lock
 // file cannot be created or locked; callers treat err as fatal.
-func acquireTickLockBlocking(edrDir string) (unlock func(), err error) {
-	if err := os.MkdirAll(edrDir, 0o700); err != nil {
+func acquireTickLockBlocking(rnavDir string) (unlock func(), err error) {
+	if err := os.MkdirAll(rnavDir, 0o700); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(edrDir, TickLockFile)
+	path := filepath.Join(rnavDir, TickLockFile)
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, err

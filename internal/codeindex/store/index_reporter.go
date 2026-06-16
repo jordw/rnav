@@ -4,19 +4,19 @@ import (
 	"github.com/jordw/rnav/internal/status"
 )
 
-// IndexReporter produces a status.Report for the trigram+symbol index at edrDir.
+// IndexReporter produces a status.Report for the trigram+symbol index at rnavDir.
 // Construct with NewIndexReporter and call Status — which is also the
 // method that satisfies status.Reporter.
 type IndexReporter struct {
 	repoRoot string
-	edrDir   string
+	rnavDir   string
 }
 
-// NewIndexReporter returns a status.Reporter for the index at edrDir.
+// NewIndexReporter returns a status.Reporter for the index at rnavDir.
 // repoRoot is used only to compare the index git-mtime against the
 // current working tree; callers outside a repo may pass "".
-func NewIndexReporter(repoRoot, edrDir string) *IndexReporter {
-	return &IndexReporter{repoRoot: repoRoot, edrDir: edrDir}
+func NewIndexReporter(repoRoot, rnavDir string) *IndexReporter {
+	return &IndexReporter{repoRoot: repoRoot, rnavDir: rnavDir}
 }
 
 // Status returns a status.Report for the ondemand. Populated fields:
@@ -31,7 +31,7 @@ func NewIndexReporter(repoRoot, edrDir string) *IndexReporter {
 //   - Extra:    {"trigrams": int, "symbols": int, "git_mtime": int64}
 //     ("symbols" is omitted when header reports 0)
 func (r *IndexReporter) Status() status.Report {
-	legacy := GetStatus(r.repoRoot, r.edrDir)
+	legacy := GetStatus(r.repoRoot, r.rnavDir)
 	rep := status.Report{
 		Name:   "index",
 		Exists: legacy.Exists,
@@ -44,7 +44,7 @@ func (r *IndexReporter) Status() status.Report {
 			"trigrams":  legacy.Trigrams,
 			"git_mtime": legacy.GitMtime,
 		}
-		if h, err := ReadHeader(r.edrDir); err == nil && h.NumSymbols > 0 {
+		if h, err := ReadHeader(r.rnavDir); err == nil && h.NumSymbols > 0 {
 			extra["symbols"] = int(h.NumSymbols)
 		}
 		rep.Extra = extra

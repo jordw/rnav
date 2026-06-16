@@ -8,14 +8,14 @@ import (
 )
 
 // Benchmarks compare RepoFiles vs walkPaths against a real
-// repo specified via EDR_BENCH_WALK_ROOT. Without that env var the
-// benchmarks fall back to the edr repo itself (small — useful for
+// repo specified via RNAV_BENCH_WALK_ROOT. Without that env var the
+// benchmarks fall back to the rnav repo itself (small — useful for
 // smoke-testing the harness, not for the actual measurement).
 //
-//	Example: EDR_BENCH_WALK_ROOT=/Users/jordw/Documents/GitHub/linux \
+//	Example: RNAV_BENCH_WALK_ROOT=/Users/jordw/Documents/GitHub/linux \
 //		go test ./internal/walk/ -bench=. -benchmem -benchtime=3x -run=^$
 func benchRoot() string {
-	if r := os.Getenv("EDR_BENCH_WALK_ROOT"); r != "" {
+	if r := os.Getenv("RNAV_BENCH_WALK_ROOT"); r != "" {
 		return r
 	}
 	cwd, _ := os.Getwd()
@@ -49,11 +49,11 @@ func BenchmarkRepoFiles_Parallel(b *testing.B) {
 }
 
 // Verify both variants visit the same set of files (modulo order).
-// Run with: EDR_BENCH_WALK_ROOT=... go test ./internal/walk/ -run TestParity_Parallel
+// Run with: RNAV_BENCH_WALK_ROOT=... go test ./internal/walk/ -run TestParity_Parallel
 func TestParity_Parallel(t *testing.T) {
-	root := os.Getenv("EDR_BENCH_WALK_ROOT")
+	root := os.Getenv("RNAV_BENCH_WALK_ROOT")
 	if root == "" {
-		t.Skip("set EDR_BENCH_WALK_ROOT to a real repo to compare")
+		t.Skip("set RNAV_BENCH_WALK_ROOT to a real repo to compare")
 	}
 	var seq []string
 	if err := RepoFiles(root, func(p string) error {

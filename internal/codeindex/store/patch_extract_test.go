@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// testWalkFn returns a walkFn that skips .edr/.git by path segment.
+// testWalkFn returns a walkFn that skips .rnav/.git by path segment.
 // Matches the phantom test's walker — kept as a helper so the modify/
 // add tests can share it without coupling to TestPhantomSymbols_* internals.
 func testWalkFn() func(string, func(string) error) error {
@@ -22,7 +22,7 @@ func testWalkFn() func(string, func(string) error) error {
 				return nil
 			}
 			for _, seg := range strings.Split(rel, string(filepath.Separator)) {
-				if seg == ".edr" || seg == ".git" {
+				if seg == ".rnav" || seg == ".git" {
 					return nil
 				}
 			}
@@ -61,12 +61,12 @@ func testExtractSymbols(_ string, data []byte) []SymbolEntry {
 // newPatchTestRepo creates a fresh tempdir, stubs .git/index so
 // gitIndexMtime returns non-zero, writes the given files, then
 // builds a full index over them with testExtractSymbols.
-func newPatchTestRepo(t *testing.T, files map[string]string) (root, edrDir string) {
+func newPatchTestRepo(t *testing.T, files map[string]string) (root, rnavDir string) {
 	t.Helper()
 	root = t.TempDir()
-	edrDir = filepath.Join(root, ".edr")
-	if err := os.MkdirAll(edrDir, 0o755); err != nil {
-		t.Fatalf("mkdir edrDir: %v", err)
+	rnavDir = filepath.Join(root, ".rnav")
+	if err := os.MkdirAll(rnavDir, 0o755); err != nil {
+		t.Fatalf("mkdir rnavDir: %v", err)
 	}
 	gitDir := filepath.Join(root, ".git")
 	if err := os.MkdirAll(gitDir, 0o755); err != nil {
@@ -84,10 +84,10 @@ func newPatchTestRepo(t *testing.T, files map[string]string) (root, edrDir strin
 			t.Fatalf("write %s: %v", rel, err)
 		}
 	}
-	if err := BuildFullFromWalk(root, edrDir, testWalkFn(), nil, testExtractSymbols); err != nil {
+	if err := BuildFullFromWalk(root, rnavDir, testWalkFn(), nil, testExtractSymbols); err != nil {
 		t.Fatalf("BuildFullFromWalk: %v", err)
 	}
-	return root, edrDir
+	return root, rnavDir
 }
 
 // bumpGitIndex writes new bytes to .git/index so IncrementalTick's
@@ -105,12 +105,12 @@ func bumpGitIndex(t *testing.T, root string, payload string) {
 // survive (or both would disappear), leaving the index progressively
 // sparser. With the extractor, `bar` shows up and `foo` is gone.
 func TestPatchSymbols_ModifyReextracts(t *testing.T) {
-	root, edrDir := newPatchTestRepo(t, map[string]string{
+	root, rnavDir := newPatchTestRepo(t, map[string]string{
 		"a.go": "package a\nfunc foo() {}\n",
 	})
 
 	// Sanity: foo is findable right after build.
-	d := loadIndex(edrDir)
+	d := loadIndex(rnavDir)
 	if d == nil {
 		t.Fatalf("loadIndex returned nil after build")
 	}
@@ -124,9 +124,9 @@ func TestPatchSymbols_ModifyReextracts(t *testing.T) {
 	}
 	bumpGitIndex(t, root, "xx")
 
-	IncrementalTick(root, edrDir, testWalkFn(), testExtractSymbols)
+	IncrementalTick(root, rnavDir, testWalkFn(), testExtractSymbols)
 
-	d2 := loadIndex(edrDir)
+	d2 := loadIndex(rnavDir)
 	if d2 == nil {
 		t.Fatalf("loadIndex returned nil after tick")
 	}
@@ -143,7 +143,7 @@ func TestPatchSymbols_ModifyReextracts(t *testing.T) {
 // the dirty set and running the extractor, `baz` would not be queryable
 // via the symbol table until the next full rebuild.
 func TestPatchSymbols_AddReextracts(t *testing.T) {
-	root, edrDir := newPatchTestRepo(t, map[string]string{
+	root, rnavDir := newPatchTestRepo(t, map[string]string{
 		"existing.go": "package a\nfunc existingFn() {}\n",
 	})
 
@@ -153,9 +153,9 @@ func TestPatchSymbols_AddReextracts(t *testing.T) {
 	}
 	bumpGitIndex(t, root, "xx")
 
-	IncrementalTick(root, edrDir, testWalkFn(), testExtractSymbols)
+	IncrementalTick(root, rnavDir, testWalkFn(), testExtractSymbols)
 
-	d := loadIndex(edrDir)
+	d := loadIndex(rnavDir)
 	if d == nil {
 		t.Fatalf("loadIndex returned nil after tick")
 	}
@@ -186,7 +186,7 @@ func TestPatchSymbols_AddReextracts(t *testing.T) {
 // drop without replacement. If this ever starts re-extracting, those
 // callers would get surprise parsing work on every tick.
 func TestPatchSymbols_NilExtractorPreservesDropBehavior(t *testing.T) {
-	root, edrDir := newPatchTestRepo(t, map[string]string{
+	root, rnavDir := newPatchTestRepo(t, map[string]string{
 		"a.go": "package a\nfunc foo() {}\n",
 	})
 
@@ -195,9 +195,9 @@ func TestPatchSymbols_NilExtractorPreservesDropBehavior(t *testing.T) {
 	}
 	bumpGitIndex(t, root, "xx")
 
-	IncrementalTick(root, edrDir, testWalkFn(), nil)
+	IncrementalTick(root, rnavDir, testWalkFn(), nil)
 
-	d := loadIndex(edrDir)
+	d := loadIndex(rnavDir)
 	if d == nil {
 		t.Fatalf("loadIndex returned nil after tick")
 	}

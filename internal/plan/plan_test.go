@@ -204,12 +204,13 @@ func TestRename_IncludeText(t *testing.T) {
 }
 
 func TestCaseVariants(t *testing.T) {
-	v := caseVariants("edr", "rnav")
+	// Neutral token so a project-wide edr→rnav sweep can't rewrite this fixture.
+	v := caseVariants("foo", "bar")
 	got := map[string]string{}
 	for _, p := range v {
 		got[p.old] = p.new
 	}
-	want := map[string]string{"edr": "rnav", "Edr": "Rnav", "EDR": "RNAV"}
+	want := map[string]string{"foo": "bar", "Foo": "Bar", "FOO": "BAR"}
 	if len(got) != 3 {
 		t.Fatalf("variants = %v, want 3", got)
 	}
@@ -222,19 +223,19 @@ func TestCaseVariants(t *testing.T) {
 
 func TestRename_Substring(t *testing.T) {
 	dir := t.TempDir()
-	// One file exercising all three case forms of the token "edr".
+	// One file exercising all three case forms of the token "foo".
 	src := "package p\n" +
-		"var edrDir string\n" + // lower, inside identifier
-		"func HomeEdrDir() string { return edrDir }\n" + // Title (Edr) + lower
-		"const EDR_HOME = \"EDR_HOME\"\n" + // UPPER in code + UPPER in a string
-		"// the edr index lives under .edr/\n" // 'edr' (lower) + '.edr' in a comment
+		"var fooDir string\n" + // lower, inside identifier
+		"func HomeFooDir() string { return fooDir }\n" + // Title (Foo) + lower
+		"const FOO_HOME = \"FOO_HOME\"\n" + // UPPER in code + UPPER in a string
+		"// the foo index lives under .foo/\n" // 'foo' (lower) + '.foo' in a comment
 	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Code-only substring: catches edrDir, EdrDir, EDR_HOME (code), not the
+	// Code-only substring: catches fooDir, HomeFooDir, FOO_HOME (code), not the
 	// comment / string occurrences.
-	pl, err := Rename(dir, "edr", "rnav", "", "", false, true)
+	pl, err := Rename(dir, "foo", "bar", "", "", false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,16 +244,16 @@ func TestRename_Substring(t *testing.T) {
 	}
 	got, _ := os.ReadFile(filepath.Join(dir, "a.go"))
 	s := string(got)
-	for _, want := range []string{"rnavDir", "HomeRnavDir", "RNAV_HOME"} {
+	for _, want := range []string{"barDir", "HomeBarDir", "BAR_HOME"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("substring rename missing %q in:\n%s", want, s)
 		}
 	}
 	// Comment and string occurrences are left alone in code-only mode.
-	if !strings.Contains(s, "// the edr index lives under .edr/") {
+	if !strings.Contains(s, "// the foo index lives under .foo/") {
 		t.Errorf("code-only substring touched the comment:\n%s", s)
 	}
-	if !strings.Contains(s, `"EDR_HOME"`) {
+	if !strings.Contains(s, `"FOO_HOME"`) {
 		t.Errorf("code-only substring touched the string literal:\n%s", s)
 	}
 }

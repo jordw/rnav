@@ -7,7 +7,7 @@ import "context"
 type SymbolStore interface {
 	// Path accessors
 	Root() string
-	EdrDir() string
+	RnavDir() string
 	ResolvePath(path string) (string, error)
 	ResolvePathReadOnly(path string) (string, error)
 

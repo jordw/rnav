@@ -239,13 +239,13 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 
 // lineAt returns the 1-based line number of byte offset pos.
 // caseVariant is one (search, replace) pair of a substring rename, e.g.
-// {"edr","rnav"} / {"Edr","Rnav"} / {"EDR","RNAV"}.
+// {"rnav","rnav"} / {"Rnav","Rnav"} / {"RNAV","RNAV"}.
 type caseVariant struct{ old, new string }
 
 // caseVariants expands a token rename into its three case forms — lower, Title,
 // and UPPER — so a single --substring rename sweeps every case the concept wears
-// across identifier styles: edr in edrDir (lower), HomeEdrDir (Title), EDR_HOME
-// (UPPER). The replacement adopts the matched case, so EDR→RNAV but edr→rnav.
+// across identifier styles: rnav in rnavDir (lower), HomeRnavDir (Title), RNAV_HOME
+// (UPPER). The replacement adopts the matched case, so RNAV→RNAV but rnav→rnav.
 func caseVariants(old, new string) []caseVariant {
 	lo, ln := strings.ToLower(old), strings.ToLower(new)
 	title := func(s string) string {

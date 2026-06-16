@@ -7,8 +7,8 @@ import (
 )
 
 func TestReporter_NoIndex(t *testing.T) {
-	edrDir := t.TempDir()
-	r := NewIndexReporter("/tmp/fake", edrDir)
+	rnavDir := t.TempDir()
+	r := NewIndexReporter("/tmp/fake", rnavDir)
 	got := r.Status()
 	if got.Name != "index" {
 		t.Errorf("Name: got %q, want index", got.Name)
@@ -26,15 +26,15 @@ func TestReporter_NoIndex(t *testing.T) {
 
 func TestReporter_WithIndex(t *testing.T) {
 	dir := t.TempDir()
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 
 	writeFile(t, dir, "a.go", "package a\nfunc test() {}")
 	d := BuildFull(dir, []string{filepath.Join(dir, "a.go")}, 0)
-	if err := os.WriteFile(filepath.Join(edrDir, TrigramFile), d.Marshal(), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal(), 0o600); err != nil {
 		t.Fatalf("write index: %v", err)
 	}
 
-	r := NewIndexReporter(dir, edrDir)
+	r := NewIndexReporter(dir, rnavDir)
 	got := r.Status()
 	if !got.Exists {
 		t.Fatal("Exists: want true after writing index")

@@ -1,7 +1,7 @@
 package langspec
 
 // LanguageRow is the per-language record for capability reports. It's
-// what edr status --languages emits (one row per registry entry) and
+// what rnav status --languages emits (one row per registry entry) and
 // what error-message helpers consult for human-readable summaries.
 type LanguageRow struct {
 	ID           string   `json:"id"`

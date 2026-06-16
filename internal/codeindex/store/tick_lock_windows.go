@@ -5,7 +5,7 @@ package store
 import "os"
 
 // Windows doesn't have an unqualified equivalent of advisory flock
-// and edr's parallel-agent use case is unix-only today. The stub
+// and rnav's parallel-agent use case is unix-only today. The stub
 // always succeeds so concurrent ticks fall back to pre-lock
 // behavior (last-writer-wins) rather than failing outright. When
 // Windows demand materializes, swap in a LockFileEx-backed

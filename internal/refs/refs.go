@@ -60,8 +60,8 @@ func Find(root, name string) ([]Occurrence, error) {
 // FindSubstring returns every occurrence of pattern as a raw substring — NOT
 // word-bounded — across the repo, classified. This is the recall base for the
 // case-aware substring rename (--substring): it matches the token inside larger
-// identifiers (edr in edrDir / EDR_HOME / EDRTRI). Precision is the vote's job —
-// every hit is class-tagged and voted, so false positives (edr inside an
+// identifiers (rnav in rnavDir / RNAV_HOME / RNAVTRI). Precision is the vote's job —
+// every hit is class-tagged and voted, so false positives (rnav inside an
 // unrelated word) are rejected, not blindly applied.
 func FindSubstring(root, pattern string) ([]Occurrence, error) {
 	return findWith(root, func(path string, data []byte) []Occurrence {

@@ -175,8 +175,8 @@ func AllIndexedSymbols(d *Snapshot) []SymbolEntry {
 }
 
 // HasSymbolIndex returns true if the index has v3 symbol data.
-func HasSymbolIndex(edrDir string) bool {
-	h, err := ReadHeader(edrDir)
+func HasSymbolIndex(rnavDir string) bool {
+	h, err := ReadHeader(rnavDir)
 	if err != nil {
 		return false
 	}
@@ -203,13 +203,13 @@ func InvalidateSymbolCache() {
 	symIdxMu.Unlock()
 }
 
-func loadSymbolIndexCached(edrDir string) (*Snapshot, []FileEntry) {
+func loadSymbolIndexCached(rnavDir string) (*Snapshot, []FileEntry) {
 	symIdxMu.Lock()
 	defer symIdxMu.Unlock()
-	if symIdxData != nil && symIdxDir == edrDir {
+	if symIdxData != nil && symIdxDir == rnavDir {
 		return symIdxData, symIdxFiles
 	}
-	files, symbols, namePosts, namePostings, err := LoadSymbolIndex(edrDir)
+	files, symbols, namePosts, namePostings, err := LoadSymbolIndex(rnavDir)
 	if err != nil {
 		return nil, nil
 	}
@@ -224,7 +224,7 @@ func loadSymbolIndexCached(edrDir string) (*Snapshot, []FileEntry) {
 	}
 	symbols = symbols[:n]
 
-	symIdxDir = edrDir
+	symIdxDir = rnavDir
 	symIdxFiles = files
 	symIdxData = &Snapshot{
 		Symbols:      symbols,
@@ -236,11 +236,11 @@ func loadSymbolIndexCached(edrDir string) (*Snapshot, []FileEntry) {
 
 // LookupSymbolsByHash queries symbols by pre-computed name hash.
 // Returns nil if no symbol index is available.
-func LookupSymbolsByHash(edrDir string, h uint64) []SymbolEntry {
-	if !HasSymbolIndex(edrDir) {
+func LookupSymbolsByHash(rnavDir string, h uint64) []SymbolEntry {
+	if !HasSymbolIndex(rnavDir) {
 		return nil
 	}
-	d, _ := loadSymbolIndexCached(edrDir)
+	d, _ := loadSymbolIndexCached(rnavDir)
 	if d == nil {
 		return nil
 	}
@@ -249,11 +249,11 @@ func LookupSymbolsByHash(edrDir string, h uint64) []SymbolEntry {
 
 // LookupSymbols queries symbols by exact name using the lightweight symbol ondemand.
 // Returns nil if no symbol index is available.
-func LookupSymbols(edrDir, name string) []SymbolEntry {
-	if !HasSymbolIndex(edrDir) {
+func LookupSymbols(rnavDir, name string) []SymbolEntry {
+	if !HasSymbolIndex(rnavDir) {
 		return nil
 	}
-	d, _ := loadSymbolIndexCached(edrDir)
+	d, _ := loadSymbolIndexCached(rnavDir)
 	if d == nil {
 		return nil
 	}
@@ -261,11 +261,11 @@ func LookupSymbols(edrDir, name string) []SymbolEntry {
 }
 
 // LookupSymbolsWithIDs returns matching symbols with their index positions.
-func LookupSymbolsWithIDs(edrDir, name string) []SymbolWithID {
-	if !HasSymbolIndex(edrDir) {
+func LookupSymbolsWithIDs(rnavDir, name string) []SymbolWithID {
+	if !HasSymbolIndex(rnavDir) {
 		return nil
 	}
-	d, _ := loadSymbolIndexCached(edrDir)
+	d, _ := loadSymbolIndexCached(rnavDir)
 	if d == nil {
 		return nil
 	}
@@ -274,11 +274,11 @@ func LookupSymbolsWithIDs(edrDir, name string) []SymbolWithID {
 
 // LoadAllSymbols loads all symbols and file entries from the lightweight symbol ondemand.
 // Returns nil if no symbol index is available.
-func LoadAllSymbols(edrDir string) ([]SymbolEntry, []FileEntry) {
-	if !HasSymbolIndex(edrDir) {
+func LoadAllSymbols(rnavDir string) ([]SymbolEntry, []FileEntry) {
+	if !HasSymbolIndex(rnavDir) {
 		return nil, nil
 	}
-	d, files := loadSymbolIndexCached(edrDir)
+	d, files := loadSymbolIndexCached(rnavDir)
 	if d == nil {
 		return nil, nil
 	}

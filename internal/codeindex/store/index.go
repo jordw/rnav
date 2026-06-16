@@ -1,4 +1,4 @@
-// Package idx is edr's trigram + symbol ondemand. The package is split
+// Package idx is rnav's trigram + symbol ondemand. The package is split
 // across several files by concern:
 //
 //   - build.go   — full index construction (BuildFull, BuildFullFromWalk,
@@ -21,21 +21,21 @@ import (
 	"github.com/jordw/rnav/internal/codeindex/staleness"
 )
 
-// TrigramFile is the index filename within the edr repo directory.
+// TrigramFile is the index filename within the rnav repo directory.
 const TrigramFile = "trigram.idx"
 
 // DirtyTrackerName is the staleness.Tracker name to pass to
 // staleness.OpenTracker when accessing the trigram dirty list. The
-// resulting on-disk file is edrDir/<DirtyTrackerName>.dirty.
+// resulting on-disk file is rnavDir/<DirtyTrackerName>.dirty.
 const DirtyTrackerName = "trigram"
 
 // IsComplete returns true if the index exists and is not stale, meaning
 // it covers all repo files and the unindexed-file walk can be skipped.
-func IsComplete(repoRoot, edrDir string) bool {
-	if staleness.OpenTracker(edrDir, DirtyTrackerName).IsDirty() {
+func IsComplete(repoRoot, rnavDir string) bool {
+	if staleness.OpenTracker(rnavDir, DirtyTrackerName).IsDirty() {
 		return false
 	}
-	h, err := ReadHeader(edrDir)
+	h, err := ReadHeader(rnavDir)
 	if err != nil {
 		return false
 	}
@@ -46,18 +46,18 @@ func IsComplete(repoRoot, edrDir string) bool {
 // distinct from "no index at all". Callers that want to warn about
 // undercounted refs should gate on this rather than !IsComplete, which
 // is true for fresh test repos where no index has ever been built.
-func IsStale(repoRoot, edrDir string) bool {
-	h, err := ReadHeader(edrDir)
+func IsStale(repoRoot, rnavDir string) bool {
+	h, err := ReadHeader(rnavDir)
 	if err != nil || h.GitMtime == 0 {
 		return false
 	}
-	if staleness.OpenTracker(edrDir, DirtyTrackerName).IsDirty() {
+	if staleness.OpenTracker(rnavDir, DirtyTrackerName).IsDirty() {
 		return true
 	}
 	return gitIndexMtime(repoRoot) != h.GitMtime
 }
 
-// Status holds index stats for edr index --status.
+// Status holds index stats for rnav index --status.
 type Status struct {
 	Exists    bool
 	Files     int
@@ -68,9 +68,9 @@ type Status struct {
 }
 
 // GetStatus returns the current index status.
-func GetStatus(repoRoot, edrDir string) Status {
+func GetStatus(repoRoot, rnavDir string) Status {
 	s := Status{}
-	mainPath := filepath.Join(edrDir, TrigramFile)
+	mainPath := filepath.Join(rnavDir, TrigramFile)
 	info, err := os.Stat(mainPath)
 	if err != nil {
 		s.Stale = true
@@ -78,11 +78,11 @@ func GetStatus(repoRoot, edrDir string) Status {
 	}
 	s.Exists = true
 	s.SizeBytes = info.Size()
-	if h, err := ReadHeader(edrDir); err == nil {
+	if h, err := ReadHeader(rnavDir); err == nil {
 		s.Files = int(h.NumFiles)
 		s.Trigrams = int(h.NumTrigrams)
 		s.GitMtime = h.GitMtime
-		s.Stale = gitIndexMtime(repoRoot) != h.GitMtime || staleness.OpenTracker(edrDir, DirtyTrackerName).IsDirty()
+		s.Stale = gitIndexMtime(repoRoot) != h.GitMtime || staleness.OpenTracker(rnavDir, DirtyTrackerName).IsDirty()
 	} else {
 		s.Stale = true
 	}

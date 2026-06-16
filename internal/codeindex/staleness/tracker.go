@@ -19,24 +19,24 @@ import (
 // threshold in practice, but the 8-goroutine concurrent-Mark test
 // is treated as load-bearing, not redundant.
 //
-// This matters because edr is routinely run by multiple agents in
+// This matters because rnav is routinely run by multiple agents in
 // parallel against the same repo, and the previous
 // read-merge-rewrite dirty list would silently drop markers under
 // contention.
 //
 // Dirty returns the deduplicated set. Clear truncates the file. The
-// tracker state is a single file at edrDir/<name>.dirty.
+// tracker state is a single file at rnavDir/<name>.dirty.
 type Tracker struct {
 	path string
 	mu   sync.Mutex // serializes opens within a single process
 }
 
-// OpenTracker returns a Tracker backed by edrDir/<name>.dirty. The
+// OpenTracker returns a Tracker backed by rnavDir/<name>.dirty. The
 // file is created lazily on first Mark. name typically matches the
-// consumer (e.g. "trigram", "scope"). edrDir is created if it
+// consumer (e.g. "trigram", "scope"). rnavDir is created if it
 // doesn't exist.
-func OpenTracker(edrDir, name string) *Tracker {
-	return &Tracker{path: filepath.Join(edrDir, name+".dirty")}
+func OpenTracker(rnavDir, name string) *Tracker {
+	return &Tracker{path: filepath.Join(rnavDir, name+".dirty")}
 }
 
 // Path returns the absolute path of the backing dirty file. Primarily

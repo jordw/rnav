@@ -16,16 +16,16 @@ import (
 // TestTickLock_AcquireReleaseReacquire verifies the happy path: a
 // single-writer can lock, unlock, and re-lock without contention.
 func TestTickLock_AcquireReleaseReacquire(t *testing.T) {
-	edrDir := filepath.Join(t.TempDir(), ".edr")
+	rnavDir := filepath.Join(t.TempDir(), ".rnav")
 
-	unlock, ok := acquireTickLock(edrDir)
+	unlock, ok := acquireTickLock(rnavDir)
 	if !ok {
-		t.Fatal("first acquire failed on empty edrDir")
+		t.Fatal("first acquire failed on empty rnavDir")
 	}
 	unlock()
 
 	// Re-acquire after release must succeed.
-	unlock2, ok := acquireTickLock(edrDir)
+	unlock2, ok := acquireTickLock(rnavDir)
 	if !ok {
 		t.Fatal("re-acquire after release failed")
 	}
@@ -35,7 +35,7 @@ func TestTickLock_AcquireReleaseReacquire(t *testing.T) {
 	// be a race hazard (another process could acquire a fresh file
 	// between our unlock and remove). Its presence is a sign of life,
 	// not state.
-	path := filepath.Join(edrDir, TickLockFile)
+	path := filepath.Join(rnavDir, TickLockFile)
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("lock file missing after release: %v", err)
 	}
@@ -51,9 +51,9 @@ func TestTickLock_AcquireReleaseReacquire(t *testing.T) {
 // process can re-acquire its own fcntl-style lock but Flock behaves
 // advisory+fd-based, so contention is still observable.
 func TestTickLock_Contention(t *testing.T) {
-	edrDir := filepath.Join(t.TempDir(), ".edr")
+	rnavDir := filepath.Join(t.TempDir(), ".rnav")
 
-	unlock1, ok := acquireTickLock(edrDir)
+	unlock1, ok := acquireTickLock(rnavDir)
 	if !ok {
 		t.Fatal("primary acquire failed")
 	}
@@ -62,7 +62,7 @@ func TestTickLock_Contention(t *testing.T) {
 	// In the same process, the second attempt should fail fast. (This
 	// covers the intra-process case; the multi-process variant below
 	// covers the cross-process case that matters in production.)
-	unlock2, ok := acquireTickLock(edrDir)
+	unlock2, ok := acquireTickLock(rnavDir)
 	if ok {
 		unlock2()
 		t.Skip("flock on this platform allows same-process re-acquire; " +
@@ -77,7 +77,7 @@ func TestTickLock_Contention(t *testing.T) {
 // acquire the lock, hold it briefly, and release. Asserts that the
 // holders never overlap — the lock is a real mutex, not a no-op.
 func TestTickLock_SerializesPatches(t *testing.T) {
-	edrDir := filepath.Join(t.TempDir(), ".edr")
+	rnavDir := filepath.Join(t.TempDir(), ".rnav")
 
 	var active atomic.Int32
 	var maxActive atomic.Int32
@@ -95,7 +95,7 @@ func TestTickLock_SerializesPatches(t *testing.T) {
 			// so we can check the "no overlap" invariant.
 			deadline := time.Now().Add(200 * time.Millisecond)
 			for time.Now().Before(deadline) {
-				unlock, ok := acquireTickLock(edrDir)
+				unlock, ok := acquireTickLock(rnavDir)
 				if !ok {
 					skips.Add(1)
 					time.Sleep(2 * time.Millisecond)
@@ -125,13 +125,13 @@ func TestTickLock_SerializesPatches(t *testing.T) {
 
 // TestTickLock_MultiProcess spawns N child processes and asserts at
 // most one rewrites trigram.idx. The helper mode is triggered by
-// EDR_TICK_LOCK_TEST=1 — under that flag, the test binary skips the
+// RNAV_TICK_LOCK_TEST=1 — under that flag, the test binary skips the
 // normal test entry points and runs tickLockHelperMain instead.
 // Each child:
 //  1. Waits on a barrier (mtime of sync file) so all children race
 //     for the lock at roughly the same instant.
-//  2. Calls acquireTickLock(edrDir).
-//  3. If it wins the lock, writes its PID to edrDir/holder and
+//  2. Calls acquireTickLock(rnavDir).
+//  3. If it wins the lock, writes its PID to rnavDir/holder and
 //     sleeps briefly so other children see a contended state.
 //  4. Exits with 0 on lock win, 1 on lock loss.
 //
@@ -146,11 +146,11 @@ func TestTickLock_MultiProcess(t *testing.T) {
 		t.Fatalf("os.Executable: %v", err)
 	}
 
-	edrDir := filepath.Join(t.TempDir(), ".edr")
-	if err := os.MkdirAll(edrDir, 0o700); err != nil {
+	rnavDir := filepath.Join(t.TempDir(), ".rnav")
+	if err := os.MkdirAll(rnavDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	barrier := filepath.Join(edrDir, "barrier")
+	barrier := filepath.Join(rnavDir, "barrier")
 
 	const nChildren = 6
 	type childRes struct {
@@ -168,9 +168,9 @@ func TestTickLock_MultiProcess(t *testing.T) {
 			var stderr bytes.Buffer
 			cmd := exec.Command(exe, "-test.run=TestTickLock_HelperEntry", "-test.count=1")
 			cmd.Env = append(os.Environ(),
-				"EDR_TICK_LOCK_TEST=1",
-				"EDR_TICK_LOCK_DIR="+edrDir,
-				"EDR_TICK_LOCK_BARRIER="+barrier,
+				"RNAV_TICK_LOCK_TEST=1",
+				"RNAV_TICK_LOCK_DIR="+rnavDir,
+				"RNAV_TICK_LOCK_BARRIER="+barrier,
 			)
 			cmd.Stderr = &stderr
 			err := cmd.Run()
@@ -220,7 +220,7 @@ func TestTickLock_MultiProcess(t *testing.T) {
 		t.Errorf("unexpected exit codes: wins+losses=%d want=%d", wins+losses, nChildren)
 	}
 
-	holderPath := filepath.Join(edrDir, "holder")
+	holderPath := filepath.Join(rnavDir, "holder")
 	data, err := os.ReadFile(holderPath)
 	if err != nil {
 		t.Fatalf("read holder: %v (winStderrs=%v)", err, winStderrs)
@@ -234,19 +234,19 @@ func TestTickLock_MultiProcess(t *testing.T) {
 // TestTickLock_MultiProcess. When not under the helper env var, it
 // is a no-op — `go test` sees it as a passing test.
 //
-// Under EDR_TICK_LOCK_TEST=1, it:
+// Under RNAV_TICK_LOCK_TEST=1, it:
 //   - waits for the barrier file to appear (parent writes it after
 //     all children have spun up);
-//   - tries acquireTickLock on EDR_TICK_LOCK_DIR;
-//   - on win: writes its PID to edrDir/holder, holds for 50ms, exits 0;
+//   - tries acquireTickLock on RNAV_TICK_LOCK_DIR;
+//   - on win: writes its PID to rnavDir/holder, holds for 50ms, exits 0;
 //   - on loss: exits 2.
 func TestTickLock_HelperEntry(t *testing.T) {
-	if os.Getenv("EDR_TICK_LOCK_TEST") != "1" {
+	if os.Getenv("RNAV_TICK_LOCK_TEST") != "1" {
 		return
 	}
-	edrDir := os.Getenv("EDR_TICK_LOCK_DIR")
-	barrier := os.Getenv("EDR_TICK_LOCK_BARRIER")
-	if edrDir == "" || barrier == "" {
+	rnavDir := os.Getenv("RNAV_TICK_LOCK_DIR")
+	barrier := os.Getenv("RNAV_TICK_LOCK_BARRIER")
+	if rnavDir == "" || barrier == "" {
 		os.Exit(3)
 	}
 	// Wait for barrier (≤1s).
@@ -257,12 +257,12 @@ func TestTickLock_HelperEntry(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	unlock, ok := acquireTickLock(edrDir)
+	unlock, ok := acquireTickLock(rnavDir)
 	if !ok {
 		os.Exit(2)
 	}
 	defer unlock()
-	holderPath := filepath.Join(edrDir, "holder")
+	holderPath := filepath.Join(rnavDir, "holder")
 	_ = os.WriteFile(holderPath, []byte(fmt.Sprintf("%d\n", os.Getpid())), 0o600)
 	// Hold the lock briefly so other children, if any raced, are
 	// guaranteed to observe it as taken.

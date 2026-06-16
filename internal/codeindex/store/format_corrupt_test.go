@@ -143,7 +143,7 @@ func goodIndexBytes(t *testing.T) []byte {
 	if err != nil {
 		t.Fatalf("read seed index: %v", err)
 	}
-	if !strings.Contains(string(data[:8]), "EDRTRI") {
+	if !strings.Contains(string(data[:8]), "RNAVTRI") {
 		t.Fatalf("seed index missing magic header")
 	}
 	return data

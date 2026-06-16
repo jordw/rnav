@@ -1,5 +1,5 @@
 // Package langspec is the single source of truth for which languages
-// edr supports and which capabilities are wired up for each.
+// rnav supports and which capabilities are wired up for each.
 //
 // Across the codebase, language support has grown into ~7 parallel
 // dispatch tables — symbol parsing (ondemand.Parse), import parsing
@@ -12,7 +12,7 @@
 //
 // This package centralizes the matrix. The Registry is declarative
 // metadata only — no function references — so it can be a leaf
-// package with no dependencies on the rest of edr. Drift tests live
+// package with no dependencies on the rest of rnav. Drift tests live
 // in the packages that own each dispatch table (langs_drift_test.go,
 // scope_drift_test.go, cross_file_drift_test.go) and assert that the
 // table's keys match the registry's claim for the corresponding
@@ -29,7 +29,7 @@ import (
 	"strings"
 )
 
-// Capability records what edr can do for a single language. Each
+// Capability records what rnav can do for a single language. Each
 // boolean corresponds to one dispatch table elsewhere in the codebase
 // (see the package doc). A true value means "for every extension in
 // Extensions, this capability is wired up and tested." A false value
@@ -62,17 +62,17 @@ type Capability struct {
 	// internal/scope/<id> has a builder feeding the scope graph.
 	Scope bool
 
-	// SameFileRename: edr rename works inside a single file. Almost
+	// SameFileRename: rnav rename works inside a single file. Almost
 	// always implied by Scope, but kept explicit so a language can
 	// land cross-file work in stages.
 	SameFileRename bool
 
 	// CrossFileRename: dispatch.crossFileRenamers has an entry. Means
-	// edr rename --cross-file walks references in other files.
+	// rnav rename --cross-file walks references in other files.
 	CrossFileRename bool
 
 	// RefsTo: dispatch.crossRefsRegistry has an entry. Means
-	// edr refs-to walks beyond the symbol's defining file.
+	// rnav refs-to walks beyond the symbol's defining file.
 	RefsTo bool
 
 	// EvalTier classifies how thoroughly the language is exercised by

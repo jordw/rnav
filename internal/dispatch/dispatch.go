@@ -169,7 +169,7 @@ func indexExtractor() codeindex.SymbolExtractFn {
 // ondemand-backed handlers query it instead of re-parsing on demand. Idempotent
 // per process; falls back transparently to live parsing if anything fails.
 func ensureIndex(od *ondemand.OnDemand, root string) {
-	codeindex.EnsureFreshTrigram(root, od.EdrDir(), indexExtractor())
+	codeindex.EnsureFreshTrigram(root, od.RnavDir(), indexExtractor())
 }
 
 // resolveAddress prints the shortest unique, legible handle for a symbol
@@ -782,7 +782,7 @@ func handle(intent string) string {
 // (DESIGN.md §5): the build-based check §12.0 identified as the trustworthy
 // accuracy oracle, applied inline. Uses `go vet ./...` rather than `go build`
 // because a rename routinely touches _test.go files, which `go build` does NOT
-// compile — vet type-checks tests too (found while dogfooding a rename in edr).
+// compile — vet type-checks tests too (found while dogfooding a rename in rnav).
 // verifyCommand decides what `--verify` runs, in priority order:
 //  1. a project hook `.rnav/verify` (executable script) — the durable per-repo
 //     answer, works for any toolchain (xcodebuild, swift build, cargo, make…);

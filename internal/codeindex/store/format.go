@@ -11,7 +11,7 @@ import (
 )
 
 // Binary format constants.
-var magic = [8]byte{'E', 'D', 'R', 'T', 'R', 'I', 0, 0}
+var magic = [8]byte{'R', 'N', 'A', 'V', 'T', 'R', 'I', 0}
 
 // validateHeaderLayout enforces the offset-ordering invariants of the
 // on-disk format. The four readers below derive byte-table sizes from
@@ -60,8 +60,8 @@ func validateHeaderLayout(h *Header, fileSize uint64) error {
 
 // ReadHeader reads only the fixed-size header from the index file,
 // avoiding the cost of loading and parsing the full file table and postings.
-func ReadHeader(edrDir string) (*Header, error) {
-	f, err := os.Open(filepath.Join(edrDir, TrigramFile))
+func ReadHeader(rnavDir string) (*Header, error) {
+	f, err := os.Open(filepath.Join(rnavDir, TrigramFile))
 	if err != nil {
 		return nil, err
 	}
@@ -290,8 +290,8 @@ func (d *Snapshot) Marshal() []byte {
 // LoadSymbolIndex reads the file table, symbol table, and name postings
 // from the index file, skipping the bulk trigram data. This is much cheaper
 // than loading the full index for symbol-only queries.
-func LoadSymbolIndex(edrDir string) (files []FileEntry, symbols []SymbolEntry, namePosts []NamePostEntry, namePostings []byte, err error) {
-	path := filepath.Join(edrDir, TrigramFile)
+func LoadSymbolIndex(rnavDir string) (files []FileEntry, symbols []SymbolEntry, namePosts []NamePostEntry, namePostings []byte, err error) {
+	path := filepath.Join(rnavDir, TrigramFile)
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, nil, nil, nil, err
@@ -440,8 +440,8 @@ func LoadSymbolIndex(edrDir string) (files []FileEntry, symbols []SymbolEntry, n
 
 // LoadFileTable reads only the header and file table from the index file.
 // This avoids loading the full index (trigrams, postings, symbols) into memory.
-func LoadFileTable(edrDir string) ([]FileEntry, error) {
-	path := filepath.Join(edrDir, TrigramFile)
+func LoadFileTable(rnavDir string) ([]FileEntry, error) {
+	path := filepath.Join(rnavDir, TrigramFile)
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err

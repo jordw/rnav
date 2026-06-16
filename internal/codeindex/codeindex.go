@@ -33,8 +33,8 @@ var (
 )
 
 // TrigramTracker opens the trigram index's dirty-list tracker.
-func TrigramTracker(edrDir string) *Tracker {
-	return staleness.OpenTracker(edrDir, store.DirtyTrackerName)
+func TrigramTracker(rnavDir string) *Tracker {
+	return staleness.OpenTracker(rnavDir, store.DirtyTrackerName)
 }
 
 // === trigram + symbol index re-exports (store) ===
@@ -68,19 +68,19 @@ var (
 )
 
 // EnsureFreshTrigram builds or incrementally refreshes the trigram+symbol index
-// for edrDir against the current filesystem. Idempotent per process per edrDir;
+// for rnavDir against the current filesystem. Idempotent per process per rnavDir;
 // the caller passes its own symbol extractor (parser → []SymbolEntry).
-var trigramOnce sync.Map // edrDir -> *sync.Once
+var trigramOnce sync.Map // rnavDir -> *sync.Once
 
-func EnsureFreshTrigram(root, edrDir string, extractor SymbolExtractFn) {
-	v, _ := trigramOnce.LoadOrStore(edrDir, &sync.Once{})
+func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
+	v, _ := trigramOnce.LoadOrStore(rnavDir, &sync.Once{})
 	v.(*sync.Once).Do(func() {
 		// No index yet -> full build; otherwise incrementally reconcile. (Tick
 		// only patches an existing index, so the first build must be full.)
-		if !store.HasSymbolIndex(edrDir) {
-			_ = store.BuildFullFromWalk(root, edrDir, walk.RepoFiles, nil, extractor)
+		if !store.HasSymbolIndex(rnavDir) {
+			_ = store.BuildFullFromWalk(root, rnavDir, walk.RepoFiles, nil, extractor)
 			return
 		}
-		store.IncrementalTick(root, edrDir, walk.RepoFiles, extractor)
+		store.IncrementalTick(root, rnavDir, walk.RepoFiles, extractor)
 	})
 }

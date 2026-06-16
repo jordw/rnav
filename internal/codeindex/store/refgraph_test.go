@@ -10,7 +10,7 @@ import (
 // are covered by other tests (patch_invalidation_test.go seeds a real
 // graph; build.go paths exercise construction at index time). The
 // consumer-side Callers/CallersByName/Callees/CalleeNames methods
-// that power `edr explore` and callers/callees navigation had no
+// that power `rnav explore` and callers/callees navigation had no
 // direct tests — this file closes that gap.
 //
 // Scenario used throughout: a 4-symbol graph with a simple fan-in/

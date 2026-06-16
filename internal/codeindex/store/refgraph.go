@@ -136,9 +136,9 @@ func BuildRefGraphV2(numSymbols uint32, perSymbolIdents [][]string) *RefGraphDat
 	}
 }
 
-// WriteRefGraph writes the graph to the edr directory.
-func WriteRefGraph(edrDir string, g *RefGraphData) error {
-	path := filepath.Join(edrDir, RefGraphFile)
+// WriteRefGraph writes the graph to the rnav directory.
+func WriteRefGraph(rnavDir string, g *RefGraphData) error {
+	path := filepath.Join(rnavDir, RefGraphFile)
 	// Estimate size: header(16) + offsets(4*(N+1)) + names(8*M) + inv entries(16*K) + inv IDs(4*L)
 	size := 16 +
 		4*len(g.ForwardOffsets) +
@@ -185,10 +185,10 @@ func WriteRefGraph(edrDir string, g *RefGraphData) error {
 	return atomicio.WriteFile(path, buf[:pos])
 }
 
-// ReadRefGraph loads the reference graph from the edr directory.
+// ReadRefGraph loads the reference graph from the rnav directory.
 // Returns nil if the file does not exist or is corrupt.
-func ReadRefGraph(edrDir string) *RefGraphData {
-	path := filepath.Join(edrDir, RefGraphFile)
+func ReadRefGraph(rnavDir string) *RefGraphData {
+	path := filepath.Join(rnavDir, RefGraphFile)
 	data, err := os.ReadFile(path)
 	if err != nil || len(data) < 16 {
 		return nil
@@ -266,8 +266,8 @@ func ReadRefGraph(edrDir string) *RefGraphData {
 	}
 }
 
-// HasRefGraph returns true if a reference graph exists in the edr directory.
-func HasRefGraph(edrDir string) bool {
-	_, err := os.Stat(filepath.Join(edrDir, RefGraphFile))
+// HasRefGraph returns true if a reference graph exists in the rnav directory.
+func HasRefGraph(rnavDir string) bool {
+	_, err := os.Stat(filepath.Join(rnavDir, RefGraphFile))
 	return err == nil
 }

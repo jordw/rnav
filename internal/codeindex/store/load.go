@@ -10,8 +10,8 @@ import (
 
 // IndexedPaths returns the set of file paths in the ondemand.
 // Returns nil if no index exists.
-func IndexedPaths(edrDir string) map[string]struct{} {
-	d := loadIndex(edrDir)
+func IndexedPaths(rnavDir string) map[string]struct{} {
+	d := loadIndex(rnavDir)
 	if d == nil {
 		return nil
 	}
@@ -47,8 +47,8 @@ func ReadHeaderBytes(data []byte) (*Header, error) {
 	return h, nil
 }
 
-func loadIndex(edrDir string) *Snapshot {
-	data, err := os.ReadFile(filepath.Join(edrDir, TrigramFile))
+func loadIndex(rnavDir string) *Snapshot {
+	data, err := os.ReadFile(filepath.Join(rnavDir, TrigramFile))
 	if err != nil {
 		return nil
 	}
@@ -61,8 +61,8 @@ func loadIndex(edrDir string) *Snapshot {
 
 // loadIndexTrigrams loads only file table + trigrams + postings, skipping
 // symbol parsing. ~2x faster than loadIndex on large repos.
-func loadIndexTrigrams(edrDir string) *Snapshot {
-	data, err := os.ReadFile(filepath.Join(edrDir, TrigramFile))
+func loadIndexTrigrams(rnavDir string) *Snapshot {
+	data, err := os.ReadFile(filepath.Join(rnavDir, TrigramFile))
 	if err != nil {
 		return nil
 	}

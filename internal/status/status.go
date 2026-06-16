@@ -6,7 +6,7 @@ package status
 //
 // This is intentionally minimal: it is the shared shape that idx, scope,
 // and session each populate from their own on-disk state. Consumers such
-// as "edr next" and "edr index --status" read uniform Reports and shape
+// as "rnav next" and "rnav index --status" read uniform Reports and shape
 // them into their output formats.
 type Report struct {
 	// Name identifies the stack: "index", "scope", "session".
@@ -39,7 +39,7 @@ type Report struct {
 }
 
 // Reporter is the interface each stack implements to produce its
-// Report. Implementations must be cheap: "edr next" fires on every
+// Report. Implementations must be cheap: "rnav next" fires on every
 // command, so reporters do header-only reads (no full decodes).
 type Reporter interface {
 	Status() Report

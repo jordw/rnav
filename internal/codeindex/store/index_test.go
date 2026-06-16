@@ -156,7 +156,7 @@ func TestIntersect(t *testing.T) {
 
 func TestBuildAndQuery(t *testing.T) {
 	dir := t.TempDir()
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 
 	// Create test files
 	writeFile(t, dir, "hello.go", "package main\nfunc main() { fmt.Println(\"hello world\") }")
@@ -171,11 +171,11 @@ func TestBuildAndQuery(t *testing.T) {
 	}
 	d := BuildFull(dir, paths, 0)
 	data := d.Marshal()
-	os.WriteFile(filepath.Join(edrDir, TrigramFile), data, 0600)
+	os.WriteFile(filepath.Join(rnavDir, TrigramFile), data, 0600)
 
 	// Query for "hello" — should match hello.go and bar.go
 	tris := QueryTrigrams("hello")
-	candidates, ok := Query(edrDir, tris)
+	candidates, ok := Query(rnavDir, tris)
 	if !ok {
 		t.Fatal("Query returned not-ok")
 	}
@@ -189,7 +189,7 @@ func TestBuildAndQuery(t *testing.T) {
 
 	// Query for "return 42" — should match only foo.go
 	tris = QueryTrigrams("return 42")
-	candidates, ok = Query(edrDir, tris)
+	candidates, ok = Query(rnavDir, tris)
 	if !ok {
 		t.Fatal("Query returned not-ok")
 	}
@@ -200,7 +200,7 @@ func TestBuildAndQuery(t *testing.T) {
 
 func TestBuildFullFromWalk(t *testing.T) {
 	dir := t.TempDir()
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 
 	writeFile(t, dir, "main.go", "package main\nfunc main() { fmt.Println(\"trigram test\") }")
 	writeFile(t, dir, "lib.go", "package main\nfunc helper() string { return \"data\" }")
@@ -216,7 +216,7 @@ func TestBuildFullFromWalk(t *testing.T) {
 	}
 
 	var progress []int
-	err := BuildFullFromWalk(dir, edrDir, walkFn, func(done, total int) {
+	err := BuildFullFromWalk(dir, rnavDir, walkFn, func(done, total int) {
 		progress = append(progress, done)
 	})
 	if err != nil {
@@ -228,13 +228,13 @@ func TestBuildFullFromWalk(t *testing.T) {
 	}
 
 	// Main index should exist
-	if _, err := os.Stat(filepath.Join(edrDir, TrigramFile)); err != nil {
+	if _, err := os.Stat(filepath.Join(rnavDir, TrigramFile)); err != nil {
 		t.Error("main index not created")
 	}
 
 	// Query
 	tris := QueryTrigrams("trigram test")
-	candidates, ok := Query(edrDir, tris)
+	candidates, ok := Query(rnavDir, tris)
 	if !ok {
 		t.Fatal("Query returned not-ok")
 	}
@@ -244,10 +244,10 @@ func TestBuildFullFromWalk(t *testing.T) {
 }
 
 func TestGetStatus(t *testing.T) {
-	edrDir := t.TempDir()
+	rnavDir := t.TempDir()
 
 	// No index
-	s := GetStatus("/tmp/fake", edrDir)
+	s := GetStatus("/tmp/fake", rnavDir)
 	if s.Exists {
 		t.Error("should not exist yet")
 	}
@@ -256,9 +256,9 @@ func TestGetStatus(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "a.go", "package a\nfunc test() {}")
 	d := BuildFull(dir, []string{filepath.Join(dir, "a.go")}, 0)
-	os.WriteFile(filepath.Join(edrDir, TrigramFile), d.Marshal(), 0600)
+	os.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal(), 0600)
 
-	s = GetStatus(dir, edrDir)
+	s = GetStatus(dir, rnavDir)
 	if !s.Exists {
 		t.Error("should exist")
 	}
