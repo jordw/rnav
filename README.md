@@ -1,182 +1,105 @@
 # rnav
 
-**Agent-first code navigation and editing.** A small, fast CLI that gets a coding
-agent to the exact right code as cheaply as possible — and makes its edits safe —
-without trying to do the agent's thinking for it.
+rnav is a command-line tool that helps AI coding agents read and edit code without drowning in it.
 
-rnav gives an agent cheap retrieval (search, symbol outlines, references), stable
-addressing, and reviewable, hash-guarded edits across **14 languages** — with no
-language server, no build step, and no project configuration.
+When an agent works on a codebase, most of its effort goes into two things: *finding* the right code and *changing it safely*. If it does that by reading whole files into its context, it burns through its limited memory fast — and edits made by pasting text around are easy to get subtly wrong. rnav handles both jobs. It returns compact outlines and targeted search results instead of raw file dumps, and it makes edits through a careful, reviewable, all-or-nothing process.
 
-> [!NOTE]
-> rnav is an experimental, single-author tool, developed by dogfooding it on its
-> own source. It works and is test-locked, but it is not a polished product — see
-> [Status](#status).
+It works across 14 languages, needs no language server or build step, and has nothing to configure. You can run it by hand, but it's built for an agent to drive.
 
-## Why
+## The idea
 
-Most "smart" code tools try to make the *tool* understand your code — a
-scope/binding graph, a type system, a language server. That machinery is expensive
-to build, never finished, and wrong exactly at the edges that matter (dynamic
-dispatch, macros, reflection, re-exports).
+Plenty of tools try to make *themselves* understand your code — language servers, type checkers, symbol graphs. That's a lot of machinery, it's never quite finished, and it tends to be wrong exactly where code gets interesting: reflection, macros, dynamic dispatch, re-exports.
 
-rnav takes the opposite bet: **the agent is already the semantic engine.** So the
-tool's job shrinks to what it can do perfectly and cheaply — find text, outline
-structure, address symbols, apply edits atomically — and hands judgment back to the
-agent. The agent reads and decides; rnav addresses and applies.
+rnav makes the opposite bet. A modern coding agent can already read code and reason about it — that's the whole point of it. So rnav doesn't try to be the clever one. It does the things a tool can do quickly and reliably — search text, outline structure, point at symbols, edit files atomically — and leaves the understanding to the agent.
 
-The hard case makes this concrete. Renaming a symbol across a repo becomes a
-**vote**: rnav lists every candidate occurrence, classified as code vs.
-comment/string; the agent marks each keep-or-skip with a single token; rnav applies
-the accepted set behind a hash guard and runs a build to check. No binding graph
-required — the agent's vote recovers correctness, and a noisy candidate costs one
-character to reject.
+Renaming is the clearest example. Say a function is used in 80 places. rnav finds every one and lists them, numbered. The agent marks each as keep-or-skip with a single character — `1` or `0`. rnav makes exactly the accepted edits, refuses if a file changed underneath it, and runs your build to confirm nothing broke. There's no clever cross-reference analysis — just a fast, complete list and a careful apply. The agent's judgment fills in the part a tool would get wrong.
 
 ## Install
 
 ```sh
 git clone https://github.com/jordw/rnav
 cd rnav
-make install        # build → ~/.local/bin, then register the agent instructions
+make install
 ```
 
-`make install` puts `rnav` on your `PATH` and writes a managed instruction block
-into `~/.claude/CLAUDE.md`, so an agent session (e.g. Claude Code) routes its file
-operations through rnav. Override the install dir with `BIN=...`; `rnav install
---print` shows the block without writing it, `--target <path>` manages a different
-file, and `make uninstall` removes everything.
+This builds `rnav` into `~/.local/bin` and adds a short instruction block to `~/.claude/CLAUDE.md`, so a Claude Code session knows to route its file operations through rnav. To manage a different file, use `rnav install --target <path>`; to preview the block without writing anything, `rnav install --print`; to undo it all, `make uninstall`.
 
-Just want the binary, no agent integration?
+If you just want the binary:
 
 ```sh
-go build -o rnav .   # requires Go 1.24+
+go build -o rnav .   # needs Go 1.24+
 ```
 
-## Quick start
+## Trying it out
 
 ```sh
-rnav orient                         # every symbol in the repo
-rnav orient Parse                   # symbols whose name matches "Parse"
-rnav focus internal/plan/plan.go         # a file's outline (symbols + lines)
-rnav focus internal/plan/plan.go:Rename  # one symbol's source
-rnav focus Rename                        # resolve a bare name, then read it
-rnav files "TODO"                        # full-text search → matching file:line: text
-rnav refs Rename                    # references to a symbol, classified
+rnav orient                              # list every symbol in the repo
+rnav orient Parse                        # find symbols named like "Parse"
+rnav focus internal/plan/plan.go         # outline a file
+rnav focus internal/plan/plan.go:Rename  # read one function
+rnav focus Rename                        # find a symbol by name and read it
+rnav files "TODO"                        # search file contents
+rnav refs Rename                         # find where a symbol is used
 ```
 
-The first command in a repo builds a trigram + symbol index under `~/.rnav/repos/`;
-later commands reuse it. There's no daemon and no setup.
+The first command in a new repo builds a small search index under `~/.rnav/`. After that everything is fast, and there's still nothing to set up.
 
-## Reading & searching
+## Reading and searching
 
-| Command | What it does |
-|---|---|
-| `orient [name]` | List or search symbols across the repo. `--address <sym>` prints the shortest unique handle; filter with `--grep <re>`, `--kind <k>`, `--lang <id>`, `--glob <pat>`. |
-| `focus <target>` | Read a region. Target is `file`, `file:Symbol`, `file:10-25`, or a bare symbol name. |
-| `files <pattern>` | Full-text search returning matching lines, or a path glob when the pattern has `**` / `*/`. |
-| `refs <symbol>` | Reference candidates, each tagged `code` / `comment` / `string`. |
+- **`orient`** is your map of the codebase. With no argument it lists every symbol; give it a name to search. `rnav orient --address Foo` prints the shortest unambiguous way to refer to a symbol, and you can narrow results with `--grep`, `--kind`, `--lang`, or `--glob`.
+- **`focus`** reads code. Point it at a file and you get an outline; at a `file:Symbol` and you get that symbol's source; at a `file:10-25` and you get those lines. A bare symbol name works too.
+- **`files`** searches file contents and returns the matching lines. If your pattern looks like a path glob (`**/*.go`), it searches filenames instead.
+- **`refs`** finds where a symbol is used, labeling each result as real code versus a mention in a comment or string.
 
-## Editing
+## Making changes
 
-Every edit is a two-step **plan → commit**. `plan` compiles a preview and mutates
-nothing; `commit` applies it behind a per-file hash guard that refuses if the file
-changed since you planned.
+Edits happen in two steps. `plan` shows you exactly what would change and touches nothing. `commit` applies it — but only if the files haven't changed since you planned, so you can't accidentally clobber work done in the meantime.
 
-### Rename by vote
+**Renaming** is the headline feature:
 
 ```sh
-rnav plan   rename OldName --to NewName               # ballot of candidate hunks
-rnav commit rename OldName --to NewName 1101 --verify # apply the voted subset, then build-check
+rnav plan   rename OldName --to NewName
+rnav commit rename OldName --to NewName 1101 --verify
 ```
 
-`plan` lists every code occurrence as a numbered ballot. You return a positional
-bit-vector — `1` keep, `0` skip — so the easy bulk is nearly free and noise costs
-one character to reject. `commit` applies the accepted set; a blank mask accepts
-all. Always pass `--verify`: it runs your build check afterward, the cheapest real
-signal that the rename is complete and consistent.
+`plan` prints a numbered list of everywhere the name appears in code. You give `commit` a string of 1s and 0s — one per item — to say which ones to change. (Leave it off to accept them all.) `--verify` runs your build afterward to catch anything that broke. Two options widen the net:
 
-Two flags widen what a rename can reach:
+- `--include-text` also lists the name where it shows up in comments and strings, so you can clean those up in the same pass.
+- `--substring` matches the name *inside* larger identifiers and across capitalization — handy for renaming a whole concept that appears as `fooBar`, `FooBar`, and `FOO_BAR`. Because it matches broadly, you skim the list and skip anything it shouldn't touch.
 
-- **`--include-text`** — also put comment and string occurrences on the ballot
-  (class-tagged), so you can retire a name from code *and* prose in one reviewed
-  pass instead of a separate, unguarded find/replace.
-- **`--substring`** — match the token *inside* larger identifiers, case-aware
-  (`old→new`, `Old→New`, `OLD→NEW`). One voted pass covers a concept that spans
-  `fooDir`, `FooBar`, and `FOO_HOME`. Recall is broad on purpose, so you vote — a
-  coincidental substring is rejected on the ballot.
-
-### Direct edits
-
-No vote; applied all-at-once, still hash-guarded:
+**Smaller edits** skip the review and just apply:
 
 ```sh
-rnav commit replace --in file.go --old 'x' --new 'y'   # literal find/replace, scoped
-rnav commit replace --in file.go:20-25 --new '...'     # replace a line range
-rnav commit drop    --in file.go:20-25                 # delete a line range
-rnav commit create  path/new.go --content '...'        # new file (makes parent dirs)
+rnav commit replace --in file.go --old 'x' --new 'y'   # find and replace, scoped to a file
+rnav commit replace --in file.go:20-25 --new '...'     # rewrite specific lines
+rnav commit drop    --in file.go:20-25                 # delete specific lines
+rnav commit create  path/new.go --content '...'        # create a file
 ```
 
-`--old`, `--new`, and `--content` accept `@path` to load the value from a file —
-handy for multi-line content that would fight shell quoting.
+For anything multi-line, `--old`, `--new`, and `--content` can read their value from a file with `@path` instead of the command line.
 
-### Verify
+It's worth wiring up **verify**. `--verify` looks for a `.rnav/verify` script in your repo, then a `$RNAV_VERIFY_CMD` environment variable, and falls back to `go vet` for Go projects. Point it at your test command and rnav will run it after every edit.
 
-`--verify` runs a build check after the splice: a `.rnav/verify` script if the repo
-provides one, else `$RNAV_VERIFY_CMD`, else `go vet ./...` for a Go module. Point it
-at your real build/test command to make `--verify` catch runtime breaks, not just
-compile errors.
+## How it keeps edits safe
 
-## How it works
+There's only one way rnav changes a file, and it's deliberately boring. It works out the exact byte ranges to edit, records a checksum of each file, and writes the changes only if every checksum still matches — otherwise it stops and asks you to re-plan. It keeps backups while it works, and verifies the result by reading it back (and building, if you asked). One honest caveat: edits across several files are safe file-by-file but not one atomic transaction, so a crash mid-write could leave some files changed and others not.
 
-rnav is one loop — **enumerate → render → vote → act**:
+## What it supports
 
-```
-query → ENUMERATE → candidates → RENDER → ballot → VOTE (you) → ACT → result
-```
-
-The agent's entire surface against rnav is a single edge: it reads a rendered ballot
-and emits a positional bit-vector. Enumerating, classifying, splicing, and verifying
-are all the tool's job. Renames, searches, and dead-code triage are the same loop
-with a different enumerator and a different act.
-
-**Addressing.** Symbols resolve to the shortest form that is both unique and legible
-— a bare name (`Rename`) when unique, else qualified (`plan.Rename`), else a short
-hash handle. `file:Symbol` always works as the explicit form. Handles survive body
-edits and line drift, and fail loud — never silently wrong — when stale.
-
-**Safety.** Every mutation goes through one path: a pure planner produces hunks, and
-a dumb applier splices them behind a per-file hash guard with backup-based recovery,
-validating all hunks before writing any. The planner is golden-testable; results are
-verified by re-reading and (optionally) building. It is per-file atomic, not
-crash-atomic across files — see [DESIGN.md](DESIGN.md).
-
-## Languages
-
-C, C++, C#, Go, Java, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Swift,
-TypeScript/JavaScript, and Zig (~22 file extensions). rnav uses hand-written lexers
-plus light structural extraction — there is deliberately no per-language binding or
-scope resolution. That's the agent's job.
+C, C++, C#, Go, Java, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Swift, TypeScript/JavaScript, and Zig. rnav reads structure with hand-written parsers and deliberately stops short of deep type analysis — that's the part the agent handles.
 
 ## Status
 
-The read/navigation core and the plan → commit edit model work and are test-locked
-across all 14 languages. rnav is developed by using it on itself.
+rnav works and is well-tested across all 14 languages — it's built by using it to build itself. But it's an experiment by one person, not a finished product.
 
-What's intentionally **not** here: a binding/scope graph, a type checker, or a
-language server. rnav is not a deterministic standalone refactoring engine for CI —
-it's a tool for an agent that supplies the semantics. The honest open risks
-(selection recall on token-hidden dispatch like reflection and macros; multi-file
-crash-atomicity) are documented rather than hidden — see [DESIGN.md](DESIGN.md) §11.
+It also isn't trying to be a language server, a type checker, or a refactoring engine you'd run unattended in CI. It finds and edits; the agent supplies the understanding. Where that trade-off has real limits — names that only appear through reflection or macros, atomicity across many files — they're written up plainly in [DESIGN.md](DESIGN.md) rather than papered over.
 
-## Documentation
+## Going deeper
 
-- **[DESIGN.md](DESIGN.md)** — the full design: the loop, the edit model, the
-  quality model, known risks, and open questions.
-- **[AGENTS.md](AGENTS.md)** — the agent cheatsheet that `rnav install` registers.
-- **[experiments/vote/](experiments/vote/)** — the measurement harness behind the
-  design claims.
+- **[DESIGN.md](DESIGN.md)** — the full design and the reasoning behind it.
+- **[AGENTS.md](AGENTS.md)** — the cheat sheet rnav hands to an agent.
+- **[experiments/vote/](experiments/vote/)** — the measurements the design rests on.
 
 ## License
 
-No license is set yet, so rnav is "all rights reserved" by default. If you'd like to
-use it, please open an issue.
+There isn't one yet, which means rnav is "all rights reserved" by default. If you'd like to use it, open an issue and we'll sort it out.
