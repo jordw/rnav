@@ -1,6 +1,8 @@
 package dispatch
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -110,6 +112,78 @@ func TestParseRenameIntent(t *testing.T) {
 	o, n = parseRenameIntent("plan", []string{"rename", "Old->New"}, "")
 	if o != "Old" || n != "New" {
 		t.Errorf("arrow form = (%q,%q), want (Old,New)", o, n)
+	}
+}
+
+func TestParseRangeTarget(t *testing.T) {
+	cases := []struct {
+		in       string
+		wantFile string
+		wantLo   int
+		wantHi   int
+		wantOK   bool
+	}{
+		{"internal/plan/plan.go:10-25", "internal/plan/plan.go", 10, 25, true},
+		{"a.go:5-5", "a.go", 5, 5, true},
+		{"a.go", "", 0, 0, false},                // plain file scope, not a range
+		{"internal/plan", "", 0, 0, false},        // directory scope
+		{"a.go:Symbol", "", 0, 0, false},          // symbol target, not a line range
+		{"a.go:10-", "", 0, 0, false},             // malformed
+		{"a.go:10", "", 0, 0, false},              // single line, not a range
+		{"C:/win/path.go:3-9", "C:/win/path.go", 3, 9, true}, // last colon wins
+	}
+	for _, c := range cases {
+		f, lo, hi, ok := parseRangeTarget(c.in)
+		if ok != c.wantOK || f != c.wantFile || lo != c.wantLo || hi != c.wantHi {
+			t.Errorf("parseRangeTarget(%q) = (%q,%d,%d,%v), want (%q,%d,%d,%v)",
+				c.in, f, lo, hi, ok, c.wantFile, c.wantLo, c.wantHi, c.wantOK)
+		}
+	}
+}
+
+func TestVerifyCommand_Priority(t *testing.T) {
+	noEnv := func(string) string { return "" }
+	withEnv := func(v string) func(string) string {
+		return func(k string) string {
+			if k == "RNAV_VERIFY_CMD" {
+				return v
+			}
+			return ""
+		}
+	}
+
+	// Go module, no hook, no env → go vet default.
+	goRoot := t.TempDir()
+	if err := os.WriteFile(filepath.Join(goRoot, "go.mod"), []byte("module x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if argv, label, ok := verifyCommand(goRoot, noEnv); !ok || label != "go vet ./..." || argv[0] != "go" {
+		t.Errorf("go default = %v,%q,%v", argv, label, ok)
+	}
+
+	// Env override beats the Go default.
+	if argv, label, ok := verifyCommand(goRoot, withEnv("swift build")); !ok || label != "$RNAV_VERIFY_CMD" || argv[0] != "sh" || argv[2] != "swift build" {
+		t.Errorf("env override = %v,%q,%v", argv, label, ok)
+	}
+
+	// Non-Go project, nothing configured → skip (ok=false), not a silent pass.
+	if _, _, ok := verifyCommand(t.TempDir(), noEnv); ok {
+		t.Error("expected ok=false for an unconfigured non-Go project")
+	}
+
+	// Project hook wins over everything, including the env override.
+	hookRoot := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(hookRoot, ".rnav"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hookRoot, ".rnav", "verify"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hookRoot, "go.mod"), []byte("module x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if argv, label, ok := verifyCommand(hookRoot, withEnv("ignored")); !ok || label != ".rnav/verify" || len(argv) != 1 {
+		t.Errorf("hook priority = %v,%q,%v", argv, label, ok)
 	}
 }
 

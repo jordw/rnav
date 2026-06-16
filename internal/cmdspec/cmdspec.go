@@ -111,12 +111,12 @@ var Registry = []Command{
 	{
 		Name:     "plan",
 		Category: CategoryEdit,
-		Args:     "rename Old --to New | replace --old X --new Y",
+		Args:     "rename Old --to New | replace --old X --new Y | drop --in file:lo-hi",
 		Summary:  "Compile (repo, intent) -> Plan; mutates nothing; prints the candidate hunks.",
 		Flags: []Flag{
-			{"in", "<target>", "scope the intent to a file or directory"},
+			{"in", "<target>", "scope the intent to a file/dir, or a line range (file:lo-hi) for replace/drop"},
 			{"to", "<name>", "rename: the new name"},
-			{"old", "<text|@file>", "replace: the text to find (literal)"},
+			{"old", "<text|@file>", "replace: the text to find (literal); omit for a range replace"},
 			{"new", "<text|@file>", "replace: the replacement text"},
 			{"round", "<tight|wide|widest>", "rename: locality round (default widest)"},
 			{"expand", "<ids|all>", "rename: re-render hunks with their enclosing symbol"},
@@ -125,10 +125,10 @@ var Registry = []Command{
 	{
 		Name:     "commit",
 		Category: CategoryEdit,
-		Args:     "rename … <mask> | replace … | create <path>",
-		Summary:  "Re-derive the Plan, validate-all then write-all (DESIGN.md §5.2). rename takes a vote mask; replace/create apply all.",
+		Args:     "rename … <mask> | replace … | drop --in file:lo-hi | create <path>",
+		Summary:  "Re-derive the Plan, validate-all then write-all (DESIGN.md §5.2). rename takes a vote mask; replace/drop/create apply all.",
 		Flags: []Flag{
-			{"verify", "", "build/vet after the splice (incl. test files)"},
+			{"verify", "", "run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`)"},
 			{"content", "<text|@file>", "create: the new file's contents"},
 			{"dry-run", "", "show what would change without writing"},
 		},

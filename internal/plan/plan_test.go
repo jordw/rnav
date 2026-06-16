@@ -134,6 +134,89 @@ func TestRename_StringHitsWarnSignal(t *testing.T) {
 	}
 }
 
+func TestRangeSpan(t *testing.T) {
+	data := []byte("l1\nl2\nl3\nl4\n")
+	for _, c := range []struct {
+		lo, hi             int
+		wantStart, wantEnd int
+		wantOK             bool
+	}{
+		{1, 1, 0, 3, true},    // "l1\n"
+		{2, 3, 3, 9, true},    // "l2\nl3\n"
+		{1, 4, 0, 12, true},   // whole file
+		{4, 4, 9, 12, true},   // last line, trailing nl
+		{3, 2, 0, 0, false},   // caught by rangeEdit, but span still valid order; here hi<lo not reached
+		{5, 5, 0, 0, false},   // beyond EOF
+	} {
+		if c.lo > c.hi {
+			continue // rangeEdit guards this; rangeSpan isn't asked
+		}
+		gs, ge, ok := rangeSpan(data, c.lo, c.hi)
+		if ok != c.wantOK {
+			t.Errorf("rangeSpan(%d,%d) ok=%v, want %v", c.lo, c.hi, ok, c.wantOK)
+			continue
+		}
+		if ok && (gs != c.wantStart || ge != c.wantEnd) {
+			t.Errorf("rangeSpan(%d,%d) = [%d,%d), want [%d,%d)", c.lo, c.hi, gs, ge, c.wantStart, c.wantEnd)
+		}
+	}
+
+	// No trailing newline on the last line → end clamps to EOF.
+	d2 := []byte("a\nb\nc")
+	if s, e, ok := rangeSpan(d2, 3, 3); !ok || s != 4 || e != 5 {
+		t.Errorf("last line no-nl: [%d,%d) ok=%v, want [4,5) true", s, e, ok)
+	}
+}
+
+func TestDrop(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(f, []byte("l1\nl2\nl3\nl4\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := Drop(dir, f, 2, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.Hunks) != 1 || pl.Hunks[0].Repl != "" {
+		t.Fatalf("drop plan: %+v", pl.Hunks)
+	}
+	if _, err := pl.Apply(""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(f); string(got) != "l1\nl4\n" {
+		t.Errorf("after drop 2-3: %q, want \"l1\\nl4\\n\"", got)
+	}
+
+	// Out-of-bounds is an error, not a silent no-op.
+	if _, err := Drop(dir, f, 50, 60); err == nil {
+		t.Error("expected out-of-bounds error")
+	}
+	// Inverted range is rejected.
+	if _, err := Drop(dir, f, 3, 1); err == nil {
+		t.Error("expected inverted-range error")
+	}
+}
+
+func TestReplaceRange_LineOriented(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(f, []byte("keep1\nOLD_A\nOLD_B\nkeep4\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// New text without a trailing newline still yields whole lines.
+	pl, err := ReplaceRange(dir, f, 2, 3, "NEW")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pl.Apply(""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(f); string(got) != "keep1\nNEW\nkeep4\n" {
+		t.Errorf("range replace: %q, want \"keep1\\nNEW\\nkeep4\\n\"", got)
+	}
+}
+
 func TestApply_AcceptedSubset(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "x.txt") // "foo and foo again": foo@0, foo@8

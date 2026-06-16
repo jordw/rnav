@@ -270,6 +270,7 @@ func runFocus(args []string) {
 		printSymbol(sym)
 	case isLineRange(rest):
 		focusLines(file, rest)
+		focusRangeHint(ctx, od, root, file, rest)
 	default:
 		sym, gerr := od.GetSymbol(ctx, file, rest)
 		if gerr != nil || sym == nil {
@@ -294,8 +295,12 @@ func printSymbol(s *ondemand.SymbolInfo) {
 // runPlan compiles a rename intent into a Plan and renders the candidate hunks
 // as a ballot (DESIGN.md §5/§6): the agent votes a bit-vector, then commits.
 func runPlan(args []string) {
-	if firstPositional(args) == "replace" {
+	switch firstPositional(args) {
+	case "replace":
 		runPlanReplace(args)
+		return
+	case "drop":
+		runPlanDrop(args)
 		return
 	}
 	args, scope := takeFlagValue(args, "--in")
@@ -408,6 +413,9 @@ func runCommit(args []string) {
 	case "create":
 		runCommitCreate(args)
 		return
+	case "drop":
+		runCommitDrop(args)
+		return
 	}
 	verify := false
 	var rest []string
@@ -476,6 +484,18 @@ func warnIncompleteRename(pl *plan.Plan, oldName, root string) {
 func runPlanReplace(args []string) {
 	oldS, newS, scope := replaceFlags(args)
 	root := mustWd("plan")
+	// Range form: `--in file:lo-hi` with no --old → the line range IS the
+	// selection (no bytes to reproduce). Falls through to literal otherwise.
+	if file, lo, hi, ok := parseRangeTarget(scope); ok && oldS == "" {
+		if _, err := plan.ReplaceRange(root, resolveFile(root, file), lo, hi, newS); err != nil {
+			fmt.Fprintln(os.Stderr, "rnav plan:", err)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stdout, "replace %s with %d new byte(s); current content:\n", scope, len(newS))
+		focusLines(resolveFile(root, file), fmt.Sprintf("%d-%d", lo, hi))
+		fmt.Fprintf(os.Stderr, "\nplan replace %s. Apply:\n  rnav commit replace --in %s --new <…> --verify\n", scope, scope)
+		return
+	}
 	pl, err := plan.Replace(root, oldS, newS, scope)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
@@ -490,12 +510,101 @@ func runPlanReplace(args []string) {
 		len(pl.Hunks), inNote(scope), inNote(scope))
 }
 
+// runPlanDrop previews a range-addressed deletion (`drop --in file:lo-hi`).
+func runPlanDrop(args []string) {
+	_, scope := takeFlagValue(args, "--in")
+	file, lo, hi, ok := parseRangeTarget(scope)
+	if !ok {
+		fmt.Fprintln(os.Stderr, "rnav plan drop: needs --in <file:lo-hi>")
+		os.Exit(2)
+	}
+	root := mustWd("plan")
+	if _, err := plan.Drop(root, resolveFile(root, file), lo, hi); err != nil {
+		fmt.Fprintln(os.Stderr, "rnav plan:", err)
+		os.Exit(1)
+	}
+	fmt.Fprintf(os.Stdout, "drop %s — %d line(s) to remove:\n", scope, hi-lo+1)
+	focusLines(resolveFile(root, file), fmt.Sprintf("%d-%d", lo, hi))
+	fmt.Fprintf(os.Stderr, "\nplan drop %s. Apply:\n  rnav commit drop --in %s --verify\n", scope, scope)
+}
+
+// runCommitDrop applies a range-addressed deletion via the hash-guarded splice.
+func runCommitDrop(args []string) {
+	args, verify := takeFlag(args, "--verify")
+	_, scope := takeFlagValue(args, "--in")
+	file, lo, hi, ok := parseRangeTarget(scope)
+	if !ok {
+		fmt.Fprintln(os.Stderr, "rnav commit drop: needs --in <file:lo-hi>")
+		os.Exit(2)
+	}
+	root := mustWd("commit")
+	pl, err := plan.Drop(root, resolveFile(root, file), lo, hi)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav commit:", err)
+		os.Exit(1)
+	}
+	if _, err := pl.Apply(""); err != nil {
+		fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved? re-plan):", err)
+		os.Exit(1)
+	}
+	fmt.Fprintf(os.Stderr, "dropped %s (%d line(s))\n", scope, hi-lo+1)
+	if verify {
+		runVerify(root)
+	}
+}
+
+// parseRangeTarget splits a "file:lo-hi" target into its file path and inclusive
+// line range. ok is false when the string is not a line-range address (no colon,
+// or the tail is not "<int>-<int>") — callers then treat it as a plain file scope.
+func parseRangeTarget(s string) (file string, lo, hi int, ok bool) {
+	i := strings.LastIndexByte(s, ':')
+	if i < 0 {
+		return "", 0, 0, false
+	}
+	a, b, found := strings.Cut(s[i+1:], "-")
+	if !found {
+		return "", 0, 0, false
+	}
+	lo, ea := strconv.Atoi(a)
+	hi, eb := strconv.Atoi(b)
+	if ea != nil || eb != nil {
+		return "", 0, 0, false
+	}
+	return s[:i], lo, hi, true
+}
+
+// resolveFile makes a possibly-relative target absolute against the repo root,
+// so plan/commit address the same file regardless of the caller's cwd.
+func resolveFile(root, file string) string {
+	if filepath.IsAbs(file) {
+		return file
+	}
+	return filepath.Join(root, file)
+}
+
 // runCommitReplace applies a literal find/replace, all-accept (no vote — the
 // agent named exactly what to change), then optionally builds.
 func runCommitReplace(args []string) {
 	args, verify := takeFlag(args, "--verify")
 	oldS, newS, scope := replaceFlags(args)
 	root := mustWd("commit")
+	// Range form (`--in file:lo-hi`, no --old) replaces a line span directly.
+	if file, lo, hi, ok := parseRangeTarget(scope); ok && oldS == "" {
+		pl, err := plan.ReplaceRange(root, resolveFile(root, file), lo, hi, newS)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "rnav commit:", err)
+			os.Exit(1)
+		}
+		if _, err := pl.Apply(""); err != nil {
+			fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved? re-plan):", err)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "replaced %s (%d line(s))\n", scope, hi-lo+1)
+		if verify {
+			runVerify(root)
+		}
+		return
+	}
 	pl, err := plan.Replace(root, oldS, newS, scope)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
@@ -657,18 +766,43 @@ func handle(intent string) string {
 // accuracy oracle, applied inline. Uses `go vet ./...` rather than `go build`
 // because a rename routinely touches _test.go files, which `go build` does NOT
 // compile — vet type-checks tests too (found while dogfooding a rename in edr).
+// verifyCommand decides what `--verify` runs, in priority order:
+//  1. a project hook `.rnav/verify` (executable script) — the durable per-repo
+//     answer, works for any toolchain (xcodebuild, swift build, cargo, make…);
+//  2. $RNAV_VERIFY_CMD — a per-invocation override, run via `sh -c`;
+//  3. `go vet ./...` — the built-in default for a Go module.
+//
+// It returns the argv, a human label, and ok=false when none applies (so the
+// build-check is skipped with a hint rather than silently doing nothing — the
+// gap that made --verify a no-op outside Go). getenv is injected for testing.
+func verifyCommand(root string, getenv func(string) string) (argv []string, label string, ok bool) {
+	hook := filepath.Join(root, ".rnav", "verify")
+	if fi, err := os.Stat(hook); err == nil && !fi.IsDir() {
+		return []string{hook}, ".rnav/verify", true
+	}
+	if cmd := strings.TrimSpace(getenv("RNAV_VERIFY_CMD")); cmd != "" {
+		return []string{"sh", "-c", cmd}, "$RNAV_VERIFY_CMD", true
+	}
+	if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
+		return []string{"go", "vet", "./..."}, "go vet ./...", true
+	}
+	return nil, "", false
+}
+
 func runVerify(root string) {
-	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
-		fmt.Fprintln(os.Stderr, "verify: no go.mod — build check skipped")
+	argv, label, ok := verifyCommand(root, os.Getenv)
+	if !ok {
+		fmt.Fprintln(os.Stderr, "verify: no build check configured for this project (no go.mod). "+
+			"Add an executable .rnav/verify script, or set RNAV_VERIFY_CMD='<build cmd>', to enable --verify.")
 		return
 	}
-	c := exec.Command("go", "vet", "./...")
+	c := exec.Command(argv[0], argv[1:]...)
 	c.Dir = root
 	if out, err := c.CombinedOutput(); err != nil {
-		fmt.Fprintf(os.Stderr, "verify: BUILD/VET FAILED (includes test files)\n%s", out)
+		fmt.Fprintf(os.Stderr, "verify: FAILED (%s)\n%s", label, out)
 		os.Exit(1)
 	}
-	fmt.Fprintln(os.Stderr, "verify: build+vet OK (incl. tests)")
+	fmt.Fprintf(os.Stderr, "verify: OK (%s)\n", label)
 }
 
 // runFiles searches file content (fulltext) or matches file paths (glob,
@@ -841,6 +975,25 @@ func isLineRange(s string) bool {
 	_, ea := strconv.Atoi(a)
 	_, eb := strconv.Atoi(b)
 	return ea == nil && eb == nil
+}
+
+// focusRangeHint nudges the reader off volatile line addresses: it names the
+// symbol enclosing the range and prints the durable handle to re-address by.
+// Line numbers drift the moment you edit above them; `file:Symbol` re-resolves
+// by identity and survives (DESIGN.md §7). Best-effort — silent if no symbol
+// encloses the range (e.g. top-of-file imports).
+func focusRangeHint(ctx context.Context, od *ondemand.OnDemand, root, file, rng string) {
+	a, _, _ := strings.Cut(rng, "-")
+	lo, err := strconv.Atoi(a)
+	if err != nil {
+		return
+	}
+	sym, err := od.GetContainerAt(ctx, file, lo)
+	if err != nil || sym == nil {
+		return
+	}
+	fmt.Fprintf(os.Stderr, "hint: these lines are inside %s %s — address as %s:%s to survive edits (line numbers drift)\n",
+		sym.Type, sym.Name, relPath(sym.File, root), sym.Name)
 }
 
 func focusLines(file, rng string) {

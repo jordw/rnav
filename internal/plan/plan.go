@@ -225,6 +225,95 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 }
 
 // lineAt returns the 1-based line number of byte offset pos.
+// Drop compiles a deletion of the inclusive line range [lo,hi] in file into a
+// single-hunk Plan. It is range-addressed — the selection is the line span, so
+// the caller never reproduces the bytes (the answer to "deletes are clumsy as
+// literal --old"). commit applies it via the same hash-guarded splice; the empty
+// replacement makes Transaction collapse a following blank line (the gap closes).
+func Drop(root, file string, lo, hi int) (*Plan, error) {
+	return rangeEdit(root, file, lo, hi, "", "drop")
+}
+
+// ReplaceRange compiles a replacement of the inclusive line range [lo,hi] in
+// file with newText (no --old needed — the range is the selection). Because the
+// address is a *line* range, the edit is line-oriented: if the replaced span was
+// newline-terminated and newText is not, a trailing newline is added so whole
+// lines map to whole lines (you get "NEW", not "NEWnextline"). Pass your own
+// trailing newline(s) for multi-line content; it is not doubled.
+func ReplaceRange(root, file string, lo, hi int, newText string) (*Plan, error) {
+	return rangeEdit(root, file, lo, hi, newText, "replace")
+}
+
+func rangeEdit(root, file string, lo, hi int, repl, intent string) (*Plan, error) {
+	if lo < 1 || hi < lo {
+		return nil, fmt.Errorf("%s: invalid line range %d-%d", intent, lo, hi)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	start, end, ok := rangeSpan(data, lo, hi)
+	if !ok {
+		return nil, fmt.Errorf("%s: line range %d-%d is out of bounds (%s has %d line(s))",
+			intent, lo, hi, filepath.Base(file), lineCount(data))
+	}
+	// Line-oriented replace: when the span ended with a newline, keep the
+	// result a whole line by terminating non-empty content with one too.
+	if intent == "replace" && repl != "" && end > 0 && data[end-1] == '\n' && !strings.HasSuffix(repl, "\n") {
+		repl += "\n"
+	}
+	fh, err := edit.FileHash(file)
+	if err != nil {
+		return nil, err
+	}
+	h := Hunk{
+		File: file, Offset: start, Len: end - start, Repl: repl,
+		FileHash: fh, ID: 0, Line: lo, Text: lineTextAt(data, start),
+	}
+	return &Plan{Intent: intent, Hunks: []Hunk{h}, Total: 1}, nil
+}
+
+// rangeSpan returns the byte span [start,end) covering whole lines lo..hi
+// inclusive: start is the first byte of line lo, end is just past line hi's
+// terminating '\n' (or EOF if hi is the last line). Deleting that span removes
+// the lines cleanly. ok is false if lo is past the end of the file.
+func rangeSpan(data []byte, lo, hi int) (start, end int, ok bool) {
+	start, end = -1, -1
+	if lo == 1 {
+		start = 0
+	}
+	nl := 0
+	for i := 0; i < len(data); i++ {
+		if data[i] != '\n' {
+			continue
+		}
+		nl++ // line (nl) just ended; line (nl+1) begins at i+1
+		if nl == lo-1 {
+			start = i + 1
+		}
+		if nl == hi {
+			end = i + 1
+		}
+	}
+	if start == -1 || start >= len(data) {
+		return 0, 0, false // lo is past the last real line (incl. the phantom trailing line)
+	}
+	if end == -1 {
+		end = len(data) // hi is the last line (no trailing newline)
+	}
+	return start, end, true
+}
+
+// lineCount returns the number of lines, treating a trailing newline as a
+// terminator (not a phantom empty line): "a\nb\n" is 2 lines, "a\nb" is 2 too.
+func lineCount(data []byte) int {
+	n := bytes.Count(data, []byte{'\n'})
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		n++
+	}
+	return n
+}
+
 func lineAt(data []byte, pos int) int {
 	return 1 + bytes.Count(data[:pos], []byte{'\n'})
 }

@@ -69,6 +69,21 @@ rnav commit replace --in <file> --old '<text>' --new '<text>' --verify  # apply 
 for multi-line edits to dodge shell quoting). `replace` is *literal* (not
 word-bounded, not classified) — it changes exactly the bytes you name.
 
+**Range-addressed edits** — when you know the *lines*, address them directly with
+`--in <file>:<lo>-<hi>` instead of reproducing their bytes as `--old` (the right
+tool for deletions and rewriting a block):
+
+```
+rnav commit drop    --in <file>:<lo>-<hi> --verify              # delete those lines
+rnav commit replace --in <file>:<lo>-<hi> --new '<text>'        # replace those lines (no --old)
+```
+
+`drop`/range-`replace` are line-oriented: drop closes the gap (a following blank
+line collapses), and a range `replace` keeps whole lines (a trailing newline is
+added if your `--new` lacks one). Both go through the same hash-guarded splice;
+`plan` previews the affected lines. Note: line addresses drift after you edit —
+prefer `file:Symbol` for anything you'll re-address later.
+
 Create a file (atomic, makes parent dirs):
 
 ```
@@ -89,3 +104,7 @@ rnav commit create <path> --content '<text>'          # or --content @body.txt
 - When a name belongs to several symbols (e.g. a method on multiple types), the
   ballot mixes them — that's when the vote earns its keep: accept the target's
   refs, reject the rest, and `--verify` catches any mistake.
+- `--verify` runs the project's build check after a splice: an executable
+  `.rnav/verify` script if present, else `$RNAV_VERIFY_CMD` (run via `sh -c`),
+  else `go vet ./...` for a Go module. Outside Go, set one of those or `--verify`
+  has nothing to run — e.g. `RNAV_VERIFY_CMD='swift build' rnav commit … --verify`.

@@ -234,7 +234,7 @@ staging buffer** (§5.2).
 | Command | Act | Args / flags | Effect |
 |---|---|---|---|
 | `focus <target>` | read the selection (the dominant act) | `target = handle \| file \| file:symbol \| file:a-b`; `--sig`, `--skeleton`, `--budget <n>` | region + anticipatory context |
-| `plan <intent>` | edit, dry-run half: produce the ballot + Plan, pure | `--in <target>`, `--files <glob>`; intent = `replace` / `drop` / `move` / `rename` | compiles `(repo,intent) -> Plan` (§5.2); **mutates nothing**; prints diff + plan `handle` |
+| `plan <intent>` | edit, dry-run half: produce the ballot + Plan, pure | `--in <target>` (file/dir, or `file:lo-hi` line range for `replace`/`drop`); intent = `rename` / `replace` (literal or range) / `drop` (range delete) / `create` | compiles `(repo,intent) -> Plan` (§5.2); **mutates nothing**; prints diff + plan `handle`. (`move` is not implemented — a symbol move is `drop` + `create`.) |
 | `commit <handle> [accept_mask]` | edit, apply half: mask → hash-guarded splice | `--verify` (build/typecheck), `--dry-run` | re-derive Plan, check `repo_guard`, **validate-all then write-all**, reparse touched files |
 
 **Meta:** `index` (full or touched-file reparse), `status` (index freshness + external-change
