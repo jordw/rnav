@@ -140,55 +140,6 @@ func goToSymbolInfo(file string, src []byte, r GoResult) []SymbolInfo {
 	}
 	return out
 }
-
-// rubyImportsToInfo converts Ruby imports to the canonical ImportInfo slice.
-func rubyImportsToInfo(file string, r RubyResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
-// tsImportsToInfo converts TS imports to ImportInfo.
-func tsImportsToInfo(file string, r TSResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
-// goImportsToInfo converts Go imports to ImportInfo, preserving aliases.
-func goImportsToInfo(file string, r GoResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path, Alias: imp.Alias}
-	}
-	return out
-}
-
-// pyImportsToInfo converts Python imports to ImportInfo.
-func pyImportsToInfo(file string, r PyResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 // cppToSymbolInfo converts a CppResult into []SymbolInfo.
 func cppToSymbolInfo(file string, src []byte, r CppResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
@@ -227,18 +178,6 @@ func rustToSymbolInfo(file string, src []byte, r RustResult) []SymbolInfo {
 	}
 	return out
 }
-
-func rustImportsToInfo(file string, r RustResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 func javaToSymbolInfo(file string, src []byte, r JavaResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
 		return nil
@@ -260,18 +199,6 @@ func javaToSymbolInfo(file string, src []byte, r JavaResult) []SymbolInfo {
 	}
 	return out
 }
-
-func javaImportsToInfo(file string, r JavaResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 func csharpToSymbolInfo(file string, src []byte, r CSharpResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
 		return nil
@@ -293,29 +220,6 @@ func csharpToSymbolInfo(file string, src []byte, r CSharpResult) []SymbolInfo {
 	}
 	return out
 }
-
-func csharpImportsToInfo(file string, r CSharpResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
-func cppImportsToInfo(file string, r CppResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 func kotlinToSymbolInfo(file string, src []byte, r KotlinResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
 		return nil
@@ -337,18 +241,6 @@ func kotlinToSymbolInfo(file string, src []byte, r KotlinResult) []SymbolInfo {
 	}
 	return out
 }
-
-func kotlinImportsToInfo(file string, r KotlinResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 func swiftToSymbolInfo(file string, src []byte, r SwiftResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
 		return nil
@@ -370,18 +262,6 @@ func swiftToSymbolInfo(file string, src []byte, r SwiftResult) []SymbolInfo {
 	}
 	return out
 }
-
-func swiftImportsToInfo(file string, r SwiftResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 func scalaToSymbolInfo(file string, src []byte, r ScalaResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
 		return nil
@@ -397,18 +277,6 @@ func scalaToSymbolInfo(file string, src []byte, r ScalaResult) []SymbolInfo {
 	}
 	return out
 }
-
-func scalaImportsToInfo(file string, r ScalaResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 func phpToSymbolInfo(file string, src []byte, r PhpResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
 		return nil
@@ -430,18 +298,6 @@ func phpToSymbolInfo(file string, src []byte, r PhpResult) []SymbolInfo {
 	}
 	return out
 }
-
-func phpImportsToInfo(file string, r PhpResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 func luaToSymbolInfo(file string, src []byte, r LuaResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
 		return nil
@@ -464,18 +320,6 @@ func luaToSymbolInfo(file string, src []byte, r LuaResult) []SymbolInfo {
 	}
 	return out
 }
-
-func luaImportsToInfo(file string, r LuaResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 func zigToSymbolInfo(file string, src []byte, r ZigResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
 		return nil
@@ -497,18 +341,6 @@ func zigToSymbolInfo(file string, src []byte, r ZigResult) []SymbolInfo {
 	}
 	return out
 }
-
-func zigImportsToInfo(file string, r ZigResult) []ImportInfo {
-	if len(r.Imports) == 0 {
-		return nil
-	}
-	out := make([]ImportInfo, len(r.Imports))
-	for i, imp := range r.Imports {
-		out[i] = ImportInfo{File: file, ImportPath: imp.Path}
-	}
-	return out
-}
-
 // pythonToSymbolInfo converts a PyResult into []SymbolInfo.
 func pythonToSymbolInfo(file string, src []byte, r PyResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {

@@ -65,50 +65,6 @@ func TestParse_RegistryParity(t *testing.T) {
 	}
 }
 
-// TestSupportsImports_RegistryParity asserts SupportsImports agrees
-// with langspec.HasParseImports for every registered extension AND
-// for a handful of negatives.
-func TestSupportsImports_RegistryParity(t *testing.T) {
-	defer hintOnFail(t)
-	for _, c := range langspec.Registry {
-		for _, ext := range c.Extensions {
-			got := SupportsImports(ext)
-			want := c.ParseImports
-			if got != want {
-				t.Errorf("SupportsImports(%q) = %v, registry %s wants %v", ext, got, c.ID, want)
-			}
-		}
-	}
-	for _, ext := range []string{".phtml", ".c++", ".h++", ".unk"} {
-		if SupportsImports(ext) {
-			t.Errorf("SupportsImports(%q) = true, expected false (unregistered)", ext)
-		}
-	}
-}
-
-// TestImportParsers_RegistryParity asserts the importParsers map keys
-// match exactly the extensions whose owning language has
-// ParseImports=true.
-func TestImportParsers_RegistryParity(t *testing.T) {
-	defer hintOnFail(t)
-	for _, c := range langspec.Registry {
-		for _, ext := range c.Extensions {
-			_, registered := importParsers[ext]
-			if c.ParseImports && !registered {
-				t.Errorf("registry says %s ParseImports=true but importParsers[%q] is missing", c.ID, ext)
-			}
-			if !c.ParseImports && registered {
-				t.Errorf("registry says %s ParseImports=false but importParsers[%q] is registered", c.ID, ext)
-			}
-		}
-	}
-	for ext := range importParsers {
-		if langspec.ByExt(ext) == nil {
-			t.Errorf("importParsers[%q] has no entry in langspec registry", ext)
-		}
-	}
-}
-
 func keysOf(m map[string]*langConfig) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {

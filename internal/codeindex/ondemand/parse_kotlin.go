@@ -801,22 +801,4 @@ func (p *kotlinParser) parseTypealias() {
 	}
 }
 
-func (p *kotlinParser) skipWSAndComments() {
-	for !p.s.EOF() {
-		c := p.s.Peek()
-		if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
-			p.s.Next()
-			continue
-		}
-		if c == '/' && p.s.PeekAt(1) == '/' {
-			p.s.SkipLineComment()
-			continue
-		}
-		if c == '/' && p.s.PeekAt(1) == '*' {
-			p.s.Advance(2)
-			p.s.SkipBlockComment("*/")
-			continue
-		}
-		break
-	}
-}
+func (p *kotlinParser) skipWSAndComments() { p.s.SkipWSAndCSlashComments() }

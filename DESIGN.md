@@ -233,7 +233,7 @@ staging buffer** (§5.2).
 
 | Command | Act | Args / flags | Effect |
 |---|---|---|---|
-| `focus <target>` | read the selection (the dominant act) | `target = handle \| file \| file:symbol \| file:a-b`; `--sig`, `--skeleton`, `--expand deps`, `--budget <n>` | region + anticipatory context |
+| `focus <target>` | read the selection (the dominant act) | `target = handle \| file \| file:symbol \| file:a-b`; `--sig`, `--skeleton`, `--budget <n>` | region + anticipatory context |
 | `plan <intent>` | edit, dry-run half: produce the ballot + Plan, pure | `--in <target>`, `--files <glob>`; intent = `replace` / `drop` / `move` / `rename` | compiles `(repo,intent) -> Plan` (§5.2); **mutates nothing**; prints diff + plan `handle` |
 | `commit <handle> [accept_mask]` | edit, apply half: mask → hash-guarded splice | `--verify` (build/typecheck), `--dry-run` | re-derive Plan, check `repo_guard`, **validate-all then write-all**, reparse touched files |
 
@@ -399,6 +399,13 @@ Three consequences reshape the filter's job:
   need it. When the filter is high-confidence on every hunk, the vote can be skipped
   entirely.
 
+> **Superseded by §12.2 (locality, not imports).** The import-gate below was the planned
+> tight-round filter; it was dropped in favour of **locality** (modal-dir → top-segment →
+> repo-wide), which is universal, free, and pure-ordering. The live tight round
+> (`plan/commit --round tight`) gates on locality, not imports. The import-gate prose here
+> is retained for rationale only; the import-resolution code it described has been deleted
+> from the tree.
+
 **The import-gate is lexical — no resolvers, no `scope` coupling (settled).** Step 3 gates on
 a trigram match between the target's path/module tokens and the import-statement spans the
 parsers already extract — not on a resolved import graph. This deletes edr's 15
@@ -416,8 +423,9 @@ so recall stops being a property the filter must nail in one shot and becomes a 
 rnav widens internally** — the round loop runs inside a single `refs`/`plan rename` call; the
 agent votes per round but never orchestrates rounds across turns (§6.3):
 
-1. tight round — lexical import-gate on, high-precision bundle, vote fast;
-2. wider round — drop the import-gate, name-match across the whole repo, vote the residual;
+1. tight round — locality-scoped (modal-dir → top-segment), high-precision bundle, vote fast
+   (the original "lexical import-gate" was reversed to locality — §12.2);
+2. wider round — drop the locality scope, name-match across the whole repo, vote the residual;
 3. widest round — *every lexical occurrence of the token*, no filter at all;
 4. stop when a round surfaces nothing new (loop-until-dry).
 

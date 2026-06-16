@@ -31,12 +31,26 @@ type Hunk struct {
 	Text     string // the source line, for the ballot
 }
 
+// SiteRef is a location that the rename did NOT touch but that the agent may
+// want to review — used for the detect-and-warn signal (StringHits below).
+type SiteRef struct {
+	File string
+	Line int
+	Text string
+}
+
 // Plan is the value the planner produces. It is re-derivable: commit recomputes
 // it from the same intent over the current repo and checks nothing moved.
 type Plan struct {
 	Intent string
 	Hunks  []Hunk
 	Total  int // total code candidates before round filtering (for "N more in wider rounds")
+	// StringHits are occurrences of oldName inside string literals. They are NOT
+	// renamed (they aren't code), but a non-zero count is the honest detect-and-warn
+	// signal for token-hidden dispatch — reflection, string-keyed lookup, macro /
+	// codegen — that a lexical rename provably cannot see (DESIGN.md §8, §11.1, §12.1).
+	// The planner surfaces them; it does not guess whether they are real refs.
+	StringHits []SiteRef
 }
 
 // Rename compiles a rename intent into a Plan: every code occurrence of oldName
@@ -52,9 +66,16 @@ func Rename(root, oldName, newName, scope, round string) (*Plan, error) {
 	}
 	hashes := map[string]string{}
 	var hunks []Hunk
+	var stringHits []SiteRef
 	for _, o := range occ {
 		if o.Class != refs.Code {
-			continue // precision filter: never rewrite comment/string occurrences
+			// Never rewrite comment/string occurrences. String-literal hits in
+			// scope are the detect-and-warn signal (token-hidden dispatch) —
+			// collect them; comments are noise and dropped.
+			if o.Class == refs.String && inScope(o.File, root, scope) {
+				stringHits = append(stringHits, SiteRef{File: o.File, Line: o.Line, Text: o.Text})
+			}
+			continue
 		}
 		if !inScope(o.File, root, scope) {
 			continue
@@ -89,7 +110,7 @@ func Rename(root, oldName, newName, scope, round string) (*Plan, error) {
 	for i := range hunks {
 		hunks[i].ID = i
 	}
-	return &Plan{Intent: fmt.Sprintf("rename %s->%s", oldName, newName), Hunks: hunks, Total: total}, nil
+	return &Plan{Intent: fmt.Sprintf("rename %s->%s", oldName, newName), Hunks: hunks, Total: total, StringHits: stringHits}, nil
 }
 
 // filterRound narrows hunks by locality (DESIGN.md §6.2) — a universal signal

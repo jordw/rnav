@@ -98,6 +98,42 @@ func newPlan(t *testing.T, file, content string, hunks ...Hunk) *Plan {
 	return &Plan{Intent: "rename foo->bar", Hunks: hunks}
 }
 
+func TestRename_StringHitsWarnSignal(t *testing.T) {
+	dir := t.TempDir()
+	src := "package p\n" +
+		"func Query() {}\n" +
+		"func dispatch(name string) {\n" +
+		"\tif name == \"Query\" { // dynamic dispatch by name\n" +
+		"\t\tQuery()\n" +
+		"\t}\n" +
+		"}\n"
+	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	pl, err := Rename(dir, "Query", "Lookup", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Code occurrences (def + call) become hunks; the string-literal "Query"
+	// does not — it surfaces as a StringHit (the detect-and-warn signal).
+	if len(pl.Hunks) != 2 {
+		t.Errorf("got %d code hunks, want 2 (def + call)", len(pl.Hunks))
+	}
+	if len(pl.StringHits) != 1 {
+		t.Fatalf("got %d StringHits, want 1 (the \"Query\" literal)", len(pl.StringHits))
+	}
+	if h := pl.StringHits[0]; h.Line != 4 {
+		t.Errorf("StringHit line = %d, want 4", h.Line)
+	}
+	// No hunk may point at the string literal's line — it must never be rewritten.
+	for _, h := range pl.Hunks {
+		if h.Line == 4 {
+			t.Errorf("hunk at line 4 would rewrite the string literal")
+		}
+	}
+}
+
 func TestApply_AcceptedSubset(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "x.txt") // "foo and foo again": foo@0, foo@8

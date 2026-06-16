@@ -83,7 +83,6 @@ var Registry = []Command{
 		Flags: []Flag{
 			{"sig", "", "signatures only"},
 			{"skeleton", "", "collapsed block bodies"},
-			{"expand", "<what>", "include dependency signatures (e.g. deps)"},
 			{"budget", "<n>", "cap output size (tokens)"},
 		},
 	},

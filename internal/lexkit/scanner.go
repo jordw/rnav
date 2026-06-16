@@ -163,3 +163,30 @@ func (s *Scanner) SkipBlockComment(close string) {
 		return
 	}
 }
+
+// SkipWSAndCSlashComments advances past ASCII whitespace (space, tab, CR, LF)
+// and C-style comments — line "//" and block "/* ... */" — updating Line for
+// any newlines consumed. This is the shared inter-token skip for C-family
+// languages whose comment grammar is exactly that set: Go, C/C++, C#, Java,
+// Kotlin, Rust, Swift. Languages that differ keep their own: Lua ("--" plus
+// long-bracket comments), PHP (adds "#"), Zig (no block comments), and Scala
+// (newline-significant — it must not swallow '\n').
+func (s *Scanner) SkipWSAndCSlashComments() {
+	for !s.EOF() {
+		c := s.Peek()
+		if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
+			s.Next()
+			continue
+		}
+		if c == '/' && s.PeekAt(1) == '/' {
+			s.SkipLineComment()
+			continue
+		}
+		if c == '/' && s.PeekAt(1) == '*' {
+			s.Advance(2)
+			s.SkipBlockComment("*/")
+			continue
+		}
+		break
+	}
+}

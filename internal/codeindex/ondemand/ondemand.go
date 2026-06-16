@@ -30,7 +30,6 @@ type cachedFile struct {
 	mtime   int64
 	hash    string
 	symbols []SymbolInfo
-	imports []ImportInfo
 	src     []byte // raw file source for byte-range body access
 }
 
@@ -86,64 +85,49 @@ func (o *OnDemand) parseFile(absPath string) (*cachedFile, error) {
 	}
 
 	var syms []SymbolInfo
-	var imports []ImportInfo
 	switch strings.ToLower(filepath.Ext(absPath)) {
 	case ".rb":
 		r := ParseRuby(src)
 		syms = rubyToSymbolInfo(absPath, src, r)
-		imports = rubyImportsToInfo(absPath, r)
 	case ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts":
 		r := ParseTS(src)
 		syms = tsToSymbolInfo(absPath, src, r)
-		imports = tsImportsToInfo(absPath, r)
 	case ".go":
 		r := ParseGo(src)
 		syms = goToSymbolInfo(absPath, src, r)
-		imports = goImportsToInfo(absPath, r)
 	case ".py", ".pyi":
 		r := ParsePython(src)
 		syms = pythonToSymbolInfo(absPath, src, r)
-		imports = pyImportsToInfo(absPath, r)
 	case ".java":
 		r := ParseJava(src)
 		syms = javaToSymbolInfo(absPath, src, r)
-		imports = javaImportsToInfo(absPath, r)
 	case ".cs":
 		r := ParseCSharp(src)
 		syms = csharpToSymbolInfo(absPath, src, r)
-		imports = csharpImportsToInfo(absPath, r)
 	case ".rs":
 		r := ParseRust(src)
 		syms = rustToSymbolInfo(absPath, src, r)
-		imports = rustImportsToInfo(absPath, r)
 	case ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx", ".hh":
 		r := ParseCpp(src)
 		syms = cppToSymbolInfo(absPath, src, r)
-		imports = cppImportsToInfo(absPath, r)
 	case ".kt", ".kts":
 		r := ParseKotlin(src)
 		syms = kotlinToSymbolInfo(absPath, src, r)
-		imports = kotlinImportsToInfo(absPath, r)
 	case ".swift":
 		r := ParseSwift(src)
 		syms = swiftToSymbolInfo(absPath, src, r)
-		imports = swiftImportsToInfo(absPath, r)
 	case ".scala", ".sc":
 		r := ParseScala(src)
 		syms = scalaToSymbolInfo(absPath, src, r)
-		imports = scalaImportsToInfo(absPath, r)
 	case ".php":
 		r := ParsePHP(src)
 		syms = phpToSymbolInfo(absPath, src, r)
-		imports = phpImportsToInfo(absPath, r)
 	case ".lua":
 		r := ParseLua(src)
 		syms = luaToSymbolInfo(absPath, src, r)
-		imports = luaImportsToInfo(absPath, r)
 	case ".zig":
 		r := ParseZig(src)
 		syms = zigToSymbolInfo(absPath, src, r)
-		imports = zigImportsToInfo(absPath, r)
 	}
 
 	// Resolve receiver types for methods whose parent is a class/struct.
@@ -161,7 +145,6 @@ func (o *OnDemand) parseFile(absPath string) (*cachedFile, error) {
 		mtime:   mtime,
 		hash:    hex.EncodeToString(h[:16]),
 		symbols: syms,
-		imports: imports,
 		src:     src,
 	}
 
@@ -732,118 +715,6 @@ func (o *OnDemand) filteredSymbolsFromIndex(namePattern, symbolType string) ([]S
 		})
 	}
 	return results, nil
-}
-
-// --- Cross-file references ---
-
-func (o *OnDemand) FindSemanticCallers(ctx context.Context, symbolName, symbolFile string) ([]SymbolInfo, error) {
-	all := o.parseAll(ctx)
-
-	// For C-family languages, the import graph is unreliable for tracking
-	// callers: callers include the header (e.g. <linux/sched.h>), not the
-	// .c definition file. Skip the import-reach gate and rely on textual
-	// containment instead. This catches cross-file calls that the import
-	// graph misses (e.g. sched_tick called from kernel/time/timer.c).
-	skipImportCheck := isCFamilyFile(symbolFile)
-
-	nameBytes := []byte(symbolName)
-	var callers []SymbolInfo
-	for path, cf := range all {
-		if len(cf.src) == 0 {
-			continue
-		}
-		// Quick whole-file check before anything else
-		if !bytes.Contains(cf.src, nameBytes) {
-			continue
-		}
-		sameFile := path == symbolFile
-		// Check import visibility (skipped for C-family — see comment above).
-		if !sameFile && !skipImportCheck && !importsReach(cf.imports, symbolFile, path, o.root) {
-			continue
-		}
-		// For C-family cross-file callers, also restrict to same language family
-		// to avoid false positives from unrelated languages (e.g. Python files
-		// mentioning a C function name).
-		if !sameFile && skipImportCheck && !isCFamilyFile(path) {
-			continue
-		}
-		fileMatched := false
-		for _, s := range cf.symbols {
-			if s.StartByte >= s.EndByte || int(s.EndByte) > len(cf.src) {
-				continue
-			}
-			// Skip the target symbol itself — its body contains its own name.
-			if s.File == symbolFile && s.Name == symbolName {
-				continue
-			}
-			if bytes.Contains(cf.src[s.StartByte:s.EndByte], nameBytes) {
-				callers = append(callers, s)
-				fileMatched = true
-			}
-		}
-		// File-level marker: when the name appears in the file but no
-		// symbol body matched the reference is outside any function. Two
-		// shapes hit this path:
-		//   - aliased imports (`import { name as alias } from "./mod"`)
-		//     — file has symbols, none whose body contains the name.
-		//   - top-level scripts (Ruby `puts Config::FOO`, Python module
-		//     code) — file has zero symbols at all.
-		// Cross-file rename engines consume only the File field of these
-		// results, so synthesize a marker entry with just the path when
-		// no symbol exists to reuse.
-		if !fileMatched && !sameFile {
-			if len(cf.symbols) > 0 {
-				callers = append(callers, cf.symbols[0])
-			} else {
-				callers = append(callers, SymbolInfo{File: path})
-			}
-		}
-	}
-	return callers, nil
-}
-
-func (o *OnDemand) FindSameFileCallers(ctx context.Context, symbolName, symbolFile string) ([]SymbolInfo, error) {
-	cf, err := o.parseFile(o.absPath(symbolFile))
-	if err != nil {
-		return nil, err
-	}
-	nameBytes := []byte(symbolName)
-	var callers []SymbolInfo
-	for _, s := range cf.symbols {
-		if s.Name == symbolName {
-			continue
-		}
-		if s.StartByte < s.EndByte && int(s.EndByte) <= len(cf.src) {
-			if bytes.Contains(cf.src[s.StartByte:s.EndByte], nameBytes) {
-				callers = append(callers, s)
-			}
-		}
-	}
-	return callers, nil
-}
-
-func (o *OnDemand) FindSemanticReferences(ctx context.Context, symbolName, symbolFile string) ([]SymbolInfo, error) {
-	// Same as FindSemanticCallers for on-demand — we find symbols whose body
-	// contains the name and whose file imports the target.
-	return o.FindSemanticCallers(ctx, symbolName, symbolFile)
-}
-
-// FindNameMatchReferences returns word-bounded text matches across the
-// repo with no import-graph filter. Each entry is a single occurrence
-// (not a containing symbol) so callers can diff against scope-bound
-// ref locations to compute the name-match-only set.
-func (o *OnDemand) FindNameMatchReferences(ctx context.Context, symbolName string) ([]SymbolInfo, error) {
-	return findReferencesTextBased(ctx, o, symbolName)
-}
-
-// isCFamilyFile returns true for C/C++/Objective-C source files where the
-// header/source split makes the import graph unreliable for finding callers.
-func isCFamilyFile(path string) bool {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hxx", ".hh", ".m", ".mm":
-		return true
-	}
-	return false
 }
 
 // --- Metadata ---

@@ -334,6 +334,7 @@ func runPlan(args []string) {
 	fmt.Fprintf(os.Stderr,
 		"\nplan %s — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
 		handle(pl.Intent), len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
+	warnIncompleteRename(pl, oldName, root)
 }
 
 // renderExpanded shows the named hunks with their enclosing symbol's full body
@@ -441,8 +442,33 @@ func runCommit(args []string) {
 		os.Exit(1)
 	}
 	fmt.Fprintf(os.Stderr, "committed %d/%d hunks: rename %s->%s\n", n, len(pl.Hunks), oldName, newName)
+	warnIncompleteRename(pl, oldName, root)
 	if verify {
 		runVerify(root)
+	}
+}
+
+// warnIncompleteRename emits the detect-and-warn signal (DESIGN.md §8/§11.1/§12.1):
+// occurrences of the old name inside string literals are NOT renamed by a lexical
+// rename, but if any is dynamic dispatch (reflection, string-keyed lookup, macro /
+// codegen) the rename is incomplete. We surface the sites; the agent decides. This
+// is the honest backstop for the one risk the vote provably cannot see — a name the
+// lexer never tokenizes as code.
+func warnIncompleteRename(pl *plan.Plan, oldName, root string) {
+	if len(pl.StringHits) == 0 {
+		return
+	}
+	fmt.Fprintf(os.Stderr,
+		"\n⚠ possibly-incomplete rename: %d occurrence(s) of %q appear in string literals "+
+			"(not renamed). If any is dynamic dispatch — reflection, string-keyed lookup, "+
+			"macro/codegen — the rename is incomplete; review:\n", len(pl.StringHits), oldName)
+	const maxShown = 8
+	for i, s := range pl.StringHits {
+		if i == maxShown {
+			fmt.Fprintf(os.Stderr, "    … and %d more\n", len(pl.StringHits)-maxShown)
+			break
+		}
+		fmt.Fprintf(os.Stderr, "    %s:%d  %s\n", relPath(s.File, root), s.Line, strings.TrimSpace(s.Text))
 	}
 }
 

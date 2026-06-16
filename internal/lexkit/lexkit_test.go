@@ -287,3 +287,39 @@ func TestIdentPredicates(t *testing.T) {
 		}
 	}
 }
+
+func TestScanner_SkipWSAndCSlashComments(t *testing.T) {
+	tests := []struct {
+		name      string
+		src       string
+		wantByte  byte // the byte the scanner should rest on
+		wantLine  int  // 1-based line after the skip
+	}{
+		{"plain spaces", "   x", 'x', 1},
+		{"tabs and crlf", "\t\r\n x", 'x', 2},
+		{"line comment then code", "// hi\nx", 'x', 2},
+		{"line comment stops at newline, not past", "//c\n//d\ny", 'y', 3},
+		{"block comment same line", "/* a */x", 'x', 1},
+		{"block comment multiline counts newlines", "/* a\nb\n */x", 'x', 3},
+		{"mixed ws and both comments", "  // a\n  /* b\nc */  z", 'z', 3},
+		{"slash that is not a comment is left alone", "a / b", 'a', 1},
+		{"division operator not treated as comment", "x/y", 'x', 1},
+		{"unterminated block goes to EOF", "/* never closed", 0, 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := New([]byte(tc.src))
+			s.SkipWSAndCSlashComments()
+			var got byte
+			if !s.EOF() {
+				got = s.Peek()
+			}
+			if got != tc.wantByte {
+				t.Errorf("rest byte = %q, want %q", got, tc.wantByte)
+			}
+			if s.Line != tc.wantLine {
+				t.Errorf("Line = %d, want %d", s.Line, tc.wantLine)
+			}
+		})
+	}
+}

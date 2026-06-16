@@ -28,21 +28,6 @@ type FileError struct {
 	Msg   string `json:"error"`
 }
 
-// ImportInfo represents an import statement in a source file.
-type ImportInfo struct {
-	File       string // importing file path
-	ImportPath string // raw import string
-	Alias      string // "", ".", alias name, or "*"
-}
-
-// RefInfo represents a reference edge from one symbol to an identifier.
-type RefInfo struct {
-	FromSymbolID int64
-	ToName       string
-	Line         uint32
-	Kind         string // "identifier", "type", "field", "call"
-}
-
 // AmbiguousSymbolError is returned when a symbol name resolves to multiple definitions.
 type AmbiguousSymbolError struct {
 	Name       string

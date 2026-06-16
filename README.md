@@ -12,9 +12,11 @@ thinking for it.
 
 ## Status
 
-**The full loop works.** Every corner runs — on-demand, scope-free, across 14 languages,
-test-locked. No persistent index yet (everything is on-demand; the trigram store is a
-future speed layer), no binding/scope graph (deleted — the agent's vote recovers it).
+**The full loop works.** Every corner runs — scope-free, across 14 languages,
+test-locked. A persistent trigram + symbol index (under `~/.rnav/repos/`) is the fast
+path — built/refreshed by `EnsureFreshTrigram` and queried by the read commands; the
+on-demand parser is the freshness fallback when the index is dirty or absent. No
+binding/scope graph (deleted — the agent's vote recovers it).
 
 Read / enumerate:
 
