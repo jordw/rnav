@@ -9,3 +9,8 @@
 
 # editor / OS cruft
 .DS_Store
+
+# .rnav/ holds tracked project config (the verify hook) — but is also rnav's
+# in-repo index fallback, so ignore everything else that may land there.
+.rnav/*
+!.rnav/verify
