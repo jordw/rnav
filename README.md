@@ -1,8 +1,8 @@
 # rnav
 
-rnav is a command-line tool that helps AI coding agents find and edit code — quickly, and without burning through their limited context.
+rnav is a command-line tool that lets AI coding agents edit code quickly — get to the right spot, change it safely, and move on.
 
-An agent working in a codebase spends most of its effort on two things: finding the right code, and changing it without breaking anything. The usual approach — reading whole files into the agent's context, then editing by pasting text back — wastes that context fast and makes subtle mistakes easy. rnav fixes both ends. Instead of dumping files, it returns compact outlines and exact search hits. Instead of free-form text edits, it applies changes through a reviewable, all-or-nothing process that checks its own work.
+How fast an agent gets work done on a real codebase comes down to two things: how quickly it finds the code that matters, and how reliably it changes it. The usual approach is slow on both counts — reading whole files to locate things eats the agent's context and its turns, and editing by pasting text back invites mistakes that cost still more turns to undo. rnav makes both fast. It hands back compact outlines and exact search hits, so the agent lands on the right code in one shot (and a fraction of the tokens), then applies edits through a reviewable, all-or-nothing process that goes in cleanly the first time.
 
 It covers 14 languages, needs no language server, build step, or configuration, and works just as well typed by hand as driven by an agent.
 
@@ -10,9 +10,9 @@ It covers 14 languages, needs no language server, build step, or configuration, 
 
 Most code tools try to be the smart one — language servers, type checkers, graphs that model what your code *means*. It's enormous machinery, it's never quite finished, and it falls apart exactly where real code gets interesting: reflection, macros, code generation, dynamic dispatch.
 
-rnav bets the other way. A good coding agent already understands code — reading it and reasoning about it is the thing it does best. So rnav doesn't try to duplicate that. It sticks to what a tool can do perfectly and fast — search text, outline structure, locate symbols, edit files atomically — and leaves the meaning to the agent.
+rnav bets the other way. A good coding agent already understands code — reading it and reasoning about it is the thing it does best. So rnav doesn't try to duplicate that. It sticks to what a tool can do perfectly and fast — search text, outline structure, locate symbols, edit files atomically — and leaves the meaning to the agent. Less machinery to run is less for the agent to wait on.
 
-Renaming shows the division of labor. A function is used in 80 places: rnav finds all 80 and lists them, numbered. The agent reads the list and marks each one keep or skip — a single `1` or `0`. rnav applies exactly those edits, stops cold if a file changed since you planned, and runs your build afterward to confirm nothing broke. No reference-graph analysis — just a complete list, a careful apply, and the agent's judgment for the one call a tool would get wrong.
+Renaming shows the division of labor. A function is used in 80 places: rnav finds all 80 and lists them, numbered. The agent marks each one keep or skip with a single `1` or `0` — fast to read, fast to answer. rnav applies exactly those edits, stops cold if a file changed since you planned, and runs your build afterward to confirm nothing broke. No reference-graph analysis to wait on — just a complete list, a careful apply, and the whole rename done in one turn.
 
 ## Install
 
