@@ -14,7 +14,7 @@
 # across many targets to score candidate-set correctness, with no edr dependency.
 #
 # Usage:  RNAV=/path/to/rnav ./experiments/buildoracle.sh
-# Targets: "Old->New[ --in scope]" lines below (renamed in the rnav repo itself).
+# Targets: "Old --to New [--in scope]" lines below (renamed in the rnav repo itself).
 set -uo pipefail
 
 RNAV=${RNAV:-rnav}
@@ -25,11 +25,11 @@ cleanup() { git -C "$REPO" worktree remove -f "$WT" 2>/dev/null; }
 trap cleanup EXIT
 
 TARGETS=(
-  "inScope->inScopeRenamed"
-  "filterRound->filterRoundRenamed"
-  "MatchGlob->MatchGlobRenamed"
-  "Occurrence->OccurrenceRenamed"
-  "classifiedRanges->classifiedRangesRenamed"
+  "inScope --to inScopeRenamed"
+  "filterRound --to filterRoundRenamed"
+  "MatchGlob --to MatchGlobRenamed"
+  "Occurrence --to OccurrenceRenamed"
+  "classifiedRanges --to classifiedRangesRenamed"
 )
 
 pass=0; fail=0
@@ -39,7 +39,7 @@ for spec in "${TARGETS[@]}"; do
   # plan to get the hunk count, then commit accept-all (empty mask) + verify
   n=$(cd "$WT" && "$RNAV" plan rename $spec 2>&1 >/dev/null | grep -oE '[0-9]+ candidate hunks' | grep -oE '[0-9]+')
   out=$(cd "$WT" && "$RNAV" commit rename $spec --verify 2>&1)
-  if grep -q 'verify: build OK' <<<"$out"; then
+  if grep -q 'verify: build+vet OK' <<<"$out"; then
     printf '%-44s %-7s %s\n' "$spec" "${n:-?}" "OK"
     pass=$((pass+1))
   else
