@@ -68,7 +68,10 @@ type Plan struct {
 // non-code hunks are still voted (a comment may mention the word in a sense you
 // don't want renamed), so precision stays with the agent. When off, the old
 // behavior holds: code-only, with string hits surfaced as a warning (StringHits).
-func Rename(root, oldName, newName, scope, round string, includeText bool) (*Plan, error) {
+func Rename(root, oldName, newName, scope, round string, includeText, substring bool) (*Plan, error) {
+	if substring {
+		return renameSubstring(root, oldName, newName, scope, includeText)
+	}
 	occ, err := refs.Find(root, oldName)
 	if err != nil {
 		return nil, err
@@ -235,6 +238,105 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 }
 
 // lineAt returns the 1-based line number of byte offset pos.
+// caseVariant is one (search, replace) pair of a substring rename, e.g.
+// {"edr","rnav"} / {"Edr","Rnav"} / {"EDR","RNAV"}.
+type caseVariant struct{ old, new string }
+
+// caseVariants expands a token rename into its three case forms — lower, Title,
+// and UPPER — so a single --substring rename sweeps every case the concept wears
+// across identifier styles: edr in edrDir (lower), HomeEdrDir (Title), EDR_HOME
+// (UPPER). The replacement adopts the matched case, so EDR→RNAV but edr→rnav.
+func caseVariants(old, new string) []caseVariant {
+	lo, ln := strings.ToLower(old), strings.ToLower(new)
+	title := func(s string) string {
+		if s == "" {
+			return s
+		}
+		return strings.ToUpper(s[:1]) + s[1:]
+	}
+	cands := []caseVariant{
+		{lo, ln},
+		{title(lo), title(ln)},
+		{strings.ToUpper(old), strings.ToUpper(new)},
+	}
+	seen := map[string]bool{}
+	var out []caseVariant
+	for _, v := range cands {
+		if v.old == "" || seen[v.old] {
+			continue
+		}
+		seen[v.old] = true
+		out = append(out, v)
+	}
+	return out
+}
+
+// renameSubstring compiles a case-aware substring rename (--substring): it
+// matches oldName as a substring inside larger tokens, in each case form, and
+// emits one class-tagged Hunk per occurrence for the vote. Recall is broad (raw
+// substring); precision is the vote's — false positives (the token inside an
+// unrelated word) are rejected on the ballot, not blindly applied. With
+// includeText off, only code occurrences are candidates.
+func renameSubstring(root, oldName, newName, scope string, includeText bool) (*Plan, error) {
+	type loc struct {
+		file string
+		off  int
+	}
+	hashes := map[string]string{}
+	seen := map[loc]bool{}
+	var hunks []Hunk
+	for _, v := range caseVariants(oldName, newName) {
+		occ, err := refs.FindSubstring(root, v.old)
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range occ {
+			if !inScope(o.File, root, scope) {
+				continue
+			}
+			if o.Class != refs.Code && !includeText {
+				continue
+			}
+			if seen[loc{o.File, o.Byte}] {
+				continue // a position is claimed by at most one case variant
+			}
+			seen[loc{o.File, o.Byte}] = true
+			fh, ok := hashes[o.File]
+			if !ok {
+				h, herr := edit.FileHash(o.File)
+				if herr != nil {
+					continue
+				}
+				fh, hashes[o.File] = h, h
+			}
+			hunks = append(hunks, Hunk{
+				File:     o.File,
+				Offset:   o.Byte,
+				Len:      len(v.old),
+				Repl:     v.new,
+				FileHash: fh,
+				Line:     o.Line,
+				Text:     o.Text,
+				Class:    classLabel(o.Class),
+			})
+		}
+	}
+	sort.SliceStable(hunks, func(i, j int) bool {
+		if hunks[i].File != hunks[j].File {
+			return hunks[i].File < hunks[j].File
+		}
+		return hunks[i].Offset < hunks[j].Offset
+	})
+	for i := range hunks {
+		hunks[i].ID = i
+	}
+	return &Plan{
+		Intent: fmt.Sprintf("rename %s->%s (substring)", oldName, newName),
+		Hunks:  hunks,
+		Total:  len(hunks),
+	}, nil
+}
+
 // classLabel maps a refs occurrence class to the Hunk.Class tag shown on the
 // ballot, so a reviewer can tell a code reference from a comment/string mention.
 func classLabel(c refs.Class) string {

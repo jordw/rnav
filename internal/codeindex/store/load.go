@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"os"
@@ -26,7 +27,7 @@ func ReadHeaderBytes(data []byte) (*Header, error) {
 	if len(data) < v2HeaderSize {
 		return nil, fmt.Errorf("too small")
 	}
-	if data[0] != 'E' || data[1] != 'D' || data[2] != 'R' {
+	if !bytes.Equal(data[:len(magic)], magic[:]) {
 		return nil, fmt.Errorf("bad magic")
 	}
 	h := &Header{

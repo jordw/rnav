@@ -41,6 +41,7 @@ rnav plan rename Old --to New --in <scope>    # scope to a file or directory
 rnav plan rename Old --to New --round tight|wide|widest   # locality rounds (default widest)
 rnav plan rename Old --to New --expand <ids|all>          # full enclosing symbol for '?' hunks
 rnav plan rename Old --to New --include-text              # ALSO vote comment/string occurrences (class-tagged)
+rnav plan rename old --to new --substring                 # match INSIDE larger tokens, case-aware (edr→rnav, EDR→RNAV)
 
 # read the ballot, decide which hunks are real, then commit a positional bit-vector
 # (1 = rename here, 0 = skip). Pass the SAME --in/--round you planned with.
@@ -60,6 +61,15 @@ rnav commit rename Old --to New <mask> --verify           # apply the voted subs
   tagged `code`/`comment`/`string` so you vote them deliberately (a comment may
   use the word in a sense you don't want changed). Safer than a literal `replace`
   sweep — every hit is classified, voted, and hash-guarded.
+- Plain rename is **word-bounded** — `rename edr` does NOT touch `edrDir` /
+  `EDR_HOME` (different tokens). To retire a *concept* that spans token forms and
+  cases, add `--substring`: it matches the token *inside* larger identifiers and
+  in all three case forms (`edr`→`rnav`, `Edr`→`Rnav`, `EDR`→`RNAV`), so one
+  voted pass covers `edrDir`, `HomeEdrDir`, `EDR_HOME`, `.edr`, `EDRTRI`. Recall
+  is broad (raw substring), so **vote** — a coincidental substring (`edr` inside
+  an unrelated word) is rejected on the ballot. Combine with `--include-text` and
+  `--in <dir>` to sweep code + prose within a scope in a single reviewed commit —
+  the safe replacement for a repo-wide literal `replace`.
 
 ## Edit / content changes (non-rename)
 

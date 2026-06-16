@@ -112,7 +112,7 @@ func TestRename_StringHitsWarnSignal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pl, err := Rename(dir, "Query", "Lookup", "", "", false)
+	pl, err := Rename(dir, "Query", "Lookup", "", "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestRename_IncludeText(t *testing.T) {
 	}
 
 	// Code-only: 2 code hunks, the string surfaced as a warning, comment dropped.
-	codeOnly, err := Rename(dir, "Query", "Lookup", "", "", false)
+	codeOnly, err := Rename(dir, "Query", "Lookup", "", "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestRename_IncludeText(t *testing.T) {
 
 	// --include-text: comment + string become votable hunks too (2 code + 1
 	// comment + 1 string = 4), tagged by class, and no StringHits warning.
-	withText, err := Rename(dir, "Query", "Lookup", "", "", true)
+	withText, err := Rename(dir, "Query", "Lookup", "", "", true, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,6 +200,60 @@ func TestRename_IncludeText(t *testing.T) {
 	}
 	if strings.Contains(string(got), "func Query()") {
 		t.Error("code hunk accepted but def not renamed")
+	}
+}
+
+func TestCaseVariants(t *testing.T) {
+	v := caseVariants("edr", "rnav")
+	got := map[string]string{}
+	for _, p := range v {
+		got[p.old] = p.new
+	}
+	want := map[string]string{"edr": "rnav", "Edr": "Rnav", "EDR": "RNAV"}
+	if len(got) != 3 {
+		t.Fatalf("variants = %v, want 3", got)
+	}
+	for o, n := range want {
+		if got[o] != n {
+			t.Errorf("variant %q -> %q, want %q", o, got[o], n)
+		}
+	}
+}
+
+func TestRename_Substring(t *testing.T) {
+	dir := t.TempDir()
+	// One file exercising all three case forms of the token "edr".
+	src := "package p\n" +
+		"var edrDir string\n" + // lower, inside identifier
+		"func HomeEdrDir() string { return edrDir }\n" + // Title (Edr) + lower
+		"const EDR_HOME = \"EDR_HOME\"\n" + // UPPER in code + UPPER in a string
+		"// the edr index lives under .edr/\n" // 'edr' (lower) + '.edr' in a comment
+	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Code-only substring: catches edrDir, EdrDir, EDR_HOME (code), not the
+	// comment / string occurrences.
+	pl, err := Rename(dir, "edr", "rnav", "", "", false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pl.Apply(""); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "a.go"))
+	s := string(got)
+	for _, want := range []string{"rnavDir", "HomeRnavDir", "RNAV_HOME"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("substring rename missing %q in:\n%s", want, s)
+		}
+	}
+	// Comment and string occurrences are left alone in code-only mode.
+	if !strings.Contains(s, "// the edr index lives under .edr/") {
+		t.Errorf("code-only substring touched the comment:\n%s", s)
+	}
+	if !strings.Contains(s, `"EDR_HOME"`) {
+		t.Errorf("code-only substring touched the string literal:\n%s", s)
 	}
 }
 

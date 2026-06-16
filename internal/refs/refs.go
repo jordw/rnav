@@ -52,13 +52,33 @@ type Occurrence struct {
 // classified. Code occurrences first, then by file/line — so the high-precision
 // (code) candidates lead the ballot.
 func Find(root, name string) ([]Occurrence, error) {
+	return findWith(root, func(path string, data []byte) []Occurrence {
+		return scanFile(path, data, name)
+	})
+}
+
+// FindSubstring returns every occurrence of pattern as a raw substring — NOT
+// word-bounded — across the repo, classified. This is the recall base for the
+// case-aware substring rename (--substring): it matches the token inside larger
+// identifiers (edr in edrDir / EDR_HOME / EDRTRI). Precision is the vote's job —
+// every hit is class-tagged and voted, so false positives (edr inside an
+// unrelated word) are rejected, not blindly applied.
+func FindSubstring(root, pattern string) ([]Occurrence, error) {
+	return findWith(root, func(path string, data []byte) []Occurrence {
+		return scanFileSubstring(path, data, pattern)
+	})
+}
+
+// findWith walks the repo, scans each file with scan, and returns occurrences
+// ordered Code-first then by file/line so the high-precision candidates lead.
+func findWith(root string, scan func(path string, data []byte) []Occurrence) ([]Occurrence, error) {
 	var occ []Occurrence
 	err := codeindex.RepoFiles(root, func(path string) error {
 		data, rerr := os.ReadFile(path)
 		if rerr != nil {
 			return nil // skip unreadable files; recall is best-effort per file
 		}
-		occ = append(occ, scanFile(path, data, name)...)
+		occ = append(occ, scan(path, data)...)
 		return nil
 	})
 	if err != nil {
@@ -95,6 +115,48 @@ func scanFile(path string, data []byte, name string) []Occurrence {
 			Class: classOf(off, ranges),
 			Text:  strings.TrimSpace(lines.text(data, ln)),
 		})
+	}
+	return out
+}
+
+// scanFileSubstring finds raw (non-word-bounded) occurrences of pattern in one
+// file and classifies each — the substring analogue of scanFile.
+func scanFileSubstring(path string, data []byte, pattern string) []Occurrence {
+	hits := substringOccurrences(data, []byte(pattern))
+	if len(hits) == 0 {
+		return nil
+	}
+	ranges := classifiedRanges(data, styleFor(path))
+	lines := lineIndex(data)
+	out := make([]Occurrence, 0, len(hits))
+	for _, off := range hits {
+		ln, col := lines.locate(off)
+		out = append(out, Occurrence{
+			File:  path,
+			Line:  ln,
+			Col:   col,
+			Byte:  off,
+			Class: classOf(off, ranges),
+			Text:  strings.TrimSpace(lines.text(data, ln)),
+		})
+	}
+	return out
+}
+
+// substringOccurrences returns the byte offsets of every occurrence of pat,
+// non-overlapping, with no identifier-boundary requirement.
+func substringOccurrences(src, pat []byte) []int {
+	if len(pat) == 0 {
+		return nil
+	}
+	var out []int
+	for i := 0; i+len(pat) <= len(src); {
+		if bytes.Equal(src[i:i+len(pat)], pat) {
+			out = append(out, i)
+			i += len(pat)
+		} else {
+			i++
+		}
 	}
 	return out
 }
