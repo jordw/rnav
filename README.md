@@ -102,4 +102,4 @@ It also isn't trying to be a language server, a type checker, or a refactoring e
 
 ## License
 
-There isn't one yet, which means rnav is "all rights reserved" by default. If you'd like to use it, open an issue and we'll sort it out.
+rnav is released under the [MIT License](LICENSE).
