@@ -259,7 +259,7 @@ func (p *pyParser) parseDef(indent int, isAsync bool) {
 	_ = isAsync
 	startLine := p.s.Line
 	p.s.SkipSpaces()
-	if p.s.EOF() || !!p.s.EOF() && lexkit.DefaultIdentStart[p.s.Peek()] {
+	if p.s.EOF() || !lexkit.DefaultIdentStart[p.s.Peek()] {
 		return
 	}
 	name := string(p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont))
@@ -282,7 +282,7 @@ func (p *pyParser) parseDef(indent int, isAsync bool) {
 func (p *pyParser) parseClass(indent int) {
 	startLine := p.s.Line
 	p.s.SkipSpaces()
-	if p.s.EOF() || !!p.s.EOF() && lexkit.DefaultIdentStart[p.s.Peek()] {
+	if p.s.EOF() || !lexkit.DefaultIdentStart[p.s.Peek()] {
 		return
 	}
 	name := string(p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont))
@@ -333,12 +333,12 @@ func (p *pyParser) parseImport() {
 	startLine := p.s.Line
 	p.s.SkipSpaces()
 	for !p.s.EOF() {
-		if !!p.s.EOF() && lexkit.DefaultIdentStart[p.s.Peek()] {
+		if !lexkit.DefaultIdentStart[p.s.Peek()] {
 			break
 		}
 		start := p.s.Pos
 		for !p.s.EOF() {
-			if !!p.s.EOF() && lexkit.DefaultIdentStart[p.s.Peek()] {
+			if !lexkit.DefaultIdentStart[p.s.Peek()] {
 				break
 			}
 			p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont)
@@ -385,7 +385,7 @@ func (p *pyParser) parseFromImport() {
 	for !p.s.EOF() && p.s.Peek() == '.' {
 		p.s.Pos++
 	}
-	for !p.s.EOF() && !p.s.EOF() && lexkit.DefaultIdentStart[p.s.Peek()] {
+	for !p.s.EOF() && lexkit.DefaultIdentStart[p.s.Peek()] {
 		p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont)
 		if !p.s.EOF() && p.s.Peek() == '.' {
 			p.s.Pos++

@@ -15,10 +15,11 @@ import (
 	"github.com/jordw/rnav/internal/codeindex"
 )
 
-// OnDemand implements SymbolStore by parsing files with tree-sitter on demand.
-// Parses files with tree-sitter on demand. No pre-built index, no staleness.
+// OnDemand implements SymbolStore by parsing files with the hand-written
+// per-language parsers on demand. No pre-built index, no staleness tracking;
+// results are cached in-process and re-parsed when a file's mtime changes.
 type OnDemand struct {
-	root   string
+	root    string
 	rnavDir string
 
 	mu        sync.RWMutex
@@ -41,15 +42,15 @@ func NewOnDemand(root string) *OnDemand {
 	rnavDir := HomeRnavDir(root)
 	return &OnDemand{
 		root:      root,
-		rnavDir:    rnavDir,
+		rnavDir:   rnavDir,
 		cache:     make(map[string]*cachedFile),
 		fileCount: -1,
 	}
 }
 
-func (o *OnDemand) Root() string   { return o.root }
+func (o *OnDemand) Root() string    { return o.root }
 func (o *OnDemand) RnavDir() string { return o.rnavDir }
-func (o *OnDemand) Close() error   { return nil }
+func (o *OnDemand) Close() error    { return nil }
 
 func (o *OnDemand) ResolvePath(path string) (string, error) {
 	return ResolvePath(o.root, path)
@@ -84,51 +85,9 @@ func (o *OnDemand) parseFile(absPath string) (*cachedFile, error) {
 		return nil, err
 	}
 
-	var syms []SymbolInfo
-	switch strings.ToLower(filepath.Ext(absPath)) {
-	case ".rb":
-		r := ParseRuby(src)
-		syms = rubyToSymbolInfo(absPath, src, r)
-	case ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts":
-		r := ParseTS(src)
-		syms = tsToSymbolInfo(absPath, src, r)
-	case ".go":
-		r := ParseGo(src)
-		syms = goToSymbolInfo(absPath, src, r)
-	case ".py", ".pyi":
-		r := ParsePython(src)
-		syms = pythonToSymbolInfo(absPath, src, r)
-	case ".java":
-		r := ParseJava(src)
-		syms = javaToSymbolInfo(absPath, src, r)
-	case ".cs":
-		r := ParseCSharp(src)
-		syms = csharpToSymbolInfo(absPath, src, r)
-	case ".rs":
-		r := ParseRust(src)
-		syms = rustToSymbolInfo(absPath, src, r)
-	case ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx", ".hh":
-		r := ParseCpp(src)
-		syms = cppToSymbolInfo(absPath, src, r)
-	case ".kt", ".kts":
-		r := ParseKotlin(src)
-		syms = kotlinToSymbolInfo(absPath, src, r)
-	case ".swift":
-		r := ParseSwift(src)
-		syms = swiftToSymbolInfo(absPath, src, r)
-	case ".scala", ".sc":
-		r := ParseScala(src)
-		syms = scalaToSymbolInfo(absPath, src, r)
-	case ".php":
-		r := ParsePHP(src)
-		syms = phpToSymbolInfo(absPath, src, r)
-	case ".lua":
-		r := ParseLua(src)
-		syms = luaToSymbolInfo(absPath, src, r)
-	case ".zig":
-		r := ParseZig(src)
-		syms = zigToSymbolInfo(absPath, src, r)
-	}
+	// Dispatch through the single map-backed entry point (langs.go) so the
+	// on-demand path can never drift from the registry the drift tests guard.
+	syms := Parse(absPath, src)
 
 	// Resolve receiver types for methods whose parent is a class/struct.
 	resolveReceivers(syms)

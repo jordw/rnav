@@ -131,8 +131,8 @@ var parsers = map[string]func(path string, src []byte) []SymbolInfo{
 }
 
 // Parse dispatches to the appropriate hand-written parser based on file
-// extension and returns []SymbolInfo. This is the unified entry point
-// that replaces RegexParse for all callers outside of parseFile.
+// extension and returns []SymbolInfo. This is the single unified entry
+// point used by every caller, including parseFile.
 func Parse(path string, src []byte) []SymbolInfo {
 	if fn := parsers[strings.ToLower(filepath.Ext(path))]; fn != nil {
 		return fn(path, src)

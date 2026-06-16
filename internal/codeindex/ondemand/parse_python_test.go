@@ -148,3 +148,26 @@ def with_match(x):
 		}
 	}
 }
+
+// TestParsePython_MalformedDef guards the parseDef/parseClass name guard.
+// A `def`/`class` keyword not followed by a valid identifier (truncated or
+// malformed source) must bail rather than emit an empty-named symbol — the
+// regression a `!!EOF` typo previously turned into dead code, letting the
+// scanner record `Name: ""`.
+func TestParsePython_MalformedDef(t *testing.T) {
+	cases := []string{
+		"def ",         // EOF right after the keyword + space
+		"def 123():\n", // non-identifier where a name must be
+		"class ",       // EOF after class
+		"class :\n",    // punctuation where a name must be
+		"def",          // bare keyword, no trailing space
+	}
+	for _, src := range cases {
+		r := ParsePython([]byte(src))
+		for _, s := range r.Symbols {
+			if s.Name == "" {
+				t.Errorf("src %q: produced an empty-named symbol %+v", src, s)
+			}
+		}
+	}
+}

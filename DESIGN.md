@@ -1,5 +1,26 @@
 # rnav — Design
 
+> **Implementation status (2026) — read before the spec below.** rnav is **built and
+> dogfooded**, not a pending spec. Both halves shipped: the read core (`orient`/`focus`/
+> `files`/`refs`) and the **edit half** (`plan`/`commit` with `rename`/`replace`/`drop`/
+> `create`). The phase/gate framing further down (§10.2 "not yet greenlit", §12 gates, §13
+> phases) is **historical** — it records the pre-build plan, not current state; the read and
+> edit halves it gates are both live. Specific drift to be aware of while reading:
+>
+> - **Surface is 9 verbs, not 8.** The shipped CLI adds `install` (writes the agent
+>   cheatsheet into `~/.claude/CLAUDE.md`) to the eight in §5. `index`/`status` are live.
+> - **Rename syntax is `rename Old --to New`**, *not* the `Old->New` shown in §5 (the `>` is
+>   shell redirection). Shipped rename flags not described below: `--substring` (match inside
+>   larger identifiers, case-aware), `--include-text` (also vote comment/string occurrences,
+>   class-tagged), `--expand` (full enclosing symbol for `?` hunks), `--round tight|wide|widest`.
+> - **The tight round gates on locality, not the import-gate** (§6.1/§6.2's import-gate prose
+>   is superseded — see §12.2; the import-resolution code was deleted).
+> - **Not built / deferred:** the Python API (§5.1), the `emit` verb (§5), multi-file
+>   journaling (§11.3). `anchor` shipped folded into `orient --address`, never as its own verb.
+>
+> Everything below is preserved as the **design rationale** — the bets and their reasoning,
+> which remain accurate — with the state caveats above applied.
+>
 > Status: **implementation spec — v2 (loop-centric revision)**. Successor to `edr`; repo
 > stood up at `github.com/jordw/rnav`. Hardened by adversarial review against the edr
 > codebase and by a measurement session (the §12 harness lives in `experiments/vote/`).
@@ -217,9 +238,10 @@ rounds so the cheap precise ones usually suffice (§6.2).
 
 ## 5. Command surface
 
-The surface is **8 verbs, organized by loop role (§4A)**. Everything is one-shot and
-stateless: a `Plan` is a value the agent holds and hands back to `commit` — **no server-side
-staging buffer** (§5.2).
+The surface is **8 verbs, organized by loop role (§4A)** (the shipped CLI adds a 9th,
+`install` — see the status note at the top). Everything is one-shot and stateless: a `Plan`
+is a value the agent holds and hands back to `commit` — **no server-side staging buffer**
+(§5.2).
 
 **Enumerators** (query → candidates; any can render a ballot — §4A.1):
 
@@ -240,7 +262,7 @@ staging buffer** (§5.2).
 **Meta:** `index` (full or touched-file reparse), `status` (index freshness + external-change
 detection).
 
-`rename` is `plan rename Old->New` driven by the tool-internal vote (§4A.1, §6.1/§6.3): `plan`
+`rename` is `plan rename Old --to New` driven by the tool-internal vote (§4A.1, §6.1/§6.3): `plan`
 emits ordered candidate hunks, the agent returns a vote bit-vector, `commit <handle> <mask>`
 applies the accepted set. `accept_mask` defaults to all-accept for non-rename mechanical
 edits. Prefer `commit --verify` for any rename — the cheapest real correctness signal
@@ -672,6 +694,8 @@ And the *surfaced*-vote / triage bet (§4A.1) is unmeasured.
 - **12.3 / 12.6 (incremental index, C++ templates):** untouched.
 
 Per §13, the edit half is **not yet greenlit** — the gates above are not fully retired.
+*(Historical: superseded. The edit half has since shipped and is dogfooded — see the
+implementation-status note at the top of this doc. This sentence records the Phase-0 state.)*
 
 **Honest framing:** these prove the *uncontested* half (read/navigation, span boundaries) and
 now the *recall* half (lexical widest round = total recall). Still contested and unmeasured:

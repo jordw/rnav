@@ -40,7 +40,8 @@ func (t *Transaction) Add(file string, startByte, endByte uint32, replacement, e
 }
 
 // Commit applies all queued edits with per-file atomicity (write-to-temp
-// + rename) and best-effort multi-file rollback on in-process errors.
+// + fsync + rename, then fsync the directory) and best-effort multi-file
+// rollback on in-process errors.
 //
 // Edits are grouped by file and sorted in reverse byte-offset order so
 // earlier offsets remain valid as later spans are replaced. All files are
@@ -157,6 +158,11 @@ func (t *Transaction) Commit() error {
 			os.Remove(backupFile.Name())
 			return rollback(fmt.Errorf("transaction: write backup for %s: %w", file, err))
 		}
+		if err := backupFile.Sync(); err != nil {
+			backupFile.Close()
+			os.Remove(backupFile.Name())
+			return rollback(fmt.Errorf("transaction: sync backup for %s: %w", file, err))
+		}
 		backupFile.Close()
 
 		// Write new content via temp file + rename for crash safety
@@ -171,6 +177,14 @@ func (t *Transaction) Commit() error {
 			os.Remove(backupFile.Name())
 			return rollback(fmt.Errorf("transaction: write temp for %s: %w", file, err))
 		}
+		// fsync the new content before rename so a crash can't leave a
+		// renamed-but-empty file (rename durable, contents not flushed).
+		if err := tmpFile.Sync(); err != nil {
+			tmpFile.Close()
+			os.Remove(tmpFile.Name())
+			os.Remove(backupFile.Name())
+			return rollback(fmt.Errorf("transaction: sync temp for %s: %w", file, err))
+		}
 		tmpFile.Close()
 
 		if err := os.Chmod(tmpFile.Name(), res.mode); err != nil {
@@ -183,6 +197,8 @@ func (t *Transaction) Commit() error {
 			os.Remove(backupFile.Name())
 			return rollback(fmt.Errorf("transaction: rename temp to %s: %w", file, err))
 		}
+		// Best-effort: flush the directory entry so the rename survives a crash.
+		syncDir(filepath.Dir(file))
 
 		completed = append(completed, written{file: file, backup: backupFile.Name(), mode: res.mode})
 	}
@@ -193,6 +209,19 @@ func (t *Transaction) Commit() error {
 	}
 
 	return nil
+}
+
+// syncDir flushes a directory's entries to disk so a completed rename
+// survives a crash. Best-effort: some platforms/filesystems do not permit
+// fsync on a directory handle, and a failure here only weakens durability,
+// not correctness, so the error is intentionally ignored.
+func syncDir(dir string) {
+	d, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	_ = d.Sync()
+	d.Close()
 }
 
 // Preview returns a copy of all queued edits.
