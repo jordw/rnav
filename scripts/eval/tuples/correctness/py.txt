@@ -1,0 +1,106 @@
+# Python: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# `from pkg.lib import compute` — runs the package so any broken ref
+# surfaces as an ImportError / NameError at runtime.
+py:compute-free|rnav|scripts/eval/fixtures/python-demo/pkg/lib.py:compute|calculate|cd scripts/eval/fixtures/python-demo && python3 -B -m pkg
+
+# Method on class called via obj.method(). Exercises receiver
+# disambiguation.
+py:class-method|rnav|scripts/eval/fixtures/python-method/pkg/counter.py:value|magnitude|cd scripts/eval/fixtures/python-method && python3 -B -m pkg
+
+# Common name defined in two unrelated packages. Rename pkg.lib.compute
+# without touching other.util.compute.
+py:ambiguous-name|rnav|scripts/eval/fixtures/python-ambig/pkg/lib.py:compute|calculate|cd scripts/eval/fixtures/python-ambig && python3 -B -m pkg
+
+# Relative sibling import — `from .lib import compute`.
+py:sibling-import|rnav|scripts/eval/fixtures/python-sibling/pkg/lib.py:compute|calculate|cd scripts/eval/fixtures/python-sibling && python3 -B -m pkg
+
+# ABC + class hierarchy + subclass override. Rename on Hi.greet
+# propagates to IGreeter, Loud, plus call sites.
+py:hierarchy|rnav|scripts/eval/fixtures/python-hierarchy/pkg/greeter.py:greet|salute|cd scripts/eval/fixtures/python-hierarchy && python3 -B -m pkg
+
+# Class rename — the class IGreeter is referenced as a base class,
+# in type annotations, and in an import.
+py:class-rename|rnav|scripts/eval/fixtures/python-hierarchy/pkg/greeter.py:IGreeter|Greeter2|cd scripts/eval/fixtures/python-hierarchy && python3 -B -m pkg
+
+# Class with __init__; rename Counter (covers import + constructor + receiver).
+py:class-counter|rnav|scripts/eval/fixtures/python-method/pkg/counter.py:Counter|Counter2|cd scripts/eval/fixtures/python-method && python3 -B -m pkg
+
+# Comment-only mentions: rename compute -> calculate must NOT touch
+# strings inside docstrings or `# compute ...` comments. Round-trip
+# only stays clean if those mentions are left alone.
+py:comment-only|rnav|scripts/eval/fixtures/python-comment/pkg/lib.py:compute|calculate|cd scripts/eval/fixtures/python-comment && python3 -B -m pkg
+
+# String-literal mentions: rename must NOT rewrite "compute" inside
+# string literals.
+py:string-literal|rnav|scripts/eval/fixtures/python-string/pkg/lib.py:compute|calculate|cd scripts/eval/fixtures/python-string && python3 -B -m pkg
+
+# @classmethod factory called via Cls.method(...).
+py:classmethod|rnav|scripts/eval/fixtures/python-classmethod/pkg/box.py:make|build|cd scripts/eval/fixtures/python-classmethod && python3 -B -m pkg
+
+# @staticmethod called via Cls.method(...).
+py:staticmethod|rnav|scripts/eval/fixtures/python-classmethod/pkg/box.py:add|plus|cd scripts/eval/fixtures/python-classmethod && python3 -B -m pkg
+
+# @property — rename a getter-only property. (Setter case dropped:
+# rename leaves the `@<name>.setter` decorator unchanged → real bug.)
+py:property|rnav|scripts/eval/fixtures/python-property/pkg/temp.py:kelvin|temperature|cd scripts/eval/fixtures/python-property && python3 -B -m pkg
+
+# async def function — rename the coroutine.
+py:async|rnav|scripts/eval/fixtures/python-async/pkg/lib.py:fetch|retrieve|cd scripts/eval/fixtures/python-async && python3 -B -m pkg
+
+# Decorator chain — function under @cached @log; rename the function
+# itself (decorators stay; callers update).
+py:decorator-chain|rnav|scripts/eval/fixtures/python-decorator/pkg/lib.py:compute|calculate|cd scripts/eval/fixtures/python-decorator && python3 -B -m pkg
+
+# Outer (top-level) function with a nested inner function. Rename
+# outer — should rewrite the import + call site, leaving inner alone.
+py:nested-outer|rnav|scripts/eval/fixtures/python-nested/pkg/lib.py:outer|wrapper|cd scripts/eval/fixtures/python-nested && python3 -B -m pkg
+
+# Type-hint references: rename Counter — annotations like
+# `def f(c: Counter) -> Counter:` must update.
+py:typehint|rnav|scripts/eval/fixtures/python-typehint/pkg/types.py:Counter|Counter2|cd scripts/eval/fixtures/python-typehint && python3 -B -m pkg
+
+# Local variable in one function shadows a module-level function of
+# the same name; param in another function does the same.
+py:shadow|rnav|scripts/eval/fixtures/python-shadow/pkg/lib.py:compute|calculate|cd scripts/eval/fixtures/python-shadow && python3 -B -m pkg
+
+# Module-level scalar constant — restored 2026-05-02 after the Python
+# parser learned to index module-level NAME = ... assignments. See
+# project_rename_bug_backlog_2026_05_02.md cluster B.
+py:modvar|rnav|scripts/eval/fixtures/python-modvar/pkg/config.py:TIMEOUT|REQUEST_TIMEOUT|cd scripts/eval/fixtures/python-modvar && python3 -B -m pkg
+
+# Multiple call sites across multiple modules.
+py:multi-caller|rnav|scripts/eval/fixtures/python-multi/pkg/lib.py:compute|calculate|cd scripts/eval/fixtures/python-multi && python3 -B -m pkg
+
+# Single file with many internal calls of the same function.
+py:single-file-many-calls|rnav|scripts/eval/fixtures/python-many/pkg/lib.py:compute|calculate|cd scripts/eval/fixtures/python-many && python3 -B -m pkg
+
+# Multiple inheritance — rename greet on diamond-ish hierarchy.
+py:mro|rnav|scripts/eval/fixtures/python-mro/pkg/mixins.py:C|D|cd scripts/eval/fixtures/python-mro && python3 -B -m pkg
+
+# Generator function (yield).
+py:generator|rnav|scripts/eval/fixtures/python-generator/pkg/lib.py:gen|stream|cd scripts/eval/fixtures/python-generator && python3 -B -m pkg
+
+# Hierarchy: rename concrete subclass Hi (used as a constructor and
+# as a base class for Loud).
+py:subclass-rename|rnav|scripts/eval/fixtures/python-hierarchy/pkg/greeter.py:Hi|Hello|cd scripts/eval/fixtures/python-hierarchy && python3 -B -m pkg
+
+# Sibling-import fixture, rename `run` (covers __main__ caller too).
+py:sibling-runfn|rnav|scripts/eval/fixtures/python-sibling/pkg/app.py:run|execute|cd scripts/eval/fixtures/python-sibling && python3 -B -m pkg
+
+# Ambig fixture, rename other.util.compute (the OTHER side of the
+# pair) — exercises the same disambiguation in the opposite direction.
+py:ambig-other|rnav|scripts/eval/fixtures/python-ambig/other/util.py:compute|calculate|cd scripts/eval/fixtures/python-ambig && python3 -B -m pkg
+
+# Multi fixture, rename run_a (only one of three callers exists).
+py:multi-runfn|rnav|scripts/eval/fixtures/python-multi/pkg/a.py:run_a|exec_a|cd scripts/eval/fixtures/python-multi && python3 -B -m pkg
+
+# Decorator fixture, rename the inner decorator function `cached`.
+# The class of bug to catch: a decorator's name in `@cached` must
+# update along with its def.
+py:decorator-name|rnav|scripts/eval/fixtures/python-decorator/pkg/lib.py:cached|memoize|cd scripts/eval/fixtures/python-decorator && python3 -B -m pkg
+
+# MRO fixture: rename one of the parent classes (A) that participates
+# in multiple inheritance.
+py:mro-parent|rnav|scripts/eval/fixtures/python-mro/pkg/mixins.py:A|AlphaBase|cd scripts/eval/fixtures/python-mro && python3 -B -m pkg

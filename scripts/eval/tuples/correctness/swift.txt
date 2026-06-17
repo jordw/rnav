@@ -1,0 +1,76 @@
+# Swift: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# --- swift-demo: free function + caller ---
+swift:compute-free|rnav|scripts/eval/fixtures/swift-demo/Lib.swift:compute|calculate|cd scripts/eval/fixtures/swift-demo && swiftc Lib.swift App.swift main.swift -o /tmp/swiftbuild
+swift:demo-run|rnav|scripts/eval/fixtures/swift-demo/App.swift:run|invoke|cd scripts/eval/fixtures/swift-demo && swiftc Lib.swift App.swift main.swift -o /tmp/swiftbuild_run
+
+# --- swift-method: instance method, computed property, static method, mutating ---
+swift:struct-method|rnav|scripts/eval/fixtures/swift-method/Counter.swift:value|magnitude|cd scripts/eval/fixtures/swift-method && swiftc Counter.swift App.swift main.swift -o /tmp/swift_method
+# Computed property — added 2026-05-02 (cluster B remainder). Swift
+# parser learned to emit `field` symbols for `var name: T { ... }` and
+# stored property shapes; same-file rename admits property_access refs
+# for KindField targets so `c.doubled` flips alongside the decl.
+swift:computed-property|rnav|scripts/eval/fixtures/swift-method/Counter.swift:doubled|twice|cd scripts/eval/fixtures/swift-method && swiftc Counter.swift App.swift main.swift -o /tmp/swift_method_cp
+# Static stored property — same parser+dispatch fix.
+swift:static-property|rnav|scripts/eval/fixtures/swift-method/Counter.swift:defaultStep|step|cd scripts/eval/fixtures/swift-method && swiftc Counter.swift App.swift main.swift -o /tmp/swift_method_sp
+swift:static-method|rnav|scripts/eval/fixtures/swift-method/Counter.swift:make|build|cd scripts/eval/fixtures/swift-method && swiftc Counter.swift App.swift main.swift -o /tmp/swift_method_sm
+swift:mutating-method|rnav|scripts/eval/fixtures/swift-method/Counter.swift:bump|advance|cd scripts/eval/fixtures/swift-method && swiftc Counter.swift App.swift main.swift -o /tmp/swift_method_mm
+swift:struct-rename|rnav|scripts/eval/fixtures/swift-method/Counter.swift:Counter|Tally|cd scripts/eval/fixtures/swift-method && swiftc Counter.swift App.swift main.swift -o /tmp/swift_method_sr
+
+# --- swift-protocol: protocol extension default + protocol rename ---
+swift:protocol-default|rnav|scripts/eval/fixtures/swift-protocol/Greeter.swift:greet|salute|cd scripts/eval/fixtures/swift-protocol && swiftc Greeter.swift App.swift main.swift -o /tmp/swift_protocol
+swift:protocol-rename|rnav|scripts/eval/fixtures/swift-protocol/Greeter.swift:Greeter|Speaker|cd scripts/eval/fixtures/swift-protocol && swiftc Greeter.swift App.swift main.swift -o /tmp/swift_protocol_rn
+
+# --- swift-hierarchy: protocol + class + override ---
+swift:hierarchy|rnav|scripts/eval/fixtures/swift-hierarchy/Greeter.swift:greet|salute|cd scripts/eval/fixtures/swift-hierarchy && swiftc Greeter.swift App.swift main.swift -o /tmp/swift_hier
+swift:class-rename|rnav|scripts/eval/fixtures/swift-hierarchy/Greeter.swift:Hi|Wave|cd scripts/eval/fixtures/swift-hierarchy && swiftc Greeter.swift App.swift main.swift -o /tmp/swift_hier_cr
+swift:subclass-rename|rnav|scripts/eval/fixtures/swift-hierarchy/Greeter.swift:Loud|Boom|cd scripts/eval/fixtures/swift-hierarchy && swiftc Greeter.swift App.swift main.swift -o /tmp/swift_hier_sub
+
+# --- swift-extension: extension method ---
+swift:extension-method|rnav|scripts/eval/fixtures/swift-extension/Box.swift:area|surface|cd scripts/eval/fixtures/swift-extension && swiftc Box.swift App.swift main.swift -o /tmp/swift_extension
+
+# --- swift-enum: enum type, dispatching helper, and enum case
+swift:enum-rename|rnav|scripts/eval/fixtures/swift-enum/Color.swift:Color|Hue|cd scripts/eval/fixtures/swift-enum && swiftc Color.swift App.swift main.swift -o /tmp/swift_enum_rn
+swift:enum-helper|rnav|scripts/eval/fixtures/swift-enum/Color.swift:describe|render|cd scripts/eval/fixtures/swift-enum && swiftc Color.swift App.swift main.swift -o /tmp/swift_enum_h
+# Enum case rename — added 2026-05-02 after Swift parser learned to
+# index `case foo` declarations and dispatch_rename_scope.go added a
+# same-file property_access fallback for KindConst targets in Swift
+# (catches `.case` and `Type.case` accesses). See cluster B in
+# project_rename_bug_backlog_2026_05_02.md.
+swift:enum-case|rnav|scripts/eval/fixtures/swift-enum/Color.swift:green|emerald|cd scripts/eval/fixtures/swift-enum && swiftc Color.swift App.swift main.swift -o /tmp/swift_enum_c
+
+# --- swift-generic: generic function and struct ---
+swift:generic-fn|rnav|scripts/eval/fixtures/swift-generic/Lib.swift:identity|same|cd scripts/eval/fixtures/swift-generic && swiftc Lib.swift App.swift main.swift -o /tmp/swift_generic_fn
+swift:generic-struct|rnav|scripts/eval/fixtures/swift-generic/Lib.swift:Pair|Tuple2|cd scripts/eval/fixtures/swift-generic && swiftc Lib.swift App.swift main.swift -o /tmp/swift_generic_st
+swift:generic-method|rnav|scripts/eval/fixtures/swift-generic/Lib.swift:swap|flip|cd scripts/eval/fixtures/swift-generic && swiftc Lib.swift App.swift main.swift -o /tmp/swift_generic_m
+
+# --- swift-async: async function ---
+swift:async-fn|rnav|scripts/eval/fixtures/swift-async/Lib.swift:fetch|retrieve|cd scripts/eval/fixtures/swift-async && swiftc Lib.swift App.swift main.swift -o /tmp/swift_async
+swift:async-fn2|rnav|scripts/eval/fixtures/swift-async/Lib.swift:produce|emit|cd scripts/eval/fixtures/swift-async && swiftc Lib.swift App.swift main.swift -o /tmp/swift_async2
+
+# --- swift-subscript: subscript operator + sibling method ---
+swift:subscript-method|rnav|scripts/eval/fixtures/swift-subscript/Bag.swift:first|head|cd scripts/eval/fixtures/swift-subscript && swiftc Bag.swift App.swift main.swift -o /tmp/swift_subscript
+
+# --- swift-shadow: free function unaffected by local/param shadow ---
+swift:shadow-fn|rnav|scripts/eval/fixtures/swift-shadow/Lib.swift:helper|worker|cd scripts/eval/fixtures/swift-shadow && swiftc Lib.swift App.swift main.swift -o /tmp/swift_shadow
+swift:shadow-uselocal|rnav|scripts/eval/fixtures/swift-shadow/Lib.swift:useLocal|withLocal|cd scripts/eval/fixtures/swift-shadow && swiftc Lib.swift App.swift main.swift -o /tmp/swift_shadow_l
+swift:shadow-useparam|rnav|scripts/eval/fixtures/swift-shadow/Lib.swift:useParam|withParam|cd scripts/eval/fixtures/swift-shadow && swiftc Lib.swift App.swift main.swift -o /tmp/swift_shadow_p
+
+# --- swift-comment: rename target only mentioned in code, comments must remain literal ---
+swift:comment-only|rnav|scripts/eval/fixtures/swift-comment/Lib.swift:tally|score|cd scripts/eval/fixtures/swift-comment && swiftc Lib.swift App.swift main.swift -o /tmp/swift_comment
+
+# --- swift-string: literal mention must not be rewritten ---
+swift:string-literal|rnav|scripts/eval/fixtures/swift-string/Lib.swift:process|consume|cd scripts/eval/fixtures/swift-string && swiftc Lib.swift App.swift main.swift -o /tmp/swift_string
+
+# --- swift-multi: many callers across files ---
+swift:multi-caller|rnav|scripts/eval/fixtures/swift-multi/Lib.swift:tag|brand|cd scripts/eval/fixtures/swift-multi && swiftc Lib.swift A.swift B.swift C.swift main.swift -o /tmp/swift_multi
+swift:multi-caller-fn|rnav|scripts/eval/fixtures/swift-multi/A.swift:a1|alpha|cd scripts/eval/fixtures/swift-multi && swiftc Lib.swift A.swift B.swift C.swift main.swift -o /tmp/swift_multi_a1
+swift:multi-caller-c1|rnav|scripts/eval/fixtures/swift-multi/C.swift:c1|gamma|cd scripts/eval/fixtures/swift-multi && swiftc Lib.swift A.swift B.swift C.swift main.swift -o /tmp/swift_multi_c1
+
+# --- swift-ambiguous: same name on unrelated decls (struct method + free function) ---
+swift:ambiguous-method|rnav|scripts/eval/fixtures/swift-ambiguous/Types.swift:Foo|Box|cd scripts/eval/fixtures/swift-ambiguous && swiftc Types.swift App.swift main.swift -o /tmp/swift_ambiguous
+
+# --- swift-assoctype: protocol with associated type ---
+swift:assoctype-method|rnav|scripts/eval/fixtures/swift-assoctype/Container.swift:fetch|retrieve|cd scripts/eval/fixtures/swift-assoctype && swiftc Container.swift App.swift main.swift -o /tmp/swift_assoctype
+swift:assoctype-conformer|rnav|scripts/eval/fixtures/swift-assoctype/Container.swift:IntBox|Numeric|cd scripts/eval/fixtures/swift-assoctype && swiftc Container.swift App.swift main.swift -o /tmp/swift_assoctype_cf

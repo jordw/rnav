@@ -1,0 +1,104 @@
+# C#: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# Static class method across two files in the same namespace.
+# `dotnet build` type-checks the whole project.
+cs:compute-free|rnav|scripts/eval/fixtures/csharp-demo/Lib.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-demo && dotnet build --nologo
+
+# Instance method on a class called via obj.Method().
+cs:class-method|rnav|scripts/eval/fixtures/csharp-method/Counter.cs:Value|Magnitude|cd scripts/eval/fixtures/csharp-method && dotnet build --nologo
+
+# Static call site + a local variable with the same name.
+cs:shadow-local|rnav|scripts/eval/fixtures/csharp-shadow/Lib.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-shadow && dotnet build --nologo
+
+# Two unrelated static classes with same method name.
+cs:ambiguous-name|rnav|scripts/eval/fixtures/csharp-ambig/A.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-ambig && dotnet build --nologo
+
+# Interface + class + virtual override hierarchy.
+cs:hierarchy|rnav|scripts/eval/fixtures/csharp-hierarchy/Greeter.cs:Greet|Salute|cd scripts/eval/fixtures/csharp-hierarchy && dotnet build --nologo
+# Auto-property: getter+setter usage across files.
+cs:property|rnav|scripts/eval/fixtures/csharp-property/Box.cs:Value|Magnitude|cd scripts/eval/fixtures/csharp-property && dotnet build --nologo
+
+# Property added to existing method fixture.
+cs:method-property|rnav|scripts/eval/fixtures/csharp-method/Counter.cs:Tally|Score|cd scripts/eval/fixtures/csharp-method && dotnet build --nologo
+
+# Static factory in instance class.
+cs:method-static|rnav|scripts/eval/fixtures/csharp-method/Counter.cs:Make|Build|cd scripts/eval/fixtures/csharp-method && dotnet build --nologo
+
+# Generic method: T Identity<T>(T x).
+cs:generic-method|rnav|scripts/eval/fixtures/csharp-generic/Lib.cs:Identity|Echo|cd scripts/eval/fixtures/csharp-generic && dotnet build --nologo
+
+# Method on a generic class.
+cs:generic-class-method|rnav|scripts/eval/fixtures/csharp-generic/Lib.cs:Get|Fetch|cd scripts/eval/fixtures/csharp-generic && dotnet build --nologo
+
+# Extension method called as instance method on string.
+cs:extension|rnav|scripts/eval/fixtures/csharp-extension/Ext.cs:Shout|Yell|cd scripts/eval/fixtures/csharp-extension && dotnet build --nologo
+
+# Async method returning Task<int>.
+cs:async|rnav|scripts/eval/fixtures/csharp-async/Lib.cs:Fetch|Retrieve|cd scripts/eval/fixtures/csharp-async && dotnet build --nologo
+
+# Param shadows static method of same name.
+cs:shadow-param|rnav|scripts/eval/fixtures/csharp-shadow-param/Lib.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-shadow-param && dotnet build --nologo
+
+# Symbol mentioned in /// XML doc and // comment must NOT be rewritten.
+cs:comment-only|rnav|scripts/eval/fixtures/csharp-comment/Lib.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-comment && dotnet build --nologo
+
+# Symbol mentioned only in a string literal must NOT be rewritten.
+cs:string-literal|rnav|scripts/eval/fixtures/csharp-string/Lib.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-string && dotnet build --nologo
+
+# Many callers across many files.
+cs:multi-caller|rnav|scripts/eval/fixtures/csharp-multi/Lib.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-multi && dotnet build --nologo
+
+# Many internal calls in a single file.
+cs:single-file-many-calls|rnav|scripts/eval/fixtures/csharp-singlefile/All.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-singlefile && dotnet build --nologo
+
+# Bare and `this.`-qualified self-calls inside the def's own class —
+# previously dropped (cluster A in project_rename_bug_backlog_2026_05_02.md).
+# Fixed 2026-05-02 in scope/csharp/builder.go: expression-bodied
+# methods (`int A() => Compute(1) + Compute(2);`) now open a
+# function scope on `=>` and close on `;`. Without this, idents in
+# the expression were parsed at class scope where `Compute(1)` was
+# misclassified as a new method decl, leaving call sites unbound.
+cs:self-call|rnav|scripts/eval/fixtures/csharp-self-call/Service.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-self-call && dotnet build --nologo
+
+# Enum type rename.
+cs:enum-type|rnav|scripts/eval/fixtures/csharp-enum/Color.cs:Color|Hue|cd scripts/eval/fixtures/csharp-enum && dotnet build --nologo
+
+# Enum member rename — added 2026-05-02 after C# parser learned to
+# index enum members and dispatch_rename_scope.go added a same-file
+# property_access fallback for KindField targets in C#. See
+# project_rename_bug_backlog_2026_05_02.md cluster B.
+cs:enum-member|rnav|scripts/eval/fixtures/csharp-enum/Color.cs:Green|Emerald|cd scripts/eval/fixtures/csharp-enum && dotnet build --nologo
+
+# Nested class accessed as Outer.Inner.
+cs:nested-method|rnav|scripts/eval/fixtures/csharp-nested/Outer.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-nested && dotnet build --nologo
+
+# Partial class: method defined in one file, called from the other partial.
+cs:partial|rnav|scripts/eval/fixtures/csharp-partial/Service.A.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-partial && dotnet build --nologo
+
+# Method assigned to a Func<,> delegate.
+cs:delegate|rnav|scripts/eval/fixtures/csharp-delegate/Lib.cs:Compute|Calculate|cd scripts/eval/fixtures/csharp-delegate && dotnet build --nologo
+
+# Default interface method (C# 8+).
+cs:iface-default|rnav|scripts/eval/fixtures/csharp-iface-default/IGreeter.cs:Greet|Salute|cd scripts/eval/fixtures/csharp-iface-default && dotnet build --nologo
+
+# Struct method.
+cs:struct-method|rnav|scripts/eval/fixtures/csharp-struct/Vec.cs:Magnitude|Length|cd scripts/eval/fixtures/csharp-struct && dotnet build --nologo
+
+# Record type rename.
+cs:record-type|rnav|scripts/eval/fixtures/csharp-record/Point.cs:Point|Coord|cd scripts/eval/fixtures/csharp-record && dotnet build --nologo
+
+# Record positional parameter — added 2026-05-02 (cluster B remainder).
+# C# parser learned to walk `(...)` after `record Foo` and emit each
+# `Type Name` positional param as a `field` symbol. The compiler
+# generates a public init-only auto-property per positional param, so
+# `p.X` callsites are real cross-file refs that must rewrite alongside
+# the decl. jvmCrossFileSpans-style enclosing-class disambiguation
+# runs through the C# scope builder's KindField path.
+cs:record-positional|rnav|scripts/eval/fixtures/csharp-record/Point.cs:X|A|cd scripts/eval/fixtures/csharp-record && dotnet build --nologo
+
+# Class type rename (override hierarchy still works after).
+cs:hierarchy-class|rnav|scripts/eval/fixtures/csharp-hierarchy/Greeter.cs:Loud|Loudest|cd scripts/eval/fixtures/csharp-hierarchy && dotnet build --nologo
+
+# Generic class type rename.
+cs:generic-class-type|rnav|scripts/eval/fixtures/csharp-generic/Lib.cs:Box|Holder|cd scripts/eval/fixtures/csharp-generic && dotnet build --nologo

@@ -1,0 +1,131 @@
+# Kotlin: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# === Tier 1: free-fn / instance / shadow / hierarchy / multi-caller ===
+
+# Top-level function in a package, called from another file.
+kt:compute-free|rnav|scripts/eval/fixtures/kotlin-demo/Lib.kt:compute|calculate|cd scripts/eval/fixtures/kotlin-demo && kotlinc *.kt -include-runtime -d /tmp/kt_demo.jar
+
+# Instance method on a class called via obj.value().
+kt:class-method|rnav|scripts/eval/fixtures/kotlin-method/Counter.kt:value|magnitude|cd scripts/eval/fixtures/kotlin-method && kotlinc *.kt -include-runtime -d /tmp/kt_method.jar
+
+# Class rename on the same fixture (Counter -> Tally) — touches def + ctor sites.
+kt:class-name|rnav|scripts/eval/fixtures/kotlin-method/Counter.kt:Counter|Tally|cd scripts/eval/fixtures/kotlin-method && kotlinc *.kt -include-runtime -d /tmp/kt_method_class.jar
+
+# Internal-visibility helper method on a class (Tier-2 visibility marker).
+kt:internal-method|rnav|scripts/eval/fixtures/kotlin-method/Counter.kt:helper|worker|cd scripts/eval/fixtures/kotlin-method && kotlinc *.kt -include-runtime -d /tmp/kt_method_internal.jar
+
+# Private class-scoped method (only callable inside the class).
+kt:private-method|rnav|scripts/eval/fixtures/kotlin-method/Counter.kt:secret|hidden|cd scripts/eval/fixtures/kotlin-method && kotlinc *.kt -include-runtime -d /tmp/kt_method_private.jar
+
+# Method calling private sibling (call site lives in same class).
+kt:wrapper-method|rnav|scripts/eval/fixtures/kotlin-method/Counter.kt:useSecret|invokeHidden|cd scripts/eval/fixtures/kotlin-method && kotlinc *.kt -include-runtime -d /tmp/kt_method_wrap.jar
+
+# Companion-object method called as Lib.compute (Kotlin static-equivalent).
+kt:companion|rnav|scripts/eval/fixtures/kotlin-companion/Lib.kt:compute|calculate|cd scripts/eval/fixtures/kotlin-companion && kotlinc *.kt -include-runtime -d /tmp/kt_comp.jar
+
+# Second companion-object method on the same fixture.
+kt:companion-bump|rnav|scripts/eval/fixtures/kotlin-companion/Lib.kt:bump|advance|cd scripts/eval/fixtures/kotlin-companion && kotlinc *.kt -include-runtime -d /tmp/kt_comp_bump.jar
+
+# Class with companion — rename the outer class type.
+kt:companion-class|rnav|scripts/eval/fixtures/kotlin-companion/Lib.kt:Lib|Util|cd scripts/eval/fixtures/kotlin-companion && kotlinc *.kt -include-runtime -d /tmp/kt_comp_cls.jar
+
+# Top-level compute + local `compute` shadow.
+kt:shadow-local|rnav|scripts/eval/fixtures/kotlin-shadow/Lib.kt:compute|calculate|cd scripts/eval/fixtures/kotlin-shadow && kotlinc *.kt -include-runtime -d /tmp/kt_shadow.jar
+
+# Top-level fn whose name collides with a parameter in another fn.
+kt:shadow-param|rnav|scripts/eval/fixtures/kotlin-shadow-param/Lib.kt:compute|calculate|cd scripts/eval/fixtures/kotlin-shadow-param && kotlinc *.kt -include-runtime -d /tmp/kt_shadow_param.jar
+
+# Symbol mentioned only in `//` and `/* */` comments in another file.
+# Rename must NOT rewrite the comment occurrences.
+kt:comment-only|rnav|scripts/eval/fixtures/kotlin-comment/Lib.kt:compute|calculate|cd scripts/eval/fixtures/kotlin-comment && kotlinc *.kt -include-runtime -d /tmp/kt_comment.jar
+
+# Symbol mentioned inside a string literal must not be rewritten.
+kt:string-literal|rnav|scripts/eval/fixtures/kotlin-string/Lib.kt:process|consume|cd scripts/eval/fixtures/kotlin-string && kotlinc *.kt -include-runtime -d /tmp/kt_string.jar
+
+# Many callers in many files for a top-level fn.
+kt:multi-caller|rnav|scripts/eval/fixtures/kotlin-multi/Lib.kt:tag|brand|cd scripts/eval/fixtures/kotlin-multi && kotlinc *.kt -include-runtime -d /tmp/kt_multi.jar
+
+# Interface default method + two impl overrides — rename propagates.
+kt:hierarchy-iface|rnav|scripts/eval/fixtures/kotlin-iface/Greeter.kt:greet|salute|cd scripts/eval/fixtures/kotlin-iface && kotlinc *.kt -include-runtime -d /tmp/kt_iface.jar
+
+# Subclass of an interface — rename the class.
+kt:hierarchy-class|rnav|scripts/eval/fixtures/kotlin-iface/Greeter.kt:Hi|Wave|cd scripts/eval/fixtures/kotlin-iface && kotlinc *.kt -include-runtime -d /tmp/kt_iface_class.jar
+
+# Second subclass rename on the same hierarchy.
+kt:hierarchy-sub|rnav|scripts/eval/fixtures/kotlin-iface/Greeter.kt:Loud|Boom|cd scripts/eval/fixtures/kotlin-iface && kotlinc *.kt -include-runtime -d /tmp/kt_iface_sub.jar
+
+# === Tier 2: Kotlin-specific shapes ===
+
+# Extension function `fun String.shout(): String` — rewrite all `.shout()`.
+kt:extension-fn|rnav|scripts/eval/fixtures/kotlin-extension/Lib.kt:shout|salute|cd scripts/eval/fixtures/kotlin-extension && kotlinc *.kt -include-runtime -d /tmp/kt_ext.jar
+
+# Same shape, in the kotlin-method fixture (different binding context).
+kt:extension-method|rnav|scripts/eval/fixtures/kotlin-method/Counter.kt:shout|salute|cd scripts/eval/fixtures/kotlin-method && kotlinc *.kt -include-runtime -d /tmp/kt_method_ext.jar
+
+# Generic free fn on Comparable — rename `peak<T>` updates all callsites.
+kt:generic-fn|rnav|scripts/eval/fixtures/kotlin-generic/Lib.kt:peak|topmost|cd scripts/eval/fixtures/kotlin-generic && kotlinc *.kt -include-runtime -d /tmp/kt_generic.jar
+
+# Generic class `Box<T>` rename — constructor + type-arg sites all rewrite.
+kt:generic-class|rnav|scripts/eval/fixtures/kotlin-generic/Lib.kt:Box|Container|cd scripts/eval/fixtures/kotlin-generic && kotlinc *.kt -include-runtime -d /tmp/kt_generic_cls.jar
+
+# Generic class member method.
+kt:generic-method|rnav|scripts/eval/fixtures/kotlin-generic/Lib.kt:unwrap|extract|cd scripts/eval/fixtures/kotlin-generic && kotlinc *.kt -include-runtime -d /tmp/kt_generic_m.jar
+
+# Sealed parent rename — changes `Op` and all `is Op.X` callsites.
+kt:sealed-parent|rnav|scripts/eval/fixtures/kotlin-sealed/Lib.kt:Op|Action|cd scripts/eval/fixtures/kotlin-sealed && kotlinc *.kt -include-runtime -d /tmp/kt_sealed_op.jar
+
+# Free function that pattern-matches over a sealed type.
+kt:sealed-apply|rnav|scripts/eval/fixtures/kotlin-sealed/App.kt:apply|evaluate|cd scripts/eval/fixtures/kotlin-sealed && kotlinc *.kt -include-runtime -d /tmp/kt_sealed_apply.jar
+
+# Sealed-class subclass — added 2026-05-02 after kotlin parser learned
+# to assign valid spans to bodyless type decls (Add/Sub/Mul) and
+# jvmCrossFileSpans learned to walk the symbol parent chain to find
+# the enclosing class for nested types (`Op.Add` callsites). See
+# cluster B in project_rename_bug_backlog_2026_05_02.md.
+kt:sealed-subclass|rnav|scripts/eval/fixtures/kotlin-sealed/Lib.kt:Add|Plus|cd scripts/eval/fixtures/kotlin-sealed && kotlinc *.kt -include-runtime -d /tmp/kt_sealed_sub.jar
+
+# Nested class — `Outer.Inner()` constructor callsite. Same fix as
+# kt:sealed-subclass (jvmCrossFileSpans walks ParentIndex chain) but
+# this is the cluster C variant: nested type, not sealed subclass.
+kt:nested-class|rnav|scripts/eval/fixtures/kotlin-nested/Lib.kt:Inner|Nest|cd scripts/eval/fixtures/kotlin-nested && kotlinc *.kt -include-runtime -d /tmp/kt_nested_cls.jar
+
+# Data-class type rename.
+kt:data-class|rnav|scripts/eval/fixtures/kotlin-data/Lib.kt:Point|Vec|cd scripts/eval/fixtures/kotlin-data && kotlinc *.kt -include-runtime -d /tmp/kt_data_cls.jar
+
+# Data-class member method rename.
+kt:data-method|rnav|scripts/eval/fixtures/kotlin-data/Lib.kt:magnitudeSq|lengthSq|cd scripts/eval/fixtures/kotlin-data && kotlinc *.kt -include-runtime -d /tmp/kt_data_m.jar
+
+# Data-class primary-ctor property — added 2026-05-02 (cluster B
+# remainder). Kotlin parser learned to walk the `(...)` after a class
+# header and emit `val name` / `var name` params as field symbols;
+# jvmCrossFileSpans was extended to set effectiveReceiver from the
+# enclosing class on field targets so `p.px` cross-file refs flow
+# through the same Class.method disambiguation.
+kt:data-ctor-property|rnav|scripts/eval/fixtures/kotlin-data/Lib.kt:px|qx|cd scripts/eval/fixtures/kotlin-data && kotlinc *.kt -include-runtime -d /tmp/kt_data_pp.jar
+
+# `object` singleton declaration — Registry.compute(...) callsites rewrite.
+kt:object-singleton|rnav|scripts/eval/fixtures/kotlin-object/Lib.kt:Registry|Catalog|cd scripts/eval/fixtures/kotlin-object && kotlinc *.kt -include-runtime -d /tmp/kt_obj.jar
+
+# `object` member fn — must rewrite Registry.compute call.
+kt:object-method|rnav|scripts/eval/fixtures/kotlin-object/Lib.kt:compute|calculate|cd scripts/eval/fixtures/kotlin-object && kotlinc *.kt -include-runtime -d /tmp/kt_obj_m.jar
+
+# typealias rename — `Tally` used as a type ascription elsewhere.
+kt:typealias|rnav|scripts/eval/fixtures/kotlin-typealias/Lib.kt:Tally|Histogram|cd scripts/eval/fixtures/kotlin-typealias && kotlinc *.kt -include-runtime -d /tmp/kt_typealias.jar
+
+# typealias's emptyTally factory fn.
+kt:typealias-fn|rnav|scripts/eval/fixtures/kotlin-typealias/Lib.kt:emptyTally|emptyHistogram|cd scripts/eval/fixtures/kotlin-typealias && kotlinc *.kt -include-runtime -d /tmp/kt_typealias_fn.jar
+
+# `inline fun` rename — inline-callsite must rewrite.
+kt:inline-fn|rnav|scripts/eval/fixtures/kotlin-inline/Lib.kt:twice|repeat2|cd scripts/eval/fixtures/kotlin-inline && kotlinc *.kt -include-runtime -d /tmp/kt_inline.jar
+
+# Inline-fn caller (non-inline fn that uses the inline twice helper).
+kt:inline-caller|rnav|scripts/eval/fixtures/kotlin-inline/Lib.kt:bump|advance|cd scripts/eval/fixtures/kotlin-inline && kotlinc *.kt -include-runtime -d /tmp/kt_inline_caller.jar
+
+# Top-level fn (non-const val) used across files.
+kt:top-level-fn|rnav|scripts/eval/fixtures/kotlin-toplevel/Lib.kt:bound|clamp|cd scripts/eval/fixtures/kotlin-toplevel && kotlinc *.kt -include-runtime -d /tmp/kt_top_fn.jar
+
+# Top-level `const val` — added 2026-05-02 after Kotlin parser learned
+# to index `val`/`var` declarations at file scope. See cluster B in
+# project_rename_bug_backlog_2026_05_02.md.
+kt:top-level-const|rnav|scripts/eval/fixtures/kotlin-toplevel/Lib.kt:limit|threshold|cd scripts/eval/fixtures/kotlin-toplevel && kotlinc *.kt -include-runtime -d /tmp/kt_top_const.jar

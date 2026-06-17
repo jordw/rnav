@@ -1,0 +1,144 @@
+# C++: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# --- Tier 1: free-fn ---
+# Same shape as C, .cpp/.hpp pair + caller.
+cpp:compute-free|rnav|scripts/eval/fixtures/cpp-demo/src/compute.cpp:compute|calculate|cd scripts/eval/fixtures/cpp-demo && g++ -std=c++17 -Wall -Werror -o /tmp/cppbuild src/*.cpp
+
+# --- Tier 1: method-instance ---
+# Method on a class called via obj.method(). Exercises receiver
+# disambiguation.
+cpp:class-method|rnav|scripts/eval/fixtures/cpp-method/src/Counter.cpp:value|magnitude|cd scripts/eval/fixtures/cpp-method && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_method src/*.cpp
+
+# Same instance method but anchored on the .hpp declaration side.
+cpp:hpp-side-rename|rnav|scripts/eval/fixtures/cpp-method/src/Counter.hpp:value|amount|cd scripts/eval/fixtures/cpp-method && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_hppr src/*.cpp
+
+# Instance method invoking another instance method internally
+# (Counter::doubled calls value()).
+cpp:class-method-internal|rnav|scripts/eval/fixtures/cpp-method/src/Counter.cpp:doubled|twofold|cd scripts/eval/fixtures/cpp-method && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_method_int src/*.cpp
+
+# Mutating instance method, multiple call sites in main.cpp.
+cpp:class-method-mutate|rnav|scripts/eval/fixtures/cpp-method/src/Counter.cpp:increment|bump|cd scripts/eval/fixtures/cpp-method && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_method_mut src/*.cpp
+
+# Mutating instance method, single call site.
+cpp:method-decrement|rnav|scripts/eval/fixtures/cpp-method/src/Counter.cpp:decrement|decrease|cd scripts/eval/fixtures/cpp-method && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_dec src/*.cpp
+
+# --- Tier 1: method-static ---
+# Static factory method called via Counter::make.
+cpp:static-method|rnav|scripts/eval/fixtures/cpp-method/src/Counter.cpp:make|construct|cd scripts/eval/fixtures/cpp-method && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_static_method src/*.cpp
+
+# --- Tier 1: shadow-* / static-isolation ---
+# Same-name static in a.cpp and b.cpp — rename one, verify the other
+# stays intact.
+cpp:static-isolation|rnav|scripts/eval/fixtures/cpp-static/a.cpp:helper|worker|cd scripts/eval/fixtures/cpp-static && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_static a.cpp b.cpp
+
+# Free function `total` is also a parameter name and a local variable
+# in other functions. Rename of the global must NOT touch shadowed uses.
+cpp:shadow-fn|rnav|scripts/eval/fixtures/cpp-shadow/src/util.cpp:total|grand_total|cd scripts/eval/fixtures/cpp-shadow && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_shadow src/*.cpp
+
+# --- Tier 1: hierarchy-iface / hierarchy-override ---
+# Virtual base + override hierarchy.
+cpp:hierarchy|rnav|scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:greet|salute|cd scripts/eval/fixtures/cpp-hierarchy && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_hier src/*.cpp
+
+# Non-virtual instance method on Hi (no override) — must not touch Loud.
+cpp:hierarchy-method|rnav|scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:tag|label|cd scripts/eval/fixtures/cpp-hierarchy && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_hier_tag src/*.cpp
+
+# Multi-inheritance — Widget : public Drawable, public Loggable.
+# Rename Drawable::draw — Widget's override + d->draw() rewrite;
+# Loggable::log_msg + l->log_msg() must stay intact.
+cpp:multi-inheritance|rnav|scripts/eval/fixtures/cpp-multi/src/Shapes.hpp:draw|render|cd scripts/eval/fixtures/cpp-multi && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_multi src/*.cpp
+
+# Rename Widget::log_msg (the concrete implementation side) — exercises
+# the concrete-method-on-multi-base shape.
+cpp:multi-impl-method|rnav|scripts/eval/fixtures/cpp-multi/src/Shapes.hpp:log_msg|emit_log|cd scripts/eval/fixtures/cpp-multi && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_impl_log src/*.cpp
+
+# --- Tier 1: namespace / nested-namespace ---
+# Free function in a namespace, called as utils::compute(...).
+cpp:namespace|rnav|scripts/eval/fixtures/cpp-namespace/src/lib.hpp:compute|calculate|cd scripts/eval/fixtures/cpp-namespace && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_ns src/*.cpp
+
+# Free function inside nested namespace deep::inner — namespace names
+# stay, only the function name moves.
+cpp:nested-namespace|rnav|scripts/eval/fixtures/cpp-namespace/src/lib.hpp:nested_fn|deep_calc|cd scripts/eval/fixtures/cpp-namespace && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_nested_ns src/*.cpp
+
+# --- Tier 1: comment-only / string-literal ---
+# Rename `log_msg` — it appears in a // comment AND in a "string
+# literal" inside main.cpp. Round-trip must leave them untouched.
+cpp:comment-string|rnav|scripts/eval/fixtures/cpp-multi/src/Shapes.hpp:log_msg|emit|cd scripts/eval/fixtures/cpp-multi && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_comment_string src/*.cpp
+
+# --- Tier 1: multi-caller ---
+# `process` is called from a.cpp, b.cpp, c.cpp, and main.cpp — six
+# callsites total.
+cpp:multi-caller|rnav|scripts/eval/fixtures/cpp-multi-caller/src/core.cpp:process|transform|cd scripts/eval/fixtures/cpp-multi-caller && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_mc src/*.cpp
+
+# Free function `run_a` defined in a.cpp, called from main.cpp through a
+# forward decl — single caller, cross-file.
+cpp:multi-caller-run|rnav|scripts/eval/fixtures/cpp-multi-caller/src/a.cpp:run_a|exec_a|cd scripts/eval/fixtures/cpp-multi-caller && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_runa src/*.cpp
+
+# Receiver disambiguation: `Foo f; Bar b; std::cout << f.run() << b.run();`
+# — rename Foo::run, leave Bar::run alone. Previously both call sites
+# were silently dropped because the C++ scope builder treated `<<` as
+# a template-angle-bracket open and stopped emitting refs for the rest
+# of the expression. Fixed 2026-05-02 (cluster A) by treating `<<` as
+# a bitshift / stream operator outside template param lists. Without
+# the fix, `f.run()` rename returns n=2 (header + out-of-line def
+# only) and `f.run()` in main.cpp goes unrewritten — link error at
+# build time.
+cpp:ambiguous-method|rnav|scripts/eval/fixtures/cpp-ambiguous/src/Foo.hpp:run|invoke|cd scripts/eval/fixtures/cpp-ambiguous && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_amb src/*.cpp
+
+# Member method called from another member's body — `Vec::add` is
+# called by `operator+` defined in the same TU. Same root cause as
+# cpp:ambiguous-method (the surrounding `cout <<` expression in
+# main.cpp would otherwise eat every ident as a template arg).
+cpp:operator-self-call|rnav|scripts/eval/fixtures/cpp-operator/src/Vec.cpp:add|plus|cd scripts/eval/fixtures/cpp-operator && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_op_sc src/*.cpp
+
+# Method on a template-instantiated class: `Stack<int> s; s.top()`.
+# Confirms the cluster A `<<` fix also unblocks template-instance
+# method renames where the call site is inside a stream-output expr.
+cpp:template-method|rnav|scripts/eval/fixtures/cpp-template/src/Stack.hpp:top|peek|cd scripts/eval/fixtures/cpp-template && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_tpl_m src/*.cpp
+
+# --- Tier 1: single-file-many-calls ---
+# `square` called multiple times within a single file (constexpr +
+# runtime context, plus internal call from cube).
+cpp:single-file-many-calls|rnav|scripts/eval/fixtures/cpp-constexpr/src/math.hpp:square|squared|cd scripts/eval/fixtures/cpp-constexpr && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_sfmc src/*.cpp
+
+# --- Tier 2: template-class method ---
+# Method on a template class — Stack<T>::push. Rename rewrites the
+# in-class def and every s.push(...) call site.
+cpp:template-class|rnav|scripts/eval/fixtures/cpp-template/src/Stack.hpp:push|append|cd scripts/eval/fixtures/cpp-template && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_tmpl src/*.cpp
+
+# --- Tier 2: template-specialization ---
+# Primary template `serialize<T>` plus an explicit `serialize<bool>`
+# specialization. Both must move when renamed.
+cpp:template-specialization|rnav|scripts/eval/fixtures/cpp-template/src/Stack.hpp:serialize|encode|cd scripts/eval/fixtures/cpp-template && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_tmpl_spec src/*.cpp
+
+# --- Tier 2: operator-overload ---
+# Rename a method on the class with operator+ defined in the same TU.
+cpp:operator-class-method|rnav|scripts/eval/fixtures/cpp-operator/src/Vec.cpp:magnitude_sq|len_sq|cd scripts/eval/fixtures/cpp-operator && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_op_mag src/*.cpp
+
+# --- Tier 2: CRTP ---
+# Rename a method on the CRTP-derived class. The base's describe()
+# calls Derived->area() via static_cast, so the derived's area() name
+# is significant.
+cpp:crtp-method|rnav|scripts/eval/fixtures/cpp-crtp/src/Shape.hpp:describe|inspect|cd scripts/eval/fixtures/cpp-crtp && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_crtp_desc src/*.cpp
+
+# --- Tier 2: constexpr-function ---
+# `cube` is a constexpr function calling `square`; renaming cube only
+# rewrites cube and its single caller.
+cpp:constexpr-fn|rnav|scripts/eval/fixtures/cpp-constexpr/src/math.hpp:cube|cubed|cd scripts/eval/fixtures/cpp-constexpr && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_cx src/*.cpp
+
+# --- Tier 2: enum-class consumer ---
+# Rename `describe_color` (free function consuming an enum class) —
+# the Color enum class members must stay untouched.
+cpp:enum-fn|rnav|scripts/eval/fixtures/cpp-enum-class/src/Color.cpp:describe_color|color_label|cd scripts/eval/fixtures/cpp-enum-class && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_enum src/*.cpp
+
+# --- Tier 2: friend declaration ---
+# `friend int area_of(const Box&);` declares a non-member function
+# inside a class body. Previously the cpp scope builder treated it as
+# a class method (KindMethod, scope=class-body), so the canonical
+# DeclID hash differed from the actual free-function decl/def of the
+# same name; cross-file rename of the free function left the friend
+# decl untouched. Fixed 2026-05-02 (cluster H) by tracking
+# friendPending and emitting the next function-decl at file scope as
+# KindFunction so all three sites (friend decl, free-function forward
+# decl, def) share a DeclID.
+cpp:friend-fn|rnav|scripts/eval/fixtures/cpp-friend/src/Box.cpp:area_of|surface|cd scripts/eval/fixtures/cpp-friend && g++ -std=c++17 -Wall -Werror -o /tmp/cpp_friend src/*.cpp

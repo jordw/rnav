@@ -1,0 +1,93 @@
+# Lua: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# Same-file `local function` + caller. Running with `lua app.lua`
+# surfaces a missed caller as "attempt to call a nil value".
+lua:compute-free|rnav|scripts/eval/fixtures/lua-demo/app.lua:compute|calculate|cd scripts/eval/fixtures/lua-demo && lua app.lua
+
+# Same fixture, different free fn (greet). Cheap extra coverage.
+lua:demo-greet|rnav|scripts/eval/fixtures/lua-demo/app.lua:greet|salute|cd scripts/eval/fixtures/lua-demo && lua app.lua
+
+# Same fixture, helper free fn.
+lua:demo-helper|rnav|scripts/eval/fixtures/lua-demo/app.lua:helper|worker|cd scripts/eval/fixtures/lua-demo && lua app.lua
+
+# Module-pattern table function `function M.compute()` called via
+# `M.compute(...)`. Exercises the property-access rewrite path.
+lua:module-method|rnav|scripts/eval/fixtures/lua-method/app.lua:compute|calculate|cd scripts/eval/fixtures/lua-method && lua app.lua
+
+# Same fixture, static-style free fn on the module table.
+lua:module-static|rnav|scripts/eval/fixtures/lua-method/app.lua:format|render|cd scripts/eval/fixtures/lua-method && lua app.lua
+
+# Method syntax `function Counter:bump()` called as `Counter:bump(...)`.
+# The `:` form desugars to a property access with implicit self.
+lua:method-self|rnav|scripts/eval/fixtures/lua-method-self/app.lua:bump|advance|cd scripts/eval/fixtures/lua-method-self && lua app.lua
+
+# Same fixture, snapshot method (instance method via colon).
+lua:method-snapshot|rnav|scripts/eval/fixtures/lua-method-self/app.lua:snapshot|peek|cd scripts/eval/fixtures/lua-method-self && lua app.lua
+
+# Same fixture, dot-syntax method (`function Counter.reset(self)`).
+# Dot-form vs colon-form: same dispatch, different declaration syntax.
+lua:method-dot|rnav|scripts/eval/fixtures/lua-method-self/app.lua:reset|clear|cd scripts/eval/fixtures/lua-method-self && lua app.lua
+
+# Outer `local function compute` shadowed by an inner one in a do-block.
+# The outer rename must skip the inner def + its caller.
+lua:shadow-local|rnav|scripts/eval/fixtures/lua-shadow/app.lua:compute|calculate|cd scripts/eval/fixtures/lua-shadow && lua app.lua
+
+# Cross-file rename via `dofile`. Walk-based candidate selection
+# (Lua `require` is runtime; no static import graph).
+lua:cross-file-require|rnav|scripts/eval/fixtures/lua-require/lib.lua:compute|calculate|cd scripts/eval/fixtures/lua-require && lua app.lua
+
+# Same fixture, second cross-file fn (greet). Confirms multiple
+# distinct symbols can be renamed independently.
+lua:cross-file-greet|rnav|scripts/eval/fixtures/lua-require/lib.lua:greet|salute|cd scripts/eval/fixtures/lua-require && lua app.lua
+
+# Metatable __index dispatch. `setmetatable(obj, ...)` makes
+# `obj:greet()` resolve through the class.
+lua:metatable-greet|rnav|scripts/eval/fixtures/lua-metatable/app.lua:greet|salute|cd scripts/eval/fixtures/lua-metatable && lua app.lua
+
+# Closure / upvalue oracle. Tests that renaming the outer factory
+# fn does not break the captured upvalue (which is a different name).
+lua:closure-make|rnav|scripts/eval/fixtures/lua-closure/app.lua:make_counter|build_counter|cd scripts/eval/fixtures/lua-closure && lua app.lua
+
+# Closure fixture: free fn that consumes the closure.
+lua:closure-bump|rnav|scripts/eval/fixtures/lua-closure/app.lua:bump|advance|cd scripts/eval/fixtures/lua-closure && lua app.lua
+
+# Varargs `(...)` function rename.
+lua:varargs-sum|rnav|scripts/eval/fixtures/lua-varargs/app.lua:sum|total|cd scripts/eval/fixtures/lua-varargs && lua app.lua
+
+# Nested table function: `M.utils.helper`.
+lua:nested-mod|rnav|scripts/eval/fixtures/lua-nested-mod/app.lua:helper|worker|cd scripts/eval/fixtures/lua-nested-mod && lua app.lua
+
+# Shadow-param oracle. A function param with the same name as an
+# outer free fn must NOT be rewritten in scope-mode.
+lua:shadow-param|rnav|scripts/eval/fixtures/lua-shadow-param/app.lua:compute|calculate|cd scripts/eval/fixtures/lua-shadow-param && lua app.lua
+
+# Comment-only mention. Round-trip stays clean if comments are not
+# rewritten by rename.
+lua:comment-only|rnav|scripts/eval/fixtures/lua-comment/lib.lua:compute|calculate|cd scripts/eval/fixtures/lua-comment && lua app.lua
+
+# String-literal mention. The bare word in a print() string and an
+# obj["compute"] string-keyed access must NOT be rewritten.
+lua:string-literal|rnav|scripts/eval/fixtures/lua-string/app.lua:compute|calculate|cd scripts/eval/fixtures/lua-string && lua app.lua
+
+# Multi-caller across multiple files. Many call sites in caller_a.lua
+# and caller_b.lua all referencing lib.compute.
+lua:multi-caller|rnav|scripts/eval/fixtures/lua-multi-caller/lib.lua:compute|calculate|cd scripts/eval/fixtures/lua-multi-caller && lua app.lua
+
+# Single-file with 8 internal calls. Confirms many same-file callers
+# all get rewritten.
+lua:many-calls|rnav|scripts/eval/fixtures/lua-many-calls/app.lua:compute|calculate|cd scripts/eval/fixtures/lua-many-calls && lua app.lua
+
+# Alias binding: `local cmp = compute` is a second local binding.
+# Renaming compute should NOT touch the alias name (different ident).
+lua:alias|rnav|scripts/eval/fixtures/lua-alias/app.lua:compute|calculate|cd scripts/eval/fixtures/lua-alias && lua app.lua
+
+# Function value stored in a dispatch table iterated via pairs().
+lua:pairs-handler|rnav|scripts/eval/fixtures/lua-pairs/app.lua:compute|calculate|cd scripts/eval/fixtures/lua-pairs && lua app.lua
+
+# Class with metamethods (__add, __call) plus a regular method.
+# Rename the regular method; metamethod entries must stay untouched.
+lua:metamethod-bump|rnav|scripts/eval/fixtures/lua-metamethod/app.lua:bump|advance|cd scripts/eval/fixtures/lua-metamethod && lua app.lua
+
+# Metamethod fixture: rename the constructor `new`.
+lua:metamethod-new|rnav|scripts/eval/fixtures/lua-metamethod/app.lua:new|create|cd scripts/eval/fixtures/lua-metamethod && lua app.lua

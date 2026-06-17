@@ -1,0 +1,129 @@
+# Java: hand-built fixtures under scripts/eval/fixtures/java-*.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# === java-demo (Tier 1: free static / instance / interface impl) ===
+
+java:lib-static-method|rnav|scripts/eval/fixtures/java-demo/src/com/example/lib/Lib.java:compute|compute2|cd scripts/eval/fixtures/java-demo && javac -d /tmp/javabuild_lib_static $(find src -name '*.java')
+java:lib-instance-method|rnav|scripts/eval/fixtures/java-demo/src/com/example/lib/Lib.java:process|process2|cd scripts/eval/fixtures/java-demo && javac -d /tmp/javabuild_lib_inst $(find src -name '*.java')
+java:iface-impl|rnav|scripts/eval/fixtures/java-demo/src/com/example/iface/ServiceImpl.java:run|runImpl|cd scripts/eval/fixtures/java-demo && javac -d /tmp/javabuild_iface $(find src -name '*.java')
+
+# Static helper called from sibling method on same class.
+java:lib-helper|rnav|scripts/eval/fixtures/java-demo/src/com/example/lib/Lib.java:helper|worker|cd scripts/eval/fixtures/java-demo && javac -d /tmp/javabuild_helper $(find src -name '*.java')
+
+# Instance method with internal callsites only (loopAdd uses helper internally).
+java:lib-loopadd|rnav|scripts/eval/fixtures/java-demo/src/com/example/lib/Lib.java:loopAdd|sumAll|cd scripts/eval/fixtures/java-demo && javac -d /tmp/javabuild_loopadd $(find src -name '*.java')
+
+# Final instance method (no overrides, single-decl).
+java:lib-sealed|rnav|scripts/eval/fixtures/java-demo/src/com/example/lib/Lib.java:sealedMethod|frozenMethod|cd scripts/eval/fixtures/java-demo && javac -d /tmp/javabuild_sealed $(find src -name '*.java')
+
+# Caller class methods (single-file, no callers).
+java:caller-static|rnav|scripts/eval/fixtures/java-demo/src/com/example/caller/Caller.java:useStatic|invokeStatic|cd scripts/eval/fixtures/java-demo && javac -d /tmp/javabuild_caller_us $(find src -name '*.java')
+java:caller-instance|rnav|scripts/eval/fixtures/java-demo/src/com/example/caller/Caller.java:useInstance|invokeInstance|cd scripts/eval/fixtures/java-demo && javac -d /tmp/javabuild_caller_ui $(find src -name '*.java')
+
+# Implementer-side ServiceUser.use (no overrides).
+java:service-user|rnav|scripts/eval/fixtures/java-demo/src/com/example/iface/ServiceUser.java:use|invoke|cd scripts/eval/fixtures/java-demo && javac -d /tmp/javabuild_user $(find src -name '*.java')
+
+# === java-generics (Tier 2: generic static factory) ===
+# generic-class still dropped:
+#   - generic-class: ctor rewriting works (cluster C fix
+#     2026-05-02 — public Box(...) IS rewritten to public Container(...)),
+#     but javac requires `public class` names to match the filename, so
+#     the build still fails until rename also renames Box.java →
+#     Container.java. File renaming is a separate engine feature.
+#
+# generic-method and generic-map FIXED 2026-05-02 (cluster A) by
+# tracking value-context generic args in the Java scope builder. Before
+# the fix, `Box<Integer> b` mis-emitted `Integer` as a var decl (no
+# angle-bracket awareness in expression position), so b/s/mapped's
+# type was lost and `b.unwrap()` cross-file refs went unrewritten.
+
+# Generic static factory.
+java:generic-static|rnav|scripts/eval/fixtures/java-generics/src/com/example/gen/Box.java:of|wrap|cd scripts/eval/fixtures/java-generics && javac -d /tmp/javabuild_gen_of $(find src -name '*.java')
+
+# Instance method called on a generic-typed receiver (`Box<Integer> b;
+# b.unwrap()`). Receiver-type resolution must strip the `<...>` block
+# from the var-decl pairing so `Box` is the resolved type.
+java:generic-method|rnav|scripts/eval/fixtures/java-generics/src/com/example/gen/Box.java:unwrap|extract|cd scripts/eval/fixtures/java-generics && javac -d /tmp/javabuild_gen_uw $(find src -name '*.java')
+
+# Instance method called on a generic-typed receiver, with a
+# higher-arity rename target (`b.map(...)`). Same fix path.
+java:generic-map|rnav|scripts/eval/fixtures/java-generics/src/com/example/gen/Box.java:map|apply|cd scripts/eval/fixtures/java-generics && javac -d /tmp/javabuild_gen_mp $(find src -name '*.java')
+
+# === java-overload (single-signature method to keep oracle clean) ===
+
+java:overload-addAll|rnav|scripts/eval/fixtures/java-overload/src/com/example/ov/Calc.java:addAll|sumAll|cd scripts/eval/fixtures/java-overload && javac -d /tmp/javabuild_ov_aa $(find src -name '*.java')
+
+# === java-inner (Tier 2: nested static class methods) ===
+# inner-static + inner-nonstatic FIXED 2026-05-02 (cluster A). Two
+# fixes: (1) scope/java builder recognizes `Outer.Inner inner` as a
+# qualified type at stmt-start (peeks past `.<ident>` chain to find
+# the trailing var name); (2) jvmCrossFileSpans falls back to non-
+# file-scope decls when looking up the enclosing class for a method
+# target on a nested class; (3) Java populator emits nested classes
+# under their bare name so callers' namespace lookups can find them.
+
+java:inner-makehelper|rnav|scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:makeHelper|buildHelper|cd scripts/eval/fixtures/java-inner && javac -d /tmp/javabuild_in_mh $(find src -name '*.java')
+
+# Method on nested static class — `Outer.Inner inner; inner.compute()`.
+java:inner-static|rnav|scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:compute|calculate|cd scripts/eval/fixtures/java-inner && javac -d /tmp/javabuild_in_st $(find src -name '*.java')
+
+# Method on non-static inner class — `Outer.Helper h; h.assist()`.
+java:inner-nonstatic|rnav|scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:assist|help|cd scripts/eval/fixtures/java-inner && javac -d /tmp/javabuild_in_ns $(find src -name '*.java')
+
+# === java-abstract (Tier 1: abstract method + override hierarchy) ===
+
+# Concrete-only method on a subclass (no override siblings).
+java:abstract-fetch|rnav|scripts/eval/fixtures/java-abstract/src/com/example/abs/Dog.java:fetch|retrieve|cd scripts/eval/fixtures/java-abstract && javac -d /tmp/javabuild_abs_fetch $(find src -name '*.java')
+
+# Concrete (non-abstract) method on the parent class.
+java:abstract-describe|rnav|scripts/eval/fixtures/java-abstract/src/com/example/abs/Animal.java:describe|render|cd scripts/eval/fixtures/java-abstract && javac -d /tmp/javabuild_abs_desc $(find src -name '*.java')
+
+# === java-enum (Tier 2: enum helper method) ===
+# Two callsite shapes exercised by Main.java + Inline.java in the
+# fixture: (a) `Color r = Color.RED; r.describe()` — receiver is a
+# typed local var (handled by buildVarTypes pairing). (b)
+# `Color.GREEN.describe()` — chained property access where the
+# immediate base (`GREEN`) is an enum member, not a class. The
+# property_access disambiguation falls back on jvmChainRootIdent
+# (cluster A 2026-05-02) to walk the chain back to the enum class
+# at the root.
+
+java:enum-describe|rnav|scripts/eval/fixtures/java-enum/src/com/example/en/Color.java:describe|render|cd scripts/eval/fixtures/java-enum && javac -d /tmp/javabuild_en_d $(find src -name '*.java')
+
+# === java-shadow (Tier 1: local var shadows static method name) ===
+
+java:shadow-local|rnav|scripts/eval/fixtures/java-shadow/src/com/example/sh/Lib.java:compute|calculate|cd scripts/eval/fixtures/java-shadow && javac -d /tmp/javabuild_sh $(find src -name '*.java')
+
+# Wrapper around the local-shadow case — rename the function whose body
+# contains the `int compute = ...` shadow.
+java:shadow-uselocal|rnav|scripts/eval/fixtures/java-shadow/src/com/example/sh/Lib.java:useLocal|withLocal|cd scripts/eval/fixtures/java-shadow && javac -d /tmp/javabuild_sh_ul $(find src -name '*.java')
+
+# === java-shadow-param (Tier 1: parameter shadows static method name) ===
+
+java:shadow-param|rnav|scripts/eval/fixtures/java-shadow-param/src/com/example/shp/Lib.java:compute|calculate|cd scripts/eval/fixtures/java-shadow-param && javac -d /tmp/javabuild_shp $(find src -name '*.java')
+
+# Function whose param `compute` shadows the static method.
+java:shadow-useparam|rnav|scripts/eval/fixtures/java-shadow-param/src/com/example/shp/Lib.java:useParam|withParam|cd scripts/eval/fixtures/java-shadow-param && javac -d /tmp/javabuild_shp_up $(find src -name '*.java')
+
+# === java-comment (Tier 1: comment-only mention must not be rewritten) ===
+
+java:comment-only|rnav|scripts/eval/fixtures/java-comment/src/com/example/cm/Lib.java:compute|calculate|cd scripts/eval/fixtures/java-comment && javac -d /tmp/javabuild_cm $(find src -name '*.java')
+
+# === java-string (Tier 1: string-literal mention must not be rewritten) ===
+
+java:string-literal|rnav|scripts/eval/fixtures/java-string/src/com/example/st/Lib.java:process|consume|cd scripts/eval/fixtures/java-string && javac -d /tmp/javabuild_st $(find src -name '*.java')
+
+# === java-multi (Tier 1: many callers across files) ===
+
+java:multi-caller|rnav|scripts/eval/fixtures/java-multi/src/com/example/mu/Lib.java:tag|brand|cd scripts/eval/fixtures/java-multi && javac -d /tmp/javabuild_mu $(find src -name '*.java')
+java:multi-caller-a1|rnav|scripts/eval/fixtures/java-multi/src/com/example/mu/A.java:a1|alpha|cd scripts/eval/fixtures/java-multi && javac -d /tmp/javabuild_mu_a1 $(find src -name '*.java')
+java:multi-caller-a2|rnav|scripts/eval/fixtures/java-multi/src/com/example/mu/A.java:a2|alpha2|cd scripts/eval/fixtures/java-multi && javac -d /tmp/javabuild_mu_a2 $(find src -name '*.java')
+java:multi-caller-b1|rnav|scripts/eval/fixtures/java-multi/src/com/example/mu/B.java:b1|beta|cd scripts/eval/fixtures/java-multi && javac -d /tmp/javabuild_mu_b1 $(find src -name '*.java')
+java:multi-caller-c1|rnav|scripts/eval/fixtures/java-multi/src/com/example/mu/C.java:c1|gamma|cd scripts/eval/fixtures/java-multi && javac -d /tmp/javabuild_mu_c1 $(find src -name '*.java')
+
+# === java-lambda (Tier 2: method captured by a lambda + method reference) ===
+
+java:lambda-produce|rnav|scripts/eval/fixtures/java-lambda/src/com/example/lm/Lib.java:produce|emit|cd scripts/eval/fixtures/java-lambda && javac -d /tmp/javabuild_lm_p $(find src -name '*.java')
+java:lambda-runsupplier|rnav|scripts/eval/fixtures/java-lambda/src/com/example/lm/Lib.java:runSupplier|invokeSupplier|cd scripts/eval/fixtures/java-lambda && javac -d /tmp/javabuild_lm_rs $(find src -name '*.java')
+java:lambda-uselambda|rnav|scripts/eval/fixtures/java-lambda/src/com/example/lm/Lib.java:useLambda|invokeLambda|cd scripts/eval/fixtures/java-lambda && javac -d /tmp/javabuild_lm_ul $(find src -name '*.java')
+java:lambda-usemethodref|rnav|scripts/eval/fixtures/java-lambda/src/com/example/lm/Lib.java:useMethodRef|invokeMethodRef|cd scripts/eval/fixtures/java-lambda && javac -d /tmp/javabuild_lm_um $(find src -name '*.java')

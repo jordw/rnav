@@ -1,0 +1,144 @@
+# C: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# Renames a function with prototype in .h, def in .c, and caller in
+# main.c — exercises the sibling-canonical merge plus #include-graph
+# caller detection.
+c:compute-free|rnav|scripts/eval/fixtures/c-demo/src/compute.c:compute|calculate|cd scripts/eval/fixtures/c-demo && gcc -Wall -Werror -o /tmp/cbuild src/*.c
+
+# Same-name static in a.c and b.c — rename one, verify the other
+# stays intact (linker would complain about duplicate externs;
+# statics are TU-local so independent).
+c:static-isolation|rnav|scripts/eval/fixtures/c-static/a.c:helper|worker|cd scripts/eval/fixtures/c-static && gcc -Wall -Werror -o /tmp/c_static a.c b.c
+
+# Global function named compute, unrelated local var also named
+# compute in another file. Rename rewrites the global + prototype but
+# leaves the local.
+c:shadow-local|rnav|scripts/eval/fixtures/c-shadow/compute.c:compute|calculate|cd scripts/eval/fixtures/c-shadow && gcc -Wall -Werror -o /tmp/c_shadow compute.c use.c
+
+# Additional free functions in c-demo (square + cube) — extra cross-file
+# rename targets in the same prototype-in-header layout.
+c:square-free|rnav|scripts/eval/fixtures/c-demo/src/compute.c:square|magnitude|cd scripts/eval/fixtures/c-demo && gcc -Wall -Werror -o /tmp/cbuild_sq src/*.c
+c:cube-free|rnav|scripts/eval/fixtures/c-demo/src/compute.c:cube|calculate|cd scripts/eval/fixtures/c-demo && gcc -Wall -Werror -o /tmp/cbuild_cube src/*.c
+
+# Same-file static helper in b.c (sibling of c-static a.c). Rename stays
+# TU-local; the equally-named static in a.c must remain untouched.
+c:static-isolation-b|rnav|scripts/eval/fixtures/c-static/b.c:helper|worker|cd scripts/eval/fixtures/c-static && gcc -Wall -Werror -o /tmp/c_static_b a.c b.c
+
+# typedef rename: typedef alias `Point` distinct from struct tag
+# `PointS`. Renaming the typedef must rewrite all uses across header,
+# def, and main without disturbing the struct tag.
+c:typedef-name|rnav|scripts/eval/fixtures/c-typedef/point.h:Point|Vec2|cd scripts/eval/fixtures/c-typedef && gcc -Wall -Werror -o /tmp/c_typedef *.c
+
+# Free function returning the typedef'd struct.
+c:typedef-make|rnav|scripts/eval/fixtures/c-typedef/point.c:make_point|build_point|cd scripts/eval/fixtures/c-typedef && gcc -Wall -Werror -o /tmp/c_typedef_make *.c
+c:typedef-sum|rnav|scripts/eval/fixtures/c-typedef/point.c:point_sum|point_total|cd scripts/eval/fixtures/c-typedef && gcc -Wall -Werror -o /tmp/c_typedef_sum *.c
+
+# Enum-related: the function that consumes the enum exercises the
+# function rename in a fixture that also has an enum present.
+c:enum-fn|rnav|scripts/eval/fixtures/c-enum/color.c:color_code|color_index|cd scripts/eval/fixtures/c-enum && gcc -Wall -Werror -o /tmp/c_enum_fn *.c
+
+# Enum value rename: parser extracts each enumerator inside `enum X {...}`
+# as a "constant" symbol; cross-file refs in switch arms (`case RED:`)
+# and call sites (`color_code(RED)`) are picked up by the C scope
+# builder's enum-constant decls + missing_import refs.
+c:enum-value|rnav|scripts/eval/fixtures/c-enum/color.h:RED|MAROON|cd scripts/eval/fixtures/c-enum && gcc -Wall -Werror -o /tmp/c_enum_v *.c
+
+# `#define NAME ...` (object-like) macro rename. Parser emits the
+# macro name as "constant" from handlePreprocessor; cross-file refs
+# in .c files come from scope/c's missing_import refs (no DeclID
+# match because the C scope builder treats include-graph macros as
+# unresolved). c-macro fixture deliberately stores the macro into a
+# local before use so the scope/c "ident-after-return" decl-bug
+# doesn't drop the second occurrence (separate cluster, not B).
+c:define-macro|rnav|scripts/eval/fixtures/c-macro/limits.h:MAX_BUFFER|BUF_CAP|cd scripts/eval/fixtures/c-macro && gcc -Wall -Werror -o /tmp/c_macro *.c
+
+# Struct accessor function rename (struct Widget area).
+c:struct-fn|rnav|scripts/eval/fixtures/c-struct-field/widget.c:widget_area|widget_size|cd scripts/eval/fixtures/c-struct-field && gcc -Wall -Werror -o /tmp/c_widget_fn *.c
+
+# Struct tag rename: parser already extracts `struct Widget` as a
+# "struct" symbol (parseClassOrStruct path); cross-file uses
+# (`struct Widget *w` in .c, `struct Widget w;` in main.c) come from
+# scope/c's missing_import refs and are admitted by the by-name walk.
+c:struct-tag|rnav|scripts/eval/fixtures/c-struct-field/widget.h:Widget|Box|cd scripts/eval/fixtures/c-struct-field && gcc -Wall -Werror -o /tmp/c_struct_tag *.c
+
+# Function-pointer fixture: rename the apply function and the
+# concrete target function.
+c:fnptr-fn|rnav|scripts/eval/fixtures/c-fnptr/cmp.c:apply_cmp|run_cmp|cd scripts/eval/fixtures/c-fnptr && gcc -Wall -Werror -o /tmp/c_fnptr_fn *.c
+c:fnptr-target|rnav|scripts/eval/fixtures/c-fnptr/cmp.c:int_less|int_lt|cd scripts/eval/fixtures/c-fnptr && gcc -Wall -Werror -o /tmp/c_fnptr_tgt *.c
+
+# Function-pointer typedef alias rename: parser extracts the alias
+# name from inside the (*name) declarator; scope/c still emits the
+# alias as a missing_import ref (not a Decl), so the dispatch's
+# cppish target-nil path emits the def span via findIdentOccurrences
+# AND walks same-file refs by name. cRenamer falls through to the
+# generic by-name cross-file walk when target.Type == "type" and
+# the C driver returned empty (parser-gap signal).
+c:fnptr-typedef|rnav|scripts/eval/fixtures/c-fnptr/cmp.h:cmp_fn|compare_fn|cd scripts/eval/fixtures/c-fnptr && gcc -Wall -Werror -o /tmp/c_fnptr_td *.c
+
+# Global variable with extern in header, def in .c — rename the
+# bump_counter function (also exercises function rename in this fixture).
+c:global-bump|rnav|scripts/eval/fixtures/c-global-var/counter.c:bump_counter|tick_advance|cd scripts/eval/fixtures/c-global-var && gcc -Wall -Werror -o /tmp/c_globalb *.c
+
+# Global variable rename: parser extracts file-scope `int counter = 0;`
+# (and `extern int counter;` in the header) as "variable" symbols.
+# The C extern/def merge in scopeAwareCrossFileSpans (originIsC && candIsC)
+# picks up the matching extern decl in the sibling header without needing
+# a separate by-name pass.
+c:global-var|rnav|scripts/eval/fixtures/c-global-var/counter.c:global_counter|tally|cd scripts/eval/fixtures/c-global-var && gcc -Wall -Werror -o /tmp/c_globalv *.c
+
+# Multi-caller: helper called from a.c, b.c, c.c, main.c — every caller
+# rewrite must succeed.
+c:multi-caller|rnav|scripts/eval/fixtures/c-multi-caller/util.c:helper|worker|cd scripts/eval/fixtures/c-multi-caller && gcc -Wall -Werror -o /tmp/c_multi_h *.c
+
+# Comment-only + string-literal mention: helper is referenced inside a
+# C comment (notes.c) and inside a printf format string (main.c). Both
+# must remain after rename + reverse rename.
+c:comment-string|rnav|scripts/eval/fixtures/c-comment/lib.c:helper|worker|cd scripts/eval/fixtures/c-comment && gcc -Wall -Werror -o /tmp/c_comment_h *.c
+
+# Param-shadows-global: function param named compute shadows the global
+# compute. Rename of the global must not touch the param name.
+c:shadow-param|rnav|scripts/eval/fixtures/c-shadow-param/lib.c:compute|calculate|cd scripts/eval/fixtures/c-shadow-param && gcc -Wall -Werror -o /tmp/c_sp_main *.c
+
+# Single-file with many internal calls — six call sites in main().
+c:many-calls|rnav|scripts/eval/fixtures/c-many-calls/main.c:helper|worker|cd scripts/eval/fixtures/c-many-calls && gcc -Wall -Werror -o /tmp/c_many_h main.c
+
+# Multi-caller fixture also exercises run_a / run_b / run_c. Each
+# definition lives in its own .c file with a forward decl in main.c.
+c:multi-run-a|rnav|scripts/eval/fixtures/c-multi-caller/a.c:run_a|exec_a|cd scripts/eval/fixtures/c-multi-caller && gcc -Wall -Werror -o /tmp/c_multi_a *.c
+c:multi-run-b|rnav|scripts/eval/fixtures/c-multi-caller/b.c:run_b|exec_b|cd scripts/eval/fixtures/c-multi-caller && gcc -Wall -Werror -o /tmp/c_multi_b *.c
+c:multi-run-c|rnav|scripts/eval/fixtures/c-multi-caller/c.c:run_c|exec_c|cd scripts/eval/fixtures/c-multi-caller && gcc -Wall -Werror -o /tmp/c_multi_c *.c
+
+# extern declaration in header, definition in .c — exercises explicit
+# `extern` linkage (vs. the implicit-extern shape in c-demo). Both
+# extern declarations now resolve cross-file. compute_double was
+# previously a known FN: its definition landed at the wrong scope
+# because the preceding function had a braceless `for (...) stmt;`,
+# which left ScopeFor on the stack until the function's `}`
+# accidentally consumed it instead of closing the function. Fixed in
+# scope/c/builder.go (cluster E 2026-05-02) by tracking forBraceless
+# and closing ScopeFor on the body's terminating `;`.
+c:extern-total|rnav|scripts/eval/fixtures/c-extern/api.c:compute_total|sum_total|cd scripts/eval/fixtures/c-extern && gcc -Wall -Werror -o /tmp/c_extern_t *.c
+c:extern-double|rnav|scripts/eval/fixtures/c-extern/api.h:compute_double|twice|cd scripts/eval/fixtures/c-extern && gcc -Wall -Werror -o /tmp/c_extern_d *.c
+
+# `static inline` helper defined in a header — every TU that
+# #includes the header gets its own copy, so on rename every includer's
+# call site must flip alongside the header decl. Previously broken
+# because the C namespace populator filtered out non-Exported decls
+# (correct C linkage view: static = TU-local), so the cross-file
+# namespace match `ns.Matches("square", target.ID)` returned false
+# for use.c / main.c and the per-cand loop never ran. Fixed in
+# scope/namespace/populator_c.go (cluster E 2026-05-02): #include'd
+# headers contribute non-exported decls too; sibling .c files still
+# only contribute externally-linked decls.
+c:inline-static|rnav|scripts/eval/fixtures/c-inline/util.h:square|squared|cd scripts/eval/fixtures/c-inline && gcc -Wall -Werror -o /tmp/c_inline *.c
+
+# Additional renames in existing fixtures — cheap coverage of the same
+# shapes with different targets.
+c:notes-value|rnav|scripts/eval/fixtures/c-comment/notes.c:notes_value|notes_score|cd scripts/eval/fixtures/c-comment && gcc -Wall -Werror -o /tmp/c_notes_v *.c
+c:wrap-value|rnav|scripts/eval/fixtures/c-shadow-param/lib.c:wrap_value|inc_param|cd scripts/eval/fixtures/c-shadow-param && gcc -Wall -Werror -o /tmp/c_wrap *.c
+
+# Rename via the prototype in cmp.h instead of the definition site.
+# Same result, different starting target — exercises the header-side
+# canonical resolution.
+c:fnptr-from-header|rnav|scripts/eval/fixtures/c-fnptr/cmp.h:apply_cmp|exec_cmp|cd scripts/eval/fixtures/c-fnptr && gcc -Wall -Werror -o /tmp/c_fnptr_h *.c

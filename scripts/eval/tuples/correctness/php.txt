@@ -1,0 +1,98 @@
+# PHP: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# --- Tier 1: free function + cross-file caller ---
+# require_once + cross-file call; `php` runs the script so any
+# missing symbol raises a fatal error.
+php:compute-free|rnav|scripts/eval/fixtures/php-demo/lib.php:compute|calculate|cd scripts/eval/fixtures/php-demo && php app.php
+
+# --- Tier 1: instance method (public, private, single-file many calls) ---
+php:class-method|rnav|scripts/eval/fixtures/php-method/Counter.php:value|magnitude|cd scripts/eval/fixtures/php-method && php app.php
+php:method-public|rnav|scripts/eval/fixtures/php-method/Counter.php:increment|advance|cd scripts/eval/fixtures/php-method && php app.php
+# Private method on the same fixture — confirms visibility-private rename.
+php:method-private|rnav|scripts/eval/fixtures/php-method/Counter.php:reset|clear|cd scripts/eval/fixtures/php-method && php app.php
+# Single-file with multiple internal $this->method() calls.
+php:single-file-many|rnav|scripts/eval/fixtures/php-method/Counter.php:bump|tick|cd scripts/eval/fixtures/php-method && php app.php
+
+# --- Tier 1: static method ---
+php:static-method|rnav|scripts/eval/fixtures/php-static/Lib.php:compute|calculate|cd scripts/eval/fixtures/php-static && php app.php
+php:static-method-self|rnav|scripts/eval/fixtures/php-static/Lib.php:double|twice|cd scripts/eval/fixtures/php-static && php app.php
+php:static-method-tally|rnav|scripts/eval/fixtures/php-static/Lib.php:tally|sum|cd scripts/eval/fixtures/php-static && php app.php
+
+# Class constant — added 2026-05-02 after PHP parser learned to index
+# `const NAME = ...` and same-file rename learned to admit `self::CONST`
+# property_access refs for KindConst targets. See cluster B in
+# project_rename_bug_backlog_2026_05_02.md.
+php:class-const|rnav|scripts/eval/fixtures/php-static/Lib.php:SCALE|FACTOR|cd scripts/eval/fixtures/php-static && php app.php
+
+# Static property — added 2026-05-02 (cluster B remainder). PHP parser
+# learned to emit `field $counter` for `public static int $counter = 0;`;
+# rename learned to bridge the `$`-prefix mismatch between the bare-name
+# target and scope's `$counter` decl name, admit `Lib::$x` /
+# `self::$x` / `$this->x` refs, and trim the `$` byte from spans before
+# the rewrite so the sigil is preserved.
+php:static-property|rnav|scripts/eval/fixtures/php-static/Lib.php:counter|amount|cd scripts/eval/fixtures/php-static && php app.php
+
+# --- Tier 1: ambiguous name across unrelated classes ---
+php:ambiguous-name|rnav|scripts/eval/fixtures/php-ambig/A.php:compute|calculate|cd scripts/eval/fixtures/php-ambig && php app.php
+php:ambiguous-name-b|rnav|scripts/eval/fixtures/php-ambig/B.php:compute|tally|cd scripts/eval/fixtures/php-ambig && php app.php
+
+# --- Tier 1: interface + class + override hierarchy ---
+php:hierarchy|rnav|scripts/eval/fixtures/php-hierarchy/Greeter.php:greet|salute|cd scripts/eval/fixtures/php-hierarchy && php app.php
+
+# --- Tier 1: multi-caller across many files ---
+php:multi-caller|rnav|scripts/eval/fixtures/php-multi-caller/lib.php:helper|worker|cd scripts/eval/fixtures/php-multi-caller && php app.php
+
+# --- Tier 1: many internal calls in a single file ---
+php:many-calls|rnav|scripts/eval/fixtures/php-many-calls/lib.php:step|advance|cd scripts/eval/fixtures/php-many-calls && php app.php
+
+# --- Tier 1: comment-only mention - rename must NOT touch comments ---
+php:comment-only|rnav|scripts/eval/fixtures/php-comment/lib.php:calculate_total|tally_total|cd scripts/eval/fixtures/php-comment && php app.php
+
+# --- Tier 1: string-literal mention - rename must NOT touch strings ---
+php:string-literal|rnav|scripts/eval/fixtures/php-string/lib.php:compute_value|measure_value|cd scripts/eval/fixtures/php-string && php app.php
+
+# --- Tier 1: shadow-local (local var shadows global function name) ---
+php:shadow-local|rnav|scripts/eval/fixtures/php-shadow/lib.php:value|magnitude|cd scripts/eval/fixtures/php-shadow && php app.php
+# shadow-param (function param shadows global function name).
+php:shadow-param|rnav|scripts/eval/fixtures/php-shadow/lib.php:compute_with_param|run_with_param|cd scripts/eval/fixtures/php-shadow && php app.php
+
+# --- Tier 2: trait method (rename in trait propagates to consumers) ---
+php:trait-method|rnav|scripts/eval/fixtures/php-trait/Greeting.php:hello|salute|cd scripts/eval/fixtures/php-trait && php app.php
+
+# --- Tier 2: abstract method + concrete subclasses ---
+php:abstract-method|rnav|scripts/eval/fixtures/php-abstract/Shape.php:area|magnitude|cd scripts/eval/fixtures/php-abstract && php app.php
+
+# --- Tier 2: namespaced method (use Foo\Bar\Helper; method rename across files) ---
+php:namespace-method|rnav|scripts/eval/fixtures/php-namespace/Util.php:describe|summarize|cd scripts/eval/fixtures/php-namespace && php app.php
+
+# Class rename across files: cross-file caller has `use Acme\Tools\Helper;`
+# which must be rewritten too (cluster D in
+# project_rename_bug_backlog_2026_05_02.md). Without phpEmitImportSpans
+# the def + `new Helper()` get rewritten but the `use` line stays at the
+# old name, leaving the import dangling. PHP errors with "Class not found"
+# on run, so this is a build-failing regression test.
+php:namespace-class|rnav|scripts/eval/fixtures/php-namespace/Util.php:Helper|Renamed|cd scripts/eval/fixtures/php-namespace && php app.php
+
+# Aliased class import: `use Acme\Tools\Helper as Bud;` — the rename must
+# rewrite the pre-`as` original name (`Helper`), NOT the alias (`Bud`).
+# Without the original-name span scan in phpOriginalNameSpan the rename
+# either leaves the import broken or destroys the alias.
+php:use-alias|rnav|scripts/eval/fixtures/php-use-alias/Util.php:Helper|Renamed|cd scripts/eval/fixtures/php-use-alias && php app.php
+
+# --- Tier 2: private method (dedicated fixture) ---
+php:private-method|rnav|scripts/eval/fixtures/php-private/Box.php:unwrap|reveal|cd scripts/eval/fixtures/php-private && php app.php
+
+# --- Tier 2: final method (cannot be overridden but is callable) ---
+php:final-method|rnav|scripts/eval/fixtures/php-final/Engine.php:start|ignite|cd scripts/eval/fixtures/php-final && php app.php
+
+# --- Tier 2: interface inheritance chain (Reader -> CachedReader) ---
+php:iface-chain|rnav|scripts/eval/fixtures/php-iface-chain/Chain.php:fetch|retrieve|cd scripts/eval/fixtures/php-iface-chain && php app.php
+php:iface-chain-flush|rnav|scripts/eval/fixtures/php-iface-chain/Chain.php:flush|purge|cd scripts/eval/fixtures/php-iface-chain && php app.php
+
+# --- Tier 2: closure-producing function ---
+php:closure-fn|rnav|scripts/eval/fixtures/php-closure/lib.php:make_adder|build_adder|cd scripts/eval/fixtures/php-closure && php app.php
+php:closure-apply|rnav|scripts/eval/fixtures/php-closure/lib.php:apply_closure|invoke_closure|cd scripts/eval/fixtures/php-closure && php app.php
+
+# --- Tier 2: anonymous class enclosing-fn rename ---
+php:anon-class-fn|rnav|scripts/eval/fixtures/php-anon/lib.php:make_runner|build_runner|cd scripts/eval/fixtures/php-anon && php app.php

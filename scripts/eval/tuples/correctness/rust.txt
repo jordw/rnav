@@ -1,0 +1,30 @@
+# Rust: tokio with cargo check.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+rust:tokio-unique|tokio|tokio/src/runtime/blocking/pool.rs:BlockingPool|BlockingPool2|cargo check --quiet --package tokio
+rust:tokio-common|tokio|tokio/src/task/spawn.rs:spawn|spawn_renamed|cargo check --quiet --package tokio
+rust:tokio-mid|tokio|tokio/src/runtime/handle.rs:Handle|Handle2|cargo check --quiet --package tokio
+
+# Tier-1 / structural shapes
+rust:notify-guard-struct|tokio|tokio/src/sync/notify.rs:NotifyGuard|NotifyGuard2|cargo check --quiet --package tokio
+rust:notify-waiters-list-struct|tokio|tokio/src/sync/notify.rs:NotifyWaitersList|NotifyWaitersList2|cargo check --quiet --package tokio
+rust:notify-locked-free-fn|tokio|tokio/src/sync/notify.rs:notify_locked|notify_locked2|cargo check --quiet --package tokio
+rust:notify-last-method|tokio|tokio/src/sync/notify.rs:notify_last|notify_last2|cargo check --quiet --package tokio
+rust:notify-const|tokio|tokio/src/sync/notify.rs:NOTIFICATION_LAST|NOTIFICATION_LAST2|cargo check --quiet --package tokio
+rust:once-cell-set-error-enum|tokio|tokio/src/sync/once_cell.rs:SetError|SetError2|cargo check --quiet --package tokio
+rust:pool-spawner-metrics-struct|tokio|tokio/src/runtime/blocking/pool.rs:SpawnerMetrics|SpawnerMetrics2|cargo check --quiet --package tokio
+rust:sharded-queue-struct|tokio|tokio/src/runtime/blocking/sharded_queue.rs:ShardedQueue|ShardedQueue2|cargo check --quiet --package tokio
+rust:sharded-queue-wait-result-type|tokio|tokio/src/runtime/blocking/sharded_queue.rs:WaitResult|WaitResult2|cargo check --quiet --package tokio
+rust:scheduler-defer-struct|tokio|tokio/src/runtime/scheduler/defer.rs:Defer|Defer2|cargo check --quiet --package tokio
+rust:scheduler-defer-take-deferred-method|tokio|tokio/src/runtime/scheduler/defer.rs:take_deferred|take_deferred2|cargo check --quiet --package tokio
+rust:scheduler-inject-struct|tokio|tokio/src/runtime/scheduler/inject.rs:Inject|Inject2|cargo check --quiet --package tokio
+rust:handle-enter-guard-struct|tokio|tokio/src/runtime/handle.rs:EnterGuard|EnterGuard2|cargo check --quiet --package tokio
+rust:handle-try-current-error-struct|tokio|tokio/src/runtime/handle.rs:TryCurrentError|TryCurrentError2|cargo check --quiet --package tokio
+rust:watch-big-notify-struct|tokio|tokio/src/sync/watch.rs:BigNotify|BigNotify2|cargo check --quiet --package tokio
+rust:watch-maybe-changed-generic-fn|tokio|tokio/src/sync/watch.rs:maybe_changed|maybe_changed2|cargo check --quiet --package tokio
+rust:watch-changed-impl-async-fn|tokio|tokio/src/sync/watch.rs:changed_impl|changed_impl2|cargo check --quiet --package tokio
+rust:watch-closed-bit-const|tokio|tokio/src/sync/watch.rs:CLOSED_BIT|CLOSED_BIT2|cargo check --quiet --package tokio
+rust:blocking-create-pool-fn|tokio|tokio/src/runtime/blocking/mod.rs:create_blocking_pool|create_blocking_pool2|cargo check --quiet --package tokio
+rust:blocking-schedule-struct|tokio|tokio/src/runtime/blocking/schedule.rs:BlockingSchedule|BlockingSchedule2|cargo check --quiet --package tokio
+rust:process-kill-trait|tokio|tokio/src/process/kill.rs:Kill|Kill2|cargo check --quiet --package tokio
+rust:idle-set-move-to-new-list-fn|tokio|tokio/src/util/idle_notified_set.rs:move_to_new_list|move_to_new_list2|cargo check --quiet --package tokio

@@ -1,0 +1,93 @@
+# Zig: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# === Tier 1: free / cross-file ===
+
+# @import("lib.zig") + `lib.compute(...)` caller. Walks all .zig files;
+# tightens around the import-graph gap.
+zig:cross-file-import|rnav|scripts/eval/fixtures/zig-import/lib.zig:compute|calculate|cd scripts/eval/fixtures/zig-import && zig run app.zig
+
+# Same-file fn + caller. `zig run` typechecks and executes; a missed
+# caller surfaces as a missing-symbol compile error.
+zig:compute-free|rnav|scripts/eval/fixtures/zig-demo/app.zig:compute|calculate|cd scripts/eval/fixtures/zig-demo && zig run app.zig
+
+# pub const decl + two refs.
+zig:pub-const|rnav|scripts/eval/fixtures/zig-const/app.zig:MAX_RETRIES|MAX_ATTEMPTS|cd scripts/eval/fixtures/zig-const && zig run app.zig
+
+# Enum-typed const decl + type-annotation refs.
+zig:enum-decl|rnav|scripts/eval/fixtures/zig-enum/app.zig:Status|State|cd scripts/eval/fixtures/zig-enum && zig run app.zig
+
+# Free fn called by enum predicate.
+zig:enum-pred|rnav|scripts/eval/fixtures/zig-enum/app.zig:isOk|checkOk|cd scripts/eval/fixtures/zig-enum && zig run app.zig
+
+# === Tier 1: methods / structs ===
+
+# Struct method (`pub fn bump(self: *Counter)`) + property callers.
+zig:struct-method|rnav|scripts/eval/fixtures/zig-method/app.zig:bump|advance|cd scripts/eval/fixtures/zig-method && zig run app.zig
+
+# Second method on the same struct.
+zig:struct-method-double|rnav|scripts/eval/fixtures/zig-method/app.zig:double|twice|cd scripts/eval/fixtures/zig-method && zig run app.zig
+
+# Struct type rename (`Counter`) + every type annotation + ctor site.
+zig:struct-decl|rnav|scripts/eval/fixtures/zig-method/app.zig:Counter|Tally|cd scripts/eval/fixtures/zig-method && zig run app.zig
+
+# Free function consuming the struct.
+zig:fn-takes-struct|rnav|scripts/eval/fixtures/zig-method/app.zig:applyOp|runOp|cd scripts/eval/fixtures/zig-method && zig run app.zig
+
+# === Tier 2: tagged union, packed struct ===
+
+# Tagged union type rename (`union(enum)`).
+zig:tagged-union|rnav|scripts/eval/fixtures/zig-method/app.zig:Op|Action|cd scripts/eval/fixtures/zig-method && zig run app.zig
+
+# Packed struct type rename.
+zig:packed-struct|rnav|scripts/eval/fixtures/zig-method/app.zig:Flags|Bits|cd scripts/eval/fixtures/zig-method && zig run app.zig
+
+# Free fn consuming the packed struct.
+zig:packed-consumer|rnav|scripts/eval/fixtures/zig-method/app.zig:flagCount|countSet|cd scripts/eval/fixtures/zig-method && zig run app.zig
+
+# === Tier 2: comptime, error union, optional ===
+
+# Comptime generic function `fn id(comptime T: type, x: T) T`.
+zig:comptime-generic|rnav|scripts/eval/fixtures/zig-comptime/app.zig:id|identity|cd scripts/eval/fixtures/zig-comptime && zig run app.zig
+
+# Error-union return type `!u32` with `try parse(...)` callers.
+zig:error-union|rnav|scripts/eval/fixtures/zig-error-union/app.zig:parse|decode|cd scripts/eval/fixtures/zig-error-union && zig run app.zig
+
+# Optional return `?usize` with `orelse` and null-check call sites.
+zig:optional-ret|rnav|scripts/eval/fixtures/zig-optional/app.zig:findFirst|locate|cd scripts/eval/fixtures/zig-optional && zig run app.zig
+
+# === Tier 2: anonymous struct, nested decl ===
+
+# Free fn consumed via anonymous-struct call sites `.{ .x = ..., .y = ... }`.
+zig:anon-struct-arg|rnav|scripts/eval/fixtures/zig-anon-struct/app.zig:dist|magnitude|cd scripts/eval/fixtures/zig-anon-struct && zig run app.zig
+
+# Struct type used by anon-struct construction.
+zig:anon-struct-type|rnav|scripts/eval/fixtures/zig-anon-struct/app.zig:Point|Vec2|cd scripts/eval/fixtures/zig-anon-struct && zig run app.zig
+
+# Nested top-level decl: outer struct alias + inner method.
+zig:nested-method|rnav|scripts/eval/fixtures/zig-nested-decl/app.zig:greet|salute|cd scripts/eval/fixtures/zig-nested-decl && zig run app.zig
+
+# Outer struct alias rename (`Outer.greet()` callers).
+zig:nested-outer|rnav|scripts/eval/fixtures/zig-nested-decl/app.zig:Outer|Wrapper|cd scripts/eval/fixtures/zig-nested-decl && zig run app.zig
+
+# === Tier 1: shadow / comment / string / multi-caller / ambiguous ===
+
+# Free fn whose param shadows the local arena (Zig forbids top-level
+# shadows; this exercises param-scope rewriting).
+zig:shadow-param|rnav|scripts/eval/fixtures/zig-shadow/app.zig:magnitude|magnitude2|cd scripts/eval/fixtures/zig-shadow && zig run app.zig
+
+# Comment mention of `compute` must NOT be rewritten.
+zig:comment-only|rnav|scripts/eval/fixtures/zig-comment/app.zig:compute|calculate|cd scripts/eval/fixtures/zig-comment && zig run app.zig
+
+# String-literal mention of `compute` must NOT be rewritten.
+zig:string-literal|rnav|scripts/eval/fixtures/zig-string/app.zig:compute|calculate|cd scripts/eval/fixtures/zig-string && zig run app.zig
+
+# Multi-file caller: 4 files reference `lib.compute(...)`.
+zig:multi-caller|rnav|scripts/eval/fixtures/zig-multi-caller/lib.zig:compute|calculate|cd scripts/eval/fixtures/zig-multi-caller && zig run main.zig
+
+# Ambiguous name: two unrelated structs have a `getValue` method;
+# rename of Box.getValue must NOT touch Bag.getValue.
+zig:ambiguous-method|rnav|scripts/eval/fixtures/zig-ambiguous/app.zig:Box|Crate|cd scripts/eval/fixtures/zig-ambiguous && zig run app.zig
+
+# Single-file many-calls (10 internal calls).
+zig:many-calls|rnav|scripts/eval/fixtures/zig-many-calls/app.zig:compute|calculate|cd scripts/eval/fixtures/zig-many-calls && zig run app.zig

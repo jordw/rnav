@@ -1,0 +1,111 @@
+# Ruby: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# free function via require_relative + cross-file call.
+rb:compute-free|rnav|scripts/eval/fixtures/ruby-demo/lib.rb:compute|calculate|cd scripts/eval/fixtures/ruby-demo && ruby app.rb
+
+# Instance method on a class called via obj.method.
+rb:class-method|rnav|scripts/eval/fixtures/ruby-method/counter.rb:value|magnitude|cd scripts/eval/fixtures/ruby-method && ruby app.rb
+
+# Module method invoked as Module.method.
+rb:module-method|rnav|scripts/eval/fixtures/ruby-module/mathx.rb:compute|calculate|cd scripts/eval/fixtures/ruby-module && ruby app.rb
+
+# Module mixin + class chain (interface-style + override).
+rb:hierarchy|rnav|scripts/eval/fixtures/ruby-hierarchy/greeter.rb:greet|salute|cd scripts/eval/fixtures/ruby-hierarchy && ruby app.rb
+
+# Class-level method via `def self.x`.
+rb:class-self|rnav|scripts/eval/fixtures/ruby-classmethod/widget.rb:build|construct|cd scripts/eval/fixtures/ruby-classmethod && ruby app.rb
+
+# Subclass override of concrete method (calls super).
+rb:super-override|rnav|scripts/eval/fixtures/ruby-super/animal.rb:speak|vocalize|cd scripts/eval/fixtures/ruby-super && ruby app.rb
+
+# Module method exposed via `include` to multiple classes.
+rb:mixin-include|rnav|scripts/eval/fixtures/ruby-mixin/printable.rb:render|emit|cd scripts/eval/fixtures/ruby-mixin && ruby app.rb
+
+# Module method exposed via `extend` (singleton on class).
+rb:mixin-extend|rnav|scripts/eval/fixtures/ruby-extend/loggable.rb:log|trace|cd scripts/eval/fixtures/ruby-extend && ruby app.rb
+
+# Module-scoped constant — restored 2026-05-02 after the Ruby parser
+# learned to index NAME = ... assignments at file/class/module scope
+# AND FindSemanticCallers learned to emit a file marker for top-level
+# scripts (zero-symbol files like app.rb) so cross-file refs in
+# top-level code aren't dropped. See cluster B in
+# project_rename_bug_backlog_2026_05_02.md.
+rb:modconst|rnav|scripts/eval/fixtures/ruby-const/config.rb:MAX_RETRIES|REQUEST_RETRIES|cd scripts/eval/fixtures/ruby-const && ruby app.rb
+
+# Sentinel-bang method name (def save!). Punctuation is part of name.
+rb:bang-method|rnav|scripts/eval/fixtures/ruby-bang/record.rb:save!|persist!|cd scripts/eval/fixtures/ruby-bang && ruby app.rb
+
+# Sentinel predicate method name (def valid?). Punctuation is part of name.
+rb:predicate-method|rnav|scripts/eval/fixtures/ruby-predicate/checker.rb:valid?|ok?|cd scripts/eval/fixtures/ruby-predicate && ruby app.rb
+
+# Symbol referenced only inside comments in another file. Rename
+# must NOT rewrite the comment occurrences.
+rb:comment-only|rnav|scripts/eval/fixtures/ruby-comment/lib.rb:calculate|compute|cd scripts/eval/fixtures/ruby-comment && ruby app.rb
+
+# Symbol referenced only inside string literals in another file.
+# Rename must NOT rewrite the string contents.
+rb:string-literal|rnav|scripts/eval/fixtures/ruby-string/lib.rb:calculate|compute|cd scripts/eval/fixtures/ruby-string && ruby app.rb
+
+# Many cross-file callers from separate files.
+rb:multi-caller|rnav|scripts/eval/fixtures/ruby-multi/util.rb:helper|worker|cd scripts/eval/fixtures/ruby-multi && ruby app.rb
+
+# Nested module method: module Outer; module Inner; def self.x.
+rb:nested-module|rnav|scripts/eval/fixtures/ruby-nested/outer.rb:greet|salute|cd scripts/eval/fixtures/ruby-nested && ruby app.rb
+
+# Single file with many internal callers of one helper.
+rb:single-file-many|rnav|scripts/eval/fixtures/ruby-singlefile/lib.rb:helper|worker|cd scripts/eval/fixtures/ruby-singlefile && ruby app.rb
+
+# Block-local variable shadows function name (Ruby block param of
+# same name as an enclosing function).
+rb:shadow-block|rnav|scripts/eval/fixtures/ruby-shadow/lib.rb:total|sum_all|cd scripts/eval/fixtures/ruby-shadow && ruby app.rb
+
+# Param-shadow: a parameter name in another function shadows the
+# free function name. Rename of the function must not touch the
+# shadowed parameter.
+rb:shadow-param|rnav|scripts/eval/fixtures/ruby-paramshadow/lib.rb:double|twice|cd scripts/eval/fixtures/ruby-paramshadow && ruby app.rb
+
+# Method that takes keyword arguments — name appears in calls with
+# `name: "..."` syntax.
+rb:keyword-arg|rnav|scripts/eval/fixtures/ruby-keyword/lib.rb:greet|salute|cd scripts/eval/fixtures/ruby-keyword && ruby app.rb
+
+# Method using yield inside a block-passing call site.
+rb:yield-method|rnav|scripts/eval/fixtures/ruby-yield/iter.rb:each_double|each_doubled|cd scripts/eval/fixtures/ruby-yield && ruby app.rb
+
+# Three-level inheritance chain — method defined on top, called on
+# every level via inherited dispatch.
+rb:deep-chain|rnav|scripts/eval/fixtures/ruby-deepchain/animals.rb:name|label|cd scripts/eval/fixtures/ruby-deepchain && ruby app.rb
+
+# Module function called from another module function in the same
+# module — internal Module.scale references.
+rb:module-internal|rnav|scripts/eval/fixtures/ruby-modcall/parts.rb:scale|amplify|cd scripts/eval/fixtures/ruby-modcall && ruby app.rb
+
+# Method with default-value argument; rename target is the method.
+rb:default-arg|rnav|scripts/eval/fixtures/ruby-default/lib.rb:power|raise_to|cd scripts/eval/fixtures/ruby-default && ruby app.rb
+
+# attr_reader :balance defines a method `balance`. Rename rewrites
+# the symbol declaration; same-file usage of @balance is updated.
+# (Cross-file readers via `obj.balance` are not yet picked up; this
+# fixture exercises the same-file/decl path only.)
+rb:attr-reader|rnav|scripts/eval/fixtures/ruby-attr/account.rb:balance|amount|cd scripts/eval/fixtures/ruby-attr && ruby account.rb
+
+# Splat-args function (def f(*parts)). Verifies the rename target
+# isn't confused by the `*` sigil on the parameter.
+rb:splat-args|rnav|scripts/eval/fixtures/ruby-splat/lib.rb:join_all|join_parts|cd scripts/eval/fixtures/ruby-splat && ruby app.rb
+
+# Block-args function (def f(&blk)). Verifies rename works when
+# the function takes a block argument.
+rb:block-arg|rnav|scripts/eval/fixtures/ruby-block-arg/lib.rb:with_logger|with_trace|cd scripts/eval/fixtures/ruby-block-arg && ruby app.rb
+
+# Module nested inside a class — Store::Strategy.pick is the
+# qualified path. Renaming the module method.
+rb:class-nested-mod|rnav|scripts/eval/fixtures/ruby-classmod/store.rb:pick|choose|cd scripts/eval/fixtures/ruby-classmod && ruby app.rb
+
+# alias_method symbol-literal linkage. `alias_method :new_name, :old_name`
+# in the class body emits the `:old_name` arg as a property_access ref.
+# Without the cluster H fix the symbol literal is left untouched and
+# `ruby app.rb` raises NameError at class-load time (alias_method can't
+# find the original method). Restored 2026-05-02 with the cluster H fix
+# in dispatch_rename_scope.go: same-file fallback admits property_access
+# refs whose enclosing class scope matches the target's enclosing class.
+rb:alias-method|rnav|scripts/eval/fixtures/ruby-alias/greeter.rb:old_name|EdrEvalRen|cd scripts/eval/fixtures/ruby-alias && ruby app.rb

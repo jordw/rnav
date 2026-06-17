@@ -1,0 +1,119 @@
+# TypeScript / JavaScript: hand-built fixtures.
+# Each tuple: label|repo|target|new_name|build_cmd
+
+# === Tier 1: free fn / cross-file / shadow / ambig ===
+
+# ES-module import + call across two files; strict tsc.
+ts:compute-free|rnav|scripts/eval/fixtures/ts-demo/src/lib.ts:compute|calculate|cd scripts/eval/fixtures/ts-demo && tsc
+
+# Single-file recursive helper with two internal callers + cross-file caller.
+ts:single-file-many-calls|rnav|scripts/eval/fixtures/ts-demo/src/lib.ts:helper|worker|cd scripts/eval/fixtures/ts-demo && tsc
+
+# Symbol mentioned only in a JS-line comment in another file. Rename
+# must NOT rewrite the comment; round-trip stays clean.
+ts:comment-only|rnav|scripts/eval/fixtures/ts-demo/src/lib.ts:noted|annotated|cd scripts/eval/fixtures/ts-demo && tsc
+
+# Symbol mentioned only inside a string literal. Rename must NOT
+# rewrite the string content.
+ts:string-literal|rnav|scripts/eval/fixtures/ts-demo/src/lib.ts:stringy|literal|cd scripts/eval/fixtures/ts-demo && tsc
+
+# Class method called via obj.method().
+ts:class-method|rnav|scripts/eval/fixtures/ts-method/src/counter.ts:value|magnitude|cd scripts/eval/fixtures/ts-method && tsc
+
+# Class itself (constructor + type annotation + new-expression sites).
+ts:class-rename|rnav|scripts/eval/fixtures/ts-method/src/counter.ts:Counter|Tally|cd scripts/eval/fixtures/ts-method && tsc
+
+# Static class method called via Class.method().
+ts:static-method|rnav|scripts/eval/fixtures/ts-method/src/counter.ts:create|construct|cd scripts/eval/fixtures/ts-method && tsc
+
+# Private class method called only from within the same class.
+ts:private-method|rnav|scripts/eval/fixtures/ts-method/src/counter.ts:bump|increment|cd scripts/eval/fixtures/ts-method && tsc
+
+# Get/set accessor pair share a name; rename must rewrite BOTH halves
+# of the pair AND every `c.current` read/write call site. tsc fails
+# the build if only one half is renamed (orphan get/set leaves the
+# read or write side of `c.current` unbound to a member of the same
+# name) — confirmed by repro on cluster D from the rename backlog.
+ts:accessor-pair|rnav|scripts/eval/fixtures/ts-method/src/counter.ts:current|amount|cd scripts/eval/fixtures/ts-method && tsc
+
+# Imported function name clashes with a param in another fn.
+ts:shadow-param|rnav|scripts/eval/fixtures/ts-shadow/src/lib.ts:compute|calculate|cd scripts/eval/fixtures/ts-shadow && tsc
+
+# Same function name exported from two unrelated modules.
+ts:ambiguous-name|rnav|scripts/eval/fixtures/ts-ambig/src/lib/a.ts:compute|calculate|cd scripts/eval/fixtures/ts-ambig && tsc
+
+# tsconfig `paths` aliases (@/foo, @components/foo).
+ts:tsconfig-paths|rnav|scripts/eval/fixtures/ts-paths/src/components/counter.ts:compute|calculate|cd scripts/eval/fixtures/ts-paths && tsc
+
+# Barrel re-exports — `export { X } from './bar'` chains.
+ts:barrel-reexport|rnav|scripts/eval/fixtures/ts-barrel/src/lib.ts:compute|calculate|cd scripts/eval/fixtures/ts-barrel && tsc
+
+# CommonJS `const { X } = require('./lib')` destructure +
+# `module.exports = { X }`. Running with node catches broken refs.
+ts:cjs-require|rnav|scripts/eval/fixtures/ts-cjs/lib.js:compute|calculate|cd scripts/eval/fixtures/ts-cjs && node app.js
+
+# `export default function X` — renaming the function updates its
+# definition; import sites use their own local name.
+ts:default-export|rnav|scripts/eval/fixtures/ts-default/src/lib.ts:compute|calculate|cd scripts/eval/fixtures/ts-default && tsc
+
+# Rename a method on an interface; implementer + subclass overrides
+# must rewrite in lockstep.
+ts:hierarchy-iface|rnav|scripts/eval/fixtures/ts-hierarchy/src/greeter.ts:greet|salute|cd scripts/eval/fixtures/ts-hierarchy && tsc
+
+# Subclass override of a concrete (non-interface) base method.
+ts:hierarchy-override|rnav|scripts/eval/fixtures/ts-hierarchy/src/greeter.ts:speak|vocalize|cd scripts/eval/fixtures/ts-hierarchy && tsc
+
+# Subclass that itself defines a class — rename of the class.
+ts:class-name|rnav|scripts/eval/fixtures/ts-hierarchy/src/greeter.ts:Loud|Shout|cd scripts/eval/fixtures/ts-hierarchy && tsc
+
+# Interface declaration rename — `IGreeter` is implemented by Hi and
+# referenced as a type annotation in app.ts.
+ts:interface-rename|rnav|scripts/eval/fixtures/ts-hierarchy/src/greeter.ts:IGreeter|IGreet2|cd scripts/eval/fixtures/ts-hierarchy && tsc
+
+# === Tier 2: TS-specific shapes ===
+
+# Generic free function (`function id<T>(x: T): T`).
+ts:generic-fn|rnav|scripts/eval/fixtures/ts-generic/src/lib.ts:identity|sameValue|cd scripts/eval/fixtures/ts-generic && tsc
+
+# Generic class — rename the class itself; constructor + type
+# argument sites all rewrite together.
+ts:generic-class|rnav|scripts/eval/fixtures/ts-generic/src/lib.ts:Box|Container|cd scripts/eval/fixtures/ts-generic && tsc
+
+# Method on a generic class — receiver type is `Box<string>` so the
+# rename has to find the call site through the generic.
+ts:generic-method|rnav|scripts/eval/fixtures/ts-generic/src/lib.ts:unwrap|peek|cd scripts/eval/fixtures/ts-generic && tsc
+
+# Type alias rename (`type UserId = number`).
+ts:type-alias|rnav|scripts/eval/fixtures/ts-typealias/src/lib.ts:UserId|AccountId|cd scripts/eval/fixtures/ts-typealias && tsc
+
+# Object-shape type alias (`type Pair = { a; b }`).
+ts:type-alias-obj|rnav|scripts/eval/fixtures/ts-typealias/src/lib.ts:Pair|Duo|cd scripts/eval/fixtures/ts-typealias && tsc
+
+# Enum rename (`enum Color { Red, Green, Blue }`).
+ts:enum-name|rnav|scripts/eval/fixtures/ts-enum/src/lib.ts:Color|Hue|cd scripts/eval/fixtures/ts-enum && tsc
+
+# Free fn that consumes an enum-typed parameter — multi-caller in
+# describe with three Color.X equality checks.
+ts:enum-consumer|rnav|scripts/eval/fixtures/ts-enum/src/lib.ts:describe|explain|cd scripts/eval/fixtures/ts-enum && tsc
+
+# Type-only import (`import type { Foo } from './types'`).
+ts:type-only-import|rnav|scripts/eval/fixtures/ts-typeonly/src/types.ts:Settings|Preferences|cd scripts/eval/fixtures/ts-typeonly && tsc
+
+# Second interface in the same type-only file — exercises that the
+# rename only touches the targeted interface.
+ts:type-only-second|rnav|scripts/eval/fixtures/ts-typeonly/src/types.ts:Profile|Account|cd scripts/eval/fixtures/ts-typeonly && tsc
+
+# JSX/TSX component rename — used as `<Foo />` in another .tsx file.
+ts:jsx-component|rnav|scripts/eval/fixtures/ts-tsx/src/components.tsx:Greeting|Welcome|cd scripts/eval/fixtures/ts-tsx && tsc
+
+# Second JSX component in its own .tsx file (Banner) — bare element
+# `<Banner />` with no props attribute.
+ts:jsx-bare|rnav|scripts/eval/fixtures/ts-tsx/src/banner.tsx:Banner|Header|cd scripts/eval/fixtures/ts-tsx && tsc
+
+# Arrow function bound to `const compute = (x) => ...`.
+ts:arrow-fn|rnav|scripts/eval/fixtures/ts-arrow/src/lib.ts:compute|calculate|cd scripts/eval/fixtures/ts-arrow && tsc
+
+# Const-bound object holding methods — rename the binding, not the
+# methods (callers walk the dotted path tools.helper).
+ts:const-object|rnav|scripts/eval/fixtures/ts-arrow/src/lib.ts:tools|utils|cd scripts/eval/fixtures/ts-arrow && tsc
+
