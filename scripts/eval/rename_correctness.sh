@@ -106,53 +106,55 @@ for tuple in "${TUPLES[@]}"; do
     skip=$((skip+1)); continue
   fi
 
-  # --- materialize an isolated workdir + the rename root within it ---
-  use_git=1; ref=""
+  # --- disposable worktree at HEAD (per repo, reset per tuple) ---
+  # build_cmd is written to run from the repo root (fixtures keep their real
+  # path scripts/eval/fixtures/<name>/), so we run renames in a worktree, not
+  # a copy. For a self-contained fixture we scope the rename to its own dir
+  # with `--in` so one fixture's names can't collide with another's.
+  wt="$WORK/wt-$repo"
+  if [ ! -d "$wt" ]; then
+    if ! git -C "$src" worktree add --detach "$wt" HEAD >/dev/null 2>&1; then
+      printf '%-30s %-6s %-8s %-6s %6s  %s\n' "$label" SKIP - - - "worktree add failed"
+      skip=$((skip+1)); continue
+    fi
+  else
+    git -C "$wt" checkout -q -- . 2>/dev/null
+  fi
+  root="$wt"
+
+  scope_arg=""; oracle_dir="$root"
   case "$target" in
     scripts/eval/fixtures/*)
-      # Self-contained fixture: copy it out of git so rnav roots on it alone
-      # (avoids one fixture's namespace colliding with another's).
       fixture_sub=${target#scripts/eval/fixtures/}
       fixture_name=${fixture_sub%%/*}
-      root="$WORK/fix-$label"; rm -rf "$root"; mkdir -p "$root"
-      cp -R "$src/scripts/eval/fixtures/$fixture_name/." "$root/"
-      ref="$WORK/ref-$label"; rm -rf "$ref"; cp -R "$root" "$ref"
-      build_dir="$root"; use_git=0
-      ;;
-    *)
-      # Real repo: a disposable worktree at HEAD (made once per repo, reset per tuple).
-      wt="$WORK/wt-$repo"
-      if [ ! -d "$wt" ]; then
-        if ! git -C "$src" worktree add --detach "$wt" HEAD >/dev/null 2>&1; then
-          printf '%-30s %-6s %-8s %-6s %6s  %s\n' "$label" SKIP - - - "worktree add failed"
-          skip=$((skip+1)); continue
-        fi
-      else
-        git -C "$wt" checkout -q -- . 2>/dev/null
-      fi
-      root="$wt"; build_dir="$wt"
+      scope_arg="--in scripts/eval/fixtures/$fixture_name"
+      oracle_dir="$root/scripts/eval/fixtures/$fixture_name"
       ;;
   esac
+  # rnav self-host targets: scope to the Go source so the rename can't rewrite
+  # this corpus's own tuple files (which mention the symbol names verbatim) —
+  # that self-reference would otherwise break the round-trip check. Real repos
+  # don't contain the corpus, so they need no such scope.
+  if [ "$repo" = rnav ] && [ -z "$scope_arg" ]; then
+    scope_arg="--in internal"; oracle_dir="$root/internal"
+  fi
 
-  before_old=$(count_word "$root" "$old_name")
+  before_old=$(count_word "$oracle_dir" "$old_name")
 
   # --- apply accept-all rename (blank mask) ---
-  if ! ( cd "$root" && "$RNAV" commit rename "$old_name" --to "$new_name" ) >/dev/null 2>&1; then
+  # shellcheck disable=SC2086 # scope_arg is intentionally word-split
+  if ! ( cd "$root" && "$RNAV" commit rename "$old_name" --to "$new_name" $scope_arg ) >/dev/null 2>&1; then
     printf '%-30s %-6s %-8s %-6s %6s  %s\n' "$label" ERR - - - "rnav rename failed/no candidates"
     fail=$((fail+1)); continue
   fi
 
-  if [ "$use_git" = 1 ]; then
-    files=$(git -C "$root" diff --name-only 2>/dev/null | wc -l | tr -d ' ')
-  else
-    files=$(diff -rq "$ref" "$root" 2>/dev/null | wc -l | tr -d ' ')
-  fi
-  after_old=$(count_word "$root" "$old_name")
+  files=$(git -C "$root" diff --name-only 2>/dev/null | wc -l | tr -d ' ')
+  after_old=$(count_word "$oracle_dir" "$old_name")
   if [ "$before_old" != '?' ]; then rg_delta=$((before_old - after_old)); else rg_delta='?'; fi
 
   # --- build oracle ---
   log="$WORK/build-$label.log"
-  if ( cd "$build_dir" && eval "$build_cmd" ) >"$log" 2>&1; then
+  if ( cd "$root" && eval "$build_cmd" ) >"$log" 2>&1; then
     result=PASS; pass=$((pass+1))
   else
     result=FAIL; fail=$((fail+1))
@@ -162,12 +164,9 @@ for tuple in "${TUPLES[@]}"; do
   # --- round-trip idempotency (only meaningful if the forward build passed) ---
   rt='-'
   if [ "$result" = PASS ]; then
-    if ( cd "$root" && "$RNAV" commit rename "$new_name" --to "$old_name" ) >/dev/null 2>&1; then
-      if [ "$use_git" = 1 ]; then
-        if git -C "$root" diff --quiet HEAD 2>/dev/null; then rt=RT_OK; else rt=RT_DIFF; fi
-      else
-        if diff -rq "$ref" "$root" >/dev/null 2>&1; then rt=RT_OK; else rt=RT_DIFF; fi
-      fi
+    # shellcheck disable=SC2086
+    if ( cd "$root" && "$RNAV" commit rename "$new_name" --to "$old_name" $scope_arg ) >/dev/null 2>&1; then
+      if git -C "$root" diff --quiet HEAD 2>/dev/null; then rt=RT_OK; else rt=RT_DIFF; fi
     else
       rt=RT_ERR
     fi

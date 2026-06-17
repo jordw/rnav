@@ -40,8 +40,10 @@ just re-run `setup.sh`. Override the location with `RNAV_EVAL_CORPUS=/path`.
 ## The three oracles
 
 Each target is renamed **accept-all** (the agent's "every site is real" vote) in
-an isolated worktree (real repos) or a copied-out fixture (so namespaces can't
-collide), then scored:
+a disposable git worktree at HEAD (the live tree is never touched). A fixture
+rename is scoped with `rnav --in <fixture-dir>` so one fixture's names can't
+collide with another's; an rnav self-host rename is scoped to `--in internal` so
+it can't rewrite this corpus's own tuple files. Then it's scored:
 
 - **build** — run the tuple's `build_cmd`. A FAIL is definitive: the rename
   missed a reference or hit a wrong one. A PASS is strong but not conclusive — a
