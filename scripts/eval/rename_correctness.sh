@@ -157,8 +157,18 @@ for tuple in "${TUPLES[@]}"; do
   if ( cd "$root" && eval "$build_cmd" ) >"$log" 2>&1; then
     result=PASS; pass=$((pass+1))
   else
-    result=FAIL; fail=$((fail+1))
-    note=$(grep -Ei 'error' "$log" | head -1 | cut -c1-66)
+    # Disambiguate a rename failure from an environment failure: reset the tree
+    # to pristine and rebuild. If the UNMODIFIED tree also fails, the toolchain
+    # is unusable here (e.g. a javac stub with no JRE installed) — SKIP rather
+    # than blame the rename. Only pristine-builds / renamed-breaks is a real FAIL.
+    git -C "$root" checkout -q -- . 2>/dev/null
+    if ( cd "$root" && eval "$build_cmd" ) >/dev/null 2>&1; then
+      result=FAIL; fail=$((fail+1))
+      note=$(grep -Ei 'error' "$log" | head -1 | cut -c1-66)
+    else
+      result=SKIP; skip=$((skip+1))
+      note="baseline build fails — toolchain/runtime unusable here"
+    fi
   fi
 
   # --- round-trip idempotency (only meaningful if the forward build passed) ---
