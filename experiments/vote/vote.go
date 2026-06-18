@@ -9,23 +9,26 @@
 //   - candidates: rnav's WIDEST round (DESIGN.md §6.2) — every word-bounded
 //     lexical occurrence of the symbol token, no filter, no scope. This is what
 //     rnav can produce without a binding graph; it is deliberately noisy.
-//   - oracle: edr's scope-correct site-set (`edr refs-to`) — the §12.0 oracle.
 //   - render: the §6.3 wire format the agent votes over.
-//   - score: a supplied bit-vector vs. the oracle → precision / recall /
-//     recall-residual / output-token cost.
+//   - oracle: the BUILD. The voted ('1') subset is applied as a rename in a
+//     disposable git worktree and compiled (DESIGN.md §12.0: "switch to a
+//     build-based oracle — apply rename → compile"). A clean build means the
+//     vote was complete + consistent; a break means a site was missed
+//     (undefined) or a wrong one accepted. This replaces edr's scope-correct
+//     `refs-to` oracle entirely — the harness no longer depends on edr.
 //
-// `prepare` renders the (blind) candidate list for a voter; `score` reveals the
-// oracle and grades a vote. The harness shells out to `edr` (the oracle) and
-// `git grep` (the widest round); product rnav will not depend on edr.
+// `prepare` renders the (blind) candidate list for a voter; `score` applies the
+// returned vote and builds. The harness shells out to `git` (the widest round
+// and the worktree) and the project's build command — never edr.
 package main
 
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -45,7 +48,7 @@ func parseTarget(s string) (Target, error) {
 	return Target{File: s[:i], Symbol: s[i+1:]}, nil
 }
 
-// Site is a (file, line) location — the unit of both candidates and oracle sites.
+// Site is a (file, line) location — the unit of a candidate.
 type Site struct {
 	File string
 	Line int
@@ -82,31 +85,6 @@ func parseGrepLine(line string) (Candidate, bool) {
 	}, true
 }
 
-// parseRefsLoc parses the location token that leads each `edr refs-to` reference
-// line. edr uses TWO formats: cross-file refs are `path:line:col`, but same-file
-// refs OMIT the path and print just `line:col`. defaultFile (the declaration's
-// file, from the refs-to header) supplies the path for the same-file form —
-// without this, same-file refs are mis-keyed and vanish from recall.
-func parseRefsLoc(field, defaultFile string) (Site, bool) {
-	parts := strings.Split(field, ":")
-	switch {
-	case len(parts) == 2: // line:col — same-file ref, path omitted
-		ln, err := strconv.Atoi(parts[0])
-		if err != nil {
-			return Site{}, false
-		}
-		return Site{File: defaultFile, Line: ln}, true
-	case len(parts) >= 3: // path:line:col (path may itself contain colons)
-		ln, err := strconv.Atoi(parts[len(parts)-2])
-		if err != nil {
-			return Site{}, false
-		}
-		return Site{File: strings.Join(parts[:len(parts)-2], ":"), Line: ln}, true
-	default:
-		return Site{}, false
-	}
-}
-
 // widestRound returns every word-bounded lexical occurrence of the symbol token
 // across tracked files — rnav's widest round (DESIGN.md §6.2). Candidates are
 // sorted by (file, line) so ids are stable between `prepare` and `score`.
@@ -140,117 +118,222 @@ func widestRound(root string, t Target) ([]Candidate, error) {
 	return cands, nil
 }
 
-// oracleSites returns edr's scope-correct site-set for the target (DESIGN.md
-// §12.0 oracle): every reference `edr refs-to` reports, plus the declaration line.
-func oracleSites(root string, t Target) (map[string]bool, error) {
-	cmd := exec.Command("edr", "refs-to", t.File+":"+t.Symbol, "--root", root)
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("edr refs-to: %w", err)
-	}
-	set := map[string]bool{}
-	sc := bufio.NewScanner(bytes.NewReader(out))
-	sc.Buffer(make([]byte, 0, 1<<20), 64<<20)
-	declFile := t.File
-	first := true
-	for sc.Scan() {
-		line := sc.Text()
-		if first {
-			first = false
-			var hdr struct {
-				File string `json:"file"`
-				Decl struct {
-					Line int `json:"line"`
-				} `json:"decl"`
-			}
-			if json.Unmarshal([]byte(line), &hdr) == nil {
-				if hdr.File != "" {
-					declFile = hdr.File
-				}
-				if hdr.Decl.Line > 0 {
-					set[Site{File: declFile, Line: hdr.Decl.Line}.Key()] = true
-				}
-			}
-			continue
-		}
-		fields := strings.Fields(line)
-		if len(fields) == 0 {
-			continue
-		}
-		if s, ok := parseRefsLoc(fields[0], declFile); ok {
-			set[s.Key()] = true
-		}
-	}
-	return set, nil
-}
-
-// Score is the §12.0 grade for one (target, vote) pair.
+// Score is the §12.0 grade for one (target, vote) pair. With the build oracle
+// the accuracy signal is Build: a clean compile of the voted subset means the
+// vote was complete + consistent. The cost metrics (tokens, q-rate) never
+// needed an oracle and are unchanged.
 type Score struct {
-	Target         string  `json:"target"`
-	NCandidates    int     `json:"n_candidates"`
-	NOracle        int     `json:"n_oracle"`
-	AcceptCount    int     `json:"accept_count"`
-	QCount         int     `json:"q_count"`
-	TruePos        int     `json:"true_pos"`
-	FalsePos       int     `json:"false_pos"`
-	FalseNeg       int     `json:"false_neg"`
-	Precision      float64 `json:"precision"`
-	Recall         float64 `json:"recall"`          // over oracle sites reachable in candidates
-	RecallResidual int     `json:"recall_residual"` // oracle sites absent from candidates (§12.1)
-	OutputTokens   int     `json:"output_tokens_est"`
-	TokensPerHunk  float64 `json:"tokens_per_hunk_est"`
-	QRate          float64 `json:"q_rate"`
+	Target        string  `json:"target"`
+	NCandidates   int     `json:"n_candidates"`
+	AcceptCount   int     `json:"accept_count"`
+	QCount        int     `json:"q_count"`
+	FilesChanged  int     `json:"files_changed"`
+	Build         string  `json:"build"`                 // "PASS" (consistent) | "FAIL"
+	BuildError    string  `json:"build_error,omitempty"` // first error line on FAIL
+	OutputTokens  int     `json:"output_tokens_est"`
+	TokensPerHunk float64 `json:"tokens_per_hunk_est"`
+	QRate         float64 `json:"q_rate"`
 }
 
-// computeScore grades a positional vote against the oracle. A '1' accepts; '0'
-// and '?' both reject at commit (DESIGN.md §6.3), but '?' is counted separately
-// for the expand-rate metric. Vote chars align to candidate ids by position.
-func computeScore(target string, cands []Candidate, oracle map[string]bool, vote string) Score {
-	s := Score{Target: target, NCandidates: len(cands), NOracle: len(oracle)}
-
-	// Which oracle sites are even reachable as candidates? (§12.1 residual.)
-	candKeys := make(map[string]bool, len(cands))
-	for _, c := range cands {
-		candKeys[c.Site.Key()] = true
+// scoreVote applies a positional vote as a rename of the accepted ('1') sites in
+// a throwaway worktree and compiles it. '0' and '?' both reject (DESIGN.md
+// §6.3); '?' is counted for the expand-rate metric. Vote chars align to
+// candidate ids by position.
+func scoreVote(root string, t Target, vote string) (Score, error) {
+	cands, err := widestRound(root, t)
+	if err != nil {
+		return Score{}, err
 	}
-	for k := range oracle {
-		if !candKeys[k] {
-			s.RecallResidual++
-		}
-	}
-
-	for i, c := range cands {
+	s := Score{Target: t.File + ":" + t.Symbol, NCandidates: len(cands)}
+	for i := range cands {
 		var bit byte = '0'
 		if i < len(vote) {
 			bit = vote[i]
 		}
-		if bit == '?' {
+		switch bit {
+		case '1':
+			s.AcceptCount++
+		case '?':
 			s.QCount++
 		}
-		accept := bit == '1'
-		if !accept {
-			continue
-		}
-		s.AcceptCount++
-		if oracle[c.Site.Key()] {
-			s.TruePos++
-		} else {
-			s.FalsePos++
-		}
-	}
-
-	reachable := s.NOracle - s.RecallResidual
-	s.FalseNeg = reachable - s.TruePos
-	if s.AcceptCount > 0 {
-		s.Precision = float64(s.TruePos) / float64(s.AcceptCount)
-	}
-	if reachable > 0 {
-		s.Recall = float64(s.TruePos) / float64(reachable)
 	}
 	s.OutputTokens = len(cands) // positional bitstring: ~1 token/hunk (§6.3)
 	if len(cands) > 0 {
 		s.TokensPerHunk = float64(s.OutputTokens) / float64(len(cands))
 		s.QRate = float64(s.QCount) / float64(len(cands))
+	}
+
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return s, err
+	}
+	wt, cleanup, err := makeWorktree(absRoot)
+	if err != nil {
+		return s, err
+	}
+	defer cleanup()
+
+	s.FilesChanged, err = applyVote(wt, cands, vote, t.Symbol, t.Symbol+"__voteprobe")
+	if err != nil {
+		return s, fmt.Errorf("apply vote: %w", err)
+	}
+	if ok, berr := buildOracle(wt); ok {
+		s.Build = "PASS"
+	} else {
+		s.Build = "FAIL"
+		s.BuildError = berr
+	}
+	return s, nil
+}
+
+// makeWorktree creates a disposable detached worktree of root at HEAD and
+// returns it with a cleanup func. The source checkout is never touched.
+func makeWorktree(root string) (string, func(), error) {
+	tmp, err := os.MkdirTemp("", "vote-wt-")
+	if err != nil {
+		return "", nil, err
+	}
+	wt := filepath.Join(tmp, "wt")
+	if out, err := exec.Command("git", "-C", root, "worktree", "add", "--detach", wt, "HEAD").CombinedOutput(); err != nil {
+		os.RemoveAll(tmp)
+		return "", nil, fmt.Errorf("git worktree add: %v: %s", err, out)
+	}
+	cleanup := func() {
+		exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run()
+		os.RemoveAll(tmp)
+	}
+	return wt, cleanup, nil
+}
+
+// applyVote rewrites every word-bounded occurrence of symbol -> neu on each
+// accepted ('1') candidate's line. Line-oriented (no offset drift); a line with
+// several occurrences is the candidate's whole line, matching git grep -n's
+// line granularity. Returns the number of files changed.
+func applyVote(wt string, cands []Candidate, vote, symbol, neu string) (int, error) {
+	byFile := map[string]map[int]bool{}
+	for i, c := range cands {
+		var bit byte = '0'
+		if i < len(vote) {
+			bit = vote[i]
+		}
+		if bit != '1' {
+			continue
+		}
+		if byFile[c.Site.File] == nil {
+			byFile[c.Site.File] = map[int]bool{}
+		}
+		byFile[c.Site.File][c.Site.Line] = true
+	}
+	changed := 0
+	for file, lines := range byFile {
+		p := filepath.Join(wt, file)
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return changed, err
+		}
+		src := strings.Split(string(data), "\n")
+		fileChanged := false
+		for ln := range lines {
+			if ln >= 1 && ln <= len(src) {
+				if nw := wordReplace(src[ln-1], symbol, neu); nw != src[ln-1] {
+					src[ln-1] = nw
+					fileChanged = true
+				}
+			}
+		}
+		if fileChanged {
+			if err := os.WriteFile(p, []byte(strings.Join(src, "\n")), 0644); err != nil {
+				return changed, err
+			}
+			changed++
+		}
+	}
+	return changed, nil
+}
+
+func isIdentByte(b byte) bool {
+	return b == '_' || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+}
+
+// wordReplace replaces word-bounded occurrences of old with neu in line.
+func wordReplace(line, old, neu string) string {
+	if old == "" {
+		return line
+	}
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if i+len(old) <= len(line) && line[i:i+len(old)] == old {
+			beforeOK := i == 0 || !isIdentByte(line[i-1])
+			afterOK := i+len(old) == len(line) || !isIdentByte(line[i+len(old)])
+			if beforeOK && afterOK {
+				b.WriteString(neu)
+				i += len(old)
+				continue
+			}
+		}
+		b.WriteByte(line[i])
+		i++
+	}
+	return b.String()
+}
+
+// buildOracle compiles the worktree and reports whether it builds. Resolution
+// mirrors rnav's `commit --verify`: an executable .rnav/verify, else
+// $RNAV_VERIFY_CMD, else `go build ./...` for a Go module.
+func buildOracle(wt string) (bool, string) {
+	var cmd *exec.Cmd
+	switch {
+	case isExecutable(filepath.Join(wt, ".rnav", "verify")):
+		cmd = exec.Command(filepath.Join(wt, ".rnav", "verify"))
+	case os.Getenv("RNAV_VERIFY_CMD") != "":
+		cmd = exec.Command("sh", "-c", os.Getenv("RNAV_VERIFY_CMD"))
+	case fileExists(filepath.Join(wt, "go.mod")):
+		cmd = exec.Command("go", "build", "./...")
+	default:
+		return false, "no build command (set RNAV_VERIFY_CMD or add .rnav/verify)"
+	}
+	cmd.Dir = wt
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return false, firstErrLine(out)
+	}
+	return true, ""
+}
+
+func isExecutable(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && !fi.IsDir() && fi.Mode()&0111 != 0
+}
+
+func fileExists(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && !fi.IsDir()
+}
+
+// firstErrLine returns the first line mentioning an error, else the first
+// non-empty line, truncated — enough to identify the break in JSON output.
+func firstErrLine(out []byte) string {
+	var firstNonEmpty string
+	sc := bufio.NewScanner(bytes.NewReader(out))
+	sc.Buffer(make([]byte, 0, 1<<16), 1<<20)
+	for sc.Scan() {
+		l := strings.TrimSpace(sc.Text())
+		if l == "" {
+			continue
+		}
+		if firstNonEmpty == "" {
+			firstNonEmpty = l
+		}
+		if strings.Contains(strings.ToLower(l), "error") {
+			return truncate(l, 120)
+		}
+	}
+	return truncate(firstNonEmpty, 120)
+}
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
 	}
 	return s
 }

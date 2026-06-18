@@ -12,12 +12,12 @@ import (
 // is the widest-round ceiling. The collapse from NRepo down to NDir is the test
 // of "the cheap precise rounds usually suffice" (and bounds §12.1 residual b).
 type SurveyRow struct {
-	Target       string `json:"target"`
-	NFile        int    `json:"n_file"` // candidates in the target's own file
-	NDir         int    `json:"n_dir"`  // candidates in the target's directory
-	NRepo        int    `json:"n_repo"` // widest round: every occurrence, repo-wide
-	TokDirEst    int    `json:"input_tokens_dir_est"`
-	TokRepoEst   int    `json:"input_tokens_repo_est"`
+	Target     string `json:"target"`
+	NFile      int    `json:"n_file"` // candidates in the target's own file
+	NDir       int    `json:"n_dir"`  // candidates in the target's directory
+	NRepo      int    `json:"n_repo"` // widest round: every occurrence, repo-wide
+	TokDirEst  int    `json:"input_tokens_dir_est"`
+	TokRepoEst int    `json:"input_tokens_repo_est"`
 }
 
 // surveyOne measures widest-round volume at file / dir / repo scope for a target.
@@ -53,10 +53,10 @@ func surveyOne(root string, t Target, ctx int) (SurveyRow, error) {
 type SurveySummary struct {
 	NTargets int `json:"n_targets"`
 	// dir scope = tight-round locality proxy.
-	DirMedian   int `json:"dir_cand_median"`
-	DirP90      int `json:"dir_cand_p90"`
-	DirMax      int `json:"dir_cand_max"`
-	DirTokP90   int `json:"dir_tokens_p90"`
+	DirMedian int `json:"dir_cand_median"`
+	DirP90    int `json:"dir_cand_p90"`
+	DirMax    int `json:"dir_cand_max"`
+	DirTokP90 int `json:"dir_tokens_p90"`
 	// repo scope = widest-round ceiling.
 	RepoMedian int `json:"repo_cand_median"`
 	RepoP90    int `json:"repo_cand_p90"`
