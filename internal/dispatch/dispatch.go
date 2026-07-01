@@ -885,8 +885,12 @@ func runFiles(args []string) {
 		return
 	}
 
-	// Fulltext: show matching lines (grep-like file:line: text), capped.
-	lines, ferr := search.Fulltext(root, pattern)
+	// Fulltext: show matching lines (grep-like file:line: text), capped. Ensure
+	// the trigram index so Fulltext can prune reads to candidate files (it stays
+	// correct even if the index is stale — see search.Fulltext).
+	od := ondemand.NewOnDemand(root)
+	ensureIndex(od, root)
+	lines, ferr := search.Fulltext(root, od.RnavDir(), pattern)
 	if ferr != nil {
 		fmt.Fprintln(os.Stderr, "rnav files:", ferr)
 		os.Exit(1)

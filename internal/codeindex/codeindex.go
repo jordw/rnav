@@ -61,6 +61,7 @@ var (
 	QueryTrigrams         = store.QueryTrigrams
 	Query                 = store.Query
 	IndexedPaths          = store.IndexedPaths
+	LoadFileTable         = store.LoadFileTable
 	ReadImportGraph       = store.ReadImportGraph
 	InvalidateSymbolCache = store.InvalidateSymbolCache
 	BuildFullFromWalk     = store.BuildFullFromWalk
