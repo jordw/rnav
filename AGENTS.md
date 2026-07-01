@@ -49,7 +49,15 @@ rnav commit rename Old --to New <mask> --verify           # apply the voted subs
 ```
 
 - `commit` re-derives the plan and applies only the accepted hunks via a
-  hash-guarded splice (it fails loud if the repo moved since `plan`).
+  hash-guarded splice. The bit-vector is *positional*, so it only aligns if
+  commit's re-derived ballot matches the one you voted on. This is guarded
+  automatically: `plan` records the ballot's fingerprint, and a partial-vote
+  commit **refuses (applies nothing) if the tree moved since `plan`** — a new
+  occurrence appeared, a file shifted, a hunk vanished. You pass nothing; if it
+  refuses, just re-run `plan` and re-vote (a fresh plan re-records the
+  fingerprint). An all-accept commit (blank mask) needs no plan on record —
+  renaming every site is order-independent. Use `--force` to commit a partial
+  vote with no matching plan (bypasses the freshness check).
 - **Always `--verify` a rename** — it builds afterward and is the real correctness
   signal (catches a missed or wrong site). A blank/absent mask accepts all.
   Note: `--verify` confirms the result *compiles*; it does not confirm you renamed

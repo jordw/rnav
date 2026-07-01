@@ -53,7 +53,7 @@ The first command in a new repo builds a small search index under `~/.rnav/`. Af
 
 ## Making changes
 
-Edits happen in two steps. `plan` shows you exactly what would change and touches nothing. `commit` applies it — but only if the files haven't changed since you planned, so you can't accidentally clobber work done in the meantime.
+Edits happen in two steps. `plan` shows you exactly what would change and touches nothing. `commit` re-derives the plan from the current tree and applies your vote — but a positional vote (a partial keep/skip mask) only applies if the tree hasn't moved since you planned. `plan` records a fingerprint of the ballot it showed you; if a new occurrence appeared or a file shifted before `commit`, the fingerprints won't match and commit refuses and asks you to re-plan, rather than silently applying your vote to the wrong sites. You don't pass anything for this — it's automatic.
 
 **Renaming** is the headline feature:
 
@@ -62,7 +62,7 @@ rnav plan   rename OldName --to NewName
 rnav commit rename OldName --to NewName 1101 --verify
 ```
 
-`plan` prints a numbered list of everywhere the name appears in code. You give `commit` a string of 1s and 0s — one per item — to say which ones to change. (Leave it off to accept them all.) `--verify` runs your build afterward to catch anything that broke. Two options widen the net:
+`plan` prints a numbered list of everywhere the name appears in code. You give `commit` a string of 1s and 0s — one per item — to say which ones to change (leave it off to accept them all). `commit` confirms nothing moved since you planned before applying a partial vote (see "How it keeps edits safe" below). `--verify` runs your build afterward to catch anything that broke. Two options widen the net:
 
 - `--include-text` also lists the name where it shows up in comments and strings, so you can clean those up in the same pass.
 - `--substring` matches the name *inside* larger identifiers and across capitalization — handy for renaming a whole concept that appears as `fooBar`, `FooBar`, and `FOO_BAR`. Because it matches broadly, you skim the list and skip anything it shouldn't touch.

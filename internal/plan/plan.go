@@ -7,6 +7,8 @@ package plan
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -475,6 +477,29 @@ func (p *Plan) Apply(mask string) (int, error) {
 		return 0, err
 	}
 	return n, nil
+}
+
+// Fingerprint is a stable digest of the ordered hunk sequence — the exact
+// ballot the agent voted on. It binds a positional vote mask to the plan it was
+// cast against (DESIGN.md §5.2): `plan` prints it, the agent hands it back to
+// `commit` via --expect, and commit refuses if its freshly re-derived plan
+// digests differently. That closes the plan→commit gap: the mask is positional,
+// but commit re-derives the plan from the *current* tree, so if the tree moved
+// between plan and commit — a new occurrence appeared, a file shifted, a hunk
+// vanished — mask bit i would silently land on a different occurrence than the
+// one the agent saw. The digest covers the splice-relevant identity of each
+// hunk (file, offset, length, replacement) in order; cosmetic fields (Text,
+// Class, the rendered line) are excluded so a change that doesn't move any
+// candidate doesn't force a needless re-vote. Empty plan → "" (nothing to guard).
+func (p *Plan) Fingerprint() string {
+	if len(p.Hunks) == 0 {
+		return ""
+	}
+	h := sha256.New()
+	for _, hunk := range p.Hunks {
+		fmt.Fprintf(h, "%s\x00%d\x00%d\x00%s\x00", hunk.File, hunk.Offset, hunk.Len, hunk.Repl)
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
 // inScope reports whether a file is within the --in scope. scope "" means

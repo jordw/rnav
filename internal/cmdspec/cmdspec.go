@@ -131,6 +131,7 @@ var Registry = []Command{
 		Summary:  "Re-derive the Plan, validate-all then write-all (DESIGN.md §5.2). rename takes a vote mask; replace/drop/create apply all.",
 		Flags: []Flag{
 			{"verify", "", "run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`)"},
+			{"force", "", "rename: skip the stale-plan freshness check (commit a partial vote with no matching plan on record)"},
 			{"content", "<text|@file>", "create: the new file's contents"},
 			{"dry-run", "", "show what would change without writing"},
 		},

@@ -326,18 +326,50 @@ Hunk {
 
 Plan {
   intent      string   // the mechanical edit, verbatim (re-derivable)
-  repo_guard  uint64   // hash over the touched-file set + their content hashes, at plan time
-  handle      string   // shortest-unique prefix of hash(intent, repo_guard) (§7)
+  fingerprint string   // digest over the ORDERED hunk sequence (file, offset, len, repl), at plan time
+  handle      string   // shortest-unique prefix of hash(intent) (§7)
   hunks       []Hunk   // ordered; id == index
 }
 ```
 
-`commit(handle | intent, accept_mask)`:
+`commit(intent, accept_mask)`:
 1. re-derive the Plan from the intent (pure planner over the **current** repo);
-2. check `repo_guard` still matches — if not, the repo moved under the plan: **fail loud**,
-   re-plan (never apply a stale plan);
+2. **stale-plan guard** (only for a partial `accept_mask` — a positional vote): look up
+   the fingerprint `plan` recorded for this intent in the per-repo plan cache
+   (`internal/plancache`). No fresh entry, or a fingerprint that doesn't match the
+   re-derived plan → the tree moved (or was never planned): **fail loud, apply nothing**,
+   re-plan. The fingerprint is over the *ordered hunk sequence*, not just the touched-file
+   hashes, because the mask is positional: mask bit `i` must still address the occurrence
+   the agent voted on, so a newly-added occurrence *file* (which changes no existing file
+   but reorders/extends the ballot) has to trip the guard too;
 3. **validate-all** every accepted hunk's `pre_hash` across all files, **then write-all** via
    the `internal/edit` Transaction splice.
+
+**Safe by default, no flag to carry.** The guard is a tool-enforced invariant, not an opt-in
+parameter: `plan` writes the ballot fingerprint to the cache, `commit` consults it
+automatically, and a successful commit consumes the entry (a TTL sweep collects plans that
+were never committed). So the guarantee holds even for an agent that constructs the commit
+from memory. Design choices that keep this honest:
+- **An all-accept commit (blank mask) needs no plan on record** — renaming every site is
+  order-independent, so drift can't misalign it. Only a *selective* vote is guarded.
+- **A cache miss fails safe, not open:** a partial vote with no matching plan is refused, and
+  the remedy — re-run `plan` — is a pure, sub-second function that re-records the fingerprint.
+  An over-eager eviction costs one extra `plan`, never a wrong edit. The cache is thus a
+  convenience layer over correctness, never a correctness *dependency*.
+- **`--force`** is the sole escape hatch — a deliberate "apply this partial vote without a
+  freshness check" (also what tests use). There is intentionally **no** `--expect`-style
+  flag to hand-carry the fingerprint: a guard you can forget to pass is the weak kind, and
+  every case it would serve (cold cache, cross-machine) is one where re-planning is the
+  simpler, safer answer.
+- **Concurrency:** the entry is keyed by intent (so `commit` finds it without the agent
+  carrying an id), so two agents planning the *same* rename over *different* tree states in
+  one worktree get last-write-wins — which fails safe (the loser's commit sees a mismatching
+  fingerprint and refuses). Concurrent selective renames of one symbol in a single checkout
+  are pathological; the outcome is a spurious refusal, not corruption.
+
+Step 3's `pre_hash` guard is a separate, microsecond-wide within-commit TOCTOU check
+(re-derive → write); step 2's cache guard is what spans the plan→commit *process* boundary —
+the two are complementary, not redundant.
 
 This is check-then-write like `git apply`, hermetic, per-file atomic with backup recovery —
 **not** multi-file crash-atomic (§11.3). `accept_mask` is the vote (§6.3), one bit per hunk

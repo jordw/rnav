@@ -135,6 +135,52 @@ func TestRename_StringHitsWarnSignal(t *testing.T) {
 	}
 }
 
+func TestPlan_Fingerprint_BindsVoteToBallot(t *testing.T) {
+	dir := t.TempDir()
+	write := func(body string) {
+		if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("package p\nfunc Greet() {}\nfunc main() { Greet() }\n")
+
+	base, err := Rename(dir, "Greet", "Hello", "", "", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fp := base.Fingerprint()
+	if fp == "" {
+		t.Fatal("non-empty plan produced an empty fingerprint")
+	}
+
+	// Re-deriving over an unchanged tree yields the same fingerprint — the guard
+	// must not fire on a stable plan→commit round-trip.
+	again, err := Rename(dir, "Greet", "Hello", "", "", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Fingerprint() != fp {
+		t.Errorf("fingerprint changed across identical re-derivation: %s vs %s", fp, again.Fingerprint())
+	}
+
+	// A new occurrence added above shifts the hunk sequence (a bit-vector from the
+	// old ballot would now misalign) — the fingerprint MUST change so commit refuses.
+	write("package p\nfunc Greet2() { Greet() }\nfunc Greet() {}\nfunc main() { Greet() }\n")
+	moved, err := Rename(dir, "Greet", "Hello", "", "", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if moved.Fingerprint() == fp {
+		t.Errorf("fingerprint unchanged after the ballot grew from %d to %d hunks", len(base.Hunks), len(moved.Hunks))
+	}
+
+	// An empty plan has nothing to guard.
+	empty := &Plan{}
+	if empty.Fingerprint() != "" {
+		t.Errorf("empty plan fingerprint = %q, want \"\"", empty.Fingerprint())
+	}
+}
+
 func TestRename_IncludeText(t *testing.T) {
 	dir := t.TempDir()
 	src := "package p\n" +

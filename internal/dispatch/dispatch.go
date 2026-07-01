@@ -21,6 +21,7 @@ import (
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
 	"github.com/jordw/rnav/internal/plan"
+	"github.com/jordw/rnav/internal/plancache"
 	"github.com/jordw/rnav/internal/refs"
 	"github.com/jordw/rnav/internal/search"
 )
@@ -345,6 +346,14 @@ func runPlan(args []string) {
 	if pl.Total > len(pl.Hunks) {
 		wider = fmt.Sprintf(" (%d more in wider rounds — re-run with --round wide|widest)", pl.Total-len(pl.Hunks))
 	}
+	// Record the ballot fingerprint in the per-repo plan cache so commit can
+	// verify — with no flag from the agent — that the tree hasn't moved since this
+	// vote (DESIGN.md §5.2, the safe-by-default stale-plan guard). Best-effort: if
+	// it isn't recorded, commit asks for a re-plan, never applies a stale vote.
+	if fp := pl.Fingerprint(); fp != "" {
+		plancache.Write(ondemand.HomeRnavDir(root),
+			plancache.Key(oldName, newName, scope, round, includeText, substring), fp)
+	}
 	fmt.Fprintf(os.Stderr,
 		"\nplan %s — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
 		handle(pl.Intent), len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
@@ -427,10 +436,15 @@ func runCommit(args []string) {
 		return
 	}
 	verify := false
+	force := false
 	var rest []string
 	for _, a := range args {
-		if a == "--verify" {
+		switch a {
+		case "--verify":
 			verify = true
+			continue
+		case "--force":
+			force = true
 			continue
 		}
 		rest = append(rest, a)
@@ -455,11 +469,36 @@ func runCommit(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
 	}
+	// Stale-plan guard (safe by default, DESIGN.md §5.2): a non-empty mask is a
+	// positional vote, so it only aligns if commit's re-derived ballot matches the
+	// one the agent voted on. `plan` records that ballot's fingerprint in the
+	// per-repo plan cache; require a matching fresh entry before applying a partial
+	// vote. --force bypasses; an empty mask (accept-all) is order-independent and
+	// needs no guard.
+	rnavDir := ondemand.HomeRnavDir(root)
+	key := plancache.Key(oldName, newName, scope, round, includeText, substring)
+	if mask != "" && !force {
+		switch want, ok := plancache.Lookup(rnavDir, key); {
+		case !ok:
+			fmt.Fprintf(os.Stderr,
+				"rnav commit: no fresh plan for this rename — a partial vote needs a matching plan. "+
+					"Run `rnav plan rename %s --to %s%s` and re-vote (or --force to skip the freshness check).\n",
+				oldName, newName, renameFlags(scope, round, includeText, substring))
+			os.Exit(1)
+		case want != pl.Fingerprint():
+			fmt.Fprintf(os.Stderr,
+				"rnav commit: stale plan — the tree changed since you planned (plan %s, now %s). "+
+					"Nothing applied. Re-run `rnav plan rename %s --to %s%s` and re-vote.\n",
+				want, pl.Fingerprint(), oldName, newName, renameFlags(scope, round, includeText, substring))
+			os.Exit(1)
+		}
+	}
 	n, err := pl.Apply(mask)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved under the plan? re-plan):", err)
 		os.Exit(1)
 	}
+	plancache.Consume(rnavDir, key) // spent ballot; keep the cache clean
 	fmt.Fprintf(os.Stderr, "committed %d/%d hunks: rename %s->%s\n", n, len(pl.Hunks), oldName, newName)
 	warnIncompleteRename(pl, oldName, root)
 	if verify {
