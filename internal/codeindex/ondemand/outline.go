@@ -142,58 +142,32 @@ func collapseFile(src []byte, syms []SymbolInfo, depth int) string {
 	return strings.Join(out, "\n")
 }
 
-// collapseBlocks collapses control-flow blocks inside a symbol body.
+// collapseBlocks collapses control-flow blocks inside a symbol body. The block's
+// closing brace is located with string/comment awareness (matchingCloseLine) so a
+// '{' or '}' inside a string or comment can't push the collapse to the wrong line.
 func collapseBlocks(body string) string {
 	lines := strings.Split(body, "\n")
 	var out []string
-
-	cfKeywords := []string{"if ", "if(", "for ", "for(", "while ", "while(", "switch ", "switch(",
-		"try ", "try{", "catch ", "catch(", "else ", "else{", "select ", "select{",
-		"match ", "match{"}
 
 	i := 0
 	for i < len(lines) {
 		line := lines[i]
 		trimmed := strings.TrimSpace(line)
 
-		// Check if this line starts a control-flow block
-		isCF := false
-		for _, kw := range cfKeywords {
-			if strings.HasPrefix(trimmed, kw) {
-				isCF = true
-				break
+		// A block opener is a control-flow keyword whose '{' is real (top-level on
+		// this line, not inside a string/comment — e.g. `if s == "{"` opens nothing).
+		if isControlFlow(trimmed) && firstTopLevelBrace(line) >= 0 {
+			if j := matchingCloseLine(lines, i); j > i {
+				out = append(out, line) // header
+				out = append(out, extractLeadingWS(line)+"\t...")
+				out = append(out, lines[j]) // closing }
+				i = j + 1
+				continue
 			}
+			// Same-line block (nothing to collapse) or never closed: emit as-is.
 		}
-
-		if isCF && strings.Contains(line, "{") {
-			// Emit the header line, then skip the body
-			out = append(out, line)
-			depth := 0
-			for j := i; j < len(lines); j++ {
-				for _, ch := range lines[j] {
-					if ch == '{' {
-						depth++
-					} else if ch == '}' {
-						depth--
-					}
-				}
-				if depth <= 0 && j > i {
-					indent := extractLeadingWS(line)
-					out = append(out, indent+"\t...")
-					out = append(out, lines[j]) // closing }
-					i = j + 1
-					break
-				}
-			}
-			if depth > 0 {
-				// Never closed — just output remaining lines
-				out = append(out, lines[i:]...)
-				break
-			}
-		} else {
-			out = append(out, line)
-			i++
-		}
+		out = append(out, line)
+		i++
 	}
 
 	return strings.Join(out, "\n")

@@ -48,7 +48,7 @@ func goSignature(body, symType string) string {
 		return braceSignature(body)
 	case "type":
 		// For structs/interfaces: "type Foo struct {" + field names
-		if idx := strings.Index(body, "{"); idx >= 0 {
+		if idx := firstTopLevelBrace(body); idx >= 0 {
 			header := strings.TrimRight(body[:idx+1], " \t\n") + " "
 			// Extract field names from the body
 			fields := extractGoFields(body[idx+1:])
@@ -167,9 +167,11 @@ func pythonSignature(body string) string {
 }
 
 // braceSignature extracts everything up to the opening brace, or the first line.
-// Used by brace-delimited languages (JS, Rust, Java, C, C++, PHP, Zig).
+// Used by brace-delimited languages (JS, Rust, Java, C, C++, PHP, Zig). The brace
+// is found with string/comment awareness (firstTopLevelBrace) so a '{' inside a
+// default value, string, or comment in the signature doesn't truncate it early.
 func braceSignature(body string) string {
-	if idx := strings.Index(body, "{"); idx >= 0 {
+	if idx := firstTopLevelBrace(body); idx >= 0 {
 		return strings.TrimRight(body[:idx], " \t\n")
 	}
 	return firstLine(body)
