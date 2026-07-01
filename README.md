@@ -62,9 +62,8 @@ rnav plan   rename OldName --to NewName
 rnav commit rename OldName --to NewName 1101 --verify
 ```
 
-`plan` prints a numbered list of everywhere the name appears in code. You give `commit` a string of 1s and 0s — one per item — to say which ones to change (leave it off to accept them all). `commit` confirms nothing moved since you planned before applying a partial vote (see "How it keeps edits safe" below). `--verify` runs your build afterward to catch anything that broke. Two options widen the net:
+`plan` prints a numbered list of everywhere the name appears — code candidates first, then any comment/string occurrences as a labeled tail. You give `commit` a string of 1s and 0s — one per item — to say which ones to change (leave it off to accept them all). A mask covering just the code candidates automatically skips the tail, so the common case stays short; but nothing is hidden, so if you want to rename the name where it appears in a comment or string too (or a real code site the classifier mislabeled), you can vote that item up in the same pass. `commit` confirms nothing moved since you planned before applying a partial vote (see "How it keeps edits safe" below). `--verify` runs your build afterward to catch anything that broke.
 
-- `--include-text` also lists the name where it shows up in comments and strings, so you can clean those up in the same pass.
 - `--substring` matches the name *inside* larger identifiers and across capitalization — handy for renaming a whole concept that appears as `fooBar`, `FooBar`, and `FOO_BAR`. Because it matches broadly, you skim the list and skip anything it shouldn't touch.
 
 **Smaller edits** skip the review and just apply:

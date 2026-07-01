@@ -31,16 +31,17 @@ automatically (the classification precision filter, §4A.2).
 
 ## Edit / rename-by-vote
 
-Renaming is a three-step loop. The candidate set is **every code occurrence** of
-the name (comment/string occurrences are filtered out). Use `rename Old --to New`
-— **not** `Old->New`, whose `>` is shell redirection unless quoted.
+Renaming is a three-step loop. The candidate set is **every textual occurrence**
+of the name, code first. Comment/string occurrences aren't dropped — they're
+class-tagged and sorted into a tail you usually skip (classification *ranks*, it
+doesn't filter, so nothing is silently excluded from the ballot). Use `rename Old
+--to New` — **not** `Old->New`, whose `>` is shell redirection unless quoted.
 
 ```
 rnav plan rename Old --to New                 # render the candidate hunks as a ballot
 rnav plan rename Old --to New --in <scope>    # scope to a file or directory
 rnav plan rename Old --to New --round tight|wide|widest   # locality rounds (default widest)
 rnav plan rename Old --to New --expand <ids|all>          # full enclosing symbol for '?' hunks
-rnav plan rename Old --to New --include-text              # ALSO vote comment/string occurrences (class-tagged)
 rnav plan rename old --to new --substring                 # match INSIDE larger tokens, case-aware (edr→rnav, EDR→RNAV)
 
 # read the ballot, decide which hunks are real, then commit a positional bit-vector
@@ -62,22 +63,23 @@ rnav commit rename Old --to New <mask> --verify           # apply the voted subs
   signal (catches a missed or wrong site). A blank/absent mask accepts all.
   Note: `--verify` confirms the result *compiles*; it does not confirm you renamed
   the *right* symbol — that's the vote's job.
-- By default comments and string literals are never candidates, so they're left
-  untouched. To sweep a token out of **code + prose/artifacts in one reviewed
-  pass** (renaming a project-wide concept, retiring a name everywhere), add
-  `--include-text`: the ballot then includes comment/string occurrences, each
-  tagged `code`/`comment`/`string` so you vote them deliberately (a comment may
-  use the word in a sense you don't want changed). Safer than a literal `replace`
-  sweep — every hit is classified, voted, and hash-guarded.
+- Comment/string occurrences are class-tagged in a tail after the code
+  candidates. A mask that covers only the code prefix **auto-rejects the tail**
+  (ids past the mask are skipped), so the common code-only vote stays short —
+  yet nothing is dropped: to also rename a name in comments/strings (retiring a
+  project-wide concept, or a string that's dynamic dispatch), just vote its tail
+  id `1`. This is the safe replacement for a repo-wide literal `replace`: every
+  hit is classified, voted, and hash-guarded. (Recall is total by construction —
+  a real code site the classifier mistagged, e.g. a Rust lifetime `'a`, still
+  shows up in the tail to vote up, rather than silently vanishing.)
 - Plain rename is **word-bounded** — `rename edr` does NOT touch `edrDir` /
   `EDR_HOME` (different tokens). To retire a *concept* that spans token forms and
   cases, add `--substring`: it matches the token *inside* larger identifiers and
   in all three case forms (`edr`→`rnav`, `Edr`→`Rnav`, `EDR`→`RNAV`), so one
   voted pass covers `edrDir`, `HomeEdrDir`, `EDR_HOME`, `.edr`, `EDRTRI`. Recall
   is broad (raw substring), so **vote** — a coincidental substring (`edr` inside
-  an unrelated word) is rejected on the ballot. Combine with `--include-text` and
-  `--in <dir>` to sweep code + prose within a scope in a single reviewed commit —
-  the safe replacement for a repo-wide literal `replace`.
+  an unrelated word) is rejected on the ballot. Combine with `--in <dir>` to
+  sweep a scope in a single reviewed commit.
 
 ## Edit / content changes (non-rename)
 

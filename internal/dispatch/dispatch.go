@@ -308,7 +308,7 @@ func runPlan(args []string) {
 	args, round := takeFlagValue(args, "--round")
 	args, expand := takeFlagValue(args, "--expand")
 	args, toNew := takeFlagValue(args, "--to")
-	args, includeText := takeFlag(args, "--include-text")
+	args, _ = takeFlag(args, "--include-text") // accepted for back-compat; text is always included now
 	args, substring := takeFlag(args, "--substring")
 	oldName, newName := parseRenameIntent("plan", args, toNew)
 	root, err := os.Getwd()
@@ -316,7 +316,7 @@ func runPlan(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
 	}
-	pl, err := plan.Rename(root, oldName, newName, scope, round, includeText, substring)
+	pl, err := plan.Rename(root, oldName, newName, scope, round, substring)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
@@ -329,19 +329,8 @@ func runPlan(args []string) {
 		return
 	}
 
-	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	for _, h := range pl.Hunks {
-		if includeText || substring {
-			// Show the class so the reviewer can tell a real reference from a
-			// comment/string mention (and, for --substring, a real token from a
-			// coincidental substring) before voting it.
-			fmt.Fprintf(tw, "[%d] %s:%d\t%s\t%s\n", h.ID, h.File, h.Line, h.Class, h.Text)
-		} else {
-			fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, h.File, h.Line, h.Text)
-		}
-	}
-	tw.Flush()
-	flags := renameFlags(scope, round, includeText, substring)
+	renderBallot(pl)
+	flags := renameFlags(scope, round, substring)
 	wider := ""
 	if pl.Total > len(pl.Hunks) {
 		wider = fmt.Sprintf(" (%d more in wider rounds — re-run with --round wide|widest)", pl.Total-len(pl.Hunks))
@@ -352,12 +341,38 @@ func runPlan(args []string) {
 	// it isn't recorded, commit asks for a re-plan, never applies a stale vote.
 	if fp := pl.Fingerprint(); fp != "" {
 		plancache.Write(ondemand.HomeRnavDir(root),
-			plancache.Key(oldName, newName, scope, round, includeText, substring), fp)
+			plancache.Key(oldName, newName, scope, round, substring), fp)
 	}
 	fmt.Fprintf(os.Stderr,
 		"\nplan %s — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
 		handle(pl.Intent), len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
-	warnIncompleteRename(pl, oldName, root)
+}
+
+// renderBallot prints the vote ballot: code candidates first (each on its own
+// numbered line), then — since classification ranks but never filters
+// (DESIGN.md §4A.2) — the comment/string candidates as a labeled tail. The tail
+// hunks are still votable by id, but a mask covering only the code prefix
+// auto-rejects them (accepted() rejects ids past the mask), so the common vote
+// stays short while nothing is dropped: a real code site the classifier
+// mistagged (a Rust lifetime, a raw string) is visible here to vote up, and a
+// string that's dynamic dispatch (reflection, string-keyed lookup) can be swept
+// in the same pass.
+func renderBallot(pl *plan.Plan) {
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	tailShown := false
+	for _, h := range pl.Hunks {
+		if h.Class != "code" && !tailShown {
+			tw.Flush()
+			fmt.Fprintln(os.Stdout, "— comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):")
+			tailShown = true
+		}
+		if h.Class == "code" {
+			fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, h.File, h.Line, h.Text)
+		} else {
+			fmt.Fprintf(tw, "[%d] %s:%d\t%s\t%s\n", h.ID, h.File, h.Line, h.Class, h.Text)
+		}
+	}
+	tw.Flush()
 }
 
 // renderExpanded shows the named hunks with their enclosing symbol's full body
@@ -452,7 +467,7 @@ func runCommit(args []string) {
 	rest, scope := takeFlagValue(rest, "--in")
 	rest, round := takeFlagValue(rest, "--round")
 	rest, toNew := takeFlagValue(rest, "--to")
-	rest, includeText := takeFlag(rest, "--include-text")
+	rest, _ = takeFlag(rest, "--include-text") // accepted for back-compat; text is always included now
 	rest, substring := takeFlag(rest, "--substring")
 	oldName, newName := parseRenameIntent("commit", rest, toNew)
 	mask := ""
@@ -464,7 +479,7 @@ func runCommit(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
 	}
-	pl, err := plan.Rename(root, oldName, newName, scope, round, includeText, substring)
+	pl, err := plan.Rename(root, oldName, newName, scope, round, substring)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
@@ -476,20 +491,20 @@ func runCommit(args []string) {
 	// vote. --force bypasses; an empty mask (accept-all) is order-independent and
 	// needs no guard.
 	rnavDir := ondemand.HomeRnavDir(root)
-	key := plancache.Key(oldName, newName, scope, round, includeText, substring)
+	key := plancache.Key(oldName, newName, scope, round, substring)
 	if mask != "" && !force {
 		switch want, ok := plancache.Lookup(rnavDir, key); {
 		case !ok:
 			fmt.Fprintf(os.Stderr,
 				"rnav commit: no fresh plan for this rename — a partial vote needs a matching plan. "+
 					"Run `rnav plan rename %s --to %s%s` and re-vote (or --force to skip the freshness check).\n",
-				oldName, newName, renameFlags(scope, round, includeText, substring))
+				oldName, newName, renameFlags(scope, round, substring))
 			os.Exit(1)
 		case want != pl.Fingerprint():
 			fmt.Fprintf(os.Stderr,
 				"rnav commit: stale plan — the tree changed since you planned (plan %s, now %s). "+
 					"Nothing applied. Re-run `rnav plan rename %s --to %s%s` and re-vote.\n",
-				want, pl.Fingerprint(), oldName, newName, renameFlags(scope, round, includeText, substring))
+				want, pl.Fingerprint(), oldName, newName, renameFlags(scope, round, substring))
 			os.Exit(1)
 		}
 	}
@@ -500,33 +515,8 @@ func runCommit(args []string) {
 	}
 	plancache.Consume(rnavDir, key) // spent ballot; keep the cache clean
 	fmt.Fprintf(os.Stderr, "committed %d/%d hunks: rename %s->%s\n", n, len(pl.Hunks), oldName, newName)
-	warnIncompleteRename(pl, oldName, root)
 	if verify {
 		runVerify(root)
-	}
-}
-
-// warnIncompleteRename emits the detect-and-warn signal (DESIGN.md §8/§11.1/§12.1):
-// occurrences of the old name inside string literals are NOT renamed by a lexical
-// rename, but if any is dynamic dispatch (reflection, string-keyed lookup, macro /
-// codegen) the rename is incomplete. We surface the sites; the agent decides. This
-// is the honest backstop for the one risk the vote provably cannot see — a name the
-// lexer never tokenizes as code.
-func warnIncompleteRename(pl *plan.Plan, oldName, root string) {
-	if len(pl.StringHits) == 0 {
-		return
-	}
-	fmt.Fprintf(os.Stderr,
-		"\n⚠ possibly-incomplete rename: %d occurrence(s) of %q appear in string literals "+
-			"(not renamed). If any is dynamic dispatch — reflection, string-keyed lookup, "+
-			"macro/codegen — the rename is incomplete; review:\n", len(pl.StringHits), oldName)
-	const maxShown = 8
-	for i, s := range pl.StringHits {
-		if i == maxShown {
-			fmt.Fprintf(os.Stderr, "    … and %d more\n", len(pl.StringHits)-maxShown)
-			break
-		}
-		fmt.Fprintf(os.Stderr, "    %s:%d  %s\n", relPath(s.File, root), s.Line, strings.TrimSpace(s.Text))
 	}
 }
 
@@ -794,16 +784,13 @@ func takeFlag(args []string, flag string) (rest []string, present bool) {
 
 // renameFlags renders the --in/--round flags back into the commit hint so the
 // agent commits with the same scope the plan used (ids only align if so).
-func renameFlags(scope, round string, includeText, substring bool) string {
+func renameFlags(scope, round string, substring bool) string {
 	s := ""
 	if scope != "" {
 		s += " --in " + scope
 	}
 	if round != "" {
 		s += " --round " + round
-	}
-	if includeText {
-		s += " --include-text"
 	}
 	if substring {
 		s += " --substring"

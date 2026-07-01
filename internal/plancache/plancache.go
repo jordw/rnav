@@ -33,9 +33,9 @@ import (
 const TTL = time.Hour
 
 // Key is the stable cache key for a rename intent: the same inputs that
-// determine the plan (names, scope, round, and the text/substring modes), so
-// `plan` and `commit` derive an identical key. Filesystem-safe (a hex digest).
-func Key(oldName, newName, scope, round string, includeText, substring bool) string {
+// determine the plan (names, scope, round, and the substring mode), so `plan`
+// and `commit` derive an identical key. Filesystem-safe (a hex digest).
+func Key(oldName, newName, scope, round string, substring bool) string {
 	var b strings.Builder
 	// NUL separators so distinct field splits can't collide (e.g. old="a",
 	// new="bc" vs old="ab", new="c").
@@ -47,9 +47,6 @@ func Key(oldName, newName, scope, round string, includeText, substring bool) str
 	b.WriteByte(0)
 	b.WriteString(round)
 	b.WriteByte(0)
-	if includeText {
-		b.WriteByte('T')
-	}
 	if substring {
 		b.WriteByte('S')
 	}

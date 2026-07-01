@@ -31,15 +31,7 @@ type Hunk struct {
 	FileHash string // hash of the file at plan time (the TOCTOU guard)
 	Line     int    // for rendering
 	Text     string // the source line, for the ballot
-	Class    string // "code" | "comment" | "string" — the occurrence class (--include-text)
-}
-
-// SiteRef is a location that the rename did NOT touch but that the agent may
-// want to review — used for the detect-and-warn signal (StringHits below).
-type SiteRef struct {
-	File string
-	Line int
-	Text string
+	Class    string // "code" | "comment" | "string" — the occurrence class (ranking hint)
 }
 
 // Plan is the value the planner produces. It is re-derivable: commit recomputes
@@ -47,32 +39,29 @@ type SiteRef struct {
 type Plan struct {
 	Intent string
 	Hunks  []Hunk
-	Total  int // total code candidates before round filtering (for "N more in wider rounds")
-	// StringHits are occurrences of oldName inside string literals. They are NOT
-	// renamed (they aren't code), but a non-zero count is the honest detect-and-warn
-	// signal for token-hidden dispatch — reflection, string-keyed lookup, macro /
-	// codegen — that a lexical rename provably cannot see (DESIGN.md §8, §11.1, §12.1).
-	// The planner surfaces them; it does not guess whether they are real refs.
-	StringHits []SiteRef
+	Total  int // total candidates before round filtering (for "N more in wider rounds")
 }
 
-// Rename compiles a rename intent into a Plan: every code occurrence of oldName
-// becomes a candidate Hunk replacing it with newName. Comment/string occurrences
-// are filtered by the classification pass (refs), so the candidates are the
-// high-precision set the agent votes over. scope ("" = repo-wide) restricts
-// candidates to a file or directory (--in, DESIGN.md §5) — the manual answer to
-// the widest-round ballot on common names.
+// Rename compiles a rename intent into a Plan: every word-bounded occurrence of
+// oldName becomes a candidate Hunk replacing it with newName. scope ("" =
+// repo-wide) restricts candidates to a file or directory (--in, DESIGN.md §5) —
+// the manual answer to the widest-round ballot on common names.
 //
-// includeText (--include-text) widens the candidate set to comment and string
-// occurrences too, each tagged with its Class, so a single reviewed ballot can
-// sweep a token out of code AND prose/artifacts in one pass — instead of a
-// code-only rename plus a separate, unguarded `replace` for the comments. The
-// non-code hunks are still voted (a comment may mention the word in a sense you
-// don't want renamed), so precision stays with the agent. When off, the old
-// behavior holds: code-only, with string hits surfaced as a warning (StringHits).
-func Rename(root, oldName, newName, scope, round string, includeText, substring bool) (*Plan, error) {
+// Classification (code / comment / string) is a *ranking hint, not a filter*
+// (DESIGN.md §4A.2, §8). Every occurrence is a votable candidate; code hunks
+// sort first, comment/string hunks fall to the tail where a short mask
+// auto-rejects them (accepted() rejects ids past the mask). This keeps recall at
+// 100% of textual occurrences: a misclassification (e.g. a Rust lifetime `'a`
+// read as a string, hiding a real code use of the type after it) can only
+// mis-rank or mis-label an occurrence — never silently drop it from the ballot.
+// The alternative (filtering on class) made the fallible lexer load-bearing and
+// could delete a true site the agent never got to vote on. So the vote, not the
+// classifier, decides which sites are real; the classifier only orders them. It
+// also means a single ballot sweeps code AND comments/strings (dynamic dispatch,
+// prose) in one reviewed pass — vote the tail up where it's a real site.
+func Rename(root, oldName, newName, scope, round string, substring bool) (*Plan, error) {
 	if substring {
-		return renameSubstring(root, oldName, newName, scope, includeText)
+		return renameSubstring(root, oldName, newName, scope)
 	}
 	occ, err := refs.Find(root, oldName)
 	if err != nil {
@@ -80,18 +69,8 @@ func Rename(root, oldName, newName, scope, round string, includeText, substring 
 	}
 	hashes := map[string]string{}
 	var hunks []Hunk
-	var stringHits []SiteRef
 	for _, o := range occ {
 		if !inScope(o.File, root, scope) {
-			continue
-		}
-		if o.Class != refs.Code && !includeText {
-			// Code-only mode: never rewrite comment/string occurrences. String
-			// hits are the detect-and-warn signal (token-hidden dispatch);
-			// comments are dropped.
-			if o.Class == refs.String {
-				stringHits = append(stringHits, SiteRef{File: o.File, Line: o.Line, Text: o.Text})
-			}
 			continue
 		}
 		fh, ok := hashes[o.File]
@@ -115,17 +94,40 @@ func Rename(root, oldName, newName, scope, round string, includeText, substring 
 	}
 	total := len(hunks)
 	hunks = filterRound(hunks, root, round)
-	// Stable order (file, offset) so ids are reproducible between plan and commit.
+	sortHunksCodeFirst(hunks)
+	for i := range hunks {
+		hunks[i].ID = i
+	}
+	return &Plan{Intent: fmt.Sprintf("rename %s->%s", oldName, newName), Hunks: hunks, Total: total}, nil
+}
+
+// classRank orders occurrence classes for the ballot: code first, then comment,
+// then string. Non-code hunks land in the tail where a short vote mask
+// auto-rejects them (DESIGN.md §4A.2 — classification ranks, never filters).
+func classRank(label string) int {
+	switch label {
+	case "code":
+		return 0
+	case "comment":
+		return 1
+	default: // "string"
+		return 2
+	}
+}
+
+// sortHunksCodeFirst orders hunks (class, file, offset) so code candidates take
+// the low ids and comment/string candidates form a tail. Deterministic, so ids
+// are reproducible between plan and commit (the fingerprint depends on it).
+func sortHunksCodeFirst(hunks []Hunk) {
 	sort.SliceStable(hunks, func(i, j int) bool {
+		if ri, rj := classRank(hunks[i].Class), classRank(hunks[j].Class); ri != rj {
+			return ri < rj
+		}
 		if hunks[i].File != hunks[j].File {
 			return hunks[i].File < hunks[j].File
 		}
 		return hunks[i].Offset < hunks[j].Offset
 	})
-	for i := range hunks {
-		hunks[i].ID = i
-	}
-	return &Plan{Intent: fmt.Sprintf("rename %s->%s", oldName, newName), Hunks: hunks, Total: total, StringHits: stringHits}, nil
 }
 
 // filterRound narrows hunks by locality (DESIGN.md §6.2) — a universal signal
@@ -277,9 +279,10 @@ func caseVariants(old, new string) []caseVariant {
 // matches oldName as a substring inside larger tokens, in each case form, and
 // emits one class-tagged Hunk per occurrence for the vote. Recall is broad (raw
 // substring); precision is the vote's — false positives (the token inside an
-// unrelated word) are rejected on the ballot, not blindly applied. With
-// includeText off, only code occurrences are candidates.
-func renameSubstring(root, oldName, newName, scope string, includeText bool) (*Plan, error) {
+// unrelated word) are rejected on the ballot, not blindly applied. As in Rename,
+// classification ranks (code first) but never filters: comment/string
+// occurrences are votable tail candidates, not dropped.
+func renameSubstring(root, oldName, newName, scope string) (*Plan, error) {
 	type loc struct {
 		file string
 		off  int
@@ -294,9 +297,6 @@ func renameSubstring(root, oldName, newName, scope string, includeText bool) (*P
 		}
 		for _, o := range occ {
 			if !inScope(o.File, root, scope) {
-				continue
-			}
-			if o.Class != refs.Code && !includeText {
 				continue
 			}
 			if seen[loc{o.File, o.Byte}] {
@@ -323,12 +323,7 @@ func renameSubstring(root, oldName, newName, scope string, includeText bool) (*P
 			})
 		}
 	}
-	sort.SliceStable(hunks, func(i, j int) bool {
-		if hunks[i].File != hunks[j].File {
-			return hunks[i].File < hunks[j].File
-		}
-		return hunks[i].Offset < hunks[j].Offset
-	})
+	sortHunksCodeFirst(hunks)
 	for i := range hunks {
 		hunks[i].ID = i
 	}

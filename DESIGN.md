@@ -11,8 +11,10 @@
 >   cheatsheet into `~/.claude/CLAUDE.md`) to the eight in §5. `index`/`status` are live.
 > - **Rename syntax is `rename Old --to New`**, *not* the `Old->New` shown in §5 (the `>` is
 >   shell redirection). Shipped rename flags not described below: `--substring` (match inside
->   larger identifiers, case-aware), `--include-text` (also vote comment/string occurrences,
->   class-tagged), `--expand` (full enclosing symbol for `?` hunks), `--round tight|wide|widest`.
+>   larger identifiers, case-aware), `--expand` (full enclosing symbol for `?` hunks),
+>   `--round tight|wide|widest`, `--force` (skip the stale-plan freshness check). Every ballot
+>   now includes comment/string occurrences as a class-tagged tail (classification ranks, not
+>   filters — §4A.2), so the former `--include-text` flag is retired (still accepted as a no-op).
 > - **The tight round gates on locality, not the import-gate** (§6.1/§6.2's import-gate prose
 >   is superseded — see §12.2; the import-resolution code was deleted).
 > - **Not built / deferred:** the Python API (§5.1), the `emit` verb (§5), multi-file
@@ -226,15 +228,27 @@ The measurement session (§10.1) produced one load-bearing rule for the candidat
 
 - **Recall lives in the total-recall lexical base.** Every textual occurrence is enumerated;
   nothing is filtered out of the base. Measured: widest-round recall = 100% on Go/TS/Ruby.
-- **Precision comes from token *classification*** (comment / string / is-def / kind) — which
-  the lexers already produce, and which costs **zero recall** (a comment is never a real ref).
-  This is the cheap road to ~90% candidate precision.
+- **Classification *ranks*, it does not *filter*.** The classifier is a fallible generic pass
+  (three comment/string styles, extension-keyed — imperfect on Rust lifetimes, raw strings,
+  docstrings, prose files). If it *removed* candidates, its errors would be silent recall
+  loss: a real code site misread as a string (a Rust `&'a Thing`) would vanish from the
+  ballot, and the rename would silently miss it — the one failure `--verify` can't always
+  catch. So classification only **orders** candidates (code first; comment/string to a tail
+  that a short vote mask auto-rejects) and **labels** them. A misclassification can then only
+  mis-rank or mis-label an occurrence, never drop it — the vote, not the lexer, decides which
+  sites are real. This keeps the classifier off the correctness path (the same
+  fail-safe principle as the vote and the plan cache: a fallible judgment yields a rejectable
+  candidate, not a silent deletion) and, as a bonus, folds the old code-only-plus-detect-and-
+  warn-on-strings behavior into one ballot: string occurrences are votable tail hunks, so a
+  dynamic-dispatch site (reflection, string-keyed lookup) is swept by voting it up rather than
+  merely warned about.
 - **Locality (same-dir / import-gate) is an *ordering and cost* signal only — never
   load-bearing for recall.** Measured: dir-scoping tanks recall on exported symbols
   (`Rel` → 0.03). The moment locality decides *membership*, recall collapses.
 
-So: never buy precision with locality; buy it with classification. Locality only reorders the
-rounds so the cheap precise ones usually suffice (§6.2).
+So: never buy precision (or ergonomics) with anything that can drop a true site. Classification
+and locality both only *order* the ballot so the cheap-and-precise prefix usually suffices
+(§6.2); the widest base stays the recall backstop.
 
 ## 5. Command surface
 

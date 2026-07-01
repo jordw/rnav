@@ -99,7 +99,7 @@ func newPlan(t *testing.T, file, content string, hunks ...Hunk) *Plan {
 	return &Plan{Intent: "rename foo->bar", Hunks: hunks}
 }
 
-func TestRename_StringHitsWarnSignal(t *testing.T) {
+func TestRename_ClassificationRanksNotFilters(t *testing.T) {
 	dir := t.TempDir()
 	src := "package p\n" +
 		"func Query() {}\n" +
@@ -112,26 +112,67 @@ func TestRename_StringHitsWarnSignal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pl, err := Rename(dir, "Query", "Lookup", "", "", false, false)
+	pl, err := Rename(dir, "Query", "Lookup", "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Code occurrences (def + call) become hunks; the string-literal "Query"
-	// does not — it surfaces as a StringHit (the detect-and-warn signal).
-	if len(pl.Hunks) != 2 {
-		t.Errorf("got %d code hunks, want 2 (def + call)", len(pl.Hunks))
+	// Every occurrence is a votable candidate — the string-literal "Query" is NOT
+	// dropped, it's a tail hunk (classification ranks, never filters). 2 code + 1
+	// string = 3 hunks, code-first.
+	if len(pl.Hunks) != 3 {
+		t.Fatalf("got %d hunks, want 3 (def + call + string)", len(pl.Hunks))
 	}
-	if len(pl.StringHits) != 1 {
-		t.Fatalf("got %d StringHits, want 1 (the \"Query\" literal)", len(pl.StringHits))
+	if pl.Hunks[0].Class != "code" || pl.Hunks[1].Class != "code" {
+		t.Errorf("code hunks should rank first, got classes %q,%q", pl.Hunks[0].Class, pl.Hunks[1].Class)
 	}
-	if h := pl.StringHits[0]; h.Line != 4 {
-		t.Errorf("StringHit line = %d, want 4", h.Line)
+	last := pl.Hunks[2]
+	if last.Class != "string" || last.Line != 4 {
+		t.Errorf("string occurrence should be the tail hunk at line 4, got class=%q line=%d", last.Class, last.Line)
 	}
-	// No hunk may point at the string literal's line — it must never be rewritten.
+	// A code-prefix mask ("11") auto-rejects the tail: the string literal is left
+	// untouched without a filter having dropped it.
+	if _, err := pl.Apply("11"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(filepath.Join(dir, "a.go"))
+	if !strings.Contains(string(got), `"Query"`) {
+		t.Error("code-prefix vote should leave the string literal untouched")
+	}
+	if strings.Contains(string(got), "func Query()") {
+		t.Error("code hunk accepted but def not renamed")
+	}
+}
+
+// TestRename_RecallSurvivesMisclassification is the regression test for the
+// classifier's silent recall loss: a Rust lifetime `'a` makes the generic
+// comment/string pass read `'a … ` as a string, so a real code use of the type
+// after it used to be classified String and DROPPED from the ballot. Now that
+// classification only ranks, every textual occurrence survives as a votable
+// candidate — the rename can no longer silently miss the site.
+func TestRename_RecallSurvivesMisclassification(t *testing.T) {
+	dir := t.TempDir()
+	src := "fn borrow<'a>(x: &'a Thing) -> &'a Thing { x }\n" +
+		"fn use_thing(t: Thing) -> Thing { t }\n"
+	if err := os.WriteFile(filepath.Join(dir, "probe.rs"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := Rename(dir, "Thing", "Widget", "", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Four textual occurrences of Thing; none may be dropped, even the one the
+	// lifetime misparse tags as a string.
+	if len(pl.Hunks) != 4 {
+		t.Fatalf("got %d hunks, want 4 — a Thing occurrence was silently dropped", len(pl.Hunks))
+	}
+	line1 := 0
 	for _, h := range pl.Hunks {
-		if h.Line == 4 {
-			t.Errorf("hunk at line 4 would rewrite the string literal")
+		if h.Line == 1 {
+			line1++
 		}
+	}
+	if line1 != 2 {
+		t.Errorf("line 1 has 2 occurrences of Thing (one after a lifetime); ballot shows %d", line1)
 	}
 }
 
@@ -144,7 +185,7 @@ func TestPlan_Fingerprint_BindsVoteToBallot(t *testing.T) {
 	}
 	write("package p\nfunc Greet() {}\nfunc main() { Greet() }\n")
 
-	base, err := Rename(dir, "Greet", "Hello", "", "", false, false)
+	base, err := Rename(dir, "Greet", "Hello", "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +196,7 @@ func TestPlan_Fingerprint_BindsVoteToBallot(t *testing.T) {
 
 	// Re-deriving over an unchanged tree yields the same fingerprint — the guard
 	// must not fire on a stable plan→commit round-trip.
-	again, err := Rename(dir, "Greet", "Hello", "", "", false, false)
+	again, err := Rename(dir, "Greet", "Hello", "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +207,7 @@ func TestPlan_Fingerprint_BindsVoteToBallot(t *testing.T) {
 	// A new occurrence added above shifts the hunk sequence (a bit-vector from the
 	// old ballot would now misalign) — the fingerprint MUST change so commit refuses.
 	write("package p\nfunc Greet2() { Greet() }\nfunc Greet() {}\nfunc main() { Greet() }\n")
-	moved, err := Rename(dir, "Greet", "Hello", "", "", false, false)
+	moved, err := Rename(dir, "Greet", "Hello", "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +222,7 @@ func TestPlan_Fingerprint_BindsVoteToBallot(t *testing.T) {
 	}
 }
 
-func TestRename_IncludeText(t *testing.T) {
+func TestRename_DefaultSweepsAllClasses(t *testing.T) {
 	dir := t.TempDir()
 	src := "package p\n" +
 		"// Query is the entry point.\n" + // comment occurrence
@@ -195,49 +236,39 @@ func TestRename_IncludeText(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Code-only: 2 code hunks, the string surfaced as a warning, comment dropped.
-	codeOnly, err := Rename(dir, "Query", "Lookup", "", "", false, false)
+	// Default (no flag): every occurrence is a votable candidate — 2 code + 1
+	// comment + 1 string = 4 hunks, class-tagged, code-first. Classification ranks
+	// but never filters, so nothing is silently excluded from the ballot.
+	pl, err := Rename(dir, "Query", "Lookup", "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(codeOnly.Hunks) != 2 {
-		t.Errorf("code-only: %d hunks, want 2", len(codeOnly.Hunks))
-	}
-	if len(codeOnly.StringHits) != 1 {
-		t.Errorf("code-only: %d StringHits, want 1", len(codeOnly.StringHits))
-	}
-
-	// --include-text: comment + string become votable hunks too (2 code + 1
-	// comment + 1 string = 4), tagged by class, and no StringHits warning.
-	withText, err := Rename(dir, "Query", "Lookup", "", "", true, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(withText.Hunks) != 4 {
-		t.Fatalf("include-text: %d hunks, want 4", len(withText.Hunks))
-	}
-	if len(withText.StringHits) != 0 {
-		t.Errorf("include-text: StringHits should be empty (strings are hunks now), got %d", len(withText.StringHits))
+	if len(pl.Hunks) != 4 {
+		t.Fatalf("%d hunks, want 4 (2 code + 1 comment + 1 string)", len(pl.Hunks))
 	}
 	classes := map[string]int{}
-	for _, h := range withText.Hunks {
+	for _, h := range pl.Hunks {
 		classes[h.Class]++
 	}
 	if classes["code"] != 2 || classes["comment"] != 1 || classes["string"] != 1 {
-		t.Errorf("include-text class mix = %v, want code:2 comment:1 string:1", classes)
+		t.Errorf("class mix = %v, want code:2 comment:1 string:1", classes)
+	}
+	// Code ranks first: ids 0,1 are code; the comment/string tail follows.
+	if pl.Hunks[0].Class != "code" || pl.Hunks[1].Class != "code" {
+		t.Errorf("code should rank first, got %q,%q", pl.Hunks[0].Class, pl.Hunks[1].Class)
 	}
 
-	// Applying a class-discriminated mask must rewrite only the chosen hunks.
-	// Accept code + string, reject the comment, and verify the comment is untouched.
+	// A class-discriminated mask rewrites only the chosen hunks: accept code +
+	// string, reject the comment, and verify the comment is untouched.
 	var mask []byte
-	for _, h := range withText.Hunks {
+	for _, h := range pl.Hunks {
 		if h.Class == "comment" {
 			mask = append(mask, '0')
 		} else {
 			mask = append(mask, '1')
 		}
 	}
-	if _, err := withText.Apply(string(mask)); err != nil {
+	if _, err := pl.Apply(string(mask)); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(filepath.Join(dir, "a.go"))
@@ -279,13 +310,22 @@ func TestRename_Substring(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Code-only substring: catches fooDir, HomeFooDir, FOO_HOME (code), not the
-	// comment / string occurrences.
-	pl, err := Rename(dir, "foo", "bar", "", "", false, true)
+	// Substring catches fooDir, HomeFooDir, FOO_HOME (code) plus the comment /
+	// string occurrences (classification ranks, never filters). Vote the code
+	// class only; the comment/string tail is rejected by the mask.
+	pl, err := Rename(dir, "foo", "bar", "", "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pl.Apply(""); err != nil {
+	var mask []byte
+	for _, h := range pl.Hunks {
+		if h.Class == "code" {
+			mask = append(mask, '1')
+		} else {
+			mask = append(mask, '0')
+		}
+	}
+	if _, err := pl.Apply(string(mask)); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(filepath.Join(dir, "a.go"))
@@ -295,12 +335,12 @@ func TestRename_Substring(t *testing.T) {
 			t.Errorf("substring rename missing %q in:\n%s", want, s)
 		}
 	}
-	// Comment and string occurrences are left alone in code-only mode.
+	// The rejected comment and string occurrences are left alone.
 	if !strings.Contains(s, "// the foo index lives under .foo/") {
-		t.Errorf("code-only substring touched the comment:\n%s", s)
+		t.Errorf("code-voted substring touched the comment:\n%s", s)
 	}
 	if !strings.Contains(s, `"FOO_HOME"`) {
-		t.Errorf("code-only substring touched the string literal:\n%s", s)
+		t.Errorf("code-voted substring touched the string literal:\n%s", s)
 	}
 }
 
