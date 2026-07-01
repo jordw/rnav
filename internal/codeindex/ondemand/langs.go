@@ -1,6 +1,8 @@
 package ondemand
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -135,9 +137,29 @@ var parsers = map[string]func(path string, src []byte) []SymbolInfo{
 // point used by every caller, including parseFile.
 func Parse(path string, src []byte) []SymbolInfo {
 	if fn := parsers[strings.ToLower(filepath.Ext(path))]; fn != nil {
-		return fn(path, src)
+		return safeParse(fn, path, src)
 	}
 	return nil
+}
+
+// safeParse runs a hand-written parser with panic recovery. The parsers scan
+// arbitrary repo files — minified blobs, truncated source, non-UTF-8, generated
+// code — and a single out-of-range slice in any of the ~20 of them would
+// otherwise crash the whole command. Recovery degrades that to "no symbols for
+// this one file": the caller falls back to live results without the symbol, and
+// the rest of the repo is unaffected. This is a backstop, not a license to ship
+// buggy parsers — FuzzParsers exercises them raw so panics get found and fixed;
+// set RNAV_DEBUG to surface any that reach here in production.
+func safeParse(fn func(path string, src []byte) []SymbolInfo, path string, src []byte) (syms []SymbolInfo) {
+	defer func() {
+		if r := recover(); r != nil {
+			syms = nil
+			if os.Getenv("RNAV_DEBUG") != "" {
+				fmt.Fprintf(os.Stderr, "rnav: parser panic on %s: %v\n", path, r)
+			}
+		}
+	}()
+	return fn(path, src)
 }
 
 // LangID returns the language identifier for a file path, or "".
