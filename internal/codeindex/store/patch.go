@@ -68,19 +68,6 @@ func PatchDirtyFiles(root, rnavDir string, dirty []string, extractSymbols Symbol
 	}
 	atomicio.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal())
 	InvalidateSymbolCache()
-	// Auxiliary indices are invalidated by any patch. None of them
-	// survive a remap in place:
-	//   - popularity.bin: scores computed against the old symbol table.
-	//   - refs.bin: stores symbol IDs directly (ForwardOffsets indexed
-	//     by ID, InvSymIDs packed IDs). rebuildSymbolTable renumbers
-	//     IDs, so old graph IDs now point at different symbols.
-	//   - import_graph.bin: frozen path list. Deleted files stay as
-	//     phantom importers; new files are missing.
-	// Invalidation trades freshness for correctness — next full
-	// `rnav index` rebuilds them.
-	os.Remove(filepath.Join(rnavDir, PopularityFile))
-	os.Remove(filepath.Join(rnavDir, RefGraphFile))
-	os.Remove(filepath.Join(rnavDir, ImportGraphFile))
 	staleness.OpenTracker(rnavDir, DirtyTrackerName).Clear()
 }
 

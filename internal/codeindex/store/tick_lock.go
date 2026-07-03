@@ -44,7 +44,7 @@ func acquireTickLock(rnavDir string) (unlock func(), ok bool) {
 
 // acquireTickLockBlocking takes a blocking exclusive lock on
 // rnavDir/.tick.lock. Used by the full-rebuild path
-// (BuildFullFromWalkWithImports) where skipping on contention would
+// (buildFullFromWalk) where skipping on contention would
 // silently produce a partial result: the user explicitly asked for
 // a full rebuild, so we wait for the lock rather than punt to whatever
 // the concurrent writer leaves behind. Returns (nil, err) if the lock

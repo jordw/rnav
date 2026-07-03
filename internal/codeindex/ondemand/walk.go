@@ -475,14 +475,12 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 	}
 
 	// Sort files for budget-friendly output: most relevant first.
-	// Signals: code > non-code, non-test > test, more symbols > fewer,
-	// more importers > fewer, shallower > deeper.
+	// Signals: code > non-code, non-test > test, shallower > deeper,
+	// more symbols > fewer.
 	symCount := make(map[string]int, len(fileOrder))
 	for _, f := range fileOrder {
 		symCount[f] = len(byFile[f])
 	}
-	rnavDir := HomeRnavDir(root)
-	importGraph := codeindex.ReadImportGraph(rnavDir)
 	sort.SliceStable(fileOrder, func(i, j int) bool {
 		ri, _ := filepath.Rel(root, fileOrder[i])
 		rj, _ := filepath.Rel(root, fileOrder[j])
@@ -501,14 +499,6 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 		dj := strings.Count(rj, string(filepath.Separator))
 		if di != dj {
 			return di < dj
-		}
-		// Import count: files imported by many others are more important
-		if importGraph != nil {
-			ii := importGraph.Inbound(ri)
-			ij := importGraph.Inbound(rj)
-			if ii != ij {
-				return ii > ij
-			}
 		}
 		// Symbol count: files with more symbols are more substantial
 		si := symCount[fileOrder[i]]
@@ -916,8 +906,7 @@ func repoMapFromSymbolIndex(root, rnavDir string, cfg repoMapConfig, budgetChars
 	}
 
 	// Sort file IDs by render order: code first, non-test first,
-	// then by import count (most-imported first), then shallow, then alpha.
-	importGraph := codeindex.ReadImportGraph(rnavDir)
+	// then more symbols, then shallow, then alpha.
 	fileIDs := make([]uint32, 0, len(byFile))
 	for id, fs := range byFile {
 		if len(fs.syms) > 0 {
@@ -925,13 +914,12 @@ func repoMapFromSymbolIndex(root, rnavDir string, cfg repoMapConfig, budgetChars
 		}
 	}
 	// Precompute sort keys once per file. The previous sort.Slice closure
-	// invoked isCodeFile/isTestOrBenchFile/importGraph.Inbound on every
-	// comparison (O(N log N) calls), which dominated cost on large repos.
+	// invoked isCodeFile/isTestOrBenchFile on every comparison (O(N log N)
+	// calls), which dominated cost on large repos.
 	type sortKey struct {
 		id      uint32
 		isCode  bool
 		isTest  bool
-		inbound int
 		numSyms int
 		depth   int
 		rel     string
@@ -939,7 +927,7 @@ func repoMapFromSymbolIndex(root, rnavDir string, cfg repoMapConfig, budgetChars
 	keys := make([]sortKey, len(fileIDs))
 	for i, id := range fileIDs {
 		rel := byFile[id].rel
-		k := sortKey{
+		keys[i] = sortKey{
 			id:      id,
 			isCode:  isCodeFile(rel),
 			isTest:  isTestOrBenchFile(rel),
@@ -947,10 +935,6 @@ func repoMapFromSymbolIndex(root, rnavDir string, cfg repoMapConfig, budgetChars
 			depth:   strings.Count(rel, string(filepath.Separator)),
 			rel:     rel,
 		}
-		if importGraph != nil {
-			k.inbound = importGraph.Inbound(rel)
-		}
-		keys[i] = k
 	}
 	sort.Slice(keys, func(i, j int) bool {
 		a, b := &keys[i], &keys[j]
@@ -959,9 +943,6 @@ func repoMapFromSymbolIndex(root, rnavDir string, cfg repoMapConfig, budgetChars
 		}
 		if a.isTest != b.isTest {
 			return !a.isTest
-		}
-		if a.inbound != b.inbound {
-			return a.inbound > b.inbound
 		}
 		if a.numSyms != b.numSyms {
 			return a.numSyms > b.numSyms

@@ -1,8 +1,7 @@
 // Package idx is rnav's trigram + symbol ondemand. The package is split
 // across several files by concern:
 //
-//   - build.go   — full index construction (BuildFull, BuildFullFromWalk,
-//     BuildFullFromWalkWithImports)
+//   - build.go   — full index construction (BuildFull, BuildFullFromWalk)
 //   - tick.go    — incremental reconciliation against .git/index
 //   - patch.go   — dirty-file patching (PatchDirtyFiles)
 //   - query.go   — trigram lookup + posting intersection (Query)

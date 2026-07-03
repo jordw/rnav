@@ -4,9 +4,9 @@
 // (no longer stubbed): EnsureFreshTrigram builds/refreshes it, and ondemand uses
 // it when present, falling back to live structural parsing otherwise.
 //
-// What is NOT here: the scope/binding graph (deleted) and the import-graph
-// resolvers (replaced by the lexical gate, §6.1). ReadImportGraph returns nil
-// until/unless an import graph is built; callers nil-guard it.
+// What is NOT here: the scope/binding graph, and the import/ref graphs and
+// popularity scores (all deleted — they could not be maintained incrementally,
+// so connectivity and centrality are recovered on demand instead, §6.1).
 package codeindex
 
 import (
@@ -46,7 +46,6 @@ type (
 	SymbolKind      = store.SymbolKind
 	Header          = store.Header
 	Trigram         = store.Trigram
-	ImportGraphData = store.ImportGraphData
 	SymbolExtractFn = store.SymbolExtractFn
 	SymbolExtractor = store.SymbolExtractFn
 )
@@ -62,7 +61,6 @@ var (
 	Query                 = store.Query
 	IndexedPaths          = store.IndexedPaths
 	LoadFileTable         = store.LoadFileTable
-	ReadImportGraph       = store.ReadImportGraph
 	InvalidateSymbolCache = store.InvalidateSymbolCache
 	BuildFullFromWalk     = store.BuildFullFromWalk
 	ParseKind             = store.ParseKind
