@@ -62,7 +62,10 @@ func runOrient(args []string) {
 			address = true
 		case a == "--ballot":
 			ballot = true
-		case pos == "" && !strings.HasPrefix(a, "-"):
+		case strings.HasPrefix(a, "-"):
+			fmt.Fprintf(os.Stderr, "rnav orient: unknown flag %q (accepts --address, --ballot)\n", a)
+			os.Exit(2)
+		case pos == "":
 			pos = a
 		}
 	}
@@ -118,12 +121,16 @@ func runOrient(args []string) {
 		}
 		return syms[i].StartLine < syms[j].StartLine
 	})
+	// Columns: kind, (receiver-qualified) name, then location LAST. Location is the
+	// trailing cell so tabwriter never pads it — a single long path would otherwise
+	// stretch every row. Paths are repo-relative to keep the listing compact.
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	for i, s := range syms {
+		loc := fmt.Sprintf("%s:%d", relPath(s.File, root), s.StartLine)
 		if ballot {
-			fmt.Fprintf(tw, "[%d] %s:%d\t%s\t%s\n", i, s.File, s.StartLine, s.Type, s.Name)
+			fmt.Fprintf(tw, "[%d]\t%s\t%s\t%s\n", i, s.Type, displayName(s), loc)
 		} else {
-			fmt.Fprintf(tw, "%s:%d\t%s\t%s\n", s.File, s.StartLine, s.Type, s.Name)
+			fmt.Fprintf(tw, "%s\t%s\t%s\n", s.Type, displayName(s), loc)
 		}
 	}
 	tw.Flush()
@@ -217,6 +224,17 @@ func resolveAddress(ctx context.Context, od *ondemand.OnDemand, root, target str
 	}
 }
 
+// displayName qualifies a method with its receiver/parent type (e.g. Server.Close)
+// so same-named symbols are distinguishable in a listing — the receiver is the
+// first thing an agent needs to pick the right rename/refs target. Non-methods
+// render as their bare name.
+func displayName(s ondemand.SymbolInfo) string {
+	if s.Receiver != "" {
+		return s.Receiver + "." + s.Name
+	}
+	return s.Name
+}
+
 func addressOf(s ondemand.SymbolInfo, root string, nameCount, qualCount map[string]int) string {
 	if nameCount[s.Name] == 1 {
 		return s.Name // bare name is globally unique and legible
@@ -241,11 +259,20 @@ func relPath(path, root string) string {
 //	file:Symbol  → the symbol's body          Symbol  → resolve, then body
 //	file:a-b     → that line range            file    → the file's outline
 func runFocus(args []string) {
-	if len(args) == 0 {
+	target := ""
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") {
+			fmt.Fprintf(os.Stderr, "rnav focus: unknown flag %q (focus takes a single target: file | file:symbol | file:a-b | symbol)\n", a)
+			os.Exit(2)
+		}
+		if target == "" {
+			target = a
+		}
+	}
+	if target == "" {
 		fmt.Fprintln(os.Stderr, "rnav focus: needs a target (file | file:symbol | file:a-b | symbol)")
 		os.Exit(2)
 	}
-	target := args[0]
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav focus:", err)
@@ -268,7 +295,7 @@ func runFocus(args []string) {
 			fmt.Fprintf(os.Stderr, "rnav focus: symbol %q not found\n", target)
 			os.Exit(1)
 		}
-		printSymbol(sym)
+		printSymbol(sym, root)
 	case isLineRange(rest):
 		focusLines(file, rest)
 		focusRangeHint(ctx, od, root, file, rest)
@@ -278,12 +305,12 @@ func runFocus(args []string) {
 			fmt.Fprintf(os.Stderr, "rnav focus: %s not found in %s\n", rest, file)
 			os.Exit(1)
 		}
-		printSymbol(sym)
+		printSymbol(sym, root)
 	}
 }
 
-func printSymbol(s *ondemand.SymbolInfo) {
-	fmt.Printf("%s:%d-%d  %s %s\n", s.File, s.StartLine, s.EndLine, s.Type, s.Name)
+func printSymbol(s *ondemand.SymbolInfo, root string) {
+	fmt.Printf("%s:%d-%d  %s %s\n", relPath(s.File, root), s.StartLine, s.EndLine, s.Type, displayName(*s))
 	// The lookup path carries metadata but not Body; render the source from the
 	// file by line range (what a read command actually wants).
 	body := s.Body
@@ -1005,12 +1032,24 @@ func focusOutline(ctx context.Context, od *ondemand.OnDemand, file string) {
 		fmt.Fprintln(os.Stderr, "rnav focus:", err)
 		os.Exit(1)
 	}
+	// Show the one-line signature (params, return, receiver) rather than a bare
+	// name, so the outline answers "what's the shape of this file" in one call
+	// instead of forcing a follow-up `focus file:Symbol` per symbol.
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	for _, s := range syms {
-		fmt.Fprintf(tw, "%d\t%s\t%s\n", s.StartLine, s.Type, s.Name)
+		fmt.Fprintf(tw, "%d\t%s\t%s\n", s.StartLine, s.Type, oneLine(ondemand.ExtractSignatureCtx(ctx, s)))
 	}
 	tw.Flush()
 	fmt.Fprintf(os.Stderr, "\n%s — %d symbols\n", file, len(syms))
+}
+
+// oneLine collapses a (possibly multi-line) signature to its first line, trimmed,
+// so each symbol occupies exactly one outline row.
+func oneLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	return strings.TrimSpace(s)
 }
 
 // isLineRange reports whether s looks like "a-b" (two line numbers).
