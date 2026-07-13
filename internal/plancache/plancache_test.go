@@ -8,35 +8,35 @@ import (
 )
 
 func TestKey_StableAndDiscriminating(t *testing.T) {
-	base := Key("Old", "New", "", "", false)
+	base := Key("rename", "Old", "New", "", "", false)
 	if base == "" {
 		t.Fatal("empty key")
 	}
 	// Same inputs → same key (plan and commit must agree).
-	if again := Key("Old", "New", "", "", false); again != base {
+	if again := Key("rename", "Old", "New", "", "", false); again != base {
 		t.Errorf("key not stable: %s vs %s", base, again)
 	}
 	// Any intent field that changes the plan must change the key.
 	for _, k := range []string{
-		Key("Old2", "New", "", "", false),
-		Key("Old", "New2", "", "", false),
-		Key("Old", "New", "internal/x", "", false),
-		Key("Old", "New", "", "tight", false),
-		Key("Old", "New", "", "", true), // substring
+		Key("rename", "Old2", "New", "", "", false),
+		Key("rename", "Old", "New2", "", "", false),
+		Key("rename", "Old", "New", "internal/x", "", false),
+		Key("rename", "Old", "New", "", "tight", false),
+		Key("rename", "Old", "New", "", "", true), // substring
 	} {
 		if k == base {
 			t.Errorf("key collided with base for a distinct intent: %s", k)
 		}
 	}
 	// The NUL separator must prevent field-split collisions.
-	if Key("a", "bc", "", "", false) == Key("ab", "c", "", "", false) {
+	if Key("rename", "a", "bc", "", "", false) == Key("rename", "ab", "c", "", "", false) {
 		t.Error("field-split collision: (a,bc) keyed same as (ab,c)")
 	}
 }
 
 func TestWriteLookupConsume(t *testing.T) {
 	dir := t.TempDir()
-	key := Key("Old", "New", "", "", false)
+	key := Key("rename", "Old", "New", "", "", false)
 
 	if _, ok := Lookup(dir, key); ok {
 		t.Fatal("lookup hit before any write")
@@ -56,7 +56,7 @@ func TestWriteLookupConsume(t *testing.T) {
 
 func TestLookup_ExpiredEntryIsMiss(t *testing.T) {
 	dir := t.TempDir()
-	key := Key("Old", "New", "", "", false)
+	key := Key("rename", "Old", "New", "", "", false)
 	Write(dir, key, "deadbeef")
 
 	// Backdate the entry past the TTL; it must read as a miss (and be swept).
@@ -75,7 +75,7 @@ func TestLookup_ExpiredEntryIsMiss(t *testing.T) {
 
 func TestWrite_SweepsExpiredSiblings(t *testing.T) {
 	dir := t.TempDir()
-	stale := Key("Stale", "X", "", "", false)
+	stale := Key("rename", "Stale", "X", "", "", false)
 	Write(dir, stale, "old")
 	p := entryPath(dir, stale)
 	old := time.Now().Add(-TTL - time.Minute)
@@ -84,7 +84,7 @@ func TestWrite_SweepsExpiredSiblings(t *testing.T) {
 	}
 
 	// A fresh write for a different key sweeps the expired sibling.
-	Write(dir, Key("Fresh", "Y", "", "", false), "new")
+	Write(dir, Key("rename", "Fresh", "Y", "", "", false), "new")
 	if _, err := os.Stat(p); !os.IsNotExist(err) {
 		t.Error("stale sibling survived a sweep")
 	}

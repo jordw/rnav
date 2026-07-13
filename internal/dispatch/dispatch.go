@@ -368,7 +368,7 @@ func runPlan(args []string) {
 	// it isn't recorded, commit asks for a re-plan, never applies a stale vote.
 	if fp := pl.Fingerprint(); fp != "" {
 		plancache.Write(ondemand.HomeRnavDir(root),
-			plancache.Key(oldName, newName, scope, round, substring), fp)
+			plancache.Key("rename", oldName, newName, scope, round, substring), fp)
 	}
 	fmt.Fprintf(os.Stderr,
 		"\nplan %s — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
@@ -518,7 +518,7 @@ func runCommit(args []string) {
 	// vote. --force bypasses; an empty mask (accept-all) is order-independent and
 	// needs no guard.
 	rnavDir := ondemand.HomeRnavDir(root)
-	key := plancache.Key(oldName, newName, scope, round, substring)
+	key := plancache.Key("rename", oldName, newName, scope, round, substring)
 	if mask != "" && !force {
 		switch want, ok := plancache.Lookup(rnavDir, key); {
 		case !ok:
@@ -577,12 +577,41 @@ func runPlanReplace(args []string) {
 		len(pl.Hunks), inNote(scope), inNote(scope))
 }
 
-// runPlanDrop previews a range-addressed deletion (`drop --in file:lo-hi`).
+// runPlanDrop previews a deletion. Two forms: `drop --in file:lo-hi` previews
+// a range-addressed deletion, and `drop --match <text>` renders a voted
+// deletion sweep — one candidate hunk per occurrence's enclosing line (extended
+// to its statement/block when the line leaves brackets open), the same ballot
+// contract as rename.
 func runPlanDrop(args []string) {
-	_, scope := takeFlagValue(args, "--in")
+	args, match := takeFlagValue(args, "--match")
+	args, scope := takeFlagValue(args, "--in")
+	if match != "" {
+		root := mustWd("plan")
+		m := loadArg(match)
+		pl, err := plan.DropMatch(root, m, scope)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "rnav plan:", err)
+			os.Exit(1)
+		}
+		if len(pl.Hunks) == 0 {
+			fmt.Fprintf(os.Stderr, "rnav plan drop: no occurrences of %q%s\n", m, inNote(scope))
+			return
+		}
+		renderBallot(pl)
+		// Same stale-plan guard as rename (DESIGN.md §5.2): record the ballot
+		// fingerprint so a partial-vote commit refuses if the tree moved.
+		if fp := pl.Fingerprint(); fp != "" {
+			plancache.Write(ondemand.HomeRnavDir(root),
+				plancache.Key("drop", m, "", scope, "", false), fp)
+		}
+		fmt.Fprintf(os.Stderr,
+			"\nplan %s — %d candidate hunks (drop --match %q%s). Accepting a hunk deletes its whole line(s). Vote a bit-vector, then:\n  rnav commit drop --match %q%s <mask> --verify\n",
+			handle(pl.Intent), len(pl.Hunks), m, inNote(scope), m, inNote(scope))
+		return
+	}
 	file, lo, hi, ok := parseRangeTarget(scope)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "rnav plan drop: needs --in <file:lo-hi>")
+		fmt.Fprintln(os.Stderr, "rnav plan drop: needs --in <file:lo-hi> or --match <text>")
 		os.Exit(2)
 	}
 	root := mustWd("plan")
@@ -595,13 +624,60 @@ func runPlanDrop(args []string) {
 	fmt.Fprintf(os.Stderr, "\nplan drop %s. Apply:\n  rnav commit drop --in %s --verify\n", scope, scope)
 }
 
-// runCommitDrop applies a range-addressed deletion via the hash-guarded splice.
+// runCommitDrop applies a deletion via the hash-guarded splice: range-addressed
+// (`--in file:lo-hi`, applies unconditionally — the caller named the exact
+// lines) or a voted sweep (`--match <text> <mask>`, bound to its plan
+// fingerprint exactly like a rename vote).
 func runCommitDrop(args []string) {
 	args, verify := takeFlag(args, "--verify")
-	_, scope := takeFlagValue(args, "--in")
+	args, force := takeFlag(args, "--force")
+	args, match := takeFlagValue(args, "--match")
+	args, scope := takeFlagValue(args, "--in")
+	if match != "" {
+		root := mustWd("commit")
+		m := loadArg(match)
+		pl, err := plan.DropMatch(root, m, scope)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "rnav commit:", err)
+			os.Exit(1)
+		}
+		mask := ""
+		if len(args) >= 2 {
+			mask = args[1]
+		}
+		rnavDir := ondemand.HomeRnavDir(root)
+		key := plancache.Key("drop", m, "", scope, "", false)
+		if mask != "" && !force {
+			switch want, ok := plancache.Lookup(rnavDir, key); {
+			case !ok:
+				fmt.Fprintf(os.Stderr,
+					"rnav commit: no fresh plan for this drop — a partial vote needs a matching plan. "+
+						"Run `rnav plan drop --match %q%s` and re-vote (or --force to skip the freshness check).\n",
+					m, inNote(scope))
+				os.Exit(1)
+			case want != pl.Fingerprint():
+				fmt.Fprintf(os.Stderr,
+					"rnav commit: stale plan — the tree changed since you planned (plan %s, now %s). "+
+						"Nothing applied. Re-run `rnav plan drop --match %q%s` and re-vote.\n",
+					want, pl.Fingerprint(), m, inNote(scope))
+				os.Exit(1)
+			}
+		}
+		n, err := pl.Apply(mask)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved under the plan? re-plan):", err)
+			os.Exit(1)
+		}
+		plancache.Consume(rnavDir, key)
+		fmt.Fprintf(os.Stderr, "dropped %d/%d hunks: drop --match %q\n", n, len(pl.Hunks), m)
+		if verify {
+			runVerify(root)
+		}
+		return
+	}
 	file, lo, hi, ok := parseRangeTarget(scope)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "rnav commit drop: needs --in <file:lo-hi>")
+		fmt.Fprintln(os.Stderr, "rnav commit drop: needs --in <file:lo-hi> or --match <text>")
 		os.Exit(2)
 	}
 	root := mustWd("commit")

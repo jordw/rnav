@@ -75,6 +75,21 @@ rnav commit drop    --in file.go:20-25                 # delete specific lines
 rnav commit create  path/new.go --content '...'        # create a file
 ```
 
+**Sweeping deletions** get the same ballot treatment as a rename. `drop --match`
+lists every occurrence of a literal text — each hunk is the occurrence's whole
+line, extended to the end of its statement when the line leaves brackets open —
+and you vote which ones to delete:
+
+```sh
+rnav plan   drop --match 'debugPrint('        # numbered ballot of deletion candidates
+rnav commit drop --match 'debugPrint(' 1101 --verify
+```
+
+Occurrences in comments and strings rank into the labeled tail, overlapping
+regions merge into a single hunk, and a partial vote is bound to the ballot you
+saw — if the tree changed since `plan`, commit refuses and asks you to re-plan.
+
+
 For anything multi-line, `--old`, `--new`, and `--content` can read their value from a file with `@path` instead of the command line.
 
 It's worth wiring up **verify**. `--verify` looks for a `.rnav/verify` script in your repo, then a `$RNAV_VERIFY_CMD` environment variable, and falls back to `go vet` for Go projects. Point it at your test command and rnav will run it after every edit.

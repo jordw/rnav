@@ -111,7 +111,7 @@ var Registry = []Command{
 	{
 		Name:     "plan",
 		Category: CategoryEdit,
-		Args:     "rename Old --to New | replace --old X --new Y | drop --in file:lo-hi",
+		Args:     "rename Old --to New | replace --old X --new Y | drop --in file:lo-hi | drop --match X",
 		Summary:  "Compile (repo, intent) -> Plan; mutates nothing; prints the candidate hunks.",
 		Flags: []Flag{
 			{"in", "<target>", "scope the intent to a file/dir, or a line range (file:lo-hi) for replace/drop"},
@@ -126,7 +126,7 @@ var Registry = []Command{
 	{
 		Name:     "commit",
 		Category: CategoryEdit,
-		Args:     "rename … <mask> | replace … | drop --in file:lo-hi | create <path>",
+		Args:     "rename … <mask> | replace … | drop --in file:lo-hi | drop --match X <mask> | create <path>",
 		Summary:  "Re-derive the Plan, validate-all then write-all (DESIGN.md §5.2). rename takes a vote mask; replace/drop/create apply all.",
 		Flags: []Flag{
 			{"verify", "", "run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`)"},

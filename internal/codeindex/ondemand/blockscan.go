@@ -13,43 +13,11 @@ import (
 // brace in a default value ("func f(x = \"{\")") or collapsing the wrong block
 // range. Routing brace-finding through a lexkit scan fixes that class of bug.
 
-// cFamilyStrings is a lexkit StringScanner covering the string/comment grammar
-// shared by every brace-delimited language rnav supports (Go, JS/TS, Rust, Java,
-// C/C++, C#, PHP, Zig, Scala…): "…" and '…' literals, `…` raw/template strings,
-// and // line + /* */ block comments. It lets SkipBalanced and the brace scans
-// below ignore braces that live inside those tokens. Exotic forms (Rust r#"…"#,
-// C++ R"(…)") aren't special-cased — they degrade to treating the delimiter
-// literally, never worse than the naive string.Index this replaces.
-func cFamilyStrings(s *lexkit.Scanner) bool {
-	switch s.Peek() {
-	case '"':
-		s.ScanSimpleString('"')
-		return true
-	case '\'':
-		s.ScanSimpleString('\'')
-		return true
-	case '`':
-		s.Next()
-		for !s.EOF() && s.Peek() != '`' {
-			s.Next()
-		}
-		if !s.EOF() {
-			s.Next()
-		}
-		return true
-	case '/':
-		if s.PeekAt(1) == '/' {
-			s.SkipLineComment()
-			return true
-		}
-		if s.PeekAt(1) == '*' {
-			s.Advance(2)
-			s.SkipBlockComment("*/")
-			return true
-		}
-	}
-	return false
-}
+// cFamilyStrings is lexkit.CFamilyStrings — the string/comment grammar shared
+// by every brace-delimited language rnav supports. It lets SkipBalanced and
+// the brace scans below ignore braces inside strings, char literals, and
+// comments.
+var cFamilyStrings lexkit.StringScanner = lexkit.CFamilyStrings
 
 // firstTopLevelBrace returns the byte index of the first '{' in body that is not
 // inside a string, char literal, or comment — or -1 if there is none. This is

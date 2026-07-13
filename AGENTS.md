@@ -111,6 +111,28 @@ added if your `--new` lacks one). Both go through the same hash-guarded splice;
 `plan` previews the affected lines. Note: line addresses drift after you edit —
 prefer `file:Symbol` for anything you'll re-address later.
 
+## Edit / delete-by-vote
+
+To sweep every occurrence of something out of the codebase — debug prints, a
+deprecated call, dead code — use `drop --match`: it ballots each occurrence's
+enclosing line for the same plan → vote → commit loop as a rename. A line that
+leaves brackets open extends downward to the end of its statement/block (a
+multi-line call is one hunk; the ballot shows `… (+N lines)`), and overlapping
+regions merge into one hunk. Comment/string occurrences rank into the votable
+tail, as in rename.
+
+```
+rnav plan   drop --match '<text>' [--in <scope>]        # ballot the deletion candidates
+rnav commit drop --match '<text>' <mask> --verify       # delete the voted subset, then build
+```
+
+The match is *literal* (like `replace --old`, not word-bounded) and the vote is
+guarded by the same plan fingerprint as a rename: a partial-vote commit refuses
+if the tree moved since `plan`. A blank mask deletes every match — vote unless
+you mean that. Always `--verify`: a deletion can orphan a caller the ballot
+never showed.
+
+
 Create a file (atomic, makes parent dirs):
 
 ```

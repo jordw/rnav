@@ -32,13 +32,16 @@ import (
 // still matches is still byte-aligned — it just gets swept rather than trusted.
 const TTL = time.Hour
 
-// Key is the stable cache key for a rename intent: the same inputs that
-// determine the plan (names, scope, round, and the substring mode), so `plan`
-// and `commit` derive an identical key. Filesystem-safe (a hex digest).
-func Key(oldName, newName, scope, round string, substring bool) string {
+// Key is the stable cache key for a voted-edit intent: the intent kind
+// ("rename", "drop") plus the same inputs that determine the plan (names,
+// scope, round, and the substring mode), so `plan` and `commit` derive an
+// identical key. Filesystem-safe (a hex digest).
+func Key(kind, oldName, newName, scope, round string, substring bool) string {
 	var b strings.Builder
 	// NUL separators so distinct field splits can't collide (e.g. old="a",
 	// new="bc" vs old="ab", new="c").
+	b.WriteString(kind)
+	b.WriteByte(0)
 	b.WriteString(oldName)
 	b.WriteByte(0)
 	b.WriteString(newName)
