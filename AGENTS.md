@@ -14,6 +14,7 @@ rnav orient <name> --address        # shortest unique handle(s) for <name>
 rnav orient <name> --ballot         # numbered, for triage
 
 rnav focus <file>:<Symbol>          # read a symbol's source
+rnav focus <Class>:<method>         # a member, addressed by its container
 rnav focus <file>                    # the file's outline (symbols + lines)
 rnav focus <file>:<a>-<b>            # a line range
 rnav focus <Symbol>                  # resolve a bare name, then read it

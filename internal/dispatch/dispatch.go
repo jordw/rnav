@@ -262,7 +262,7 @@ func runFocus(args []string) {
 	target := ""
 	for _, a := range args {
 		if strings.HasPrefix(a, "-") {
-			fmt.Fprintf(os.Stderr, "rnav focus: unknown flag %q (focus takes a single target: file | file:symbol | file:a-b | symbol)\n", a)
+			fmt.Fprintf(os.Stderr, "rnav focus: unknown flag %q (focus takes a single target: file | file:symbol | file:a-b | symbol | container:member)\n", a)
 			os.Exit(2)
 		}
 		if target == "" {
@@ -270,7 +270,7 @@ func runFocus(args []string) {
 		}
 	}
 	if target == "" {
-		fmt.Fprintln(os.Stderr, "rnav focus: needs a target (file | file:symbol | file:a-b | symbol)")
+		fmt.Fprintln(os.Stderr, "rnav focus: needs a target (file | file:symbol | file:a-b | symbol | container:member)")
 		os.Exit(2)
 	}
 	root, err := os.Getwd()
@@ -300,13 +300,77 @@ func runFocus(args []string) {
 		focusLines(file, rest)
 		focusRangeHint(ctx, od, root, file, rest)
 	default:
+		// file:symbol — unless the pre-colon part isn't a file on disk, in
+		// which case it's a container symbol (Class:method, Type:field) and
+		// the member is looked up inside the container's span.
+		if fi, statErr := os.Stat(file); statErr != nil || fi.IsDir() {
+			parent, rerr := od.ResolveSymbol(ctx, file)
+			if rerr != nil || parent == nil {
+				fmt.Fprintf(os.Stderr, "rnav focus: %q is neither a file nor a symbol\n", file)
+				os.Exit(1)
+			}
+			sym := memberSymbol(ctx, od, parent, rest)
+			if sym == nil {
+				fmt.Fprintf(os.Stderr, "rnav focus: no %q inside %s %s (%s:%d-%d) — `rnav focus %s` outlines it\n",
+					rest, parent.Type, displayName(*parent), relPath(parent.File, root), parent.StartLine, parent.EndLine, relPath(parent.File, root))
+				os.Exit(1)
+			}
+			printSymbol(sym, root)
+			return
+		}
 		sym, gerr := od.GetSymbol(ctx, file, rest)
 		if gerr != nil || sym == nil {
-			fmt.Fprintf(os.Stderr, "rnav focus: %s not found in %s\n", rest, file)
+			if gerr != nil {
+				fmt.Fprintln(os.Stderr, "rnav focus:", gerr)
+			} else {
+				fmt.Fprintf(os.Stderr, "rnav focus: %s not found in %s\n", rest, file)
+			}
 			os.Exit(1)
 		}
 		printSymbol(sym, root)
 	}
+}
+
+// memberSymbol resolves the member half of a Container:member focus target. A
+// member either declares the container as its Receiver (a Go method, a class
+// method) or nests lexically inside the container's span (languages that scope
+// members by indentation/braces) — receiver matching covers Go, where methods
+// live *outside* the type's span. Same-file candidates win; a repo-wide
+// receiver-filtered search catches a method defined beside its type's file.
+// Smallest span breaks ties so a member shadows the container body itself.
+func memberSymbol(ctx context.Context, od *ondemand.OnDemand, parent *ondemand.SymbolInfo, member string) *ondemand.SymbolInfo {
+	var best *ondemand.SymbolInfo
+	better := func(s *ondemand.SymbolInfo) {
+		if best == nil || (s.EndLine-s.StartLine) < (best.EndLine-best.StartLine) {
+			best = s
+		}
+	}
+	if syms, err := od.GetSymbolsByFile(ctx, parent.File); err == nil {
+		for i := range syms {
+			s := &syms[i]
+			if s.Name != member {
+				continue
+			}
+			if s.Receiver == parent.Name ||
+				(s.StartLine >= parent.StartLine && s.EndLine <= parent.EndLine) {
+				better(s)
+			}
+		}
+	}
+	if best != nil {
+		return best
+	}
+	syms, err := od.SearchSymbols(ctx, member)
+	if err != nil {
+		return nil
+	}
+	for i := range syms {
+		s := &syms[i]
+		if s.Name == member && s.Receiver == parent.Name {
+			better(s)
+		}
+	}
+	return best
 }
 
 func printSymbol(s *ondemand.SymbolInfo, root string) {

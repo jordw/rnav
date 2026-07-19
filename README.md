@@ -47,7 +47,7 @@ The first command in a new repo builds a small search index under `~/.rnav/`. Af
 ## Reading and searching
 
 - **`orient`** is your map of the codebase. With no argument it lists every symbol; give it a name to search. `rnav orient --address Foo` prints the shortest unambiguous way to refer to a symbol, and you can narrow results with `--grep`, `--kind`, `--lang`, or `--glob`.
-- **`focus`** reads code. Point it at a file and you get an outline; at a `file:Symbol` and you get that symbol's source; at a `file:10-25` and you get those lines. A bare symbol name works too.
+- **`focus`** reads code. Point it at a file and you get an outline; at a `file:Symbol` and you get that symbol's source; at a `file:10-25` and you get those lines. A bare symbol name works too, and so does `Class:method` — when the part before the colon isn't a file, it's resolved as a container symbol and the member is found by receiver or nesting.
 - **`files`** searches file contents and returns the matching lines. If your pattern looks like a path glob (`**/*.go`), it searches filenames instead.
 - **`refs`** finds where a symbol is used, labeling each result as real code versus a mention in a comment or string.
 
