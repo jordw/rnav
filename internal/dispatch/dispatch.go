@@ -7,6 +7,7 @@ package dispatch
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"os"
@@ -292,7 +293,13 @@ func runFocus(args []string) {
 		}
 		sym, rerr := od.ResolveSymbol(ctx, target)
 		if rerr != nil || sym == nil {
-			fmt.Fprintf(os.Stderr, "rnav focus: symbol %q not found\n", target)
+			if ballot := ambiguityBallot(rerr, root); ballot != "" {
+				fmt.Fprint(os.Stderr, ballot)
+			} else if rerr != nil {
+				fmt.Fprintln(os.Stderr, "rnav focus:", rerr)
+			} else {
+				fmt.Fprintf(os.Stderr, "rnav focus: symbol %q not found\n", target)
+			}
 			os.Exit(1)
 		}
 		printSymbol(sym, root)
@@ -306,7 +313,11 @@ func runFocus(args []string) {
 		if fi, statErr := os.Stat(file); statErr != nil || fi.IsDir() {
 			parent, rerr := od.ResolveSymbol(ctx, file)
 			if rerr != nil || parent == nil {
-				fmt.Fprintf(os.Stderr, "rnav focus: %q is neither a file nor a symbol\n", file)
+				if ballot := ambiguityBallot(rerr, root); ballot != "" {
+					fmt.Fprint(os.Stderr, ballot)
+				} else {
+					fmt.Fprintf(os.Stderr, "rnav focus: %q is neither a file nor a symbol\n", file)
+				}
 				os.Exit(1)
 			}
 			sym := memberSymbol(ctx, od, parent, rest)
@@ -331,7 +342,27 @@ func runFocus(args []string) {
 	}
 }
 
+// ambiguityBallot renders an ambiguous symbol resolution as a tiny ballot of
+// focus-ready addresses — the reader picks a line and re-runs — instead of a
+// bare error. Returns "" when err isn't an ambiguity, so callers fall through
+// to their own message. Silently picking one definition is the failure mode
+// this replaces: the pick tended to be the least informative candidate (a
+// forward declaration, an opaque typedef) and hid that a choice existed.
+func ambiguityBallot(err error, root string) string {
+	var amb *ondemand.AmbiguousSymbolError
+	if !errors.As(err, &amb) {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "rnav focus: %q has %d definitions — pick one:\n", amb.Name, len(amb.Candidates))
+	for _, c := range amb.Candidates {
+		fmt.Fprintf(&b, "  rnav focus %s:%s    # %s, line %d\n", relPath(c.File, root), c.Name, c.Type, c.StartLine)
+	}
+	return b.String()
+}
+
 // memberSymbol resolves the member half of a Container:member focus target. A
+
 // member either declares the container as its Receiver (a Go method, a class
 // method) or nests lexically inside the container's span (languages that scope
 // members by indentation/braces) — receiver matching covers Go, where methods

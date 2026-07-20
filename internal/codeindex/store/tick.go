@@ -5,17 +5,50 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 
 	"github.com/jordw/rnav/internal/codeindex/staleness"
 )
 
-// Staleness returns true if the index is out of date with .git/ondemand.
+// walkTTL bounds how long an edit made outside rnav — one that moves neither
+// .git/index nor the dirty tracker (another tool, an editor, a second agent) —
+// can stay invisible to the index. The .git/index gate catches git operations
+// instantly, but an edit that bypasses git moves nothing rnav watches; before
+// this TTL existed such an edit stayed invisible until the next unrelated git
+// operation (and in a repo with no .git, forever). Within the TTL a command
+// burst keeps the fast path; past it, one command pays the bounded stat walk
+// (~60–70 ms on 93k files, far less on typical repos).
+const walkTTL = 3 * time.Second
+
+// walkStampFile records (via its mtime) when the last reconciling walk
+// completed. A separate sentinel file rather than an index-header field so the
+// on-disk format is unchanged.
+const walkStampFile = ".walk.stamp"
+
+// Staleness returns true if the index may be out of date: .git/index moved (a
+// git operation happened), or the last reconciling stat walk is older than
+// walkTTL (an external edit could have happened since and nothing rnav
+// watches would show it).
 func Staleness(repoRoot, rnavDir string) bool {
 	h, err := ReadHeader(rnavDir)
 	if err != nil {
 		return true
 	}
-	return gitIndexMtime(repoRoot) != h.GitMtime
+	if gitIndexMtime(repoRoot) != h.GitMtime {
+		return true
+	}
+	fi, err := os.Stat(filepath.Join(rnavDir, walkStampFile))
+	return err != nil || time.Since(fi.ModTime()) > walkTTL
+}
+
+// stampWalk restarts Staleness's TTL clock: called whenever a reconciling
+// walk has just run, so the fast path holds for the next walkTTL.
+func stampWalk(rnavDir string) {
+	path := filepath.Join(rnavDir, walkStampFile)
+	now := time.Now()
+	if err := os.Chtimes(path, now, now); err != nil {
+		_ = os.WriteFile(path, nil, 0o600)
+	}
 }
 
 // IncrementalTick reconciles the index against the filesystem.
@@ -94,13 +127,15 @@ func IncrementalTick(root, rnavDir string, walkFn func(root string, fn func(path
 		if len(dirty) > 0 {
 			PatchDirtyFiles(root, rnavDir, dirty, extractSymbols)
 			// PatchDirtyFiles stamps the new git mtime via the
-			// rewritten header; no further stamp needed.
+			// rewritten header; only the walk clock needs restarting.
+			stampWalk(rnavDir)
 			return
 		}
 	}
-	// Nothing changed for known files — stamp mtime so the fast path
-	// trips next time.
+	// Nothing changed for known files — stamp mtime and the walk clock so
+	// the fast path trips next time.
 	stampMtime(root, rnavDir)
+	stampWalk(rnavDir)
 }
 
 // dedupStrings returns a sorted de-duplicated copy. Local helper to
