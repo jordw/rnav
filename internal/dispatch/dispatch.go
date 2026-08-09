@@ -1172,9 +1172,47 @@ func runVerify(root string) {
 
 // runFiles searches file content (fulltext) or matches file paths (glob,
 // auto-detected when the pattern has ** or */) — DESIGN.md §5.
+// wordOnly keeps only the lines where the pattern occurs on a word boundary.
+// `refs` is name-based and bounded; `files` is literal and unbounded; between
+// them there was no cell for "bounded, but not a symbol" — which is what a
+// struct-member sweep needs ('->D' without also taking '->Data'). A boundary is
+// required only on the sides where the pattern itself ends in a word character,
+// so a pattern like "->D" constrains its right edge and leaves its left alone.
+func wordOnly(lines []search.LineMatch, pattern string) []search.LineMatch {
+	if pattern == "" {
+		return lines
+	}
+	isWord := func(c byte) bool {
+		return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+	}
+	boundLeft, boundRight := isWord(pattern[0]), isWord(pattern[len(pattern)-1])
+	var keep []search.LineMatch
+	for _, l := range lines {
+		for i := 0; i <= len(l.Text)-len(pattern); {
+			j := strings.Index(l.Text[i:], pattern)
+			if j < 0 {
+				break
+			}
+			at := i + j
+			end := at + len(pattern)
+			okLeft := !boundLeft || at == 0 || !isWord(l.Text[at-1])
+			okRight := !boundRight || end == len(l.Text) || !isWord(l.Text[end])
+			if okLeft && okRight {
+				keep = append(keep, l)
+				break
+			}
+			i = at + 1
+		}
+	}
+	return keep
+}
+
 func runFiles(args []string) {
+
 	args, ballot := takeFlag(args, "--ballot")
+	args, word := takeFlag(args, "--word")
 	args, contextStr := takeFlagValue(args, "--context")
+
 	contextN := 0
 	if contextStr != "" {
 		n, cerr := strconv.Atoi(contextStr)
@@ -1184,11 +1222,20 @@ func runFiles(args []string) {
 		}
 		contextN = n
 	}
+	// `--` is the universal "what follows is data, not a flag", and it is what an
+	// agent reaches for the moment a pattern starts with a dash ('->D'). It used
+	// to fall through as the pattern itself: rnav searched for "--", found
+	// hundreds of hits, and exited 0 — a confident answer to a question nobody
+	// asked. Consume it.
+	if len(args) > 0 && args[0] == "--" {
+		args = args[1:]
+	}
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "rnav files: needs a pattern (fulltext, or a path glob)")
 		os.Exit(2)
 	}
 	pattern := args[0]
+
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav files:", err)
@@ -1228,10 +1275,16 @@ func runFiles(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav files:", ferr)
 		os.Exit(1)
 	}
+	mode := "fulltext"
+	if word {
+		lines = wordOnly(lines, pattern)
+		mode = "fulltext, word-bounded"
+	}
 	if contextN > 0 {
-		filesContext(ctx, od, lines, contextN, pattern)
+		filesContext(ctx, od, lines, contextN, pattern, mode)
 		return
 	}
+
 	files := map[string]struct{}{}
 	for _, l := range lines {
 		files[l.Path] = struct{}{}
@@ -1255,7 +1308,7 @@ func runFiles(args []string) {
 	if len(lines) > cap {
 		more = fmt.Sprintf(" (showing first %d — narrow the pattern for the rest)", cap)
 	}
-	fmt.Fprintf(os.Stderr, "\n%d matches in %d files (fulltext: %q)%s\n", len(lines), len(files), pattern, more)
+	fmt.Fprintf(os.Stderr, "\n%d matches in %d files (%s: %q)%s\n", len(lines), len(files), mode, pattern, more)
 }
 
 // runRefs enumerates occurrences of a name, classified. Code occurrences are the
@@ -1345,11 +1398,46 @@ func readLineRange(file string, lo, hi int) string {
 	return strings.Join(lines[lo-1:hi], "\n")
 }
 
+// outlineFloor is the file length below which `focus <file>` prints the source
+// instead of the outline. A 47-line header's outline never repays the extra
+// round trip it costs to then read the declarations.
+const outlineFloor = 100
+
+// lineCount reports the number of real lines in a file (a trailing newline does
+// not add a phantom last line). ok is false if the file can't be read or is empty.
+func lineCount(file string) (int, bool) {
+	data, err := os.ReadFile(file)
+	if err != nil || len(data) == 0 {
+		return 0, false
+	}
+	n := strings.Count(string(data), "\n")
+	if !strings.HasSuffix(string(data), "\n") {
+		n++
+	}
+	return n, true
+}
+
 func focusOutline(ctx context.Context, od *ondemand.OnDemand, file string) {
+
 	syms, err := od.GetSymbolsByFile(ctx, file)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav focus:", err)
 		os.Exit(1)
+	}
+	// A file rnav can't outline usefully answered with an empty list, and the
+	// only follow-up to an empty list is a raw line read — which is how a
+	// Makefile or a README pushed the agent back out to `sed -n '1,70p'`. Two
+	// cases, one remedy: no symbols at all (build files, docs, config), or a
+	// file short enough that the outline is strictly less informative than the
+	// code it summarises. Render the source; one call, one answer.
+	if n, ok := lineCount(file); ok && (len(syms) == 0 || n <= outlineFloor) {
+		focusLines(file, fmt.Sprintf("1-%d", n))
+		why := fmt.Sprintf("%d symbols", len(syms))
+		if len(syms) == 0 {
+			why = "no symbols indexed"
+		}
+		fmt.Fprintf(os.Stderr, "\n%s — %d lines, %s; showed source\n", file, n, why)
+		return
 	}
 	// Show the one-line signature (params, return, receiver) rather than a bare
 	// name, so the outline answers "what's the shape of this file" in one call
@@ -1549,7 +1637,7 @@ func fileLineCount(path string) int {
 // several symbols and one train of thought, and is otherwise the last thing
 // driving an agent back to `sed`. Windows merge per file, and each region is
 // headed by the symbols it covers.
-func filesContext(ctx context.Context, od *ondemand.OnDemand, lines []search.LineMatch, n int, pattern string) {
+func filesContext(ctx context.Context, od *ondemand.OnDemand, lines []search.LineMatch, n int, pattern, mode string) {
 	const regionCap = 20 // neighbourhoods are big; cap regions, and say so
 
 	byFile := map[string][]int{}
@@ -1588,6 +1676,6 @@ func filesContext(ctx context.Context, od *ondemand.OnDemand, lines []search.Lin
 	if suppressed > 0 {
 		more = fmt.Sprintf(" — %d more region(s) suppressed, narrow the pattern", suppressed)
 	}
-	fmt.Fprintf(os.Stderr, "\n%d regions (±%d lines), %d matches in %d files (fulltext: %q)%s\n",
-		shown, n, len(lines), len(order), pattern, more)
+	fmt.Fprintf(os.Stderr, "\n%d regions (±%d lines), %d matches in %d files (%s: %q)%s\n",
+		shown, n, len(lines), len(order), mode, pattern, more)
 }

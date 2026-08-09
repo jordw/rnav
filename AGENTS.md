@@ -15,7 +15,7 @@ rnav orient <name> --ballot         # numbered, for triage
 
 rnav focus <file>:<Symbol>           # read a symbol's source
 rnav focus <Class>:<method>          # a member, addressed by its container
-rnav focus <file>                    # the file's outline (symbols + lines)
+rnav focus <file>                    # the file's outline (or its source, if short/unindexed)
 rnav focus <file>:<a>-<b>            # a line range
 rnav focus <file>:<Sym1>-<Sym2>      # the contiguous span across both symbols
 rnav focus <addr> --pad <n>          # widen any of the above by n lines each side
@@ -29,7 +29,16 @@ rnav files <text>                    # fulltext search — matching lines (file:
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
 rnav files <text> --ballot           # numbered, for triage
+rnav files <text> --word             # only word-bounded hits (->D, not ->Data)
+rnav files -- <text>                 # end-of-flags: for a pattern starting with '-'
 ```
+
+`focus <file>` prints the outline, **except** when the outline would say less
+than the file itself — a file rnav indexes no symbols in (Makefile, README,
+YAML, config) or one under ~100 lines. Then it prints the source and says so.
+So `focus` is the right first move on a build file or a small header too; there
+is no case where it hands back an empty list and leaves you to guess a line
+range.
 
 `refs`/`files`/`orient` filter comments and string literals out of code results
 automatically (the classification precision filter, §4A.2).
