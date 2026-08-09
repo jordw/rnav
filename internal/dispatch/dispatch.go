@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -255,14 +256,18 @@ func relPath(path, root string) string {
 	return path
 }
 
-// runFocus reads a region via the symbol layer. Targets:
+// runFocus reads one or more regions via the symbol layer. Targets:
 //
 //	file:Symbol      → the symbol's body      Symbol  → resolve, then body
 //	file:a-b         → that line range        file    → the file's outline
 //	file:Sym1-Sym2   → the contiguous span across both symbols
 //
-// --pad N widens any of them by N lines on each side, for when the unit of
-// thought is a neighbourhood rather than a definition.
+// Several targets may be given in one call — disjoint regions batched into one
+// read, the thing `sed -n '980,1000p;1030,1080p'` was doing. Each is rendered
+// under its own address header; a target that fails to resolve reports and the
+// rest still render, with a non-zero exit at the end. --pad N widens every
+// target by N lines on each side, for when the unit of thought is a
+// neighbourhood rather than a definition.
 func runFocus(args []string) {
 	args, padStr := takeFlagValue(args, "--pad")
 	pad := 0
@@ -274,17 +279,15 @@ func runFocus(args []string) {
 		}
 		pad = n
 	}
-	target := ""
+	var targets []string
 	for _, a := range args {
 		if strings.HasPrefix(a, "-") {
-			fmt.Fprintf(os.Stderr, "rnav focus: unknown flag %q (focus takes a single target: file | file:symbol | file:a-b | file:Sym1-Sym2 | symbol | container:member, plus --pad N)\n", a)
+			fmt.Fprintf(os.Stderr, "rnav focus: unknown flag %q (focus takes one or more targets: file | file:symbol | file:a-b | file:Sym1-Sym2 | symbol | container:member, plus --pad N)\n", a)
 			os.Exit(2)
 		}
-		if target == "" {
-			target = a
-		}
+		targets = append(targets, a)
 	}
-	if target == "" {
+	if len(targets) == 0 {
 		fmt.Fprintln(os.Stderr, "rnav focus: needs a target (file | file:symbol | file:a-b | file:Sym1-Sym2 | symbol | container:member)")
 		os.Exit(2)
 	}
@@ -297,13 +300,35 @@ func runFocus(args []string) {
 	ctx := context.Background()
 	ensureIndex(od, root)
 
+	failed := 0
+	for i, target := range targets {
+		if i > 0 {
+			fmt.Println() // blank line between batched regions
+		}
+		if !focusTarget(ctx, od, root, target, pad) {
+			failed++
+		}
+	}
+	if failed > 0 {
+		if len(targets) > 1 {
+			fmt.Fprintf(os.Stderr, "rnav focus: %d of %d targets failed to resolve\n", failed, len(targets))
+		}
+		os.Exit(1)
+	}
+}
+
+// focusTarget renders one focus target, reporting its own diagnostics. Returns
+// false if the target didn't resolve — the caller keeps going through the rest of
+// a batch and exits non-zero at the end, so one bad address in a multi-target
+// read doesn't cost you the regions that did resolve.
+func focusTarget(ctx context.Context, od *ondemand.OnDemand, root, target string, pad int) bool {
 	file, rest, hasColon := strings.Cut(target, ":")
 	switch {
 	case !hasColon:
 		// A file path → outline it; otherwise a bare symbol name → resolve it.
 		if fi, statErr := os.Stat(target); statErr == nil && !fi.IsDir() {
 			focusOutline(ctx, od, target)
-			return
+			return true
 		}
 		sym, rerr := od.ResolveSymbol(ctx, target)
 		if rerr != nil || sym == nil {
@@ -314,15 +339,21 @@ func runFocus(args []string) {
 			} else {
 				fmt.Fprintf(os.Stderr, "rnav focus: symbol %q not found\n", target)
 			}
-			os.Exit(1)
+			return false
 		}
 		printSymbol(sym, root, pad)
+		return true
 	case isLineRange(rest):
 		lo, hi := parseLineRange(rest)
 		lo, hi = padSpan(lo, hi, pad)
 		rng := fmt.Sprintf("%d-%d", lo, hi)
+		// Header the range like every other focus form: batched regions are
+		// otherwise indistinguishable, and a bare block of numbered lines is
+		// what left the reader holding a line number in the first place.
+		fmt.Printf("%s:%s\n", file, rng)
 		focusLines(file, rng)
 		focusRangeHint(ctx, od, root, file, rng)
+		return true
 	default:
 		// file:symbol — unless the pre-colon part isn't a file on disk, in
 		// which case it's a container symbol (Class:method, Type:field) and
@@ -335,34 +366,34 @@ func runFocus(args []string) {
 				} else {
 					fmt.Fprintf(os.Stderr, "rnav focus: %q is neither a file nor a symbol\n", file)
 				}
-				os.Exit(1)
+				return false
 			}
 			sym := memberSymbol(ctx, od, parent, rest)
 			if sym == nil {
 				fmt.Fprintf(os.Stderr, "rnav focus: no %q inside %s %s (%s:%d-%d) — `rnav focus %s` outlines it\n",
 					rest, parent.Type, displayName(*parent), relPath(parent.File, root), parent.StartLine, parent.EndLine, relPath(parent.File, root))
-				os.Exit(1)
+				return false
 			}
 			printSymbol(sym, root, pad)
-			return
+			return true
 		}
 		sym, gerr := od.GetSymbol(ctx, file, rest)
 		if gerr == nil && sym != nil {
 			printSymbol(sym, root, pad)
-			return
+			return true
 		}
 		// A single symbol lookup is tried first so a hyphenated identifier wins
 		// over the range reading; only then is "Sym1-Sym2" considered.
 		if s1, s2, ok := symbolRange(ctx, od, file, rest); ok {
 			printSymbolSpan(s1, s2, root, pad)
-			return
+			return true
 		}
 		if gerr != nil {
 			fmt.Fprintln(os.Stderr, "rnav focus:", gerr)
 		} else {
 			fmt.Fprintf(os.Stderr, "rnav focus: %s not found in %s\n", rest, file)
 		}
-		os.Exit(1)
+		return false
 	}
 }
 
@@ -677,7 +708,7 @@ func runCommit(args []string) {
 
 // runPlanReplace previews a literal find/replace (the `replace` content edit).
 func runPlanReplace(args []string) {
-	oldS, newS, scope := replaceFlags(args)
+	oldS, newS, scope := replaceFlags("plan", args)
 	root := mustWd("plan")
 	// Range form: `--in file:lo-hi` with no --old → the line range IS the
 	// selection (no bytes to reproduce). Falls through to literal otherwise.
@@ -696,6 +727,13 @@ func runPlanReplace(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
 	}
+	// A zero-match plan is a failed intent, not a preview of nothing: print it
+	// error-shaped and exit non-zero rather than following it with an Apply hint
+	// that would look like a successful no-op.
+	if len(pl.Hunks) == 0 {
+		fmt.Fprintf(os.Stderr, "rnav plan replace: no occurrences of %s%s — nothing to apply\n", excerpt(oldS), inNote(scope))
+		os.Exit(1)
+	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	for _, h := range pl.Hunks {
 		fmt.Fprintf(tw, "%s:%d\t%s\n", h.File, h.Line, h.Text)
@@ -703,6 +741,19 @@ func runPlanReplace(args []string) {
 	tw.Flush()
 	fmt.Fprintf(os.Stderr, "\nplan — %d occurrence(s) of the old text%s. Apply:\n  rnav commit replace --old <…> --new <…>%s --verify\n",
 		len(pl.Hunks), inNote(scope), inNote(scope))
+}
+
+// excerpt renders a value for a diagnostic: its first line, elided when long, so
+// a multi-line --old names itself in an error without flooding it.
+func excerpt(s string) string {
+	line := s
+	if i := strings.IndexByte(line, '\n'); i >= 0 {
+		line = line[:i] + " …"
+	}
+	if len(line) > 60 {
+		line = line[:60] + "…"
+	}
+	return strconv.Quote(line)
 }
 
 // runPlanDrop previews a deletion. Two forms: `drop --in file:lo-hi` previews
@@ -715,7 +766,7 @@ func runPlanDrop(args []string) {
 	args, scope := takeFlagValue(args, "--in")
 	if match != "" {
 		root := mustWd("plan")
-		m := loadArg(match)
+		m := loadArg("plan", "--match", match)
 		pl, err := plan.DropMatch(root, m, scope)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "rnav plan:", err)
@@ -763,7 +814,7 @@ func runCommitDrop(args []string) {
 	args, scope := takeFlagValue(args, "--in")
 	if match != "" {
 		root := mustWd("commit")
-		m := loadArg(match)
+		m := loadArg("commit", "--match", match)
 		pl, err := plan.DropMatch(root, m, scope)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "rnav commit:", err)
@@ -857,7 +908,7 @@ func resolveFile(root, file string) string {
 // agent named exactly what to change), then optionally builds.
 func runCommitReplace(args []string) {
 	args, verify := takeFlag(args, "--verify")
-	oldS, newS, scope := replaceFlags(args)
+	oldS, newS, scope := replaceFlags("commit", args)
 	root := mustWd("commit")
 	// Range form (`--in file:lo-hi`, no --old) replaces a line span directly.
 	if file, lo, hi, ok := parseRangeTarget(scope); ok && oldS == "" {
@@ -879,6 +930,12 @@ func runCommitReplace(args []string) {
 	pl, err := plan.Replace(root, oldS, newS, scope)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
+		os.Exit(1)
+	}
+	// Refuse the no-op rather than reporting "replaced 0 occurrence(s)", which
+	// reads identically to success and is where a quoting bug (\\n vs \n) hides.
+	if len(pl.Hunks) == 0 {
+		fmt.Fprintf(os.Stderr, "rnav commit replace: no occurrences of %s%s — nothing changed\n", excerpt(oldS), inNote(scope))
 		os.Exit(1)
 	}
 	n, err := pl.Apply("") // empty mask = accept all
@@ -907,7 +964,7 @@ func runCommitCreate(args []string) {
 	if !filepath.IsAbs(path) {
 		abs = filepath.Join(root, path)
 	}
-	body := []byte(loadArg(content))
+	body := []byte(loadArg("commit", "--content", content))
 	if err := atomic.WriteFile(abs, body); err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
@@ -918,21 +975,55 @@ func runCommitCreate(args []string) {
 	}
 }
 
-// replaceFlags pulls --old/--new/--in (each value may be @file) from a replace
-// command's args.
-func replaceFlags(args []string) (oldS, newS, scope string) {
+// replaceFlags pulls --old/--new/--in (each value may be @file, @- for stdin)
+// from a replace command's args. cmd labels diagnostics ("plan" / "commit").
+func replaceFlags(cmd string, args []string) (oldS, newS, scope string) {
 	args, scope = takeFlagValue(args, "--in")
 	args, o := takeFlagValue(args, "--old")
 	_, n := takeFlagValue(args, "--new")
-	return loadArg(o), loadArg(n), scope
+	return loadArg(cmd, "--old", o), loadArg(cmd, "--new", n), scope
 }
 
-// loadArg returns a flag value, reading from a file if it starts with '@'.
-func loadArg(v string) string {
-	if strings.HasPrefix(v, "@") {
-		if data, err := os.ReadFile(v[1:]); err == nil {
-			return string(data)
+// stdinArg caches the stdin payload so `--old @- --new @-` can't silently hand
+// the same drained pipe to both (the second read would come back empty).
+var stdinArg struct {
+	data string
+	read bool
+}
+
+// loadArg resolves a flag value that may reference a file: `@path` loads the
+// file, `@-` reads stdin (a heredoc, which is the ergonomic way to pass
+// multi-line C with embedded quotes and Unicode), and `@@x` is a literal `@x`.
+//
+// An unreadable @file is a hard error, never a fallback to the literal text.
+// Returning the literal made a typo'd or missing path indistinguishable from a
+// successful no-op — `plan --old @/tmp/gone.txt` reported "0 occurrence(s)" and
+// then printed the commit command, as if the repo simply didn't contain the
+// text. "Couldn't read your input" and "input read, no matches" are different
+// answers and must not print the same way.
+func loadArg(cmd, flag, v string) string {
+	switch {
+	case strings.HasPrefix(v, "@@"):
+		return v[1:] // escaped: literal value that starts with '@'
+	case v == "@-":
+		if stdinArg.read {
+			return stdinArg.data // same payload, not a drained second read
 		}
+		data, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "rnav %s: %s @- could not read stdin: %v\n", cmd, flag, err)
+			os.Exit(2)
+		}
+		stdinArg.data, stdinArg.read = string(data), true
+		return stdinArg.data
+	case strings.HasPrefix(v, "@"):
+		data, err := os.ReadFile(v[1:])
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "rnav %s: %s %s could not be read: %v\n", cmd, flag, v, err)
+			fmt.Fprintf(os.Stderr, "  (@path loads a file, @- reads stdin, @@%s passes a literal %q)\n", v[1:], v)
+			os.Exit(2)
+		}
+		return string(data)
 	}
 	return v
 }

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
@@ -126,11 +127,11 @@ func TestParseRangeTarget(t *testing.T) {
 	}{
 		{"internal/plan/plan.go:10-25", "internal/plan/plan.go", 10, 25, true},
 		{"a.go:5-5", "a.go", 5, 5, true},
-		{"a.go", "", 0, 0, false},                // plain file scope, not a range
-		{"internal/plan", "", 0, 0, false},        // directory scope
-		{"a.go:Symbol", "", 0, 0, false},          // symbol target, not a line range
-		{"a.go:10-", "", 0, 0, false},             // malformed
-		{"a.go:10", "", 0, 0, false},              // single line, not a range
+		{"a.go", "", 0, 0, false},                            // plain file scope, not a range
+		{"internal/plan", "", 0, 0, false},                   // directory scope
+		{"a.go:Symbol", "", 0, 0, false},                     // symbol target, not a line range
+		{"a.go:10-", "", 0, 0, false},                        // malformed
+		{"a.go:10", "", 0, 0, false},                         // single line, not a range
 		{"C:/win/path.go:3-9", "C:/win/path.go", 3, 9, true}, // last colon wins
 	}
 	for _, c := range cases {
@@ -332,5 +333,40 @@ func TestSpanSymbols(t *testing.T) {
 	got := spanSymbols(context.Background(), od, "x.go", 3, 5)
 	if want := []string{"alpha", "beta"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("spanSymbols(3-5) = %v, want %v", got, want)
+	}
+}
+
+func TestExcerpt(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"plain", `"plain"`},
+		{"first\nsecond", `"first …"`},
+		{strings.Repeat("x", 70), `"` + strings.Repeat("x", 60) + `…"`},
+	}
+	for _, tc := range cases {
+		if got := excerpt(tc.in); got != tc.want {
+			t.Errorf("excerpt(%q) = %s, want %s", tc.in, got, tc.want)
+		}
+	}
+}
+
+// loadArg's non-exiting paths. A missing @file exits(2) by design — that's the
+// quiet-zero fix — so it isn't unit-testable here; the CLI behaviour is what
+// matters and it's covered by the @@ escape staying literal.
+func TestLoadArg(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "body.txt")
+	if err := os.WriteFile(path, []byte("loaded\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ in, want string }{
+		{"literal", "literal"},      // no @ prefix: passed through
+		{"@" + path, "loaded\n"},    // @path: file contents, bytes intact
+		{"@@notafile", "@notafile"}, // @@: escaped literal starting with @
+		{"@@" + path, "@" + path},   // escape wins over the read
+	}
+	for _, tc := range cases {
+		if got := loadArg("plan", "--old", tc.in); got != tc.want {
+			t.Errorf("loadArg(%q) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }

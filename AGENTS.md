@@ -20,6 +20,7 @@ rnav focus <file>:<a>-<b>            # a line range
 rnav focus <file>:<Sym1>-<Sym2>      # the contiguous span across both symbols
 rnav focus <addr> --pad <n>          # widen any of the above by n lines each side
 rnav focus <Symbol>                  # resolve a bare name, then read it
+rnav focus <addr> <addr> …           # several disjoint regions in one call
 
 rnav refs <Symbol>                   # reference candidates, code-classified
 rnav refs <Symbol> --ballot          # §6.3 vote wire format
@@ -44,7 +45,9 @@ match", spanning several functions and one train of thought — use `files
 --context <n>` or `focus <addr> --pad <n>`, or name the endpoints with
 `focus <file>:<Sym1>-<Sym2>`. All three print the symbols the region covers, so
 you leave holding a durable handle. This is the case that otherwise turns into a
-`sed -n '610,640p'`.
+`sed -n '610,640p'`. `focus` also takes **several targets in one call**, which is
+the batched-disjoint-regions case (`sed -n '980,1000p;1030,1080p'`); each renders
+under its own address header, and one bad address costs you only that region.
 
 ## Edit / rename-by-vote
 
@@ -109,9 +112,28 @@ rnav plan   replace --in <file> --old '<text>' --new '<text>'           # previe
 rnav commit replace --in <file> --old '<text>' --new '<text>' --verify  # apply + build
 ```
 
-`--old`/`--new`/`--content` accept `@file` to load a value from a file (use this
-for multi-line edits to dodge shell quoting). `replace` is *literal* (not
-word-bounded, not classified) — it changes exactly the bytes you name.
+`--old`/`--new`/`--content` accept `@file` to load a value from a file, and `@-`
+to read stdin — use a heredoc for multi-line edits and you dodge shell quoting
+entirely (no `\n`-vs-`\\n` escaping, no fighting embedded quotes or Unicode):
+
+```
+rnav commit replace --in core/vq.c --old 'return 0;' --new @- --verify <<'EOF'
+	printf("gain → %s\n", mode);   /* quotes, \n and Unicode all survive */
+	return 0;
+EOF
+```
+
+Only one flag can read stdin (a second `@-` gets the same payload, not a drained
+pipe). A value that genuinely starts with `@` is written `@@x` (literal `@x`). An
+unreadable `@file` is a **hard error** (exit 2), never a silent fallback to the
+literal text. Bytes are taken exactly as given: a heredoc contributes a trailing
+newline, so match it in `--old` or expect one in `--new`.
+
+`replace` is *literal* (not word-bounded, not classified) — it changes exactly
+the bytes you name. **A zero-match `replace` is an error, not a no-op**: `plan`
+and `commit` both refuse with `no occurrences of …` and exit 1, so a quoting bug
+can't read as success. The three outcomes are distinct by exit code — 2 couldn't
+read your input, 1 read it and matched nothing, 0 applied.
 
 **Range-addressed edits** — when you know the *lines*, address them directly with
 `--in <file>:<lo>-<hi>` instead of reproducing their bytes as `--old` (the right

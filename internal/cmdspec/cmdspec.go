@@ -78,8 +78,8 @@ var Registry = []Command{
 	{
 		Name:     "focus",
 		Category: CategoryRead,
-		Args:     "<target>",
-		Summary:  "Read a region (handle | file | file:symbol | file:a-b | file:Sym1-Sym2) with anticipatory context.",
+		Args:     "<target>...",
+		Summary:  "Read one or more regions (handle | file | file:symbol | file:a-b | file:Sym1-Sym2) with anticipatory context.",
 		Flags: []Flag{
 			{"pad", "<n>", "widen the region by n lines each side (read a neighbourhood, not a definition)"},
 			{"sig", "", "signatures only"},
@@ -118,8 +118,8 @@ var Registry = []Command{
 		Flags: []Flag{
 			{"in", "<target>", "scope the intent to a file/dir, or a line range (file:lo-hi) for replace/drop"},
 			{"to", "<name>", "rename: the new name"},
-			{"old", "<text|@file>", "replace: the text to find (literal); omit for a range replace"},
-			{"new", "<text|@file>", "replace: the replacement text"},
+			{"old", "<text|@file|@->", "replace: the text to find (literal); omit for a range replace"},
+			{"new", "<text|@file|@->", "replace: the replacement text (@- reads stdin; @@x is a literal @x)"},
 			{"round", "<tight|wide|widest>", "rename: locality round (default widest)"},
 			{"expand", "<ids|all>", "rename: re-render hunks with their enclosing symbol"},
 			{"substring", "", "rename: match the token inside larger identifiers, case-variant aware (old→new, Old→New, OLD→NEW); voted"},
