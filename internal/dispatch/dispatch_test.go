@@ -1,6 +1,7 @@
 package dispatch
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -220,5 +221,116 @@ func TestIsTestish(t *testing.T) {
 		if isTestish(s) {
 			t.Errorf("isTestish(%+v) = true, want false", s)
 		}
+	}
+}
+
+func TestPadSpan(t *testing.T) {
+	cases := []struct {
+		lo, hi, n      int
+		wantLo, wantHi int
+	}{
+		{10, 20, 0, 10, 20},
+		{10, 20, 5, 5, 25},
+		{3, 4, 10, 1, 14}, // clamped at line 1, never 0 or negative
+	}
+	for _, tc := range cases {
+		lo, hi := padSpan(tc.lo, tc.hi, tc.n)
+		if lo != tc.wantLo || hi != tc.wantHi {
+			t.Errorf("padSpan(%d,%d,%d) = %d-%d, want %d-%d", tc.lo, tc.hi, tc.n, lo, hi, tc.wantLo, tc.wantHi)
+		}
+	}
+}
+
+func TestParseLineRange(t *testing.T) {
+	lo, hi := parseLineRange("120-140")
+	if lo != 120 || hi != 140 {
+		t.Errorf("parseLineRange(\"120-140\") = %d-%d, want 120-140", lo, hi)
+	}
+}
+
+func TestMergeWindows(t *testing.T) {
+	cases := []struct {
+		name string
+		hits []int
+		n    int
+		want []window
+	}{
+		{"single hit", []int{50}, 5, []window{{45, 55}}},
+		{"overlapping hits merge", []int{50, 52}, 5, []window{{45, 57}}},
+		{"touching windows merge", []int{10, 21}, 5, []window{{5, 26}}},
+		{"distant hits stay separate", []int{10, 100}, 5, []window{{5, 15}, {95, 105}}},
+		{"clamped at line 1", []int{2}, 10, []window{{1, 12}}},
+		{"a contained window doesn't shrink the region", []int{10, 11, 12}, 5, []window{{5, 17}}},
+	}
+	for _, tc := range cases {
+		if got := mergeWindows(tc.hits, tc.n); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: mergeWindows(%v, %d) = %v, want %v", tc.name, tc.hits, tc.n, got, tc.want)
+		}
+	}
+}
+
+// symbolRange must not mis-split a hyphenated identifier: both halves have to
+// resolve, or the caller falls through to its own not-found error.
+func TestSymbolRange(t *testing.T) {
+	dir := t.TempDir()
+	src := "package p\n\nfunc alpha() {}\n\nfunc beta() {}\n\nfunc gamma() {}\n"
+	if err := os.WriteFile(filepath.Join(dir, "x.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	od := ondemand.NewOnDemand(dir)
+	ctx := context.Background()
+
+	s1, s2, ok := symbolRange(ctx, od, "x.go", "alpha-gamma")
+	if !ok {
+		t.Fatal("symbolRange(alpha-gamma) = !ok, want ok")
+	}
+	if s1.Name != "alpha" || s2.Name != "gamma" {
+		t.Errorf("endpoints = %s-%s, want alpha-gamma", s1.Name, s2.Name)
+	}
+
+	// Reversed input normalizes to file order, so the span is never negative.
+	s1, s2, ok = symbolRange(ctx, od, "x.go", "gamma-alpha")
+	if !ok || s1.Name != "alpha" || s2.Name != "gamma" {
+		t.Errorf("symbolRange(gamma-alpha) = %v,%v,%v; want alpha,gamma,true", s1, s2, ok)
+	}
+
+	for _, spec := range []string{"alpha-nosuch", "nosuch-gamma", "alpha", "nosuch-alsonot"} {
+		if _, _, ok := symbolRange(ctx, od, "x.go", spec); ok {
+			t.Errorf("symbolRange(%q) = ok, want !ok", spec)
+		}
+	}
+}
+
+// The enclosing symbol of a hit is what makes search output re-openable — and it
+// must resolve for a free function, not just for a container member (the bug
+// that silently disabled the drift hint in C and Go).
+func TestHitSymbolNamesFreeFunction(t *testing.T) {
+	dir := t.TempDir()
+	src := "package p\n\nfunc alpha() {\n\tprintln(1)\n}\n"
+	if err := os.WriteFile(filepath.Join(dir, "x.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	od := ondemand.NewOnDemand(dir)
+	ctx := context.Background()
+
+	if got := hitSymbol(ctx, od, "x.go", 4); got != " [alpha]" {
+		t.Errorf("hitSymbol(line 4) = %q, want %q", got, " [alpha]")
+	}
+	// Line 1 is the package clause — outside every symbol, so no annotation.
+	if got := hitSymbol(ctx, od, "x.go", 1); got != "" {
+		t.Errorf("hitSymbol(line 1) = %q, want \"\"", got)
+	}
+}
+
+func TestSpanSymbols(t *testing.T) {
+	dir := t.TempDir()
+	src := "package p\n\nfunc alpha() {}\n\nfunc beta() {}\n\nfunc gamma() {}\n"
+	if err := os.WriteFile(filepath.Join(dir, "x.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	od := ondemand.NewOnDemand(dir)
+	got := spanSymbols(context.Background(), od, "x.go", 3, 5)
+	if want := []string{"alpha", "beta"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("spanSymbols(3-5) = %v, want %v", got, want)
 	}
 }

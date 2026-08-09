@@ -13,10 +13,12 @@ rnav orient <name>                  # symbols whose name matches
 rnav orient <name> --address        # shortest unique handle(s) for <name>
 rnav orient <name> --ballot         # numbered, for triage
 
-rnav focus <file>:<Symbol>          # read a symbol's source
-rnav focus <Class>:<method>         # a member, addressed by its container
+rnav focus <file>:<Symbol>           # read a symbol's source
+rnav focus <Class>:<method>          # a member, addressed by its container
 rnav focus <file>                    # the file's outline (symbols + lines)
 rnav focus <file>:<a>-<b>            # a line range
+rnav focus <file>:<Sym1>-<Sym2>      # the contiguous span across both symbols
+rnav focus <addr> --pad <n>          # widen any of the above by n lines each side
 rnav focus <Symbol>                  # resolve a bare name, then read it
 
 rnav refs <Symbol>                   # reference candidates, code-classified
@@ -24,11 +26,25 @@ rnav refs <Symbol> --ballot          # §6.3 vote wire format
 
 rnav files <text>                    # fulltext search — matching lines (file:line: text)
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
+rnav files <text> --context <n>      # ±n lines around each hit, merged per file
 rnav files <text> --ballot           # numbered, for triage
 ```
 
 `refs`/`files`/`orient` filter comments and string literals out of code results
 automatically (the classification precision filter, §4A.2).
+
+**Every hit is an address, not a line number.** `files` and `refs` tag each hit
+with its enclosing symbol — `core/vq_engine.c:616 [vq_engine_auto_gain_mode]` —
+so the next command is `rnav focus core/vq_engine.c:vq_engine_auto_gain_mode`
+and you never hold a raw number. Reach for a line-addressed read only when no
+symbol was named.
+
+**When you want a neighbourhood, not a definition** — "the 30 lines around this
+match", spanning several functions and one train of thought — use `files
+--context <n>` or `focus <addr> --pad <n>`, or name the endpoints with
+`focus <file>:<Sym1>-<Sym2>`. All three print the symbols the region covers, so
+you leave holding a durable handle. This is the case that otherwise turns into a
+`sed -n '610,640p'`.
 
 ## Edit / rename-by-vote
 

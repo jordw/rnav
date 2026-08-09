@@ -257,13 +257,27 @@ func relPath(path, root string) string {
 
 // runFocus reads a region via the symbol layer. Targets:
 //
-//	file:Symbol  → the symbol's body          Symbol  → resolve, then body
-//	file:a-b     → that line range            file    → the file's outline
+//	file:Symbol      → the symbol's body      Symbol  → resolve, then body
+//	file:a-b         → that line range        file    → the file's outline
+//	file:Sym1-Sym2   → the contiguous span across both symbols
+//
+// --pad N widens any of them by N lines on each side, for when the unit of
+// thought is a neighbourhood rather than a definition.
 func runFocus(args []string) {
+	args, padStr := takeFlagValue(args, "--pad")
+	pad := 0
+	if padStr != "" {
+		n, perr := strconv.Atoi(padStr)
+		if perr != nil || n < 0 {
+			fmt.Fprintf(os.Stderr, "rnav focus: --pad wants a non-negative line count, got %q\n", padStr)
+			os.Exit(2)
+		}
+		pad = n
+	}
 	target := ""
 	for _, a := range args {
 		if strings.HasPrefix(a, "-") {
-			fmt.Fprintf(os.Stderr, "rnav focus: unknown flag %q (focus takes a single target: file | file:symbol | file:a-b | symbol | container:member)\n", a)
+			fmt.Fprintf(os.Stderr, "rnav focus: unknown flag %q (focus takes a single target: file | file:symbol | file:a-b | file:Sym1-Sym2 | symbol | container:member, plus --pad N)\n", a)
 			os.Exit(2)
 		}
 		if target == "" {
@@ -271,7 +285,7 @@ func runFocus(args []string) {
 		}
 	}
 	if target == "" {
-		fmt.Fprintln(os.Stderr, "rnav focus: needs a target (file | file:symbol | file:a-b | symbol | container:member)")
+		fmt.Fprintln(os.Stderr, "rnav focus: needs a target (file | file:symbol | file:a-b | file:Sym1-Sym2 | symbol | container:member)")
 		os.Exit(2)
 	}
 	root, err := os.Getwd()
@@ -302,10 +316,13 @@ func runFocus(args []string) {
 			}
 			os.Exit(1)
 		}
-		printSymbol(sym, root)
+		printSymbol(sym, root, pad)
 	case isLineRange(rest):
-		focusLines(file, rest)
-		focusRangeHint(ctx, od, root, file, rest)
+		lo, hi := parseLineRange(rest)
+		lo, hi = padSpan(lo, hi, pad)
+		rng := fmt.Sprintf("%d-%d", lo, hi)
+		focusLines(file, rng)
+		focusRangeHint(ctx, od, root, file, rng)
 	default:
 		// file:symbol — unless the pre-colon part isn't a file on disk, in
 		// which case it's a container symbol (Class:method, Type:field) and
@@ -326,19 +343,26 @@ func runFocus(args []string) {
 					rest, parent.Type, displayName(*parent), relPath(parent.File, root), parent.StartLine, parent.EndLine, relPath(parent.File, root))
 				os.Exit(1)
 			}
-			printSymbol(sym, root)
+			printSymbol(sym, root, pad)
 			return
 		}
 		sym, gerr := od.GetSymbol(ctx, file, rest)
-		if gerr != nil || sym == nil {
-			if gerr != nil {
-				fmt.Fprintln(os.Stderr, "rnav focus:", gerr)
-			} else {
-				fmt.Fprintf(os.Stderr, "rnav focus: %s not found in %s\n", rest, file)
-			}
-			os.Exit(1)
+		if gerr == nil && sym != nil {
+			printSymbol(sym, root, pad)
+			return
 		}
-		printSymbol(sym, root)
+		// A single symbol lookup is tried first so a hyphenated identifier wins
+		// over the range reading; only then is "Sym1-Sym2" considered.
+		if s1, s2, ok := symbolRange(ctx, od, file, rest); ok {
+			printSymbolSpan(s1, s2, root, pad)
+			return
+		}
+		if gerr != nil {
+			fmt.Fprintln(os.Stderr, "rnav focus:", gerr)
+		} else {
+			fmt.Fprintf(os.Stderr, "rnav focus: %s not found in %s\n", rest, file)
+		}
+		os.Exit(1)
 	}
 }
 
@@ -404,7 +428,16 @@ func memberSymbol(ctx context.Context, od *ondemand.OnDemand, parent *ondemand.S
 	return best
 }
 
-func printSymbol(s *ondemand.SymbolInfo, root string) {
+func printSymbol(s *ondemand.SymbolInfo, root string, pad int) {
+	if pad > 0 {
+		// A padded read crosses the symbol's own boundaries, so render it
+		// numbered like a range — but keep the symbol in the header, which is
+		// still the handle to re-address by once the numbers drift.
+		lo, hi := padSpan(int(s.StartLine), int(s.EndLine), pad)
+		fmt.Printf("%s:%d-%d  %s %s (±%d lines)\n", relPath(s.File, root), lo, hi, s.Type, displayName(*s), pad)
+		focusLines(s.File, fmt.Sprintf("%d-%d", lo, hi))
+		return
+	}
 	fmt.Printf("%s:%d-%d  %s %s\n", relPath(s.File, root), s.StartLine, s.EndLine, s.Type, displayName(*s))
 	// The lookup path carries metadata but not Body; render the source from the
 	// file by line range (what a read command actually wants).
@@ -1050,6 +1083,16 @@ func runVerify(root string) {
 // auto-detected when the pattern has ** or */) — DESIGN.md §5.
 func runFiles(args []string) {
 	args, ballot := takeFlag(args, "--ballot")
+	args, contextStr := takeFlagValue(args, "--context")
+	contextN := 0
+	if contextStr != "" {
+		n, cerr := strconv.Atoi(contextStr)
+		if cerr != nil || n < 0 {
+			fmt.Fprintf(os.Stderr, "rnav files: --context wants a non-negative line count, got %q\n", contextStr)
+			os.Exit(2)
+		}
+		contextN = n
+	}
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "rnav files: needs a pattern (fulltext, or a path glob)")
 		os.Exit(2)
@@ -1087,11 +1130,16 @@ func runFiles(args []string) {
 	// the trigram index so Fulltext can prune reads to candidate files (it stays
 	// correct even if the index is stale — see search.Fulltext).
 	od := ondemand.NewOnDemand(root)
+	ctx := context.Background()
 	ensureIndex(od, root)
 	lines, ferr := search.Fulltext(root, od.RnavDir(), pattern)
 	if ferr != nil {
 		fmt.Fprintln(os.Stderr, "rnav files:", ferr)
 		os.Exit(1)
+	}
+	if contextN > 0 {
+		filesContext(ctx, od, lines, contextN, pattern)
+		return
 	}
 	files := map[string]struct{}{}
 	for _, l := range lines {
@@ -1102,10 +1150,13 @@ func runFiles(args []string) {
 		if i >= cap {
 			break
 		}
+		// The address carries its enclosing symbol, so the hit is directly
+		// re-openable with `focus` instead of via a raw line number (hitSymbol).
+		addr := fmt.Sprintf("%s:%d%s", l.Path, l.Line, hitSymbol(ctx, od, l.Path, l.Line))
 		if ballot {
-			fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", i, l.Path, l.Line, strings.TrimSpace(l.Text))
+			fmt.Fprintf(tw, "[%d] %s\t%s\n", i, addr, strings.TrimSpace(l.Text))
 		} else {
-			fmt.Fprintf(tw, "%s:%d\t%s\n", l.Path, l.Line, strings.TrimSpace(l.Text))
+			fmt.Fprintf(tw, "%s\t%s\n", addr, strings.TrimSpace(l.Text))
 		}
 	}
 	tw.Flush()
@@ -1163,15 +1214,21 @@ func runRefs(args []string) {
 		}
 	}
 
+	// Annotate each hit with its enclosing symbol so the reader's next command is
+	// `focus file:Symbol` rather than a line-numbered peek (see hitSymbol).
+	od := ondemand.NewOnDemand(root)
+	ctx := context.Background()
+	ensureIndex(od, root)
+
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	if ballot {
 		for i, o := range code {
-			fmt.Fprintf(tw, "[%d] %s:%d\tkind=code\n", i, o.File, o.Line)
+			fmt.Fprintf(tw, "[%d] %s:%d%s\tkind=code\n", i, o.File, o.Line, hitSymbol(ctx, od, o.File, o.Line))
 			fmt.Fprintf(tw, "  %s\n", o.Text)
 		}
 	} else {
 		for _, o := range code {
-			fmt.Fprintf(tw, "%s:%d\t%s\n", o.File, o.Line, o.Text)
+			fmt.Fprintf(tw, "%s:%d%s\t%s\n", o.File, o.Line, hitSymbol(ctx, od, o.File, o.Line), o.Text)
 		}
 	}
 	tw.Flush()
@@ -1237,16 +1294,19 @@ func isLineRange(s string) bool {
 // focusRangeHint nudges the reader off volatile line addresses: it names the
 // symbol enclosing the range and prints the durable handle to re-address by.
 // Line numbers drift the moment you edit above them; `file:Symbol` re-resolves
-// by identity and survives (DESIGN.md §7). Best-effort — silent if no symbol
-// encloses the range (e.g. top-of-file imports).
+// by identity and survives (DESIGN.md §7). Uses enclosingSymbol, not
+// GetContainerAt: containers are only classes/structs/enums, so a container
+// lookup finds nothing for a free function — which silently disabled this hint
+// across every C and Go file, exactly where the drift bites. Best-effort —
+// silent if no symbol encloses the range (top-of-file imports, prose, data).
 func focusRangeHint(ctx context.Context, od *ondemand.OnDemand, root, file, rng string) {
 	a, _, _ := strings.Cut(rng, "-")
 	lo, err := strconv.Atoi(a)
 	if err != nil {
 		return
 	}
-	sym, err := od.GetContainerAt(ctx, file, lo)
-	if err != nil || sym == nil {
+	sym := enclosingSymbol(ctx, od, file, lo)
+	if sym == nil {
 		return
 	}
 	fmt.Fprintf(os.Stderr, "hint: these lines are inside %s %s — address as %s:%s to survive edits (line numbers drift)\n",
@@ -1272,4 +1332,171 @@ func focusLines(file, rng string) {
 	for i := lo; i <= hi; i++ {
 		fmt.Printf("%d\t%s\n", i, lines[i-1])
 	}
+}
+
+// hitSymbol names the symbol enclosing a search hit, formatted for the address
+// column. A hit otherwise hands the reader a bare line number, and the shortest
+// path from a line number to surrounding context is a raw `sed` — so search
+// output leaks the loop back into the shell. The enclosing symbol is something
+// the tool already knows (it drives `plan --expand`); surfacing it next to the
+// hit makes the obvious next command `rnav focus file:Symbol`. Empty when no
+// symbol encloses the line — top-of-file imports, and prose or data files, which
+// have no addresses at all.
+func hitSymbol(ctx context.Context, od *ondemand.OnDemand, file string, line int) string {
+	sym := enclosingSymbol(ctx, od, file, line)
+	if sym == nil {
+		return ""
+	}
+	return " [" + sym.Name + "]"
+}
+
+// padSpan widens a line span by n lines on each side, clamped at line 1. The
+// upper end is left unclamped — focusLines clamps it to end-of-file.
+func padSpan(lo, hi, n int) (int, int) {
+	lo -= n
+	if lo < 1 {
+		lo = 1
+	}
+	return lo, hi + n
+}
+
+// parseLineRange splits an already-validated "a-b" (see isLineRange).
+func parseLineRange(rng string) (lo, hi int) {
+	a, b, _ := strings.Cut(rng, "-")
+	lo, _ = strconv.Atoi(a)
+	hi, _ = strconv.Atoi(b)
+	return lo, hi
+}
+
+// symbolRange resolves "Sym1-Sym2" against file, returning the endpoint symbols
+// ordered by line. Reports false unless both halves name a symbol in the file,
+// so a hyphenated identifier (Clojure, Lisp, CSS custom properties) that failed
+// a direct lookup falls through to the normal not-found error instead of being
+// silently mis-split.
+func symbolRange(ctx context.Context, od *ondemand.OnDemand, file, spec string) (*ondemand.SymbolInfo, *ondemand.SymbolInfo, bool) {
+	a, b, ok := strings.Cut(spec, "-")
+	if !ok {
+		return nil, nil, false
+	}
+	s1, e1 := od.GetSymbol(ctx, file, a)
+	s2, e2 := od.GetSymbol(ctx, file, b)
+	if e1 != nil || e2 != nil || s1 == nil || s2 == nil {
+		return nil, nil, false
+	}
+	if s1.StartLine > s2.StartLine {
+		s1, s2 = s2, s1
+	}
+	return s1, s2, true
+}
+
+// printSymbolSpan reads the contiguous region two symbols span — the "read this
+// whole region" case, where the train of thought is several adjacent symbols and
+// `file:Symbol` is too narrow. Rendered numbered (the span crosses symbol
+// boundaries, so line numbers are the only honest framing) under a header naming
+// both endpoints, which stay valid as addresses after the numbers drift.
+func printSymbolSpan(s1, s2 *ondemand.SymbolInfo, root string, pad int) {
+	lo, hi := padSpan(int(s1.StartLine), int(s2.EndLine), pad)
+	fmt.Printf("%s:%d-%d  %s %s … %s %s\n", relPath(s1.File, root), lo, hi,
+		s1.Type, displayName(*s1), s2.Type, displayName(*s2))
+	focusLines(s1.File, fmt.Sprintf("%d-%d", lo, hi))
+}
+
+// window is an inclusive line region.
+type window struct{ lo, hi int }
+
+// mergeWindows expands each hit line into a ±n window and merges overlapping or
+// touching ones, so a run of hits inside one function reads as a single region
+// instead of reprinting the same lines once per hit.
+func mergeWindows(hits []int, n int) []window {
+	var out []window
+	for _, h := range hits {
+		lo, hi := padSpan(h, h, n)
+		if len(out) > 0 && lo <= out[len(out)-1].hi+1 {
+			if hi > out[len(out)-1].hi {
+				out[len(out)-1].hi = hi
+			}
+			continue
+		}
+		out = append(out, window{lo, hi})
+	}
+	return out
+}
+
+// spanSymbols names the distinct symbols a line region overlaps, in file order —
+// the region's durable handles, so even a neighbourhood read ends in addresses
+// rather than in the line numbers it was printed with.
+func spanSymbols(ctx context.Context, od *ondemand.OnDemand, file string, lo, hi int) []string {
+	syms, err := od.GetSymbolsByFile(ctx, file)
+	if err != nil {
+		return nil
+	}
+	sort.SliceStable(syms, func(i, j int) bool { return syms[i].StartLine < syms[j].StartLine })
+	var out []string
+	seen := map[string]bool{}
+	for _, s := range syms {
+		if int(s.StartLine) > hi || int(s.EndLine) < lo || seen[s.Name] {
+			continue
+		}
+		seen[s.Name] = true
+		out = append(out, s.Name)
+	}
+	return out
+}
+
+// fileLineCount counts lines in path (0 if unreadable) so a padded region's
+// header doesn't advertise a range that runs past end-of-file.
+func fileLineCount(path string) int {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	return len(strings.Split(string(data), "\n"))
+}
+
+// filesContext prints a neighbourhood around each fulltext hit instead of the
+// bare matching line — "show me the 30 lines around this match", which spans
+// several symbols and one train of thought, and is otherwise the last thing
+// driving an agent back to `sed`. Windows merge per file, and each region is
+// headed by the symbols it covers.
+func filesContext(ctx context.Context, od *ondemand.OnDemand, lines []search.LineMatch, n int, pattern string) {
+	const regionCap = 20 // neighbourhoods are big; cap regions, and say so
+
+	byFile := map[string][]int{}
+	var order []string
+	for _, l := range lines {
+		if _, seen := byFile[l.Path]; !seen {
+			order = append(order, l.Path)
+		}
+		byFile[l.Path] = append(byFile[l.Path], l.Line)
+	}
+
+	shown, suppressed := 0, 0
+	for _, path := range order {
+		hits := byFile[path]
+		sort.Ints(hits)
+		nl := fileLineCount(path)
+		for _, w := range mergeWindows(hits, n) {
+			if shown >= regionCap {
+				suppressed++
+				continue
+			}
+			shown++
+			hi := w.hi
+			if nl > 0 && hi > nl {
+				hi = nl
+			}
+			label := ""
+			if names := spanSymbols(ctx, od, path, w.lo, hi); len(names) > 0 {
+				label = "  [" + strings.Join(names, ", ") + "]"
+			}
+			fmt.Printf("\n%s:%d-%d%s\n", path, w.lo, hi, label)
+			focusLines(path, fmt.Sprintf("%d-%d", w.lo, hi))
+		}
+	}
+	more := ""
+	if suppressed > 0 {
+		more = fmt.Sprintf(" — %d more region(s) suppressed, narrow the pattern", suppressed)
+	}
+	fmt.Fprintf(os.Stderr, "\n%d regions (±%d lines), %d matches in %d files (fulltext: %q)%s\n",
+		shown, n, len(lines), len(order), pattern, more)
 }

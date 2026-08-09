@@ -79,8 +79,9 @@ var Registry = []Command{
 		Name:     "focus",
 		Category: CategoryRead,
 		Args:     "<target>",
-		Summary:  "Read a region (handle | file | file:symbol | file:a-b) with anticipatory context.",
+		Summary:  "Read a region (handle | file | file:symbol | file:a-b | file:Sym1-Sym2) with anticipatory context.",
 		Flags: []Flag{
+			{"pad", "<n>", "widen the region by n lines each side (read a neighbourhood, not a definition)"},
 			{"sig", "", "signatures only"},
 			{"skeleton", "", "collapsed block bodies"},
 			{"budget", "<n>", "cap output size (tokens)"},
@@ -92,6 +93,7 @@ var Registry = []Command{
 		Args:     "<pattern>",
 		Summary:  "Fulltext search, or path-glob (auto-detected when the pattern has ** or */).",
 		Flags: []Flag{
+			{"context", "<n>", "print ±n lines around each hit, merged per file, symbols named"},
 			{"ballot", "", "number the results for triage (surfaced vote, §4A.1)"},
 		},
 	},
