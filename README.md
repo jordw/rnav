@@ -50,6 +50,7 @@ The first command in a new repo builds a small search index under `~/.rnav/`. Af
 - **`focus`** reads code. Point it at a file and you get an outline; at a `file:Symbol` and you get that symbol's source; at a `file:10-25` and you get those lines. A bare symbol name works too, and so does `Class:method` — when the part before the colon isn't a file, it's resolved as a container symbol and the member is found by receiver or nesting.
 - **`files`** searches file contents and returns the matching lines. If your pattern looks like a path glob (`**/*.go`), it searches filenames instead.
 - **`refs`** finds where a symbol is used, labeling each result as real code versus a mention in a comment or string.
+- **`route`** follows a web framework's routing (Rails today): `rnav route '/p/rolex?f=js'` prints the matching `config/routes.rb` line and the controller action as a `focus`-ready address; `rnav route Public::SeoController#index` goes the other way. Bare, it lists the route table.
 
 ## Making changes
 
@@ -117,6 +118,8 @@ There's only one way rnav changes a file, and it's deliberately boring. It works
 C, C++, C#, Go, Java, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Swift, TypeScript/JavaScript, and Zig. rnav reads structure with hand-written parsers and deliberately stops short of deep type analysis — that's the part the agent handles.
 
 YAML and ERB files get lighter structural outlines, so config and templates have durable addresses too: `deploy.yml:jobs.deploy.steps[Verify rollout]`, `show.html.erb:content_for:sidebar`. These names only mean something inside their file, so they're used for reading and editing a file, not for repo-wide symbol search.
+
+In a Rails app (detected from `config/routes.rb` or a rails `Gemfile`), rnav also knows the conventions that wire code together by name. Model DSL — `scope`, `has_many`/`belongs_to`/`has_one`, `delegate` (with `prefix:`), `attribute`, `enum` values, `define_method` — defines symbols, so `rnav focus Photo:recent` works and `refs` tags those lines `def`; Minitest `test "x y" do` blocks are addressable as `test_x_y`, and RSpec `describe`/`it` blocks by their string. `rnav refs` on a partial (`app/views/shared/_watch_photo.html.erb`, `shared/watch_photo` or `_watch_photo`) lists its `render` sites, including relative `render "watch_photo"` calls from the same directory. The framework layer lives in `internal/framework` behind a small plugin interface, so Django or Next.js could slot in the same way.
 
 ## Status
 

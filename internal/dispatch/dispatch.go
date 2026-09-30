@@ -38,6 +38,8 @@ func Run(name string, args []string) bool {
 		runRefs(args)
 	case "files":
 		runFiles(args)
+	case "route":
+		runRoute(args)
 	case "plan":
 		runPlan(args)
 	case "commit":

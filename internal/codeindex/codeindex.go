@@ -10,6 +10,8 @@
 package codeindex
 
 import (
+	"os"
+	"path/filepath"
 	"sync"
 
 	"github.com/jordw/rnav/internal/codeindex/staleness"
@@ -71,13 +73,31 @@ var (
 // the caller passes its own symbol extractor (parser → []SymbolEntry).
 var trigramOnce sync.Map // rnavDir -> *sync.Once
 
+// ExtractorVersion stamps the index with the symbol extractors that built it.
+// Bump it when a parser starts emitting different symbols for unchanged
+// source, so existing indexes rebuild instead of serving stale names.
+//
+//	2: Ruby DSL defs (scope, associations, delegate, enum, …) and test blocks;
+//	   field/block kinds stored as themselves.
+const ExtractorVersion = "2"
+
 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
 	v, _ := trigramOnce.LoadOrStore(rnavDir, &sync.Once{})
 	v.(*sync.Once).Do(func() {
-		// No index yet -> full build; otherwise incrementally reconcile. (Tick
-		// only patches an existing index, so the first build must be full.)
-		if !store.HasSymbolIndex(rnavDir) {
-			_ = store.BuildFullFromWalk(root, rnavDir, walk.RepoFiles, nil, extractor)
+		// No index yet, or one built by an older extractor (whose symbols for
+		// unchanged files would never be refreshed) -> full build; otherwise
+		// incrementally reconcile. (Tick only patches an existing index, so the
+		// first build must be full.)
+		stamp := filepath.Join(rnavDir, "extractor-version")
+		if got, _ := os.ReadFile(stamp); !store.HasSymbolIndex(rnavDir) || string(got) != ExtractorVersion {
+			// A full build still reuses entries whose mtime is unchanged, so
+			// an outdated index is dropped first to force re-extraction.
+			if store.HasSymbolIndex(rnavDir) {
+				_ = os.Remove(filepath.Join(rnavDir, store.TrigramFile))
+			}
+			if store.BuildFullFromWalk(root, rnavDir, walk.RepoFiles, nil, extractor) == nil {
+				_ = os.WriteFile(stamp, []byte(ExtractorVersion), 0o644)
+			}
 			return
 		}
 		store.IncrementalTick(root, rnavDir, walk.RepoFiles, extractor)
