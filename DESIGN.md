@@ -132,8 +132,14 @@ skipping), `idents`, `strings`, `balanced` (delimiter matching), `scope` (a gene
   `Body`, `ParentIndex` for container nesting, `Receiver`). Each also extracts **import-
   statement spans**. This is the engine under `orient`/`focus`/`anchor`, signatures, the
   import-gate, and the alias-edge extractor.
-- **Tiny config `langConfig`/`langByExt`** — four facts per language: `id`, container style
-  (brace / indent / keyword), `containerClose` (`"end"` for Ruby), `methodsOutside` (Go).
+- **File-scoped outliners `parse_yaml.go`, `parse_erb.go`** — indentation / `<% %>`-tag
+  scanners with no imports and no scope. Names are synthesized paths (`jobs.deploy.steps
+  [Verify rollout]`, `content_for:sidebar`), so `langConfig.fileScoped` keeps them out of
+  repo-wide walks and the symbol index; `focus file:<path>` resolves them (exact, else a
+  unique trailing path) via the live per-file parse.
+- **Tiny config `langConfig`/`langByExt`** — five facts per language: `id`, container style
+  (brace / indent / keyword), `containerClose` (`"end"` for Ruby), `methodsOutside` (Go),
+  `fileScoped` (YAML, ERB).
 - **Signature rendering `signatures.go`** — per-*family*: `goSignature`, `pythonSignature`,
   `braceSignature` (C-likes), field extractors, `containerHeader`, docstring extraction.
 

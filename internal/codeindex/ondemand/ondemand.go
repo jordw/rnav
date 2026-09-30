@@ -75,7 +75,7 @@ func (o *OnDemand) parseFile(absPath string) (*cachedFile, error) {
 	}
 	o.mu.RUnlock()
 
-	if !Supported(absPath) {
+	if !Parseable(absPath) {
 		// Not a parseable file — return empty result
 		return &cachedFile{mtime: mtime}, nil
 	}

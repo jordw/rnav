@@ -156,6 +156,9 @@ func isTestish(s ondemand.SymbolInfo) bool {
 // extractor (ondemand.Parse → []SymbolEntry) for index building.
 func indexExtractor() codeindex.SymbolExtractFn {
 	return func(path string, data []byte) []codeindex.SymbolEntry {
+		if ondemand.FileScoped(path) {
+			return nil // YAML/ERB paths only mean something inside their file
+		}
 		syms := ondemand.Parse(path, data)
 		if len(syms) == 0 {
 			return nil
@@ -388,6 +391,20 @@ func focusTarget(ctx context.Context, od *ondemand.OnDemand, root, target string
 			printSymbolSpan(s1, s2, root, pad)
 			return true
 		}
+		if ondemand.FileScoped(file) {
+			switch m := pathSymbols(ctx, od, file, rest); len(m) {
+			case 0:
+			case 1:
+				printSymbol(&m[0], root, pad)
+				return true
+			default:
+				fmt.Fprintf(os.Stderr, "rnav focus: %q matches %d addresses in %s — pick one:\n", rest, len(m), file)
+				for _, c := range m {
+					fmt.Fprintf(os.Stderr, "  rnav focus %s    # %s, line %d\n", shellAddr(relPath(c.File, root), c.Name), c.Type, c.StartLine)
+				}
+				return false
+			}
+		}
 		if gerr != nil {
 			fmt.Fprintln(os.Stderr, "rnav focus:", gerr)
 		} else {
@@ -395,6 +412,76 @@ func focusTarget(ctx context.Context, od *ondemand.OnDemand, root, target string
 		}
 		return false
 	}
+}
+
+// pathSymbols resolves a partial address inside a file-scoped outline (YAML,
+// ERB), whose names are qualified paths: jobs.deploy.steps[Verify rollout],
+// content_for:sidebar. want matches a name exactly or as a trailing path —
+// `deploy`, `deploy.steps`, `steps[Verify rollout]`, a bare step label
+// `Verify rollout`, or `sidebar` — cut only at a segment boundary (. [ :).
+// A bracket label may be quoted the way it reads in YAML (steps["Verify
+// rollout"]); the quotes are dropped before matching.
+func pathSymbols(ctx context.Context, od *ondemand.OnDemand, file, want string) []ondemand.SymbolInfo {
+	syms, err := od.GetSymbolsByFile(ctx, file)
+	if err != nil || want == "" {
+		return nil
+	}
+	want = unquoteLabels(want)
+	var exact, suffix []ondemand.SymbolInfo
+	for _, s := range syms {
+		name := s.Name
+		switch {
+		case name == want:
+			exact = append(exact, s)
+		case strings.HasSuffix(name, "["+want+"]"):
+			suffix = append(suffix, s)
+		case strings.HasSuffix(name, want) && len(name) > len(want):
+			if b := name[len(name)-len(want)-1]; b == '.' || b == ':' || want[0] == '[' {
+				suffix = append(suffix, s)
+			}
+		}
+	}
+	if len(exact) > 0 {
+		return exact
+	}
+	return suffix
+}
+
+// unquoteLabels rewrites ["label"] and ['label'] segments to [label], the form
+// the YAML outliner names items by.
+func unquoteLabels(s string) string {
+	var b strings.Builder
+	for {
+		i := strings.IndexByte(s, '[')
+		if i < 0 || i+2 >= len(s) || (s[i+1] != '"' && s[i+1] != '\'') {
+			b.WriteString(s)
+			return b.String()
+		}
+		q := s[i+1]
+		j := strings.Index(s[i+2:], string(q)+"]")
+		if j < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		b.WriteString(s[:i+1])
+		b.WriteString(s[i+2 : i+2+j])
+		b.WriteByte(']')
+		s = s[i+2+j+2:]
+	}
+}
+
+// shellAddr renders file:name as one shell word, single-quoting it when the
+// name carries spaces, brackets or other characters a shell would split or
+// glob — a YAML step label is usually prose. Plain addresses print bare.
+func shellAddr(file, name string) string {
+	addr := file + ":" + name
+	if strings.IndexFunc(addr, func(r rune) bool {
+		return !(r == '_' || r == '-' || r == '.' || r == '/' || r == ':' || r == '@' ||
+			(r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9'))
+	}) < 0 {
+		return addr
+	}
+	return "'" + strings.ReplaceAll(addr, "'", `'\''`) + "'"
 }
 
 // ambiguityBallot renders an ambiguous symbol resolution as a tiny ballot of
@@ -1218,14 +1305,30 @@ func focusOutline(ctx context.Context, od *ondemand.OnDemand, file string) {
 			why = "no symbols indexed"
 		}
 		fmt.Fprintf(os.Stderr, "\n%s — %d lines, %s; showed source\n", file, n, why)
+		if ondemand.FileScoped(file) && len(syms) > 0 {
+			// A YAML/ERB address is a synthesized path the source never spells
+			// out (jobs.deploy.steps[Verify rollout]); list them so the next
+			// read or edit can use one instead of the line numbers above.
+			fmt.Fprintf(os.Stderr, "addresses (rnav focus %s):\n", shellAddr(file, "<name>"))
+			tw := tabwriter.NewWriter(os.Stderr, 0, 4, 2, ' ', 0)
+			for _, s := range syms {
+				fmt.Fprintf(tw, "  %d\t%s\t%s\n", s.StartLine, s.Type, s.Name)
+			}
+			tw.Flush()
+		}
 		return
 	}
 	// Show the one-line signature (params, return, receiver) rather than a bare
 	// name, so the outline answers "what's the shape of this file" in one call
 	// instead of forcing a follow-up `focus file:Symbol` per symbol.
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	scoped := ondemand.FileScoped(file)
 	for _, s := range syms {
-		fmt.Fprintf(tw, "%d\t%s\t%s\n", s.StartLine, s.Type, oneLine(ondemand.ExtractSignatureCtx(ctx, s)))
+		sig := s.Name // a file-scoped name is the address; its source line is just `key:`
+		if !scoped {
+			sig = oneLine(ondemand.ExtractSignatureCtx(ctx, s))
+		}
+		fmt.Fprintf(tw, "%d\t%s\t%s\n", s.StartLine, s.Type, sig)
 	}
 	tw.Flush()
 	fmt.Fprintf(os.Stderr, "\n%s — %d symbols\n", file, len(syms))
@@ -1269,8 +1372,8 @@ func focusRangeHint(ctx context.Context, od *ondemand.OnDemand, root, file, rng 
 	if sym == nil {
 		return
 	}
-	fmt.Fprintf(os.Stderr, "hint: these lines are inside %s %s — address as %s:%s to survive edits (line numbers drift)\n",
-		sym.Type, sym.Name, relPath(sym.File, root), sym.Name)
+	fmt.Fprintf(os.Stderr, "hint: these lines are inside %s %s — address as %s to survive edits (line numbers drift)\n",
+		sym.Type, sym.Name, shellAddr(relPath(sym.File, root), sym.Name))
 }
 
 func focusLines(file, rng string) {
