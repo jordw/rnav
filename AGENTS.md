@@ -260,3 +260,13 @@ rnav commit create <path> --content '<text>'          # or --content @body.txt
   controller test, `foo.ts` → `foo.test.ts`, …; Go: tests the changed packages).
   A saved `.rnav/verify` passes it to the runner, so it runs just those — cheap
   enough to verify every edit. `$RNAV_CHANGED_FILES` is always set.
+- A **failed** verify ends with the failures as addresses — every first-party
+  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
+  resolved to its enclosing symbol, with the source line and a `next: rnav focus
+  …`. Long logs keep their tail; the full log is saved (path printed).
+- Verify also **watches the working tree**: if the check itself writes tracked
+  files (a test run re-dumping `db/structure.sql`, a formatter), it prints
+  `WARNING — the check itself changed N tracked file(s)` with a `git checkout --`
+  to discard them. Read it before you commit.
+- plan/commit warn when an edit touches a **generated file** (lock files, schema
+  dumps, `*.pb.go`, `DO NOT EDIT` headers) — regenerate those with their tool.

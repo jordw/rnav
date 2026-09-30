@@ -603,6 +603,7 @@ func runPlan(args []string) {
 	}
 
 	renderBallot(pl)
+	warnGenerated(root, "plan touches", planFiles(pl))
 	flags := renameFlags(scope, round, substring)
 	wider := ""
 	if pl.Total > len(pl.Hunks) {
@@ -802,6 +803,7 @@ func runPlanReplace(args []string) {
 		}
 		fmt.Fprintf(os.Stdout, "replace %s with %d new byte(s); current content:\n", scope, len(newS))
 		focusLines(resolveFile(root, file), fmt.Sprintf("%d-%d", lo, hi))
+		warnGenerated(root, "plan touches", []string{resolveFile(root, file)})
 		fmt.Fprintf(os.Stderr, "\nplan replace %s. Apply:\n  rnav commit replace --in %s --new <…> --verify\n", scope, scope)
 		return
 	}
@@ -827,6 +829,7 @@ func runPlanReplace(args []string) {
 		fmt.Fprintf(tw, "%s:%d\t%s\n", h.File, h.Line, h.Text)
 	}
 	tw.Flush()
+	warnGenerated(root, "plan touches", planFiles(pl))
 	fmt.Fprintf(os.Stderr, "\nplan — %d occurrence(s) of the old text%s. Apply:\n  rnav commit replace --old <…> --new <…>%s --verify\n",
 		len(pl.Hunks), inNote(scope), inNote(scope))
 }
@@ -865,6 +868,7 @@ func runPlanDrop(args []string) {
 			return
 		}
 		renderBallot(pl)
+		warnGenerated(root, "plan touches", planFiles(pl))
 		// Same stale-plan guard as rename (DESIGN.md §5.2): record the ballot
 		// fingerprint so a partial-vote commit refuses if the tree moved.
 		if fp := pl.Fingerprint(); fp != "" {
@@ -888,6 +892,7 @@ func runPlanDrop(args []string) {
 	}
 	fmt.Fprintf(os.Stdout, "drop %s — %d line(s) to remove:\n", scope, hi-lo+1)
 	focusLines(resolveFile(root, file), fmt.Sprintf("%d-%d", lo, hi))
+	warnGenerated(root, "plan touches", []string{resolveFile(root, file)})
 	fmt.Fprintf(os.Stderr, "\nplan drop %s. Apply:\n  rnav commit drop --in %s --verify\n", scope, scope)
 }
 

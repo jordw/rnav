@@ -121,14 +121,35 @@ func runVerify(root, mode string, changed []string) {
 			label += " (related: no tests mapped from the changed files — full check)"
 		}
 	}
+	// Snapshot the working tree around the check: builds, schema dumps and
+	// formatters write files, and those writes must not ride into a commit unseen.
+	pre, git := gitTreeState(root)
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Dir = root
 	c.Env = env
-	if out, err := c.CombinedOutput(); err != nil {
+	out, err := c.CombinedOutput()
+	var fx []sideEffect
+	if git {
+		if post, ok := gitTreeState(root); ok {
+			fx = diffTreeState(pre, post)
+		}
+	}
+	if err != nil {
+		fs := parseFailures(out, failureResolver(root, rel))
+		if len(fs) > 0 {
+			// The addresses carry the signal; keep the log's tail for the message.
+			out = logTail(out, 60, saveVerifyLog(root, out))
+		}
 		fmt.Fprintf(os.Stderr, "verify: FAILED (%s)\n%s", label, out)
+		if len(out) > 0 && out[len(out)-1] != '\n' {
+			fmt.Fprintln(os.Stderr)
+		}
+		reportFailures(root, fs)
+		reportSideEffects(root, fx)
 		os.Exit(1)
 	}
 	fmt.Fprintf(os.Stderr, "verify: OK (%s)\n", label)
+	reportSideEffects(root, fx)
 }
 
 // detected is a proposed build check: the command and the evidence for it.

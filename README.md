@@ -108,6 +108,8 @@ For anything multi-line, `--old`, `--new`, and `--content` can read their value 
 
 It's worth wiring up **verify**. `--verify` looks for a `.rnav/verify` script in your repo, then a `$RNAV_VERIFY_CMD` environment variable, and falls back to `go vet` for Go projects. With none of those, it exits 3 (the edit is applied but nothing checked it) and suggests the command it detected (Rails, rspec, npm, cargo, pytest, `make test`, …). `rnav verify --save` confirms that suggestion into `.rnav/verify`. `--verify=related` passes just the tests mapped from the files you changed, so verifying every edit stays cheap on a big suite.
 
+When verify fails, rnav reads the log for you: every file:line in your own code that the output points at is printed as a `file:Symbol` address with its source line, so the next step is a `focus`, not scrolling. Verify also compares the git working tree before and after the check and warns if the check itself rewrote tracked files — a test run re-dumping `db/structure.sql`, a formatter — so those writes don't slip into a commit. Edits to generated files (lock files, schema dumps, `DO NOT EDIT` headers) get a warning at plan and commit time.
+
 ## How it keeps edits safe
 
 There's only one way rnav changes a file, and it's deliberately boring. It works out the exact byte ranges to edit, records a checksum of each file, and writes the changes only if every checksum still matches — otherwise it stops and asks you to re-plan. It keeps backups while it works, and verifies the result by reading it back (and building, if you asked). One honest caveat: edits across several files are safe file-by-file but not one atomic transaction, so a crash mid-write could leave some files changed and others not.

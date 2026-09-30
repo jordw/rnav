@@ -127,6 +127,7 @@ func runReplaceBatch(cmd string, edits []plan.Edit, scope, root string, apply bo
 		for _, h := range pl.Hunks {
 			fmt.Fprint(os.Stdout, pl.Diffs[h.File])
 		}
+		warnGenerated(root, "plan touches", planFiles(pl))
 		fmt.Fprintf(os.Stderr, "\nplan — %d edit(s) across %d file(s)%s, all matched. Apply: same command with `commit` in place of `plan` (add --verify)\n",
 			len(edits), len(pl.Hunks), inNote(scope))
 		return
@@ -195,6 +196,7 @@ func afterCommit(root string, before map[string][]byte, verify string, report bo
 	if report {
 		reportTouched(root, before, changed)
 	}
+	warnGenerated(root, "edited", changed)
 	runVerify(root, verify, changed)
 }
 
