@@ -230,7 +230,7 @@ func reportTouched(root string, before map[string][]byte, changed []string) {
 			if i == perFile || shown == total {
 				break
 			}
-			fmt.Fprintf(os.Stderr, "  now: %s:%s  lines %d-%d\n", rel, s.Name, s.StartLine, s.EndLine)
+			fmt.Fprintf(os.Stderr, "  now: %s  lines %d-%d\n", shellAddr(rel, s.Name), s.StartLine, s.EndLine)
 			shown++
 		}
 	}
