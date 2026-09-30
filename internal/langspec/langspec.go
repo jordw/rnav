@@ -309,6 +309,30 @@ var Registry = []Capability{
 			"scope graph not implemented — same-file and cross-file rename unsupported",
 		},
 	},
+	{
+		// YAML and ERB get structural outlines only — dotted key paths and
+		// template blocks, addressable within their file (`focus deploy.yml:
+		// jobs.deploy`). The names are synthesized, so ondemand keeps them out
+		// of repo-wide walks and the symbol index (langConfig.fileScoped).
+		ID:           "yaml",
+		DisplayName:  "YAML",
+		Extensions:   []string{".yml", ".yaml"},
+		ParseSymbols: true,
+		EvalTier:     "experimental",
+		KnownLimitations: []string{
+			"outline only: keys to depth 3 plus name:-labelled sequence items; file-scoped addresses, not indexed repo-wide",
+		},
+	},
+	{
+		ID:           "erb",
+		DisplayName:  "ERB",
+		Extensions:   []string{".erb"},
+		ParseSymbols: true,
+		EvalTier:     "experimental",
+		KnownLimitations: []string{
+			"outline only: content_for, render and do…end blocks; file-scoped addresses, not indexed repo-wide",
+		},
+	},
 }
 
 // ByID returns the capability entry for the given canonical ID, or

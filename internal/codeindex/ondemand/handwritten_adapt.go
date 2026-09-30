@@ -363,3 +363,37 @@ func pythonToSymbolInfo(file string, src []byte, r PyResult) []SymbolInfo {
 	}
 	return out
 }
+
+// yamlToSymbolInfo and erbToSymbolInfo convert the file-scoped outliners'
+// line spans. Their names are already qualified paths, so there is no parent
+// index or receiver to resolve.
+func yamlToSymbolInfo(file string, src []byte, syms []YAMLSymbol) []SymbolInfo {
+	offsets := computeLineOffsets(src)
+	out := make([]SymbolInfo, 0, len(syms))
+	for _, s := range syms {
+		out = append(out, lineSpanSymbol(file, offsets, len(src), s.Type, s.Name, s.StartLine, s.EndLine))
+	}
+	return out
+}
+
+func erbToSymbolInfo(file string, src []byte, syms []ERBSymbol) []SymbolInfo {
+	offsets := computeLineOffsets(src)
+	out := make([]SymbolInfo, 0, len(syms))
+	for _, s := range syms {
+		out = append(out, lineSpanSymbol(file, offsets, len(src), s.Type, s.Name, s.StartLine, s.EndLine))
+	}
+	return out
+}
+
+func lineSpanSymbol(file string, offsets []uint32, srcLen int, typ, name string, start, end int) SymbolInfo {
+	return SymbolInfo{
+		Type:        typ,
+		Name:        name,
+		File:        file,
+		StartLine:   uint32(start),
+		EndLine:     uint32(end),
+		StartByte:   lineStartByte(offsets, start),
+		EndByte:     lineEndByte(offsets, end, srcLen),
+		ParentIndex: -1,
+	}
+}

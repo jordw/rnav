@@ -35,10 +35,21 @@ rnav files -- <text>                 # end-of-flags: for a pattern starting with
 
 `focus <file>` prints the outline, **except** when the outline would say less
 than the file itself — a file rnav indexes no symbols in (Makefile, README,
-YAML, config) or one under ~100 lines. Then it prints the source and says so.
+config) or one under ~100 lines. Then it prints the source and says so.
 So `focus` is the right first move on a build file or a small header too; there
 is no case where it hands back an empty list and leaves you to guess a line
 range.
+
+**YAML and ERB get path addresses** (file-scoped — not in `orient`/`refs`):
+YAML keys by dotted path to depth 3, `name:`d list items in brackets; ERB
+`content_for:<name>`, `render:<partial>`, and `do` blocks by their call. Any
+unique trailing path resolves; quote anything with spaces or brackets:
+
+```
+rnav focus 'deploy.yml:jobs.deploy.steps[Verify rollout]'   # or steps["Verify rollout"]
+rnav focus deploy.yml:jobs.deploy                            # or just deploy.yml:deploy
+rnav focus show.html.erb:content_for:sidebar                 # or show.html.erb:sidebar
+```
 
 `refs`/`files`/`orient` filter comments and string literals out of code results
 automatically (the classification precision filter, §4A.2).

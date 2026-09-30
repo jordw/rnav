@@ -25,6 +25,12 @@ type langConfig struct {
 	container      ContainerStyle
 	containerClose string
 	methodsOutside bool
+	// fileScoped languages (YAML, ERB) get outlines whose names are synthesized
+	// paths (jobs.deploy, content_for:sidebar) that only mean something inside
+	// their file. They're parsed for file-addressed reads but kept out of
+	// repo-wide walks and the symbol index, so a config key named `version`
+	// never competes with a function of that name.
+	fileScoped bool
 }
 
 var langByExt = map[string]*langConfig{
@@ -59,6 +65,9 @@ var langByExt = map[string]*langConfig{
 	".sc":    {id: "scala", container: ContainerBrace, containerClose: "}"},
 	".lua":   {id: "lua", container: ContainerKeyword, containerClose: "end"},
 	".zig":   {id: "zig", container: ContainerBrace, containerClose: "}"},
+	".yml":   {id: "yaml", container: ContainerIndent, fileScoped: true},
+	".yaml":  {id: "yaml", container: ContainerIndent, fileScoped: true},
+	".erb":   {id: "erb", container: ContainerKeyword, containerClose: "end", fileScoped: true},
 }
 
 func langForFile(path string) *langConfig {
@@ -66,9 +75,25 @@ func langForFile(path string) *langConfig {
 	return langByExt[ext]
 }
 
-// Supported returns true if the file extension has a hand-written parser.
+// Supported returns true if the file takes part in repo-wide symbol walks: its
+// extension has a hand-written parser and its names are not file-scoped.
 func Supported(path string) bool {
+	lang := langForFile(path)
+	return lang != nil && !lang.fileScoped
+}
+
+// Parseable returns true if the file extension has a hand-written parser —
+// Supported plus the file-scoped outliners (YAML, ERB), which answer
+// file-addressed reads (`focus deploy.yml`, `focus deploy.yml:jobs.deploy`).
+func Parseable(path string) bool {
 	return langForFile(path) != nil
+}
+
+// FileScoped reports whether path's symbol names are only meaningful inside
+// the file (synthesized paths such as jobs.deploy.steps[Verify rollout]).
+func FileScoped(path string) bool {
+	lang := langForFile(path)
+	return lang != nil && lang.fileScoped
 }
 
 // LangMethodsOutside returns true if methods live outside the type (Go).
@@ -130,6 +155,9 @@ var parsers = map[string]func(path string, src []byte) []SymbolInfo{
 	".sc":    func(p string, s []byte) []SymbolInfo { return scalaToSymbolInfo(p, s, ParseScala(s)) },
 	".lua":   func(p string, s []byte) []SymbolInfo { return luaToSymbolInfo(p, s, ParseLua(s)) },
 	".zig":   func(p string, s []byte) []SymbolInfo { return zigToSymbolInfo(p, s, ParseZig(s)) },
+	".yml":   func(p string, s []byte) []SymbolInfo { return yamlToSymbolInfo(p, s, ParseYAML(s)) },
+	".yaml":  func(p string, s []byte) []SymbolInfo { return yamlToSymbolInfo(p, s, ParseYAML(s)) },
+	".erb":   func(p string, s []byte) []SymbolInfo { return erbToSymbolInfo(p, s, ParseERB(s)) },
 }
 
 // Parse dispatches to the appropriate hand-written parser based on file

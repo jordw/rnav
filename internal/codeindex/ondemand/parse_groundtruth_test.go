@@ -17,7 +17,7 @@ func TestGroundTruth_Go(t *testing.T) {
 
 	// Expected symbols (manually verified from source)
 	// langs.go declares: ContainerStyle type, three constants, langConfig struct,
-	// langByExt variable, and seven exported + two unexported functions.
+	// langByExt variable, and nine exported + two unexported functions.
 	want := []struct{ typ, name string }{
 		{"type", "ContainerStyle"},
 		{"constant", "ContainerBrace"},
@@ -27,6 +27,8 @@ func TestGroundTruth_Go(t *testing.T) {
 		{"variable", "langByExt"},
 		{"function", "langForFile"},
 		{"function", "Supported"},
+		{"function", "Parseable"},
+		{"function", "FileScoped"},
 		{"function", "LangMethodsOutside"},
 		{"function", "LangContainer"},
 		{"function", "LangContainerClose"},

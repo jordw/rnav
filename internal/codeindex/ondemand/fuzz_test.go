@@ -80,7 +80,7 @@ func TestSafeParse_RecoversPanic(t *testing.T) {
 // dispatch + recovery path is panic-free even outside `-fuzz`.
 func TestParsers_NoPanicOnSeeds(t *testing.T) {
 	exts := []string{".go", ".py", ".ts", ".rs", ".java", ".cs", ".cpp", ".kt",
-		".swift", ".php", ".scala", ".lua", ".zig", ".rb", ".js"}
+		".swift", ".php", ".scala", ".lua", ".zig", ".rb", ".js", ".yml", ".erb"}
 	for _, data := range adversarialSeeds {
 		for _, ext := range exts {
 			_ = Parse("seed"+ext, data)

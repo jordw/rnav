@@ -102,6 +102,8 @@ There's only one way rnav changes a file, and it's deliberately boring. It works
 
 C, C++, C#, Go, Java, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Swift, TypeScript/JavaScript, and Zig. rnav reads structure with hand-written parsers and deliberately stops short of deep type analysis — that's the part the agent handles.
 
+YAML and ERB files get lighter structural outlines, so config and templates have durable addresses too: `deploy.yml:jobs.deploy.steps[Verify rollout]`, `show.html.erb:content_for:sidebar`. These names only mean something inside their file, so they're used for reading and editing a file, not for repo-wide symbol search.
+
 ## Status
 
 rnav works and is well-tested across all 14 languages — it's built by using it to build itself. But it's an experiment by one person, not a finished product.
