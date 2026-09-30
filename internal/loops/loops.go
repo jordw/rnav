@@ -4,8 +4,8 @@
 // It is deliberately cheap and binding-free, like the rest of rnav: a single
 // string/comment-aware pass per file yields the spans of loop bodies, and a
 // hit is "in a loop" when its position falls inside one. Ruby and ERB get the
-// full treatment (blocks on iterating methods, for/while/until, `loop do`,
-// collection renders); brace languages get for/while/do and iterator calls
+// full treatment (blocks on core iterating methods, for/while/until, `loop
+// do`); brace languages get for/while/do and iterator calls
 // (.forEach/.map/...); Python gets for/while by indentation. Everything else
 // reports no loops — a missing tag, never a wrong one we could have avoided.
 package loops
@@ -53,8 +53,7 @@ func (l Loop) Contains(line, col int) bool {
 
 // Info is the per-file analysis.
 type Info struct {
-	Loops   []Loop       // sorted by opener position
-	Renders map[int]bool // lines of a collection render call (Ruby/ERB)
+	Loops []Loop // sorted by opener position
 }
 
 // At returns the innermost loop containing any of the given columns on line
@@ -91,15 +90,11 @@ func (in *Info) At(line int, cols []int) (*Loop, int) {
 // Analyze scans one file's source. The language is chosen by extension.
 func Analyze(path string, src []byte) *Info {
 	var loops []Loop
-	var renders map[int]bool
 	switch lang(path) {
 	case "ruby":
 		loops = scanRuby(src)
-		renders = rubyRenders(src)
 	case "erb":
-		code := erbToRuby(src)
-		loops = scanRuby(code)
-		renders = erbRenders(src)
+		loops = scanRuby(erbToRuby(src))
 	case "brace":
 		loops = scanBrace(src)
 	case "python":
@@ -111,7 +106,7 @@ func Analyze(path string, src []byte) *Info {
 		}
 		return loops[i].Col < loops[j].Col
 	})
-	return &Info{Loops: loops, Renders: renders}
+	return &Info{Loops: loops}
 }
 
 func lang(path string) string {
@@ -123,7 +118,7 @@ func lang(path string) string {
 		return "ruby"
 	}
 	switch filepath.Ext(base) {
-	case ".rb", ".rake", ".jbuilder", ".ru":
+	case ".rb", ".rake", ".ru":
 		return "ruby"
 	case ".py":
 		return "python"

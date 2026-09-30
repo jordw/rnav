@@ -46,28 +46,16 @@ shows as `- function Foo  was <rev>:path:line` (not a surprise zero-hit `refs`),
 a moved one says `(moved to …)`, and every `+`/`~` line ends in a focus address.
 A pure line shift isn't a change; a class isn't `~` just because a method is.
 
-**Rails** (detected by `config/routes.rb`): DSL defs (`scope`, associations,
-`delegate`, `attribute`, `enum` values, `define_method`) are symbols —
-`focus Photo:recent`; `test "x y" do` is `test_x_y`; `it "…"` is its string.
-
-```
-rnav refs app/views/shared/_watch_photo.html.erb   # a partial's render sites (or shared/watch_photo, _watch_photo)
-rnav route '/p/rolex?f=js'           # URL → routes.rb line → `focus`-ready controller action
-rnav route POST /photos/1/like       # a verb narrows the match; the first match is the one Rails runs
-rnav route Public::SeoController#index   # handler → its routes (also seo#index, a controller file)
-rnav route                           # the whole route table
-```
-
-`files`/`refs`/`route` take `--json` for scripts. A zero-hit literal search whose
+`files`/`refs` take `--json` for scripts. A zero-hit literal search whose
 pattern looks like a regex says so, and reports what `--regex` would find.
 
 **Hits that run per item are tagged** — `app/x.rb:42 [index] [in loop: .each L38]`
 (innermost loop, its opener line to `focus`; `, 2 deep` when nested). Ruby/ERB:
-blocks on iterating methods (`each`/`map`/`find_each`/`times`/…, `do…end` or
+blocks on core iterating methods (`each`/`map`/`select`/`times`/…, `do…end` or
 `{…}`, `map(&:x)`), `for`/`while`/`until`, `loop do`; `transaction do` /
-`respond_to do` are not loops. ERB also tags `[collection render]` (`render
-partial:, collection:` / `render @photos`) and `[in collection partial]` (a hit
-inside a partial some view renders that way). Brace languages: `for`/`while`/`do`
+`respond_to do` are not loops. Library iterators (`find_each`) and framework
+iteration (collection renders) aren't lexical loops and aren't tagged — grep
+for those. Brace languages: `for`/`while`/`do`
 with braces, `.forEach(`/`.map(`…; Python: `for`/`while`. Lexical — the
 receiver on the loop's own line (`@photos.each do`) is not in it. `--json`: `loop`.
 

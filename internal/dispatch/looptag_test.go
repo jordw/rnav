@@ -6,10 +6,9 @@ import (
 	"testing"
 )
 
-// A Rails-shaped tree: an index view rendering a partial with collection:,
-// a show view rendering a model collection, and a partial nobody renders
-// per element.
-func TestLoopTaggerRails(t *testing.T) {
+// An ERB loop tags its body; framework iteration (collection renders) is not
+// a lexical loop and stays untagged.
+func TestLoopTagger(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
 		"app/views/albums/index.html.erb": `<% @albums.each do |album| %>
@@ -34,7 +33,7 @@ func TestLoopTaggerRails(t *testing.T) {
 		}
 	}
 	t.Chdir(dir)
-	lt := newLoopTagger(dir, "")
+	lt := newLoopTagger()
 
 	cases := []struct {
 		file string
@@ -44,12 +43,9 @@ func TestLoopTaggerRails(t *testing.T) {
 	}{
 		{"app/views/albums/index.html.erb", 2, 7, " [in loop: .each L1]"},
 		{"app/views/albums/index.html.erb", 1, 4, ""}, // @albums: the receiver runs once
-		{"app/views/albums/index.html.erb", 4, 5, " [collection render]"},
-		{"app/views/albums/index.html.erb", 5, 12, " [collection render]"},
+		{"app/views/albums/index.html.erb", 4, 5, ""},
 		{"app/views/albums/index.html.erb", 6, 5, ""},
-		{"app/views/albums/_album_card.html.erb", 1, 10, " [in collection partial]"},
-		{"app/views/photos/_photo.html.erb", 1, 5, " [in collection partial]"}, // via render @album.photos
-		{"app/views/shared/_footer.html.erb", 1, 5, ""},
+		{"app/views/albums/_album_card.html.erb", 1, 10, ""},
 	}
 	for _, c := range cases {
 		got := lt.at(c.file, c.line, []int{c.col}).tag()

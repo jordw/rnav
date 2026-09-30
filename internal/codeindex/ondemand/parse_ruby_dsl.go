@@ -6,40 +6,17 @@ import (
 	"github.com/jordw/rnav/internal/lexkit"
 )
 
-// Rails / test-framework DSL calls that define a method (or a method-like
-// member) without a `def`. Each is read by a lookahead over the statement — the
-// main scanner then walks the same bytes normally, so a lambda's do…end or a
-// string in the arguments keeps the block stack balanced.
+// Core-Ruby calls that define a method without a `def` (attr_* is handled by
+// parseAttrs). Each is read by a lookahead over the statement — the main
+// scanner then walks the same bytes normally, so a block's do…end or a string
+// in the arguments keeps the block stack balanced.
 //
-// Kinds follow the parser's existing vocabulary: a call that defines behaviour
-// (scope, delegate, define_method, alias_method, a test) is a "method"; one that
-// defines an accessor for state (associations, attribute, attachments) is a
-// "field", like attr_accessor; enum values are "constant", like enum cases in
-// the C-family parsers. RSpec describe/context are "block", as in ERB.
+// Only the language's own Module methods live here: library/framework DSLs
+// (ActiveRecord associations, test-framework blocks) are deliberately not
+// recognized — rnav stays framework-agnostic.
 var rbDSLKind = map[string]string{
-	"scope":                   "method",
-	"define_method":           "method",
-	"alias_method":            "method",
-	"delegate":                "method",
-	"has_one":                 "field",
-	"has_many":                "field",
-	"belongs_to":              "field",
-	"has_and_belongs_to_many": "field",
-	"has_one_attached":        "field",
-	"has_many_attached":       "field",
-	"has_rich_text":           "field",
-	"attribute":               "field",
-	"alias_attribute":         "field",
-	"enum":                    "field",
-	// Test blocks: `test "x" do` defines test_x (ActiveSupport::Testing::
-	// Declarative); RSpec examples and groups are named by their string.
-	"test":     "method",
-	"it":       "method",
-	"specify":  "method",
-	"scenario": "method",
-	"describe": "block",
-	"context":  "block",
-	"feature":  "block",
+	"define_method": "method",
+	"alias_method":  "method",
 }
 
 // rbTok is one token of a DSL call's argument list.
@@ -50,16 +27,13 @@ type rbTok struct {
 }
 
 // parseDSL emits the symbols a DSL call defines. It returns false (emitting
-// nothing) when the call's shape doesn't match — a local variable named
-// `scope`, a `test` without a literal name — so the caller treats the word as
-// an ordinary identifier.
+// nothing) when the call's shape doesn't match — outside a class/module, or
+// without a literal name — so the caller treats the word as an ordinary
+// identifier.
 func (p *rbParser) parseDSL(word, kind string) bool {
 	parent := p.stack.NearestSym()
 	inClass := parent >= 0 && (p.result.Symbols[parent].Type == "class" || p.result.Symbols[parent].Type == "module")
-	// A test block's body can be the whole file (describe); only its call
-	// line matters, so don't tokenize the body.
-	block := kind == "block" || word == "test" || word == "it" || word == "specify" || word == "scenario"
-	toks, endLine := rbStatementTokens(p.s.Src, p.s.Pos, p.s.Line, block)
+	toks, endLine := rbStatementTokens(p.s.Src, p.s.Pos, p.s.Line, false)
 	argDepth := 0
 	if len(toks) > 0 && toks[0].kind == 'p' && toks[0].text == "(" {
 		argDepth = 1
@@ -81,167 +55,11 @@ func (p *rbParser) parseDSL(word, kind string) bool {
 		name = first.text
 	}
 
-	switch word {
-	case "test", "it", "specify", "scenario", "describe", "context", "feature":
-		// A string-named block whose `do` is on this line. `describe Foo` (a
-		// constant) is skipped: its name would shadow the class it describes.
-		if first.kind != 'q' || first.depth != argDepth || !rbHasDo(toks) {
-			return false
-		}
-		if word == "test" {
-			if !inClass {
-				return false
-			}
-			name = "test_" + strings.Join(strings.Fields(name), "_")
-		}
-		idx := len(p.result.Symbols)
-		p.result.Symbols = append(p.result.Symbols, RubySymbol{Type: kind, Name: name, StartLine: start, Parent: parent})
-		p.pendingBlockSym = idx
-		return true
-	}
-
-	if !inClass {
-		return false
-	}
-	switch word {
-	case "delegate":
-		return p.dslDelegate(toks, argDepth, emit)
-	case "enum":
-		return p.dslEnum(toks, argDepth, emit)
-	}
-	if name == "" || !validRubyIdent(name) {
+	if !inClass || name == "" || !validRubyIdent(name) {
 		return false
 	}
 	emit(kind, name)
 	return true
-}
-
-// dslDelegate handles `delegate :a, :b, to: :x, prefix: true|:p`.
-func (p *rbParser) dslDelegate(toks []rbTok, argDepth int, emit func(string, string) int) bool {
-	var names []string
-	opts := map[string]rbTok{}
-	for i := 0; i < len(toks); i++ {
-		t := toks[i]
-		if t.depth != argDepth {
-			continue
-		}
-		key := ""
-		switch {
-		case t.kind == 'l':
-			key = t.text
-		case (t.kind == 's' || t.kind == 'q') && i+1 < len(toks) && toks[i+1].text == "=>":
-			key = t.text // :to => :x
-			i++
-		case t.kind == 's' || t.kind == 'q':
-			names = append(names, t.text)
-			continue
-		default:
-			continue
-		}
-		if i+1 < len(toks) {
-			opts[key] = toks[i+1]
-			i++
-		}
-	}
-	to, ok := opts["to"]
-	if !ok || len(names) == 0 {
-		return false
-	}
-	prefix := ""
-	if pt, ok := opts["prefix"]; ok {
-		switch {
-		case pt.kind == 'w' && pt.text == "true":
-			prefix = to.text + "_"
-		case pt.kind == 's' || pt.kind == 'q':
-			prefix = pt.text + "_"
-		}
-	}
-	emitted := false
-	for _, n := range names {
-		if n = prefix + n; validRubyIdent(n) {
-			emit("method", n)
-			emitted = true
-		}
-	}
-	return emitted
-}
-
-// rbEnumOptions are enum's option keywords, never values.
-var rbEnumOptions = map[string]bool{
-	"prefix": true, "suffix": true, "_prefix": true, "_suffix": true, "default": true,
-	"_default": true, "scopes": true, "_scopes": true, "validate": true, "instance_methods": true,
-}
-
-// dslEnum handles `enum status: { active: 0 }`, `enum status: [:a, :b]`,
-// `enum :status, { a: 0 }`, `enum :status, %i[a b]` and the Rails 7 keyword
-// form `enum :status, active: 0, archived: 1`. The enum's name is a "field";
-// each value is a "constant".
-func (p *rbParser) dslEnum(toks []rbTok, argDepth int, emit func(string, string) int) bool {
-	first := toks[0]
-	if first.depth != argDepth {
-		return false
-	}
-	name := first.text
-	var vals []string
-	rest := toks[1:]
-	switch first.kind {
-	case 'l':
-	case 's', 'q':
-		// Rails 7 keyword values: labels at the argument depth.
-		for _, t := range rest {
-			if t.depth == argDepth && t.kind == 'l' && !rbEnumOptions[t.text] {
-				vals = append(vals, t.text)
-			}
-		}
-	default:
-		return false
-	}
-	if len(vals) == 0 {
-		// Values in the first container after the name: { k: v } or [:a] / %i[a].
-		for i, t := range rest {
-			if t.depth == argDepth && t.kind == 'W' {
-				vals = append(vals, strings.Fields(t.text)...)
-				break
-			}
-			if t.depth == argDepth && t.kind == 'p' && (t.text == "{" || t.text == "[") {
-				hash := t.text == "{"
-				for j := i + 1; j < len(rest) && rest[j].depth > argDepth; j++ {
-					v := rest[j]
-					if v.depth != argDepth+1 {
-						continue
-					}
-					switch {
-					case hash && v.kind == 'l':
-						vals = append(vals, v.text)
-					case hash && (v.kind == 's' || v.kind == 'q') && j+1 < len(rest) && rest[j+1].text == "=>":
-						vals = append(vals, v.text)
-					case !hash && (v.kind == 's' || v.kind == 'q'):
-						vals = append(vals, v.text)
-					}
-				}
-				break
-			}
-		}
-	}
-	if !validRubyIdent(name) {
-		return false
-	}
-	emit("field", name)
-	for _, v := range vals {
-		if validRubyIdent(v) {
-			emit("constant", v)
-		}
-	}
-	return true
-}
-
-func rbHasDo(toks []rbTok) bool {
-	for _, t := range toks {
-		if t.kind == 'w' && t.text == "do" {
-			return true
-		}
-	}
-	return false
 }
 
 // rbStatementTokens tokenizes the Ruby statement starting at pos (just past the

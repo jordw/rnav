@@ -50,9 +50,8 @@ The first command in a new repo builds a small search index under `~/.rnav/`. Af
 - **`focus`** reads code. Point it at a file and you get an outline; at a `file:Symbol` and you get that symbol's source; at a `file:10-25` and you get those lines. A bare symbol name works too, and so does `Class:method` — when the part before the colon isn't a file, it's resolved as a container symbol and the member is found by receiver or nesting.
 - **`files`** searches file contents and returns the matching lines. If your pattern looks like a path glob (`**/*.go`), it searches filenames instead.
 - **`refs`** finds where a symbol is used, labeling each result as real code versus a mention in a comment or string.
-- Both tag hits that run once per item — `[in loop: .each L42]` inside a Ruby block on an iterating method (`each`, `map`, `find_each`, …), a `for`/`while` loop, or a JS `.forEach`/`.map` callback; `[collection render]` and `[in collection partial]` for Rails views. That's the question an N+1 query hunt turns on, and `--in-loop` shows only those hits: `rnav files '.comments' --in-loop`.
+- Both tag hits that run once per item — `[in loop: .each L42]` inside a Ruby block on a core iterating method (`each`, `map`, `times`, …), a `for`/`while` loop, or a JS `.forEach`/`.map` callback. That's the question an N+1 query hunt turns on, and `--in-loop` shows only those hits: `rnav files '.comments' --in-loop`.
 - **`changed`** summarizes what changed at the symbol level: per file, which functions, methods and classes were added, removed or modified. With no argument it compares your working tree to `HEAD`; `rnav changed --since <rev>` catches you up on everything since a revision (uncommitted work included), `rnav changed <rev>` reviews a single commit, and `rnav changed a..b` covers a range. Removed symbols say where they used to be (`was <rev>:path:line`), symbols moved between files are linked, and every added or modified line ends in an address you can pass straight to `focus`. Files rnav can't parse are listed with their line counts; `--in <path>` narrows it and `--json` makes it scriptable.
-- **`route`** follows a web framework's routing (Rails today): `rnav route '/p/rolex?f=js'` prints the matching `config/routes.rb` line and the controller action as a `focus`-ready address; `rnav route Public::SeoController#index` goes the other way. Bare, it lists the route table.
 
 ## Making changes
 
@@ -145,7 +144,7 @@ C, C++, C#, Go, Java, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Swift, TypeSc
 
 YAML and ERB files get lighter structural outlines, so config and templates have durable addresses too: `deploy.yml:jobs.deploy.steps[Verify rollout]`, `show.html.erb:content_for:sidebar`. These names only mean something inside their file, so they're used for reading and editing a file, not for repo-wide symbol search.
 
-In a Rails app (detected from `config/routes.rb` or a rails `Gemfile`), rnav also knows the conventions that wire code together by name. Model DSL — `scope`, `has_many`/`belongs_to`/`has_one`, `delegate` (with `prefix:`), `attribute`, `enum` values, `define_method` — defines symbols, so `rnav focus Photo:recent` works and `refs` tags those lines `def`; Minitest `test "x y" do` blocks are addressable as `test_x_y`, and RSpec `describe`/`it` blocks by their string. `rnav refs` on a partial (`app/views/shared/_watch_photo.html.erb`, `shared/watch_photo` or `_watch_photo`) lists its `render` sites, including relative `render "watch_photo"` calls from the same directory. The framework layer lives in `internal/framework` behind a small plugin interface, so Django or Next.js could slot in the same way.
+rnav is framework-agnostic by design: it understands languages, not libraries built on them. Methods defined by a framework DSL (`has_many :photos`), templates referenced by a string (`render 'shared/photo'`) and routes are found with `files`, the same way in every framework.
 
 ## Status
 

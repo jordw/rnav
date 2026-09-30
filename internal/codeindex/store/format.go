@@ -148,8 +148,8 @@ const (
 	KindConstant  SymbolKind = 7
 	KindEnum      SymbolKind = 8
 	KindImpl      SymbolKind = 9
-	KindField     SymbolKind = 10 // attr_accessor, Rails associations, record fields
-	KindBlock     SymbolKind = 11 // RSpec describe/context
+	KindField     SymbolKind = 10 // attr_accessor, record fields
+	KindBlock     SymbolKind = 11 // ERB do-blocks
 )
 
 var kindToString = map[SymbolKind]string{

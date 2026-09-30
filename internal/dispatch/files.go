@@ -93,7 +93,7 @@ func runFiles(args []string) {
 	label := strings.Join(quoteAll(patterns), " | ")
 
 	// Loop context per hit (see loopTagger): computed only for files with hits.
-	lt := newLoopTagger(root, od.RnavDir())
+	lt := newLoopTagger()
 	cols := matchColumns(patterns, regex, word)
 	loopAt := make([]*loopHit, len(lines))
 	for i, l := range lines {

@@ -36,11 +36,6 @@ func runRefs(args []string) {
 		os.Exit(2)
 	}
 	root := mustWd("refs")
-	// A framework target first: a Rails partial is referenced by a render
-	// string, not by its identifier, so lexical refs can't see its uses.
-	if frameworkRefs(root, target, ballot, asJSON) {
-		return
-	}
 	name := target
 	if i := strings.LastIndexByte(target, ':'); i >= 0 {
 		name = target[i+1:]
@@ -72,7 +67,7 @@ func runRefs(args []string) {
 	ensureIndex(od, root)
 
 	rl := newRoler(ctx, od, name)
-	lt := newLoopTagger(root, od.RnavDir())
+	lt := newLoopTagger()
 	type row struct {
 		o           refs.Occurrence
 		sym         string

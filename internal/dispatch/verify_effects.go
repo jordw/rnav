@@ -152,11 +152,10 @@ func reportSideEffects(root string, fx []sideEffect) {
 	}
 }
 
-// generatedNames are files that tools write and humans (and agents) should not:
-// lock files and schema dumps. Matched on the base name.
+// generatedNames are package-manager lock files: tools write them, humans (and
+// agents) should not. Matched on the base name. Other generated files are
+// recognized by their header (generatedWhy), which works in any ecosystem.
 var generatedNames = map[string]string{
-	"structure.sql":       "schema dump — rewritten by db:migrate / test runs",
-	"schema.rb":           "schema dump — rewritten by db:migrate / test runs",
 	"Gemfile.lock":        "lock file — change via bundle",
 	"package-lock.json":   "lock file — change via npm",
 	"npm-shrinkwrap.json": "lock file — change via npm",

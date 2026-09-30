@@ -20,9 +20,7 @@ import (
 //   - heredocs: <<TAG, <<-TAG, <<~TAG with optional quoted tags
 //   - regex vs division disambiguation
 //   - symbols (:foo, :"foo")
-//   - Rails class-body DSL that defines methods (see parse_ruby_dsl.go):
-//     scope, associations, delegate, attribute, enum, define_method, …
-//   - test blocks: Minitest `test "x" do` (as test_x), RSpec it/describe
+//   - define_method / alias_method (see parse_ruby_dsl.go)
 //
 // Known gaps:
 //   - %q{} %Q{} %w[] %i[] literals
@@ -50,7 +48,7 @@ type RubyImport struct {
 }
 
 func ParseRuby(src []byte) RubyResult {
-	p := &rbParser{s: lexkit.New(src), stmtStart: true, regexOK: true, pendingBlockSym: -1}
+	p := &rbParser{s: lexkit.New(src), stmtStart: true, regexOK: true}
 	p.run()
 	// Close any still-open scopes at EOF.
 	for p.stack.Depth() > 0 {
@@ -69,9 +67,6 @@ type rbParser struct {
 	regexOK         bool
 	stmtStart       bool
 	pendingHeredocs []rbHeredoc
-	// pendingBlockSym is the symbol a test-block call (`test "x" do`) just
-	// emitted; the next `do` on the same line opens its span. -1 when none.
-	pendingBlockSym int
 }
 
 type rbHeredoc struct {
@@ -131,7 +126,6 @@ func (p *rbParser) run() {
 		case c == '\\' && p.s.PeekAt(1) == '\n':
 			p.s.Advance(2)
 		case c == '\n':
-			p.pendingBlockSym = -1 // a test block's `do` must be on its call's line
 			if len(p.pendingHeredocs) > 0 {
 				p.s.Next()
 				hs := p.pendingHeredocs
@@ -294,11 +288,7 @@ func (p *rbParser) handleIdent(word []byte) {
 	} else {
 		switch string(word) {
 		case "do":
-			// A `test "…" do` / `it "…" do` block carries the symbol its
-			// call emitted, so the block's end closes that symbol's span.
-			idx := p.pendingBlockSym
-			p.pendingBlockSym = -1
-			p.stack.Push(lexkit.Scope[struct{}]{SymIdx: idx, OpenLine: p.s.Line})
+			p.stack.Push(lexkit.Scope[struct{}]{SymIdx: -1, OpenLine: p.s.Line})
 			p.regexOK = true
 			return
 		case "end":

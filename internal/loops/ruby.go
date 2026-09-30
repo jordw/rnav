@@ -1,7 +1,6 @@
 package loops
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/jordw/rnav/internal/lexkit"
@@ -16,13 +15,12 @@ var rubyIterators = setOf(
 	"reverse_each", "with_index", "with_object", "each_child",
 	"map", "map!", "flat_map", "collect", "collect!", "collect_concat", "filter_map",
 	"select", "select!", "filter", "filter!", "reject", "reject!", "partition",
-	"find_each", "find_in_batches", "in_batches",
 	"times", "upto", "downto", "step", "cycle", "loop",
 	"sum", "count", "group_by", "sort_by", "sort_by!", "min_by", "max_by", "minmax_by",
-	"index_by", "index_with", "uniq", "uniq!", "tally_by", "to_h",
+	"uniq", "uniq!", "to_h",
 	"find", "detect", "find_all", "find_index", "any?", "all?", "none?", "one?",
 	"inject", "reduce", "zip", "chunk_while", "slice_when", "take_while", "drop_while",
-	"delete_if", "keep_if", "each_with_index_by",
+	"delete_if", "keep_if",
 )
 
 func setOf(ss ...string) map[string]bool {
@@ -732,76 +730,4 @@ func rbSkipInterp(s *lexkit.Scanner) {
 			s.Next()
 		}
 	}
-}
-
-// Collection renders: `render partial: 'x', collection: @xs`, `render @photos`,
-// `render(@user.posts)`. The partial executes once per element.
-var (
-	renderRe         = regexp.MustCompile(`\brender\b`)
-	renderCollection = regexp.MustCompile(`\bcollection:|:collection\s*=>`)
-	// render @photos / render(@photos) / render @user.photos / render current_user.posts
-	renderPlural = regexp.MustCompile(`\brender[\s(]+(@{0,2}[a-z_]\w*(?:\.[a-z_]\w*)*)\s*(?:\)|,|%>|-%>|$|\s+%>)`)
-)
-
-// pluralRender extracts the object expression of `render <expr>` when it looks
-// like a collection: an ivar or method chain whose last segment is plural.
-func pluralRender(line string) string {
-	m := renderPlural.FindStringSubmatch(line)
-	if m == nil {
-		return ""
-	}
-	expr := m[1]
-	last := expr[strings.LastIndexByte(expr, '.')+1:]
-	last = strings.TrimLeft(last, "@")
-	if !strings.HasPrefix(expr, "@") && !strings.Contains(expr, ".") {
-		return "" // a bare local — too ambiguous (render nothing, render json...)
-	}
-	if len(last) < 2 || !strings.HasSuffix(last, "s") || strings.HasSuffix(last, "ss") {
-		return ""
-	}
-	return expr
-}
-
-// isCollectionRender reports whether a render statement renders a collection.
-func isCollectionRender(stmt string) bool {
-	if !renderRe.MatchString(stmt) {
-		return false
-	}
-	return renderCollection.MatchString(stmt) || pluralRender(stmt) != ""
-}
-
-// rubyRenders marks the lines of collection render calls in a Ruby file. A
-// render whose arguments continue onto following lines (a trailing comma or
-// open paren) is read as one statement, up to a few lines.
-func rubyRenders(src []byte) map[int]bool {
-	if !strings.Contains(string(src), "render") {
-		return nil
-	}
-	lines := strings.Split(string(src), "\n")
-	var out map[int]bool
-	for i := 0; i < len(lines); i++ {
-		if !renderRe.MatchString(lines[i]) {
-			continue
-		}
-		j := i
-		stmt := lines[i]
-		for j+1 < len(lines) && j-i < 4 && continuesLine(lines[j]) {
-			j++
-			stmt += " " + lines[j]
-		}
-		if isCollectionRender(stmt) {
-			if out == nil {
-				out = map[int]bool{}
-			}
-			for k := i; k <= j; k++ {
-				out[k+1] = true
-			}
-		}
-	}
-	return out
-}
-
-func continuesLine(l string) bool {
-	t := strings.TrimRight(l, " \t\r")
-	return strings.HasSuffix(t, ",") || strings.HasSuffix(t, "(")
 }

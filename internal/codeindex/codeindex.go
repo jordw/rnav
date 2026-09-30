@@ -77,8 +77,8 @@ var trigramOnce sync.Map // rnavDir -> *sync.Once
 // Bump it when a parser starts emitting different symbols for unchanged
 // source, so existing indexes rebuild instead of serving stale names.
 //
-//	2: Ruby DSL defs (scope, associations, delegate, enum, …) and test blocks;
-//	   field/block kinds stored as themselves.
+//	2: Ruby define_method/alias_method defs; field/block kinds stored as
+//	   themselves.
 const ExtractorVersion = "2"
 
 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {

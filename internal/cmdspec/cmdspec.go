@@ -97,7 +97,7 @@ var Registry = []Command{
 			{"word", "", "only word-bounded hits"},
 			{"regex", "", "treat the pattern(s) as Go regular expressions (RE2); default is literal"},
 			{"ballot", "", "number the results for triage (surfaced vote, §4A.1)"},
-			{"in-loop", "", "only hits inside a loop, iterating block, or collection render (N+1 hunting)"},
+			{"in-loop", "", "only hits inside a loop or iterating block (N+1 hunting)"},
 			{"json", "", "machine-readable output: one JSON object per hit"},
 		},
 	},
@@ -109,7 +109,7 @@ var Registry = []Command{
 		Flags: []Flag{
 			{"round", "<tight|wide|widest>", "pin one widening round (default: auto-widen)"},
 			{"ballot", "", "render candidates in the §6.3 vote wire format (surfaced vote, §4A.1)"},
-			{"in-loop", "", "only candidates inside a loop, iterating block, or collection render (N+1 hunting)"},
+			{"in-loop", "", "only candidates inside a loop or iterating block (N+1 hunting)"},
 			{"json", "", "machine-readable output: one JSON object per candidate"},
 			{"budget", "<n>", "cap output size (tokens)"},
 		},
@@ -123,16 +123,6 @@ var Registry = []Command{
 			{"since", "<rev>", "compare <rev> to the working tree (commits since it, plus uncommitted and untracked changes)"},
 			{"in", "<scope>", "only files under this path"},
 			{"json", "", "machine-readable output: one JSON object per changed file"},
-		},
-	},
-
-	{
-		Name:     "route",
-		Category: CategoryRead,
-		Args:     "[VERB] <url-path | controller#action>",
-		Summary:  "Framework routes (Rails config/routes.rb): URL → route line → controller action address, or handler → its routes; bare lists the table.",
-		Flags: []Flag{
-			{"json", "", "machine-readable output"},
 		},
 	},
 
