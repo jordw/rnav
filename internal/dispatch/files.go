@@ -25,6 +25,7 @@ func runFiles(args []string) {
 	args, word := takeFlag(args, "--word")
 	args, regex := takeFlag(args, "--regex")
 	args, asJSON := takeFlag(args, "--json")
+	args, inLoop := takeFlag(args, "--in-loop")
 	args, contextStr := takeFlagValue(args, "--context")
 
 	contextN := 0
@@ -90,6 +91,27 @@ func runFiles(args []string) {
 	ensureIndex(od, root)
 	lines, mode := searchLines(root, od.RnavDir(), patterns, regex, word)
 	label := strings.Join(quoteAll(patterns), " | ")
+
+	// Loop context per hit (see loopTagger): computed only for files with hits.
+	lt := newLoopTagger(root, od.RnavDir())
+	cols := matchColumns(patterns, regex, word)
+	loopAt := make([]*loopHit, len(lines))
+	for i, l := range lines {
+		if inLoop || i < cap || asJSON {
+			loopAt[i] = lt.at(l.Path, l.Line, cols(l.Text))
+		}
+	}
+	nAll := len(lines)
+	if inLoop {
+		kept, keptAt := lines[:0:0], loopAt[:0:0]
+		for i, l := range lines {
+			if loopAt[i].any() {
+				kept, keptAt = append(kept, l), append(keptAt, loopAt[i])
+			}
+		}
+		lines, loopAt = kept, keptAt
+		mode += ", in loops"
+	}
 	if contextN > 0 && !asJSON {
 		filesContext(ctx, od, lines, contextN, label, mode)
 		return
@@ -101,14 +123,15 @@ func runFiles(args []string) {
 	}
 	if asJSON {
 		type hit struct {
-			File   string `json:"file"`
-			Line   int    `json:"line"`
-			Symbol string `json:"symbol,omitempty"`
-			Text   string `json:"text"`
+			File   string   `json:"file"`
+			Line   int      `json:"line"`
+			Symbol string   `json:"symbol,omitempty"`
+			Loop   *loopHit `json:"loop,omitempty"`
+			Text   string   `json:"text"`
 		}
 		hits := make([]hit, 0, len(lines))
-		for _, l := range lines {
-			h := hit{File: l.Path, Line: l.Line, Text: l.Text}
+		for i, l := range lines {
+			h := hit{File: l.Path, Line: l.Line, Loop: loopAt[i], Text: l.Text}
 			if s := enclosingSymbol(ctx, od, l.Path, l.Line); s != nil {
 				h.Symbol = s.Name
 			}
@@ -124,7 +147,7 @@ func runFiles(args []string) {
 		}
 		// The address carries its enclosing symbol, so the hit is directly
 		// re-openable with `focus` instead of via a raw line number (hitSymbol).
-		addr := fmt.Sprintf("%s:%d%s", l.Path, l.Line, hitSymbol(ctx, od, l.Path, l.Line))
+		addr := fmt.Sprintf("%s:%d%s%s", l.Path, l.Line, hitSymbol(ctx, od, l.Path, l.Line), loopAt[i].tag())
 		if ballot {
 			fmt.Fprintf(tw, "[%d] %s\t%s\n", i, addr, strings.TrimSpace(l.Text))
 		} else {
@@ -137,7 +160,10 @@ func runFiles(args []string) {
 		more = fmt.Sprintf(" (showing first %d — narrow the pattern for the rest)", cap)
 	}
 	fmt.Fprintf(os.Stderr, "\n%d matches in %d files (%s: %s)%s\n", len(lines), len(files), mode, label, more)
-	if len(lines) == 0 && !regex {
+	if inLoop && nAll > len(lines) {
+		fmt.Fprintf(os.Stderr, "  %d more match(es) outside loops hidden by --in-loop\n", nAll-len(lines))
+	}
+	if nAll == 0 && !regex {
 		fmt.Fprint(os.Stderr, regexHint(root, patterns))
 	}
 }

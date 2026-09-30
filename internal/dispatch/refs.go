@@ -24,6 +24,7 @@ import (
 func runRefs(args []string) {
 	args, ballot := takeFlag(args, "--ballot")
 	args, asJSON := takeFlag(args, "--json")
+	args, inLoop := takeFlag(args, "--in-loop")
 	target := ""
 	for _, a := range args {
 		if target == "" && !strings.HasPrefix(a, "-") {
@@ -66,20 +67,30 @@ func runRefs(args []string) {
 	ensureIndex(od, root)
 
 	rl := newRoler(ctx, od, name)
+	lt := newLoopTagger(root, od.RnavDir())
 	type row struct {
 		o           refs.Occurrence
 		sym         string
 		role, where string
+		loop        *loopHit
 	}
-	rows := make([]row, len(code))
+	rows := make([]row, 0, len(code))
 	counts := map[string]int{}
-	nonDef, nonDefTest := 0, 0
-	for i, o := range code {
+	nonDef, nonDefTest, nLoop := 0, 0, 0
+	for _, o := range code {
 		r := row{o: o, role: rl.role(o), where: where(o.File)}
+		if r.role != "def" {
+			r.loop = lt.at(o.File, o.Line, []int{o.Col})
+		}
+		if r.loop.any() {
+			nLoop++
+		} else if inLoop {
+			continue
+		}
 		if s := enclosingSymbol(ctx, od, o.File, o.Line); s != nil {
 			r.sym = s.Name
 		}
-		rows[i] = r
+		rows = append(rows, r)
 		counts[r.role]++
 		if r.where != "" {
 			counts[r.where]++
@@ -94,17 +105,18 @@ func runRefs(args []string) {
 
 	if asJSON {
 		type cand struct {
-			File   string `json:"file"`
-			Line   int    `json:"line"`
-			Col    int    `json:"col"`
-			Symbol string `json:"symbol,omitempty"`
-			Role   string `json:"role"`
-			Where  string `json:"where,omitempty"`
-			Text   string `json:"text"`
+			File   string   `json:"file"`
+			Line   int      `json:"line"`
+			Col    int      `json:"col"`
+			Symbol string   `json:"symbol,omitempty"`
+			Role   string   `json:"role"`
+			Where  string   `json:"where,omitempty"`
+			Loop   *loopHit `json:"loop,omitempty"`
+			Text   string   `json:"text"`
 		}
 		cands := make([]cand, len(rows))
 		for i, r := range rows {
-			cands[i] = cand{r.o.File, r.o.Line, r.o.Col, r.sym, r.role, r.where, r.o.Text}
+			cands[i] = cand{r.o.File, r.o.Line, r.o.Col, r.sym, r.role, r.where, r.loop, r.o.Text}
 		}
 		writeJSON(map[string]any{"name": name, "candidates": cands,
 			"filtered": map[string]int{"comment": nComment, "string": nString}})
@@ -117,6 +129,7 @@ func runRefs(args []string) {
 		if r.sym != "" {
 			addr += " [" + r.sym + "]"
 		}
+		addr += r.loop.tag()
 		tag := r.role
 		if r.where != "" {
 			tag += "," + r.where
@@ -130,8 +143,13 @@ func runRefs(args []string) {
 	}
 	tw.Flush()
 	fmt.Fprintf(os.Stderr, "\n%s: %d code candidates — %d def, %d call, %d ref (%d in tests, %d in views); filtered %d comment + %d string by classification\n",
-		name, len(code), counts["def"], counts["call"], counts["ref"], counts["test"], counts["view"], nComment, nString)
-	if nonDef > 0 && nonDef == nonDefTest {
+		name, len(rows), counts["def"], counts["call"], counts["ref"], counts["test"], counts["view"], nComment, nString)
+	if inLoop {
+		fmt.Fprintf(os.Stderr, "  --in-loop: only candidates inside a loop or collection render; %d others hidden\n", len(code)-nLoop)
+	} else if nLoop > 0 {
+		fmt.Fprintf(os.Stderr, "  %d inside a loop or collection render (--in-loop shows only those)\n", nLoop)
+	}
+	if nonDef > 0 && nonDef == nonDefTest && !inLoop {
 		fmt.Fprintf(os.Stderr, "  every non-definition use of %s is in test code\n", name)
 	}
 }

@@ -50,6 +50,7 @@ The first command in a new repo builds a small search index under `~/.rnav/`. Af
 - **`focus`** reads code. Point it at a file and you get an outline; at a `file:Symbol` and you get that symbol's source; at a `file:10-25` and you get those lines. A bare symbol name works too, and so does `Class:method` — when the part before the colon isn't a file, it's resolved as a container symbol and the member is found by receiver or nesting.
 - **`files`** searches file contents and returns the matching lines. If your pattern looks like a path glob (`**/*.go`), it searches filenames instead.
 - **`refs`** finds where a symbol is used, labeling each result as real code versus a mention in a comment or string.
+- Both tag hits that run once per item — `[in loop: .each L42]` inside a Ruby block on an iterating method (`each`, `map`, `find_each`, …), a `for`/`while` loop, or a JS `.forEach`/`.map` callback; `[collection render]` and `[in collection partial]` for Rails views. That's the question an N+1 query hunt turns on, and `--in-loop` shows only those hits: `rnav files '.comments' --in-loop`.
 
 ## Making changes
 
