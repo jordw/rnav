@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/jordw/rnav/internal/codeindex"
@@ -170,4 +171,29 @@ func MatchGlob(pattern, rel string) bool {
 		return true
 	}
 	return false
+}
+
+// Regex returns every line matching re, across the repo. Unlike Fulltext it has
+// no trigram pre-filter (a regex needn't contain any fixed trigram), so it reads
+// every file; it is the explicit opt-in (`files --regex`), never the default.
+func Regex(root string, re *regexp.Regexp) ([]LineMatch, error) {
+	// Whole-file pre-check, multi-line so ^/$ anchor at line breaks as they do
+	// per line below (a failed compile just skips the pre-check).
+	whole, werr := regexp.Compile("(?m)" + re.String())
+	nl := []byte{'\n'}
+	var out []LineMatch
+	err := codeindex.RepoFiles(root, func(path string) error {
+		data, rerr := os.ReadFile(path)
+		if rerr != nil || (werr == nil && !whole.Match(data)) {
+			return nil
+		}
+		for n, line := range bytes.Split(data, nl) {
+			line = bytes.TrimRight(line, "\r")
+			if re.Match(line) {
+				out = append(out, LineMatch{Path: path, Line: n + 1, Text: string(line)})
+			}
+		}
+		return nil
+	})
+	return out, err
 }

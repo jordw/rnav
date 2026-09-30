@@ -22,16 +22,21 @@ rnav focus <addr> --pad <n>          # widen any of the above by n lines each si
 rnav focus <Symbol>                  # resolve a bare name, then read it
 rnav focus <addr> <addr> …           # several disjoint regions in one call
 
-rnav refs <Symbol>                   # reference candidates, code-classified
+rnav refs <Symbol>                   # reference candidates, code-classified, role-tagged (def/call/ref, test/view)
 rnav refs <Symbol> --ballot          # §6.3 vote wire format
 
 rnav files <text>                    # fulltext search — matching lines (file:line: text)
+rnav files <text1> <text2>           # any of several literals (the alternation form)
+rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
 rnav files <text> --ballot           # numbered, for triage
 rnav files <text> --word             # only word-bounded hits (->D, not ->Data)
 rnav files -- <text>                 # end-of-flags: for a pattern starting with '-'
 ```
+
+`files`/`refs` take `--json` for scripts. A zero-hit literal search whose
+pattern looks like a regex says so, and reports what `--regex` would find.
 
 `focus <file>` prints the outline, **except** when the outline would say less
 than the file itself — a file rnav indexes no symbols in (Makefile, README,
@@ -113,12 +118,38 @@ rnav commit rename Old --to New <mask> --verify           # apply the voted subs
 ## Edit / content changes (non-rename)
 
 For an ordinary edit — change a line, rewrite a region — use `replace` (a literal
-find/replace; no vote, applied all-accept). Scope with `--in` so the old text is
-unique:
+find/replace; no vote, applied all-accept). **Default to the heredoc form**:
+conflict-marker blocks on stdin, so neither side needs any quoting or escaping,
+and one call carries any number of edits:
 
 ```
-rnav plan   replace --in <file> --old '<text>' --new '<text>'           # preview
-rnav commit replace --in <file> --old '<text>' --new '<text>' --verify  # apply + build
+rnav commit replace --in deploy.yml --verify <<'EOF'
+<<<<<<< old
+      run: make
+=======
+      run: make build
+>>>>>>> new
+<<<<<<< old
+make build
+=======
+make build test
+>>>>>>> new
+EOF
+```
+
+Edits apply **in order** (a later block may match what an earlier one wrote) and
+**all-or-nothing**: every block must match before any file is written; a miss
+names the block and exits 1. `plan replace` with the same stdin previews a
+unified diff. A block's sections are taken verbatim minus the final newline, so a
+one-line section matches mid-line. An **empty** new section (`=======` directly
+followed by `>>>>>>>`) deletes the old lines outright. `<<<<<<< <path>` instead of
+`<<<<<<< old` scopes that block to a file, so one batch can edit several files.
+`--edits @file` reads blocks from a file.
+
+For a one-liner, `--old`/`--new` still work:
+
+```
+rnav commit replace --in <file> --old '<text>' --new '<text>' --verify
 ```
 
 `--old`/`--new`/`--content` accept `@file` to load a value from a file, and `@-`
@@ -141,8 +172,13 @@ newline, so match it in `--old` or expect one in `--new`.
 `replace` is *literal* (not word-bounded, not classified) — it changes exactly
 the bytes you name. **A zero-match `replace` is an error, not a no-op**: `plan`
 and `commit` both refuse with `no occurrences of …` and exit 1, so a quoting bug
-can't read as success. The three outcomes are distinct by exit code — 2 couldn't
-read your input, 1 read it and matched nothing, 0 applied.
+can't read as success; if the old text has backslash escapes (`\"`, `\$`) and
+the unescaped form *does* occur, the error says so. The outcomes are distinct by
+exit code — 2 couldn't read your input, 1 read it and matched nothing, 0
+applied (3: applied, but `--verify` had no check to run).
+
+After every commit rnav prints `now: <file>:<Symbol>  lines a-b` for the symbols
+the edit landed in — fresh line numbers, no re-lookup needed.
 
 **Range-addressed edits** — when you know the *lines*, address them directly with
 `--in <file>:<lo>-<hi>` instead of reproducing their bytes as `--old` (the right
@@ -203,5 +239,13 @@ rnav commit create <path> --content '<text>'          # or --content @body.txt
   refs, reject the rest, and `--verify` catches any mistake.
 - `--verify` runs the project's build check after a splice: an executable
   `.rnav/verify` script if present, else `$RNAV_VERIFY_CMD` (run via `sh -c`),
-  else `go vet ./...` for a Go module. Outside Go, set one of those or `--verify`
-  has nothing to run — e.g. `RNAV_VERIFY_CMD='swift build' rnav commit … --verify`.
+  else `go vet ./...` for a Go module. With none of those it **exits 3** (edit
+  applied, unchecked) and prints the check it detected (Rails, rspec, npm/pnpm/
+  yarn, cargo, swift, pytest, `make test`, docker compose). Confirm it once with
+  `rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+  shows what would run.
+- `--verify=related` also sets `$RNAV_RELATED_TESTS` to the existing tests mapped
+  from the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, views → their
+  controller test, `foo.ts` → `foo.test.ts`, …; Go: tests the changed packages).
+  A saved `.rnav/verify` passes it to the runner, so it runs just those — cheap
+  enough to verify every edit. `$RNAV_CHANGED_FILES` is always set.

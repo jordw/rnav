@@ -40,6 +40,9 @@ type Plan struct {
 	Intent string
 	Hunks  []Hunk
 	Total  int // total candidates before round filtering (for "N more in wider rounds")
+	// Diffs, when set, holds a unified diff per changed file (batched replace),
+	// keyed by absolute path — the preview for whole-file hunks.
+	Diffs map[string]string
 }
 
 // Rename compiles a rename intent into a Plan: every word-bounded occurrence of

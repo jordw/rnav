@@ -90,11 +90,14 @@ var Registry = []Command{
 	{
 		Name:     "files",
 		Category: CategoryRead,
-		Args:     "<pattern>",
-		Summary:  "Fulltext search, or path-glob (auto-detected when the pattern has ** or */).",
+		Args:     "<pattern>...",
+		Summary:  "Fulltext search (several patterns = any of them), or path-glob (auto-detected when the pattern has ** or */).",
 		Flags: []Flag{
 			{"context", "<n>", "print ±n lines around each hit, merged per file, symbols named"},
+			{"word", "", "only word-bounded hits"},
+			{"regex", "", "treat the pattern(s) as Go regular expressions (RE2); default is literal"},
 			{"ballot", "", "number the results for triage (surfaced vote, §4A.1)"},
+			{"json", "", "machine-readable output: one JSON object per hit"},
 		},
 	},
 	{
@@ -105,6 +108,7 @@ var Registry = []Command{
 		Flags: []Flag{
 			{"round", "<tight|wide|widest>", "pin one widening round (default: auto-widen)"},
 			{"ballot", "", "render candidates in the §6.3 vote wire format (surfaced vote, §4A.1)"},
+			{"json", "", "machine-readable output: one JSON object per candidate"},
 			{"budget", "<n>", "cap output size (tokens)"},
 		},
 	},
@@ -120,6 +124,7 @@ var Registry = []Command{
 			{"to", "<name>", "rename: the new name"},
 			{"old", "<text|@file|@->", "replace: the text to find (literal); omit for a range replace"},
 			{"new", "<text|@file|@->", "replace: the replacement text (@- reads stdin; @@x is a literal @x)"},
+			{"edits", "<@file|@->", "replace: several <<<<<<< old / ======= / >>>>>>> new blocks, applied in order, all-or-nothing (stdin is read by default when --old/--new are absent)"},
 			{"round", "<tight|wide|widest>", "rename: locality round (default widest)"},
 			{"expand", "<ids|all>", "rename: re-render hunks with their enclosing symbol"},
 			{"substring", "", "rename: match the token inside larger identifiers, case-variant aware (old→new, Old→New, OLD→NEW); voted"},
@@ -131,7 +136,9 @@ var Registry = []Command{
 		Args:     "rename … <mask> | replace … | drop --in file:lo-hi | drop --match X <mask> | create <path>",
 		Summary:  "Re-derive the Plan, validate-all then write-all (DESIGN.md §5.2). rename takes a vote mask; replace/drop/create apply all.",
 		Flags: []Flag{
-			{"verify", "", "run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`)"},
+			{"verify", "", "run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured"},
+			{"verify=related", "", "as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files"},
+			{"edits", "<@file|@->", "replace: batched conflict-marker edits (see plan)"},
 			{"force", "", "rename: skip the stale-plan freshness check (commit a partial vote with no matching plan on record)"},
 			{"content", "<text|@file>", "create: the new file's contents"},
 			{"dry-run", "", "show what would change without writing"},
@@ -163,6 +170,17 @@ var Registry = []Command{
 			{"uninstall", "", "remove the managed block instead of writing it"},
 			{"print", "", "print the block to stdout; write nothing"},
 			{"dry-run", "", "report what would change without writing"},
+		},
+	},
+	{
+		Name:     "verify",
+		Category: CategoryMeta,
+		Args:     "[changed files]",
+		Summary:  "Run the build check --verify uses; --detect shows what it would run, --save [cmd] confirms one into .rnav/verify.",
+		Flags: []Flag{
+			{"detect", "", "print the configured check and the one detected from the project layout"},
+			{"save", "", "write .rnav/verify from the given command, or the detected one"},
+			{"related", "", "set $RNAV_RELATED_TESTS from the given changed files"},
 		},
 	},
 }

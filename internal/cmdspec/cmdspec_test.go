@@ -20,6 +20,7 @@ func TestRegistrySurface(t *testing.T) {
 		"index":   CategoryMeta,
 		"status":  CategoryMeta,
 		"install": CategoryMeta,
+		"verify":  CategoryMeta,
 	}
 
 	if len(Registry) != len(want) {

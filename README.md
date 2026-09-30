@@ -75,6 +75,20 @@ rnav commit drop    --in file.go:20-25                 # delete specific lines
 rnav commit create  path/new.go --content '...'        # create a file
 ```
 
+For several edits at once, or any text with quotes and `$` in it, pipe
+conflict-marker blocks through a heredoc. Nothing needs escaping, the blocks
+apply in order, and either every one of them matches or nothing is written:
+
+```sh
+rnav commit replace --in deploy.yml --verify <<'EOF'
+<<<<<<< old
+      run: make
+=======
+      run: make build
+>>>>>>> new
+EOF
+```
+
 **Sweeping deletions** get the same ballot treatment as a rename. `drop --match`
 lists every occurrence of a literal text — each hunk is the occurrence's whole
 line, extended to the end of its statement when the line leaves brackets open —
@@ -92,7 +106,7 @@ saw — if the tree changed since `plan`, commit refuses and asks you to re-plan
 
 For anything multi-line, `--old`, `--new`, and `--content` can read their value from a file with `@path` instead of the command line.
 
-It's worth wiring up **verify**. `--verify` looks for a `.rnav/verify` script in your repo, then a `$RNAV_VERIFY_CMD` environment variable, and falls back to `go vet` for Go projects. Point it at your test command and rnav will run it after every edit.
+It's worth wiring up **verify**. `--verify` looks for a `.rnav/verify` script in your repo, then a `$RNAV_VERIFY_CMD` environment variable, and falls back to `go vet` for Go projects. With none of those, it exits 3 (the edit is applied but nothing checked it) and suggests the command it detected (Rails, rspec, npm, cargo, pytest, `make test`, …). `rnav verify --save` confirms that suggestion into `.rnav/verify`. `--verify=related` passes just the tests mapped from the files you changed, so verifying every edit stays cheap on a big suite.
 
 ## How it keeps edits safe
 

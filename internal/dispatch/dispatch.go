@@ -12,7 +12,6 @@ import (
 	"hash/fnv"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -24,7 +23,6 @@ import (
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
 	"github.com/jordw/rnav/internal/plan"
 	"github.com/jordw/rnav/internal/plancache"
-	"github.com/jordw/rnav/internal/refs"
 	"github.com/jordw/rnav/internal/search"
 )
 
@@ -46,6 +44,8 @@ func Run(name string, args []string) bool {
 		runCommit(args)
 	case "install":
 		runInstall(args)
+	case "verify":
+		runVerifyCmd(args)
 	default:
 		return false
 	}
@@ -636,14 +636,11 @@ func runCommit(args []string) {
 		runCommitDrop(args)
 		return
 	}
-	verify := false
+	args, verify := takeVerify(args)
 	force := false
 	var rest []string
 	for _, a := range args {
 		switch a {
-		case "--verify":
-			verify = true
-			continue
 		case "--force":
 			force = true
 			continue
@@ -694,6 +691,7 @@ func runCommit(args []string) {
 			os.Exit(1)
 		}
 	}
+	before := snapshot(pl)
 	n, err := pl.Apply(mask)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved under the plan? re-plan):", err)
@@ -701,9 +699,7 @@ func runCommit(args []string) {
 	}
 	plancache.Consume(rnavDir, key) // spent ballot; keep the cache clean
 	fmt.Fprintf(os.Stderr, "committed %d/%d hunks: rename %s->%s\n", n, len(pl.Hunks), oldName, newName)
-	if verify {
-		runVerify(root)
-	}
+	afterCommit(root, before, verify, false)
 }
 
 // runPlanReplace previews a literal find/replace (the `replace` content edit).
@@ -722,6 +718,10 @@ func runPlanReplace(args []string) {
 		fmt.Fprintf(os.Stderr, "\nplan replace %s. Apply:\n  rnav commit replace --in %s --new <…> --verify\n", scope, scope)
 		return
 	}
+	if edits, ok := batchEdits("plan", args, oldS, newS); ok {
+		runReplaceBatch("plan", edits, scope, root, false, verifyOff)
+		return
+	}
 	pl, err := plan.Replace(root, oldS, newS, scope)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
@@ -732,6 +732,7 @@ func runPlanReplace(args []string) {
 	// that would look like a successful no-op.
 	if len(pl.Hunks) == 0 {
 		fmt.Fprintf(os.Stderr, "rnav plan replace: no occurrences of %s%s — nothing to apply\n", excerpt(oldS), inNote(scope))
+		fmt.Fprint(os.Stderr, escapeHint(root, oldS, scope))
 		os.Exit(1)
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
@@ -808,7 +809,7 @@ func runPlanDrop(args []string) {
 // lines) or a voted sweep (`--match <text> <mask>`, bound to its plan
 // fingerprint exactly like a rename vote).
 func runCommitDrop(args []string) {
-	args, verify := takeFlag(args, "--verify")
+	args, verify := takeVerify(args)
 	args, force := takeFlag(args, "--force")
 	args, match := takeFlagValue(args, "--match")
 	args, scope := takeFlagValue(args, "--in")
@@ -842,6 +843,7 @@ func runCommitDrop(args []string) {
 				os.Exit(1)
 			}
 		}
+		before := snapshot(pl)
 		n, err := pl.Apply(mask)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved under the plan? re-plan):", err)
@@ -849,9 +851,7 @@ func runCommitDrop(args []string) {
 		}
 		plancache.Consume(rnavDir, key)
 		fmt.Fprintf(os.Stderr, "dropped %d/%d hunks: drop --match %q\n", n, len(pl.Hunks), m)
-		if verify {
-			runVerify(root)
-		}
+		afterCommit(root, before, verify, true)
 		return
 	}
 	file, lo, hi, ok := parseRangeTarget(scope)
@@ -865,14 +865,13 @@ func runCommitDrop(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
 	}
+	before := snapshot(pl)
 	if _, err := pl.Apply(""); err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved? re-plan):", err)
 		os.Exit(1)
 	}
 	fmt.Fprintf(os.Stderr, "dropped %s (%d line(s))\n", scope, hi-lo+1)
-	if verify {
-		runVerify(root)
-	}
+	afterCommit(root, before, verify, true)
 }
 
 // parseRangeTarget splits a "file:lo-hi" target into its file path and inclusive
@@ -907,7 +906,7 @@ func resolveFile(root, file string) string {
 // runCommitReplace applies a literal find/replace, all-accept (no vote — the
 // agent named exactly what to change), then optionally builds.
 func runCommitReplace(args []string) {
-	args, verify := takeFlag(args, "--verify")
+	args, verify := takeVerify(args)
 	oldS, newS, scope := replaceFlags("commit", args)
 	root := mustWd("commit")
 	// Range form (`--in file:lo-hi`, no --old) replaces a line span directly.
@@ -917,14 +916,17 @@ func runCommitReplace(args []string) {
 			fmt.Fprintln(os.Stderr, "rnav commit:", err)
 			os.Exit(1)
 		}
+		before := snapshot(pl)
 		if _, err := pl.Apply(""); err != nil {
 			fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved? re-plan):", err)
 			os.Exit(1)
 		}
 		fmt.Fprintf(os.Stderr, "replaced %s (%d line(s))\n", scope, hi-lo+1)
-		if verify {
-			runVerify(root)
-		}
+		afterCommit(root, before, verify, true)
+		return
+	}
+	if edits, ok := batchEdits("commit", args, oldS, newS); ok {
+		runReplaceBatch("commit", edits, scope, root, true, verify)
 		return
 	}
 	pl, err := plan.Replace(root, oldS, newS, scope)
@@ -936,22 +938,22 @@ func runCommitReplace(args []string) {
 	// reads identically to success and is where a quoting bug (\\n vs \n) hides.
 	if len(pl.Hunks) == 0 {
 		fmt.Fprintf(os.Stderr, "rnav commit replace: no occurrences of %s%s — nothing changed\n", excerpt(oldS), inNote(scope))
+		fmt.Fprint(os.Stderr, escapeHint(root, oldS, scope))
 		os.Exit(1)
 	}
+	before := snapshot(pl)
 	n, err := pl.Apply("") // empty mask = accept all
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved? re-plan):", err)
 		os.Exit(1)
 	}
 	fmt.Fprintf(os.Stderr, "replaced %d occurrence(s)%s\n", n, inNote(scope))
-	if verify {
-		runVerify(root)
-	}
+	afterCommit(root, before, verify, true)
 }
 
 // runCommitCreate writes a new file atomically (creating parent dirs).
 func runCommitCreate(args []string) {
-	args, verify := takeFlag(args, "--verify")
+	args, verify := takeVerify(args)
 	args, content := takeFlagValue(args, "--content")
 	// args is now [create, <path>]
 	if len(args) < 2 {
@@ -970,9 +972,7 @@ func runCommitCreate(args []string) {
 		os.Exit(1)
 	}
 	fmt.Fprintf(os.Stderr, "created %s (%d bytes)\n", path, len(body))
-	if verify {
-		runVerify(root)
-	}
+	runVerify(root, verify, []string{abs})
 }
 
 // replaceFlags pulls --old/--new/--in (each value may be @file, @- for stdin)
@@ -1126,52 +1126,6 @@ func handle(intent string) string {
 	return fmt.Sprintf("%06x", h.Sum32())
 }
 
-// runVerify runs the cheapest real correctness signal after a splice
-// (DESIGN.md §5): the build-based check §12.0 identified as the trustworthy
-// accuracy oracle, applied inline. Uses `go vet ./...` rather than `go build`
-// because a rename routinely touches _test.go files, which `go build` does NOT
-// compile — vet type-checks tests too (found while dogfooding a rename in rnav).
-// verifyCommand decides what `--verify` runs, in priority order:
-//  1. a project hook `.rnav/verify` (executable script) — the durable per-repo
-//     answer, works for any toolchain (xcodebuild, swift build, cargo, make…);
-//  2. $RNAV_VERIFY_CMD — a per-invocation override, run via `sh -c`;
-//  3. `go vet ./...` — the built-in default for a Go module.
-//
-// It returns the argv, a human label, and ok=false when none applies (so the
-// build-check is skipped with a hint rather than silently doing nothing — the
-// gap that made --verify a no-op outside Go). getenv is injected for testing.
-func verifyCommand(root string, getenv func(string) string) (argv []string, label string, ok bool) {
-	hook := filepath.Join(root, ".rnav", "verify")
-	if fi, err := os.Stat(hook); err == nil && !fi.IsDir() {
-		return []string{hook}, ".rnav/verify", true
-	}
-	if cmd := strings.TrimSpace(getenv("RNAV_VERIFY_CMD")); cmd != "" {
-		return []string{"sh", "-c", cmd}, "$RNAV_VERIFY_CMD", true
-	}
-	if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
-		return []string{"go", "vet", "./..."}, "go vet ./...", true
-	}
-	return nil, "", false
-}
-
-func runVerify(root string) {
-	argv, label, ok := verifyCommand(root, os.Getenv)
-	if !ok {
-		fmt.Fprintln(os.Stderr, "verify: no build check configured for this project (no go.mod). "+
-			"Add an executable .rnav/verify script, or set RNAV_VERIFY_CMD='<build cmd>', to enable --verify.")
-		return
-	}
-	c := exec.Command(argv[0], argv[1:]...)
-	c.Dir = root
-	if out, err := c.CombinedOutput(); err != nil {
-		fmt.Fprintf(os.Stderr, "verify: FAILED (%s)\n%s", label, out)
-		os.Exit(1)
-	}
-	fmt.Fprintf(os.Stderr, "verify: OK (%s)\n", label)
-}
-
-// runFiles searches file content (fulltext) or matches file paths (glob,
-// auto-detected when the pattern has ** or */) — DESIGN.md §5.
 // wordOnly keeps only the lines where the pattern occurs on a word boundary.
 // `refs` is name-based and bounded; `files` is literal and unbounded; between
 // them there was no cell for "bounded, but not a symbol" — which is what a
@@ -1205,179 +1159,6 @@ func wordOnly(lines []search.LineMatch, pattern string) []search.LineMatch {
 		}
 	}
 	return keep
-}
-
-func runFiles(args []string) {
-
-	args, ballot := takeFlag(args, "--ballot")
-	args, word := takeFlag(args, "--word")
-	args, contextStr := takeFlagValue(args, "--context")
-
-	contextN := 0
-	if contextStr != "" {
-		n, cerr := strconv.Atoi(contextStr)
-		if cerr != nil || n < 0 {
-			fmt.Fprintf(os.Stderr, "rnav files: --context wants a non-negative line count, got %q\n", contextStr)
-			os.Exit(2)
-		}
-		contextN = n
-	}
-	// `--` is the universal "what follows is data, not a flag", and it is what an
-	// agent reaches for the moment a pattern starts with a dash ('->D'). It used
-	// to fall through as the pattern itself: rnav searched for "--", found
-	// hundreds of hits, and exited 0 — a confident answer to a question nobody
-	// asked. Consume it.
-	if len(args) > 0 && args[0] == "--" {
-		args = args[1:]
-	}
-	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "rnav files: needs a pattern (fulltext, or a path glob)")
-		os.Exit(2)
-	}
-	pattern := args[0]
-
-	root, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "rnav files:", err)
-		os.Exit(1)
-	}
-
-	const cap = 100 // line output is capped; an agent narrows the pattern if truncated
-
-	if search.IsGlob(pattern) {
-		matches, gerr := search.Glob(root, pattern)
-		if gerr != nil {
-			fmt.Fprintln(os.Stderr, "rnav files:", gerr)
-			os.Exit(1)
-		}
-		sort.Slice(matches, func(i, j int) bool { return matches[i].Path < matches[j].Path })
-		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-		for i, m := range matches {
-			if ballot {
-				fmt.Fprintf(tw, "[%d] %s\n", i, m.Path)
-			} else {
-				fmt.Fprintln(tw, m.Path)
-			}
-		}
-		tw.Flush()
-		fmt.Fprintf(os.Stderr, "\n%d files (glob: %q)\n", len(matches), pattern)
-		return
-	}
-
-	// Fulltext: show matching lines (grep-like file:line: text), capped. Ensure
-	// the trigram index so Fulltext can prune reads to candidate files (it stays
-	// correct even if the index is stale — see search.Fulltext).
-	od := ondemand.NewOnDemand(root)
-	ctx := context.Background()
-	ensureIndex(od, root)
-	lines, ferr := search.Fulltext(root, od.RnavDir(), pattern)
-	if ferr != nil {
-		fmt.Fprintln(os.Stderr, "rnav files:", ferr)
-		os.Exit(1)
-	}
-	mode := "fulltext"
-	if word {
-		lines = wordOnly(lines, pattern)
-		mode = "fulltext, word-bounded"
-	}
-	if contextN > 0 {
-		filesContext(ctx, od, lines, contextN, pattern, mode)
-		return
-	}
-
-	files := map[string]struct{}{}
-	for _, l := range lines {
-		files[l.Path] = struct{}{}
-	}
-	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	for i, l := range lines {
-		if i >= cap {
-			break
-		}
-		// The address carries its enclosing symbol, so the hit is directly
-		// re-openable with `focus` instead of via a raw line number (hitSymbol).
-		addr := fmt.Sprintf("%s:%d%s", l.Path, l.Line, hitSymbol(ctx, od, l.Path, l.Line))
-		if ballot {
-			fmt.Fprintf(tw, "[%d] %s\t%s\n", i, addr, strings.TrimSpace(l.Text))
-		} else {
-			fmt.Fprintf(tw, "%s\t%s\n", addr, strings.TrimSpace(l.Text))
-		}
-	}
-	tw.Flush()
-	more := ""
-	if len(lines) > cap {
-		more = fmt.Sprintf(" (showing first %d — narrow the pattern for the rest)", cap)
-	}
-	fmt.Fprintf(os.Stderr, "\n%d matches in %d files (%s: %q)%s\n", len(lines), len(files), mode, pattern, more)
-}
-
-// runRefs enumerates occurrences of a name, classified. Code occurrences are the
-// candidates; comment/string occurrences are filtered (the §4A.2 precision
-// filter). --ballot renders the §6.3 vote wire format.
-func runRefs(args []string) {
-	ballot := false
-	target := ""
-	for _, a := range args {
-		switch {
-		case a == "--ballot":
-			ballot = true
-		case target == "" && !strings.HasPrefix(a, "-"):
-			target = a
-		}
-	}
-	if target == "" {
-		fmt.Fprintln(os.Stderr, "rnav refs: needs a target (file:symbol | symbol)")
-		os.Exit(2)
-	}
-	name := target
-	if i := strings.LastIndexByte(target, ':'); i >= 0 {
-		name = target[i+1:]
-	}
-
-	root, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "rnav refs:", err)
-		os.Exit(1)
-	}
-	occ, err := refs.Find(root, name)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "rnav refs:", err)
-		os.Exit(1)
-	}
-
-	var code []refs.Occurrence
-	var nComment, nString int
-	for _, o := range occ {
-		switch o.Class {
-		case refs.Code:
-			code = append(code, o)
-		case refs.Comment:
-			nComment++
-		case refs.String:
-			nString++
-		}
-	}
-
-	// Annotate each hit with its enclosing symbol so the reader's next command is
-	// `focus file:Symbol` rather than a line-numbered peek (see hitSymbol).
-	od := ondemand.NewOnDemand(root)
-	ctx := context.Background()
-	ensureIndex(od, root)
-
-	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	if ballot {
-		for i, o := range code {
-			fmt.Fprintf(tw, "[%d] %s:%d%s\tkind=code\n", i, o.File, o.Line, hitSymbol(ctx, od, o.File, o.Line))
-			fmt.Fprintf(tw, "  %s\n", o.Text)
-		}
-	} else {
-		for _, o := range code {
-			fmt.Fprintf(tw, "%s:%d%s\t%s\n", o.File, o.Line, hitSymbol(ctx, od, o.File, o.Line), o.Text)
-		}
-	}
-	tw.Flush()
-	fmt.Fprintf(os.Stderr, "\n%s: %d code candidates (filtered %d comment + %d string by classification)\n",
-		name, len(code), nComment, nString)
 }
 
 func readLineRange(file string, lo, hi int) string {
