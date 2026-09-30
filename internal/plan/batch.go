@@ -30,7 +30,11 @@ type Edit struct {
 type EditResult struct {
 	Count int    // occurrences replaced
 	File  string // first file it matched in
-	Line  int    // 1-based line of its first match, in the pre-edit content of that file
+	Line  int    // 1-based line of its first match, in Src
+	// Src is the file's content as this edit saw it — after the batch's earlier
+	// edits, which may have shifted lines. Line is only meaningful against Src,
+	// not against the file on disk or its index.
+	Src []byte
 }
 
 // Conflict-marker block syntax for batched edits (see ParseEdits).
@@ -192,7 +196,7 @@ func ReplaceBatch(root string, edits []Edit, scope string) (*Plan, []EditResult,
 				continue
 			}
 			if results[k].Count == 0 {
-				results[k].File, results[k].Line = path, lineAt(fs.cur, first)
+				results[k].File, results[k].Line, results[k].Src = path, lineAt(fs.cur, first), fs.cur
 			}
 			results[k].Count += n
 			fs.cur = out

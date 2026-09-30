@@ -25,6 +25,8 @@ rnav focus <addr> <addr> …           # several disjoint regions in one call
 
 rnav refs <Symbol>                   # reference candidates, code-classified, role-tagged (def/decl/call/ref, test/view)
 rnav refs <Symbol> --ballot          # §6.3 vote wire format
+rnav refs <Symbol> --in <scope>      # only hits under a file or directory
+rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits are still every lexical match
 
 rnav files <text>                    # fulltext search — matching lines (file:line: text)
 rnav files <text1> <text2>           # any of several literals (the alternation form)
@@ -35,6 +37,7 @@ rnav files <text> --ballot           # numbered, for triage
 rnav files <text> --word             # only word-bounded hits (->D, not ->Data)
 rnav files -- <text>                 # end-of-flags: for a pattern starting with '-'
 rnav files <text> --in-loop          # only hits that run per item (N+1 hunting); refs too
+rnav files <text> --in <scope>       # only hits under a file or directory (globs too)
 
 rnav changed                         # symbols +added / -removed / ~modified per file: HEAD vs working tree
 rnav changed --since <rev>           # everything since <rev>, uncommitted + untracked included

@@ -652,3 +652,8 @@ func AdaptEOL(data, old, new []byte) ([]byte, []byte) {
 	}
 	return crlf(old), crlf(new)
 }
+
+// InScope reports whether file (absolute) falls under a --in scope: a file,
+// a directory, a basename or a path suffix, normalized like every other --in.
+// The empty scope is the whole repo.
+func InScope(file, root, scope string) bool { return inScope(file, root, scope) }

@@ -103,25 +103,6 @@ func TestGoPackages(t *testing.T) {
 	}
 }
 
-func TestChangedLines(t *testing.T) {
-	for _, c := range []struct {
-		before, after string
-		lo, hi        int
-	}{
-		{"a\nb\nc\n", "a\nB\nc\n", 2, 2},
-		{"a\nb\nc\n", "a\nb\nx\ny\nc\n", 3, 4},
-		{"a\nb\nc\n", "a\nc\n", 2, 2}, // a deletion reports the line that closed the gap
-	} {
-		lo, hi, ok := changedLines([]byte(c.before), []byte(c.after))
-		if !ok || lo != c.lo || hi != c.hi {
-			t.Errorf("changedLines(%q→%q) = %d-%d %v, want %d-%d", c.before, c.after, lo, hi, ok, c.lo, c.hi)
-		}
-	}
-	if _, _, ok := changedLines([]byte("same"), []byte("same")); ok {
-		t.Error("no change → ok=false")
-	}
-}
-
 func TestRegexSyntax(t *testing.T) {
 	for p, want := range map[string]bool{
 		`a\|b`: true, `foo.*bar`: true, `^def `: true, `end$`: true, `[abc]x`: true,

@@ -9,8 +9,15 @@ import (
 	"text/tabwriter"
 
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
+	"github.com/jordw/rnav/internal/plan"
 	"github.com/jordw/rnav/internal/refs"
 )
+
+// isFile reports whether path names an existing regular file (not a directory).
+func isFile(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && !fi.IsDir()
+}
 
 // runRefs enumerates occurrences of a name, classified. Code occurrences are the
 // candidates; comment/string occurrences are filtered (the §4A.2 precision
@@ -22,7 +29,9 @@ import (
 // the listing instead of by opening every file. Roles are lexical guesses, like
 // everything in refs: a hint for the reader, never a filter.
 func runRefs(args []string) {
-	checkFlags("refs", args, nil, []string{"--ballot", "--json", "--in-loop"})
+	checkFlags("refs", args, []string{"--in"}, []string{"--ballot", "--json", "--in-loop"})
+	root := mustWd("refs")
+	args, scope := takeScope(root, args)
 	args, ballot := takeFlag(args, "--ballot")
 	args, asJSON := takeFlag(args, "--json")
 	args, inLoop := takeFlag(args, "--in-loop")
@@ -36,10 +45,25 @@ func runRefs(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav refs: needs a target (file:symbol | symbol)")
 		os.Exit(2)
 	}
-	root := mustWd("refs")
+	target = rebaseArg(root, target)
 	name := target
+	fileNote := ""
+	od := ondemand.NewOnDemand(root)
+	ctx := context.Background()
+	ensureIndex(od, root)
 	if i := strings.LastIndexByte(target, ':'); i >= 0 {
 		name = target[i+1:]
+		// file:Symbol — the file part can't narrow the hits (refs is lexical: it
+		// can't tell which same-named symbol a use binds to), so rather than drop
+		// it silently, check that the symbol is defined there and say what the
+		// results cover. A non-file prefix is a container (Class:method).
+		if file := target[:i]; isFile(filepath.Join(root, file)) {
+			if s, _ := od.GetSymbol(ctx, file, name); s == nil {
+				fmt.Fprintf(os.Stderr, "rnav refs: no %s defined in %s (`rnav focus %s` outlines it)\n", name, file, file)
+				os.Exit(1)
+			}
+			fileNote = fmt.Sprintf("  note: these are every lexical %s in scope, not only uses of %s's — refs can't bind a use to its definition; --in narrows, the vote decides\n", name, file)
+		}
 	}
 
 	occ, err := refs.Find(root, name)
@@ -51,6 +75,9 @@ func runRefs(args []string) {
 	var code []refs.Occurrence
 	var nComment, nString int
 	for _, o := range occ {
+		if !plan.InScope(o.File, root, scope) {
+			continue
+		}
 		switch o.Class {
 		case refs.Code:
 			code = append(code, o)
@@ -61,12 +88,8 @@ func runRefs(args []string) {
 		}
 	}
 
-	// Annotate each hit with its enclosing symbol so the reader's next command is
-	// `focus file:Symbol` rather than a line-numbered peek (see hitSymbol).
-	od := ondemand.NewOnDemand(root)
-	ctx := context.Background()
-	ensureIndex(od, root)
-
+	// Each hit is annotated with its enclosing symbol so the reader's next command
+	// is `focus file:Symbol` rather than a line-numbered peek (see hitSymbol).
 	rl := newRoler(ctx, od, name)
 	lt := newLoopTagger()
 	type row struct {
@@ -150,6 +173,7 @@ func runRefs(args []string) {
 	}
 	fmt.Fprintf(os.Stderr, "\n%s: %d code candidates — %d def%s, %d call, %d ref (%d in tests, %d in views); filtered %d comment + %d string by classification\n",
 		name, len(rows), counts["def"], decls, counts["call"], counts["ref"], counts["test"], counts["view"], nComment, nString)
+	fmt.Fprint(os.Stderr, fileNote)
 	if inLoop {
 		fmt.Fprintf(os.Stderr, "  --in-loop: only candidates inside a loop; %d others hidden\n", len(code)-nLoop)
 	} else if nLoop > 0 {

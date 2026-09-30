@@ -12,6 +12,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
+	"github.com/jordw/rnav/internal/plan"
 	"github.com/jordw/rnav/internal/search"
 )
 
@@ -21,7 +22,9 @@ import (
 // Matching is literal by default. `--regex` opts into RE2. Several patterns
 // are the literal answer to alternation: `rnav files multisearchable PgSearch`.
 func runFiles(args []string) {
-	checkFlags("files", args, []string{"--context"}, []string{"--ballot", "--word", "--regex", "--json", "--in-loop"})
+	checkFlags("files", args, []string{"--context", "--in"}, []string{"--ballot", "--word", "--regex", "--json", "--in-loop"})
+	root := mustWd("files")
+	args, scope := takeScope(root, args)
 	args, ballot := takeFlag(args, "--ballot")
 	args, word := takeFlag(args, "--word")
 	args, regex := takeFlag(args, "--regex")
@@ -51,7 +54,6 @@ func runFiles(args []string) {
 		os.Exit(2)
 	}
 	patterns := args
-	root := mustWd("files")
 
 	const cap = 100 // line output is capped; an agent narrows the pattern if truncated
 
@@ -61,6 +63,15 @@ func runFiles(args []string) {
 		if gerr != nil {
 			fmt.Fprintln(os.Stderr, "rnav files:", gerr)
 			os.Exit(1)
+		}
+		if scope != "" {
+			kept := matches[:0]
+			for _, m := range matches {
+				if plan.InScope(m.Path, root, scope) {
+					kept = append(kept, m)
+				}
+			}
+			matches = kept
 		}
 		sort.Slice(matches, func(i, j int) bool { return matches[i].Path < matches[j].Path })
 		if asJSON {
@@ -74,9 +85,9 @@ func runFiles(args []string) {
 		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 		for i, m := range matches {
 			if ballot {
-				fmt.Fprintf(tw, "[%d] %s\n", i, m.Path)
+				fmt.Fprintf(tw, "[%d] %s\n", i, relPath(m.Path, root))
 			} else {
-				fmt.Fprintln(tw, m.Path)
+				fmt.Fprintln(tw, relPath(m.Path, root))
 			}
 		}
 		tw.Flush()
@@ -91,6 +102,16 @@ func runFiles(args []string) {
 	ctx := context.Background()
 	ensureIndex(od, root)
 	lines, mode := searchLines(root, od.RnavDir(), patterns, regex, word)
+	if scope != "" {
+		kept := lines[:0]
+		for _, l := range lines {
+			if plan.InScope(l.Path, root, scope) {
+				kept = append(kept, l)
+			}
+		}
+		lines = kept
+		mode += ", in " + scope
+	}
 	label := strings.Join(quoteAll(patterns), " | ")
 
 	// Loop context per hit (see loopTagger): computed only for files with hits.

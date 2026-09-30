@@ -2,7 +2,6 @@ package dispatch
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
+	"github.com/jordw/rnav/internal/edit"
 	"github.com/jordw/rnav/internal/plan"
 )
 
@@ -114,10 +114,8 @@ func runReplaceBatch(cmd string, edits []plan.Edit, scope, root string, apply, a
 		fmt.Fprintf(os.Stderr, "rnav %s: %v\n", cmd, err)
 		os.Exit(1)
 	}
-	od := ondemand.NewOnDemand(root)
-	ctx := context.Background()
 	for k, r := range res {
-		fmt.Fprintf(os.Stderr, "edit %d: %d× %s:%d%s\n", k+1, r.Count, relPath(r.File, root), r.Line, hitSymbol(ctx, od, r.File, r.Line))
+		fmt.Fprintf(os.Stderr, "edit %d: %d× %s:%d%s\n", k+1, r.Count, relPath(r.File, root), r.Line, srcSymbol(r.File, r.Src, r.Line))
 	}
 	var multi []string
 	for k, r := range res {
@@ -213,38 +211,58 @@ func afterCommit(root string, before map[string][]byte, verify string, report bo
 // reportTouched prints, after a commit, the symbols the edit landed in with
 // their *new* line ranges — so the next focus/range edit needn't re-look them
 // up (line numbers drift after an edit; this hands back the fresh ones).
+// reportTouched prints, per edited file, a fresh address for each symbol an
+// edit landed in — the innermost symbol at each changed region, each listed
+// once, in file order — so the agent's next focus needs no re-lookup. Regions
+// come from a line diff (edit.ChangedLineSpans), not one first-to-last span, so
+// an edit at the top of a file and one at the bottom name their own symbols
+// rather than the first few symbols in between. Past the caps it says how many
+// it left out instead of truncating silently.
 func reportTouched(root string, before map[string][]byte, changed []string) {
-	const perFile, total = 4, 8
-	shown := 0
+	const perFile, total = 6, 12
+	shown, omitted := 0, 0
 	for _, f := range changed {
 		after, err := os.ReadFile(f)
 		if err != nil {
 			continue
 		}
-		lo, hi, ok := changedLines(before[f], after)
-		if !ok {
-			continue
-		}
-		var hits []ondemand.SymbolInfo
-		for _, s := range ondemand.Parse(f, after) {
-			if int(s.StartLine) <= hi && lo <= int(s.EndLine) {
-				hits = append(hits, s)
+		rel := relPath(f, root)
+		syms := ondemand.Parse(f, after)
+		var lines []string
+		seen := map[string]bool{}
+		for _, sp := range edit.ChangedLineSpans(before[f], after) {
+			var hits []ondemand.SymbolInfo
+			for _, s := range syms {
+				if int(s.StartLine) <= sp.Hi && sp.Lo <= int(s.EndLine) {
+					hits = append(hits, s)
+				}
+			}
+			// Innermost only: the edited method, not the class that spans the file.
+			hits = innermost(hits)
+			if len(hits) == 0 {
+				lines = append(lines, fmt.Sprintf("  now: %s:%d-%d", rel, sp.Lo, sp.Hi))
+				continue
+			}
+			for _, s := range hits {
+				key := fmt.Sprintf("%s@%d", s.Name, s.StartLine)
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				lines = append(lines, fmt.Sprintf("  now: %s  lines %d-%d", shellAddr(rel, s.Name), s.StartLine, s.EndLine))
 			}
 		}
-		// Innermost only: the edited method, not the class that spans the file.
-		hits = innermost(hits)
-		rel := relPath(f, root)
-		if len(hits) == 0 {
-			fmt.Fprintf(os.Stderr, "  now: %s:%d-%d\n", rel, lo, hi)
-			continue
-		}
-		for i, s := range hits {
+		for i, l := range lines {
 			if i == perFile || shown == total {
+				omitted += len(lines) - i
 				break
 			}
-			fmt.Fprintf(os.Stderr, "  now: %s  lines %d-%d\n", shellAddr(rel, s.Name), s.StartLine, s.EndLine)
+			fmt.Fprintln(os.Stderr, l)
 			shown++
 		}
+	}
+	if omitted > 0 {
+		fmt.Fprintf(os.Stderr, "  … %d more edited symbol(s) not listed\n", omitted)
 	}
 }
 
@@ -267,31 +285,20 @@ func innermost(syms []ondemand.SymbolInfo) []ondemand.SymbolInfo {
 	return out
 }
 
-// changedLines returns the 1-based line span of after that differs from before
-// (common prefix and suffix trimmed). ok is false when nothing changed.
-func changedLines(before, after []byte) (lo, hi int, ok bool) {
-	if bytes.Equal(before, after) {
-		return 0, 0, false
+// srcSymbol names the innermost symbol enclosing line in src, as " [Name]".
+// It parses the text the line number was counted in: within a batch, an edit's
+// line is relative to the content after the edits before it, so looking it up
+// in the on-disk file's index lands on whatever symbol those earlier edits
+// pushed there.
+func srcSymbol(file string, src []byte, line int) string {
+	var hits []ondemand.SymbolInfo
+	for _, s := range ondemand.Parse(file, src) {
+		if int(s.StartLine) <= line && line <= int(s.EndLine) {
+			hits = append(hits, s)
+		}
 	}
-	p := 0
-	for p < len(before) && p < len(after) && before[p] == after[p] {
-		p++
+	if hits = innermost(hits); len(hits) == 0 {
+		return ""
 	}
-	s := 0
-	for s < len(before)-p && s < len(after)-p && before[len(before)-1-s] == after[len(after)-1-s] {
-		s++
-	}
-	end := len(after) - s
-	if end < p {
-		end = p
-	}
-	lo = 1 + bytes.Count(after[:p], []byte{'\n'})
-	hi = 1 + bytes.Count(after[:end], []byte{'\n'})
-	if end > p && after[end-1] == '\n' {
-		hi-- // the change ends with a line break: its last line is the one before
-	}
-	if hi < lo {
-		hi = lo
-	}
-	return lo, hi, true
+	return " [" + hits[0].Name + "]"
 }

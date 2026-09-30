@@ -356,6 +356,7 @@ func (o *OnDemand) ResolveSymbol(ctx context.Context, name string) (*SymbolInfo,
 				IndexID: e.IndexID,
 			})
 		}
+		candidates = preferExactCase(name, candidates)
 		if len(candidates) == 1 {
 			return &candidates[0], nil
 		}
@@ -376,6 +377,7 @@ func (o *OnDemand) ResolveSymbol(ctx context.Context, name string) (*SymbolInfo,
 			}
 		}
 	}
+	candidates = preferExactCase(name, candidates)
 	if len(candidates) == 0 {
 		return nil, fmt.Errorf("symbol %q not found (try: rnav files %q for text search)", name, name)
 	}
@@ -959,4 +961,21 @@ func levenshtein(a, b string) int {
 		prev = curr
 	}
 	return prev[len(b)]
+}
+
+// preferExactCase narrows name-lookup candidates to those spelled exactly as
+// asked, when there are any. Lookup is case-insensitive so `focus parseconfig`
+// still finds ParseConfig, but an exact `FileHash` must not be made ambiguous by
+// an unrelated `fileHash` — in Go those are different symbols.
+func preferExactCase(name string, candidates []SymbolInfo) []SymbolInfo {
+	var exact []SymbolInfo
+	for _, c := range candidates {
+		if c.Name == name {
+			exact = append(exact, c)
+		}
+	}
+	if len(exact) > 0 {
+		return exact
+	}
+	return candidates
 }

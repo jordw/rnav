@@ -848,7 +848,7 @@ func runPlanReplace(args []string) {
 			fmt.Fprintf(os.Stderr, "\nwarning: the old text matches %d sites; commit refuses without --all (or widen --old until it is unique)\n", len(pl.Hunks))
 		}
 	}
-	fmt.Fprintf(os.Stderr, "\nplan — %d occurrence(s) of the old text%s. Apply:\n  rnav commit replace --old <…> --new <…>%s%s --verify\n",
+	fmt.Fprintf(os.Stderr, "\nplan — %d occurrence(s) of the old text%s — apply with:\n  rnav commit replace --old <…> --new <…>%s%s --verify\n",
 		len(pl.Hunks), inNote(scope), inNote(scope), allFlag)
 }
 
