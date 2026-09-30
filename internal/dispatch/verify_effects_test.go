@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func git(t *testing.T, dir string, args ...string) {
+func gitT(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	c := exec.Command("git", append([]string{"-c", "user.email=t@t", "-c", "user.name=t"}, args...)...)
 	c.Dir = dir
@@ -34,9 +34,9 @@ func TestVerifySideEffects(t *testing.T) {
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, []byte(body), 0o644)
 	}
-	git(t, root, "init", "-q")
-	git(t, root, "add", ".")
-	git(t, root, "commit", "-qm", "init")
+	gitT(t, root, "init", "-q")
+	gitT(t, root, "add", ".")
+	gitT(t, root, "commit", "-qm", "init")
 
 	// The edit: model.rb changed; was_dirty.rb and restore_me.rb dirty beforehand.
 	os.WriteFile(filepath.Join(root, "app/model.rb"), []byte("class Model\n  def a; end\nend\n"), 0o644)
@@ -51,7 +51,7 @@ func TestVerifySideEffects(t *testing.T) {
 	// restores restore_me, drops a build artifact.
 	os.WriteFile(filepath.Join(root, "db/structure.sql"), []byte("CREATE TABLE a;\n-- dumped\n"), 0o644)
 	os.WriteFile(filepath.Join(root, "lib/formatted.rb"), []byte("x = 1 # fmt\n"), 0o644)
-	git(t, root, "checkout", "--", "lib/restore_me.rb")
+	gitT(t, root, "checkout", "--", "lib/restore_me.rb")
 	os.WriteFile(filepath.Join(root, "tmp.log"), []byte("log\n"), 0o644)
 	post, _ := gitTreeState(root)
 
