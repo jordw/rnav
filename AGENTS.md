@@ -260,6 +260,41 @@ if the tree moved since `plan`. A blank mask deletes every match — vote unless
 you mean that. Always `--verify`: a deletion can orphan a caller the ballot
 never showed.
 
+## Edit / JSON and YAML values by path
+
+To change a config value, use `set` instead of a load/modify/dump script. It
+splices only the value's bytes, so indentation, key order, quoting and comments
+stay as they were. `plan set` prints the unified diff.
+
+```
+rnav plan   set cf.json DistributionConfig.HttpVersion http2and3     # diff only
+rnav commit set cf.json DistributionConfig.HttpVersion http2and3 --verify
+rnav commit set deploy.yml on.push.branches '[master]'               # block list → flow
+rnav commit set deploy.yml 'jobs.deploy.steps[Verify rollout].run' 'make verify'
+rnav commit set cf.json 'Origins.Items[0].Id' api                    # [n] index
+rnav commit set cf.json 'a."b.c".d' 1                                # or a["b.c"].d
+rnav commit set deploy.yml env.NEW_KEY x                             # missing final key: inserted
+rnav commit set cf.json a.b.c 1 --create                             # …and missing parent maps
+rnav commit set deploy.yml env.OLD --delete                          # remove a key / item
+rnav commit set deploy.yml jobs.x.needs --value @- <<'EOF'           # multi-line YAML block
+- build
+- test
+EOF
+```
+
+- **Paths** are dotted keys, `[n]` indices, and quoted keys for names with dots
+  or spaces. A bracketed name selects a list item by its `name:`/`id:` value,
+  the same `steps[Verify rollout]` address that `focus` prints. Always
+  give the full path from the document root.
+- **Values** are read as JSON/YAML literals: `http2and3` is a string, `true`,
+  `42` and `null` keep their types, `[a, b]` and `{"k": 1}` are collections.
+  Use `--string` to force a string (`--string 42` becomes `"42"`). In a JSON file,
+  text that is already valid JSON is written as you typed it, and anything else
+  is encoded. A YAML string that replaces a quoted one keeps the old quotes.
+- A new key goes in after its last sibling, at the sibling's indent. If a path
+  segment is missing, the command exits 1. The message names the deepest prefix
+  that matched and lists the keys (or list bounds and item names) found there.
+
 
 Create a file (atomic, makes parent dirs):
 
