@@ -106,6 +106,7 @@ func DropMatch(root, match, scope string) (*Plan, error) {
 				Line:     sp.lo,
 				Text:     text,
 				Class:    sp.class,
+				CloseGap: true,
 			})
 		}
 	}

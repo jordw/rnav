@@ -14,6 +14,7 @@ type pendingEdit struct {
 	EndByte     uint32
 	Replacement string
 	ExpectHash  string
+	CloseGap    bool // a line deletion: also consume the blank lines after it
 }
 
 // Transaction collects multiple edits and applies them atomically per file.
@@ -56,9 +57,15 @@ func (t *Transaction) Add(file string, startByte, endByte uint32, replacement, e
 // files stranded next to the touched files. Callers needing all-or-
 // nothing crash semantics across files must journal externally.
 func (t *Transaction) Commit() error {
-	// Group edits by file.
+	// Group edits by file — by its real path: an edit addressed through a
+	// symlink lands in the link's target (a temp+rename onto the link's own path
+	// would replace the link with a regular-file copy), and two paths naming one
+	// file are one group rather than two conflicting rewrites.
 	grouped := make(map[string][]pendingEdit)
 	for _, e := range t.edits {
+		if real, err := filepath.EvalSymlinks(e.File); err == nil {
+			e.File = real
+		}
 		grouped[e.File] = append(grouped[e.File], e)
 	}
 
@@ -95,10 +102,12 @@ func (t *Transaction) Commit() error {
 				return fmt.Errorf("transaction: span [%d:%d] out of range for %s (len %d)", e.StartByte, e.EndByte, file, len(data))
 			}
 			sb, eb := e.StartByte, e.EndByte
-			// When deleting (empty replacement), consume trailing blank lines
-			// so the blank separator before the symbol is preserved but the
-			// gap after it collapses.
-			if e.Replacement == "" {
+			// A line deletion (AddDelete) consumes the blank lines after it so
+			// the separator before the region is preserved but the gap after it
+			// collapses. Only when the span is whole lines: a mid-line deletion
+			// must keep its line break, or it would join two lines.
+			wholeLines := (sb == 0 || data[sb-1] == '\n') && eb > sb && data[eb-1] == '\n'
+			if e.CloseGap && e.Replacement == "" && wholeLines {
 				for int(eb) < len(data) && data[eb] == '\n' {
 					eb++
 				}
@@ -222,6 +231,20 @@ func syncDir(dir string) {
 	}
 	_ = d.Sync()
 	d.Close()
+}
+
+// AddDelete queues a whole-line deletion that also closes the gap: blank lines
+// immediately after the deleted span are consumed, so the separator before the
+// deleted region survives but no double blank is left behind. A span that does
+// not cover whole lines is deleted exactly, like Add with an empty replacement.
+func (t *Transaction) AddDelete(file string, startByte, endByte uint32, expectHash string) {
+	t.edits = append(t.edits, pendingEdit{
+		File:       file,
+		StartByte:  startByte,
+		EndByte:    endByte,
+		ExpectHash: expectHash,
+		CloseGap:   true,
+	})
 }
 
 // Preview returns a copy of all queued edits.

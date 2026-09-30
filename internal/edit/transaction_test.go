@@ -95,3 +95,81 @@ func TestTransaction_Preview(t *testing.T) {
 		t.Fatalf("expected 2 edits, got %d", len(edits))
 	}
 }
+
+// A mid-line deletion must keep the line break after it. Consuming it (the
+// line-drop gap collapse, applied to every empty replacement) joined two lines:
+// `x := 1 // TODO\n\ty := 2` became `x := 1\ty := 2`.
+func TestTransaction_MidLineDeleteKeepsNewline(t *testing.T) {
+	src := "x := 1 // TODO\n\ty := 2\n"
+	path := tmpFile(t, src)
+	start := uint32(len("x := 1"))
+	tx := NewTransaction()
+	tx.Add(path, start, start+uint32(len(" // TODO")), "", "")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, path), "x := 1\n\ty := 2\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A literal whole-line deletion via Add removes exactly its bytes; only
+// AddDelete (a drop) also collapses the blank lines after it.
+func TestTransaction_AddDeleteClosesGap(t *testing.T) {
+	src := "a\nb\n\n\nc\n"
+	span := func() (uint32, uint32) { return 2, 4 } // "b\n"
+
+	exact := tmpFile(t, src)
+	tx := NewTransaction()
+	s, e := span()
+	tx.Add(exact, s, e, "", "")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, exact), "a\n\n\nc\n"; got != want {
+		t.Errorf("Add: got %q, want %q", got, want)
+	}
+
+	gap := tmpFile(t, src)
+	tx = NewTransaction()
+	tx.AddDelete(gap, s, e, "")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, gap), "a\nc\n"; got != want {
+		t.Errorf("AddDelete: got %q, want %q", got, want)
+	}
+
+	// AddDelete on a span that isn't whole lines deletes exactly, too.
+	mid := tmpFile(t, "ab\ncd\n")
+	tx = NewTransaction()
+	tx.AddDelete(mid, 1, 2, "")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := readFile(t, mid), "a\ncd\n"; got != want {
+		t.Errorf("AddDelete mid-line: got %q, want %q", got, want)
+	}
+}
+
+// An edit addressed through a symlink lands in the target and leaves the link
+// a link (temp+rename onto the link path used to replace it with a copy).
+func TestTransaction_SymlinkEditsTarget(t *testing.T) {
+	target := tmpFile(t, "hello")
+	link := filepath.Join(filepath.Dir(target), "link")
+	if err := os.Symlink(filepath.Base(target), link); err != nil {
+		t.Skip("symlinks unsupported:", err)
+	}
+	tx := NewTransaction()
+	tx.Add(link, 0, 5, "HELLO", "")
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Lstat(link)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("link is no longer a symlink (mode %v, err %v)", fi.Mode(), err)
+	}
+	if got := readFile(t, target); got != "HELLO" {
+		t.Errorf("target = %q, want %q", got, "HELLO")
+	}
+}

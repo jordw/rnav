@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/edit"
@@ -32,6 +33,10 @@ type Hunk struct {
 	Line     int    // for rendering
 	Text     string // the source line, for the ballot
 	Class    string // "code" | "comment" | "string" — the occurrence class (ranking hint)
+	// CloseGap marks a whole-line deletion (drop) that also collapses the blank
+	// lines after it. Literal replaces never set it: they change exactly the
+	// bytes named.
+	CloseGap bool
 }
 
 // Plan is the value the planner produces. It is re-derivable: commit recomputes
@@ -70,19 +75,15 @@ func Rename(root, oldName, newName, scope, round string, substring bool) (*Plan,
 	if err != nil {
 		return nil, err
 	}
-	hashes := map[string]string{}
+	fc := fileCache{}
 	var hunks []Hunk
 	for _, o := range occ {
 		if !inScope(o.File, root, scope) {
 			continue
 		}
-		fh, ok := hashes[o.File]
+		data, fh, ok := fc.load(o.File)
 		if !ok {
-			h, herr := edit.FileHash(o.File)
-			if herr != nil {
-				continue
-			}
-			fh, hashes[o.File] = h, h
+			continue
 		}
 		hunks = append(hunks, Hunk{
 			File:     o.File,
@@ -91,7 +92,7 @@ func Rename(root, oldName, newName, scope, round string, substring bool) (*Plan,
 			Repl:     newName,
 			FileHash: fh,
 			Line:     o.Line,
-			Text:     o.Text,
+			Text:     markedLine(data, o.Byte, len(oldName)),
 			Class:    classLabel(o.Class),
 		})
 	}
@@ -198,7 +199,6 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 	if oldStr == "" {
 		return nil, fmt.Errorf("replace: --old must be non-empty")
 	}
-	ob := []byte(oldStr)
 	var hunks []Hunk
 	err := codeindex.RepoFiles(root, func(path string) error {
 		if !inScope(path, root, scope) {
@@ -208,6 +208,7 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 		if rerr != nil {
 			return nil
 		}
+		ob, nb := AdaptEOL(data, []byte(oldStr), []byte(newStr))
 		if !bytes.Contains(data, ob) {
 			return nil
 		}
@@ -222,7 +223,7 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 			}
 			pos := off + i
 			hunks = append(hunks, Hunk{
-				File: path, Offset: pos, Len: len(ob), Repl: newStr,
+				File: path, Offset: pos, Len: len(ob), Repl: string(nb),
 				FileHash: fh, Line: lineAt(data, pos), Text: lineTextAt(data, pos),
 			})
 			off = pos + len(ob)
@@ -290,7 +291,7 @@ func renameSubstring(root, oldName, newName, scope string) (*Plan, error) {
 		file string
 		off  int
 	}
-	hashes := map[string]string{}
+	fc := fileCache{}
 	seen := map[loc]bool{}
 	var hunks []Hunk
 	for _, v := range caseVariants(oldName, newName) {
@@ -306,13 +307,9 @@ func renameSubstring(root, oldName, newName, scope string) (*Plan, error) {
 				continue // a position is claimed by at most one case variant
 			}
 			seen[loc{o.File, o.Byte}] = true
-			fh, ok := hashes[o.File]
+			data, fh, ok := fc.load(o.File)
 			if !ok {
-				h, herr := edit.FileHash(o.File)
-				if herr != nil {
-					continue
-				}
-				fh, hashes[o.File] = h, h
+				continue
 			}
 			hunks = append(hunks, Hunk{
 				File:     o.File,
@@ -321,7 +318,7 @@ func renameSubstring(root, oldName, newName, scope string) (*Plan, error) {
 				Repl:     v.new,
 				FileHash: fh,
 				Line:     o.Line,
-				Text:     o.Text,
+				Text:     markedLine(data, o.Byte, len(v.old)),
 				Class:    classLabel(o.Class),
 			})
 		}
@@ -394,6 +391,7 @@ func rangeEdit(root, file string, lo, hi int, repl, intent string) (*Plan, error
 	h := Hunk{
 		File: file, Offset: start, Len: end - start, Repl: repl,
 		FileHash: fh, ID: 0, Line: lo, Text: lineTextAt(data, start),
+		CloseGap: intent == "drop",
 	}
 	return &Plan{Intent: intent, Hunks: []Hunk{h}, Total: 1}, nil
 }
@@ -465,7 +463,11 @@ func (p *Plan) Apply(mask string) (int, error) {
 		if !accepted(mask, h.ID) {
 			continue
 		}
-		tx.Add(h.File, uint32(h.Offset), uint32(h.Offset+h.Len), h.Repl, h.FileHash)
+		if h.CloseGap {
+			tx.AddDelete(h.File, uint32(h.Offset), uint32(h.Offset+h.Len), h.FileHash)
+		} else {
+			tx.Add(h.File, uint32(h.Offset), uint32(h.Offset+h.Len), h.Repl, h.FileHash)
+		}
 		n++
 	}
 	if n == 0 {
@@ -507,11 +509,14 @@ func inScope(file, root, scope string) bool {
 	if scope == "" {
 		return true
 	}
+	scope = normScope(root, scope)
+	if scope == "" { // "." — the whole repo
+		return true
+	}
 	rel := file
 	if r, err := filepath.Rel(root, file); err == nil {
 		rel = r
 	}
-	scope = strings.TrimSuffix(scope, "/")
 	switch {
 	case rel == scope: // exact file
 		return true
@@ -547,4 +552,103 @@ func ParseRename(arg string) (oldName, newName string, err error) {
 		return "", "", fmt.Errorf("rename intent must be Old->New, got %q", arg)
 	}
 	return a, b, nil
+}
+
+// scopeCache memoizes normScope: inScope runs once per walked file, and the
+// normalization touches the filesystem (a symlinked scope is resolved).
+var scopeCache sync.Map
+
+// normScope puts a --in scope into the repo-relative form inScope compares
+// against: cleaned (`./x/` → `x`), "." → "" (the whole repo), an absolute path
+// made repo-relative, and a symlinked file replaced by its target — the walk
+// lists files under their real paths only, so the link's own path would match
+// nothing.
+func normScope(root, scope string) string {
+	key := root + "\x00" + scope
+	if v, ok := scopeCache.Load(key); ok {
+		return v.(string)
+	}
+	s := filepath.Clean(scope)
+	abs := s
+	if !filepath.IsAbs(abs) {
+		abs = filepath.Join(root, s)
+	} else if r, err := filepath.Rel(root, s); err == nil && !strings.HasPrefix(r, "..") {
+		s = r
+	}
+	if fi, err := os.Lstat(abs); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		if target, err := filepath.EvalSymlinks(abs); err == nil {
+			realRoot := root
+			if rr, err := filepath.EvalSymlinks(root); err == nil {
+				realRoot = rr
+			}
+			if r, err := filepath.Rel(realRoot, target); err == nil && !strings.HasPrefix(r, "..") {
+				s = r
+			}
+		}
+	}
+	if s == "." {
+		s = ""
+	}
+	s = filepath.ToSlash(s)
+	scopeCache.Store(key, s)
+	return s
+}
+
+// fileCache reads each candidate file once per plan and hashes those same
+// bytes, so the ballot text and the TOCTOU hash describe one snapshot.
+type fileCache map[string]struct {
+	data []byte
+	hash string
+}
+
+func (c fileCache) load(path string) ([]byte, string, bool) {
+	if e, ok := c[path]; ok {
+		return e.data, e.hash, e.data != nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		c[path] = struct {
+			data []byte
+			hash string
+		}{}
+		return nil, "", false
+	}
+	h := edit.HashBytes(data)
+	c[path] = struct {
+		data []byte
+		hash string
+	}{data, h}
+	return data, h, true
+}
+
+// markedLine renders the source line holding [off, off+n) with the occurrence
+// bracketed — `return «Foo»() + Foo()` — so two candidates on one line are
+// distinguishable on the ballot. The vote is per occurrence; without the mark
+// both hunks would print the same text and the voter would be guessing.
+func markedLine(data []byte, off, n int) string {
+	if off < 0 || off+n > len(data) {
+		return ""
+	}
+	ls := bytes.LastIndexByte(data[:off], '\n') + 1
+	le := len(data)
+	if i := bytes.IndexByte(data[off+n:], '\n'); i >= 0 {
+		le = off + n + i
+	}
+	line := string(data[ls:off]) + "«" + string(data[off:off+n]) + "»" + string(data[off+n:le])
+	return strings.TrimSpace(line)
+}
+
+// AdaptEOL lets a multi-line edit written with LF line breaks (a heredoc, a
+// shell string) match a CRLF file: when data has CRLF line endings and old has
+// bare LFs that don't match as given, both old and new are rewritten to CRLF.
+// Otherwise they are returned unchanged.
+func AdaptEOL(data, old, new []byte) ([]byte, []byte) {
+	if !bytes.Contains(old, []byte("\n")) || bytes.Contains(old, []byte("\r\n")) ||
+		bytes.Contains(data, old) || !bytes.Contains(data, []byte("\r\n")) {
+		return old, new
+	}
+	crlf := func(b []byte) []byte {
+		return bytes.ReplaceAll(bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))
+	}
+	return crlf(old), crlf(new)
 }

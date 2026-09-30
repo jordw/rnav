@@ -74,11 +74,11 @@ func runOrient(args []string) {
 		}
 	}
 
-	root, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "rnav orient:", err)
-		os.Exit(1)
+	root := mustWd("orient")
+	if address {
+		pos = rebaseArg(root, pos)
 	}
+	chdirRoot("orient", root)
 	od := ondemand.NewOnDemand(root)
 	ctx := context.Background()
 	ensureIndex(od, root)
@@ -93,6 +93,7 @@ func runOrient(args []string) {
 	}
 
 	var syms []ondemand.SymbolInfo
+	var err error
 	if pos != "" {
 		syms, err = od.SearchSymbols(ctx, pos)
 	} else {
@@ -296,11 +297,11 @@ func runFocus(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav focus: needs a target (file | file:symbol | file:a-b | file:Sym1-Sym2 | symbol | container:member)")
 		os.Exit(2)
 	}
-	root, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "rnav focus:", err)
-		os.Exit(1)
+	root := mustWd("focus")
+	for i := range targets {
+		targets[i] = rebaseArg(root, targets[i])
 	}
+	chdirRoot("focus", root) // targets are root-relative now; focus opens them by path
 	od := ondemand.NewOnDemand(root)
 	ctx := context.Background()
 	ensureIndex(od, root)
@@ -582,18 +583,15 @@ func runPlan(args []string) {
 		runSet("plan", args, false)
 		return
 	}
-	args, scope := takeFlagValue(args, "--in")
+	checkFlags("plan rename", args, []string{"--in", "--round", "--expand", "--to"}, []string{"--include-text", "--substring"})
+	root := mustWd("plan")
+	args, scope := takeScope(root, args)
 	args, round := takeFlagValue(args, "--round")
 	args, expand := takeFlagValue(args, "--expand")
 	args, toNew := takeFlagValue(args, "--to")
 	args, _ = takeFlag(args, "--include-text") // accepted for back-compat; text is always included now
 	args, substring := takeFlag(args, "--substring")
 	oldName, newName := parseRenameIntent("plan", args, toNew)
-	root, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "rnav plan:", err)
-		os.Exit(1)
-	}
 	pl, err := plan.Rename(root, oldName, newName, scope, round, substring)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
@@ -607,7 +605,7 @@ func runPlan(args []string) {
 		return
 	}
 
-	renderBallot(pl)
+	renderBallot(pl, root)
 	warnGenerated(root, "plan touches", planFiles(pl))
 	flags := renameFlags(scope, round, substring)
 	wider := ""
@@ -636,7 +634,7 @@ func runPlan(args []string) {
 // mistagged (a Rust lifetime, a raw string) is visible here to vote up, and a
 // string that's dynamic dispatch (reflection, string-keyed lookup) can be swept
 // in the same pass.
-func renderBallot(pl *plan.Plan) {
+func renderBallot(pl *plan.Plan, root string) {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	tailShown := false
 	for _, h := range pl.Hunks {
@@ -645,10 +643,11 @@ func renderBallot(pl *plan.Plan) {
 			fmt.Fprintln(os.Stdout, "— comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):")
 			tailShown = true
 		}
+		file := relPath(h.File, root)
 		if h.Class == "code" {
-			fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, h.File, h.Line, h.Text)
+			fmt.Fprintf(tw, "[%d] %s:%d\t%s\n", h.ID, file, h.Line, h.Text)
 		} else {
-			fmt.Fprintf(tw, "[%d] %s:%d\t%s\t%s\n", h.ID, h.File, h.Line, h.Class, h.Text)
+			fmt.Fprintf(tw, "[%d] %s:%d\t%s\t%s\n", h.ID, file, h.Line, h.Class, h.Text)
 		}
 	}
 	tw.Flush()
@@ -671,7 +670,7 @@ func renderExpanded(pl *plan.Plan, spec, root string) {
 			lo, hi = int(sym.StartLine), int(sym.EndLine)
 			label = sym.Type + " " + sym.Name
 		}
-		fmt.Printf("[%d] %s:%d  (in %s)\n", h.ID, h.File, h.Line, label)
+		fmt.Printf("[%d] %s:%d  (in %s)\n", h.ID, relPath(h.File, root), h.Line, label)
 		for _, line := range strings.Split(readLineRange(h.File, lo, hi), "\n") {
 			fmt.Printf("    %s\n", line)
 		}
@@ -732,6 +731,7 @@ func runCommit(args []string) {
 		runSet("commit", args, true)
 		return
 	}
+	checkFlags("commit rename", args, []string{"--in", "--round", "--to"}, []string{"--force", "--include-text", "--substring"})
 	args, verify := takeVerify(args)
 	force := false
 	var rest []string
@@ -743,7 +743,8 @@ func runCommit(args []string) {
 		}
 		rest = append(rest, a)
 	}
-	rest, scope := takeFlagValue(rest, "--in")
+	root := mustWd("commit")
+	rest, scope := takeScope(root, rest)
 	rest, round := takeFlagValue(rest, "--round")
 	rest, toNew := takeFlagValue(rest, "--to")
 	rest, _ = takeFlag(rest, "--include-text") // accepted for back-compat; text is always included now
@@ -753,16 +754,16 @@ func runCommit(args []string) {
 	if len(rest) >= 3 {
 		mask = rest[2]
 	}
-	root, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "rnav commit:", err)
-		os.Exit(1)
+	if len(rest) > 3 {
+		fmt.Fprintf(os.Stderr, "rnav commit: unexpected argument %q after the mask\n", rest[3])
+		os.Exit(2)
 	}
 	pl, err := plan.Rename(root, oldName, newName, scope, round, substring)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
 	}
+	checkMask("commit", mask, pl)
 	// Stale-plan guard (safe by default, DESIGN.md §5.2): a non-empty mask is a
 	// positional vote, so it only aligns if commit's re-derived ballot matches the
 	// one the agent voted on. `plan` records that ballot's fingerprint in the
@@ -800,6 +801,7 @@ func runCommit(args []string) {
 
 // runPlanReplace previews a literal find/replace (the `replace` content edit).
 func runPlanReplace(args []string) {
+	checkFlags("plan replace", args, []string{"--in", "--old", "--new", "--edits"}, []string{"--all"})
 	oldS, newS, scope := replaceFlags("plan", args)
 	root := mustWd("plan")
 	// Range form: `--in file:lo-hi` with no --old → the line range IS the
@@ -815,8 +817,9 @@ func runPlanReplace(args []string) {
 		fmt.Fprintf(os.Stderr, "\nplan replace %s. Apply:\n  rnav commit replace --in %s --new <…> --verify\n", scope, scope)
 		return
 	}
+	_, all := takeFlag(args, "--all")
 	if edits, ok := batchEdits("plan", args, oldS, newS); ok {
-		runReplaceBatch("plan", edits, scope, root, false, verifyOff)
+		runReplaceBatch("plan", edits, scope, root, false, all, verifyOff)
 		return
 	}
 	pl, err := plan.Replace(root, oldS, newS, scope)
@@ -834,12 +837,19 @@ func runPlanReplace(args []string) {
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	for _, h := range pl.Hunks {
-		fmt.Fprintf(tw, "%s:%d\t%s\n", h.File, h.Line, h.Text)
+		fmt.Fprintf(tw, "%s:%d\t%s\n", relPath(h.File, root), h.Line, h.Text)
 	}
 	tw.Flush()
 	warnGenerated(root, "plan touches", planFiles(pl))
-	fmt.Fprintf(os.Stderr, "\nplan — %d occurrence(s) of the old text%s. Apply:\n  rnav commit replace --old <…> --new <…>%s --verify\n",
-		len(pl.Hunks), inNote(scope), inNote(scope))
+	allFlag := ""
+	if len(pl.Hunks) > 1 {
+		allFlag = " --all"
+		if !all {
+			fmt.Fprintf(os.Stderr, "\nwarning: the old text matches %d sites; commit refuses without --all (or widen --old until it is unique)\n", len(pl.Hunks))
+		}
+	}
+	fmt.Fprintf(os.Stderr, "\nplan — %d occurrence(s) of the old text%s. Apply:\n  rnav commit replace --old <…> --new <…>%s%s --verify\n",
+		len(pl.Hunks), inNote(scope), inNote(scope), allFlag)
 }
 
 // excerpt renders a value for a diagnostic: its first line, elided when long, so
@@ -861,10 +871,11 @@ func excerpt(s string) string {
 // to its statement/block when the line leaves brackets open), the same ballot
 // contract as rename.
 func runPlanDrop(args []string) {
+	checkFlags("plan drop", args, []string{"--in", "--match"}, nil)
+	root := mustWd("plan")
 	args, match := takeFlagValue(args, "--match")
-	args, scope := takeFlagValue(args, "--in")
+	args, scope := takeScope(root, args)
 	if match != "" {
-		root := mustWd("plan")
 		m := loadArg("plan", "--match", match)
 		pl, err := plan.DropMatch(root, m, scope)
 		if err != nil {
@@ -872,10 +883,10 @@ func runPlanDrop(args []string) {
 			os.Exit(1)
 		}
 		if len(pl.Hunks) == 0 {
-			fmt.Fprintf(os.Stderr, "rnav plan drop: no occurrences of %q%s\n", m, inNote(scope))
-			return
+			fmt.Fprintf(os.Stderr, "rnav plan drop: no occurrences of %q%s — nothing to drop\n", m, inNote(scope))
+			os.Exit(1)
 		}
-		renderBallot(pl)
+		renderBallot(pl, root)
 		warnGenerated(root, "plan touches", planFiles(pl))
 		// Same stale-plan guard as rename (DESIGN.md §5.2): record the ballot
 		// fingerprint so a partial-vote commit refuses if the tree moved.
@@ -893,7 +904,6 @@ func runPlanDrop(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav plan drop: needs --in <file:lo-hi> or --match <text>")
 		os.Exit(2)
 	}
-	root := mustWd("plan")
 	if _, err := plan.Drop(root, resolveFile(root, file), lo, hi); err != nil {
 		fmt.Fprintln(os.Stderr, "rnav plan:", err)
 		os.Exit(1)
@@ -909,12 +919,13 @@ func runPlanDrop(args []string) {
 // lines) or a voted sweep (`--match <text> <mask>`, bound to its plan
 // fingerprint exactly like a rename vote).
 func runCommitDrop(args []string) {
+	checkFlags("commit drop", args, []string{"--in", "--match"}, []string{"--force"})
 	args, verify := takeVerify(args)
 	args, force := takeFlag(args, "--force")
+	root := mustWd("commit")
 	args, match := takeFlagValue(args, "--match")
-	args, scope := takeFlagValue(args, "--in")
+	args, scope := takeScope(root, args)
 	if match != "" {
-		root := mustWd("commit")
 		m := loadArg("commit", "--match", match)
 		pl, err := plan.DropMatch(root, m, scope)
 		if err != nil {
@@ -925,6 +936,7 @@ func runCommitDrop(args []string) {
 		if len(args) >= 2 {
 			mask = args[1]
 		}
+		checkMask("commit", mask, pl)
 		rnavDir := ondemand.HomeRnavDir(root)
 		key := plancache.Key("drop", m, "", scope, "", false)
 		if mask != "" && !force {
@@ -959,7 +971,6 @@ func runCommitDrop(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav commit drop: needs --in <file:lo-hi> or --match <text>")
 		os.Exit(2)
 	}
-	root := mustWd("commit")
 	pl, err := plan.Drop(root, resolveFile(root, file), lo, hi)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
@@ -1006,6 +1017,7 @@ func resolveFile(root, file string) string {
 // runCommitReplace applies a literal find/replace, all-accept (no vote — the
 // agent named exactly what to change), then optionally builds.
 func runCommitReplace(args []string) {
+	checkFlags("commit replace", args, []string{"--in", "--old", "--new", "--edits"}, []string{"--all"})
 	args, verify := takeVerify(args)
 	oldS, newS, scope := replaceFlags("commit", args)
 	root := mustWd("commit")
@@ -1025,8 +1037,9 @@ func runCommitReplace(args []string) {
 		afterCommit(root, before, verify, true)
 		return
 	}
+	_, all := takeFlag(args, "--all")
 	if edits, ok := batchEdits("commit", args, oldS, newS); ok {
-		runReplaceBatch("commit", edits, scope, root, true, verify)
+		runReplaceBatch("commit", edits, scope, root, true, all, verify)
 		return
 	}
 	pl, err := plan.Replace(root, oldS, newS, scope)
@@ -1041,6 +1054,19 @@ func runCommitReplace(args []string) {
 		fmt.Fprint(os.Stderr, escapeHint(root, oldS, scope))
 		os.Exit(1)
 	}
+	// Refuse an ambiguous literal: an agent naming one site whose text also occurs
+	// elsewhere would otherwise rewrite every copy and learn it only from the count.
+	if len(pl.Hunks) > 1 && !all {
+		fmt.Fprintf(os.Stderr, "rnav commit replace: the old text matches %d sites — nothing written. Widen --old until it is unique, narrow --in, or pass --all to replace every one:\n", len(pl.Hunks))
+		for i, h := range pl.Hunks {
+			if i == 10 {
+				fmt.Fprintf(os.Stderr, "  … %d more\n", len(pl.Hunks)-i)
+				break
+			}
+			fmt.Fprintf(os.Stderr, "  %s:%d  %s\n", relPath(h.File, root), h.Line, h.Text)
+		}
+		os.Exit(1)
+	}
 	before := snapshot(pl)
 	n, err := pl.Apply("") // empty mask = accept all
 	if err != nil {
@@ -1053,6 +1079,7 @@ func runCommitReplace(args []string) {
 
 // runCommitCreate writes a new file atomically (creating parent dirs).
 func runCommitCreate(args []string) {
+	checkFlags("commit create", args, []string{"--content"}, nil)
 	args, verify := takeVerify(args)
 	args, content := takeFlagValue(args, "--content")
 	// args is now [create, <path>]
@@ -1064,7 +1091,12 @@ func runCommitCreate(args []string) {
 	root := mustWd("commit")
 	abs := path
 	if !filepath.IsAbs(path) {
-		abs = filepath.Join(root, path)
+		cwd, err := os.Getwd()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "rnav commit:", err)
+			os.Exit(1)
+		}
+		abs = filepath.Join(cwd, path) // a new file: relative to where the caller stands
 	}
 	body := []byte(loadArg("commit", "--content", content))
 	if err := atomic.WriteFile(abs, body); err != nil {
@@ -1078,7 +1110,7 @@ func runCommitCreate(args []string) {
 // replaceFlags pulls --old/--new/--in (each value may be @file, @- for stdin)
 // from a replace command's args. cmd labels diagnostics ("plan" / "commit").
 func replaceFlags(cmd string, args []string) (oldS, newS, scope string) {
-	args, scope = takeFlagValue(args, "--in")
+	args, scope = takeScope(mustWd(cmd), args)
 	args, o := takeFlagValue(args, "--old")
 	_, n := takeFlagValue(args, "--new")
 	return loadArg(cmd, "--old", o), loadArg(cmd, "--new", n), scope
@@ -1138,13 +1170,84 @@ func firstPositional(args []string) string {
 	return ""
 }
 
+// mustWd returns the repo root every command works against: the nearest
+// ancestor of the working directory that holds a .git entry (a directory, or
+// the file a worktree/submodule carries), else the working directory itself.
+// Rooting at the repo — not the cwd — is what keeps a rename's ballot total when
+// rnav runs from a subdirectory; a cwd-rooted walk would silently drop every
+// site outside it. Paths the caller types are still cwd-relative (rebaseArg).
 func mustWd(cmd string) string {
-	root, err := os.Getwd()
+	cwd, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav "+cmd+":", err)
 		os.Exit(1)
 	}
-	return root
+	return repoRoot(cwd)
+}
+
+// repoRoot walks up from dir to the nearest directory containing .git.
+func repoRoot(dir string) string {
+	for d := dir; ; {
+		if _, err := os.Lstat(filepath.Join(d, ".git")); err == nil {
+			return d
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			return dir
+		}
+		d = parent
+	}
+}
+
+// rebaseArg turns a path the caller typed relative to the working directory
+// into one relative to the repo root (mustWd). It accepts a bare path or an
+// address with a `:suffix` (file:Symbol, file:10-20). Anything that doesn't
+// name an existing path under the cwd — a symbol name, a root-relative path, a
+// glob — comes back unchanged, so the rebase is a no-op at the repo root.
+func rebaseArg(root, arg string) string {
+	if arg == "" || filepath.IsAbs(arg) {
+		return arg
+	}
+	cwd, err := os.Getwd()
+	if err != nil || cwd == root {
+		return arg
+	}
+	rebase := func(p string) (string, bool) {
+		abs := filepath.Join(cwd, p)
+		if _, err := os.Lstat(abs); err != nil {
+			return "", false
+		}
+		rel, err := filepath.Rel(root, abs)
+		if err != nil || strings.HasPrefix(rel, "..") {
+			return "", false
+		}
+		return rel, true
+	}
+	if r, ok := rebase(arg); ok {
+		return r
+	}
+	if i := strings.Index(arg, ":"); i > 0 {
+		if r, ok := rebase(arg[:i]); ok {
+			return r + arg[i:]
+		}
+	}
+	return arg
+}
+
+// chdirRoot moves into the repo root once a command's path arguments have been
+// rebased (rebaseArg), so handlers that open those paths directly see them
+// relative to the root they were rebased onto.
+func chdirRoot(cmd, root string) {
+	if err := os.Chdir(root); err != nil {
+		fmt.Fprintln(os.Stderr, "rnav "+cmd+":", err)
+		os.Exit(1)
+	}
+}
+
+// takeScope pulls the --in value and rebases it onto the repo root.
+func takeScope(root string, args []string) ([]string, string) {
+	args, scope := takeFlagValue(args, "--in")
+	return args, rebaseArg(root, scope)
 }
 
 func inNote(scope string) string {
@@ -1534,7 +1637,7 @@ func fileLineCount(path string) int {
 // several symbols and one train of thought, and is otherwise the last thing
 // driving an agent back to `sed`. Windows merge per file, and each region is
 // headed by the symbols it covers.
-func filesContext(ctx context.Context, od *ondemand.OnDemand, lines []search.LineMatch, n int, pattern, mode string) {
+func filesContext(ctx context.Context, od *ondemand.OnDemand, root string, lines []search.LineMatch, n int, pattern, mode string) {
 	const regionCap = 20 // neighbourhoods are big; cap regions, and say so
 
 	byFile := map[string][]int{}
@@ -1565,7 +1668,7 @@ func filesContext(ctx context.Context, od *ondemand.OnDemand, lines []search.Lin
 			if names := spanSymbols(ctx, od, path, w.lo, hi); len(names) > 0 {
 				label = "  [" + strings.Join(names, ", ") + "]"
 			}
-			fmt.Printf("\n%s:%d-%d%s\n", path, w.lo, hi, label)
+			fmt.Printf("\n%s:%d-%d%s\n", relPath(path, root), w.lo, hi, label)
 			focusLines(path, fmt.Sprintf("%d-%d", w.lo, hi))
 		}
 	}
@@ -1575,4 +1678,69 @@ func filesContext(ctx context.Context, od *ondemand.OnDemand, lines []search.Lin
 	}
 	fmt.Fprintf(os.Stderr, "\n%d regions (±%d lines), %d matches in %d files (%s: %q)%s\n",
 		shown, n, len(lines), len(order), mode, pattern, more)
+}
+
+// checkFlags exits 2 on any argument that looks like a flag but is not one of
+// this command's own. valueFlags take the next argument as their value (which
+// is skipped, so `--old -x` is fine); `--verify` and `--verify=…` are always
+// allowed; `--` ends flag parsing. Unknown flags used to fall through silently:
+// a typo'd `--verfy` applied the edit, skipped the build check and exited 0.
+func checkFlags(cmd string, args []string, valueFlags, boolFlags []string) {
+	isIn := func(a string, set []string) bool {
+		for _, s := range set {
+			if a == s {
+				return true
+			}
+		}
+		return false
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--":
+			return
+		case isIn(a, valueFlags):
+			i++
+		case isIn(a, boolFlags), a == "--verify", strings.HasPrefix(a, "--verify="):
+		case len(a) > 1 && a[0] == '-':
+			known := append(append([]string{}, valueFlags...), boolFlags...)
+			hint := ""
+			if cmd == "files" {
+				hint = "; to search for text that starts with '-', put it after --: rnav files -- " + a
+			}
+			fmt.Fprintf(os.Stderr, "rnav %s: unknown flag %q (accepts %s)%s\n", cmd, a, strings.Join(known, ", "), hint)
+			os.Exit(2)
+		}
+	}
+}
+
+// checkMask validates a positional vote against the ballot it votes on: only
+// '1' (apply), '0' (skip) and '?' (unsure — skipped at commit, §6.3); no longer
+// than the ballot; and covering every code candidate. A short mask still
+// auto-rejects the comment/string tail, but one that stops inside the code
+// candidates is almost always a miscount, and used to skip real sites silently.
+func checkMask(cmd, mask string, pl *plan.Plan) {
+	if mask == "" {
+		return
+	}
+	for i, c := range mask {
+		if c != '0' && c != '1' && c != '?' {
+			fmt.Fprintf(os.Stderr, "rnav %s: mask %q has %q at position %d — a mask is one of 0, 1 or ? per candidate. Nothing applied.\n", cmd, mask, c, i)
+			os.Exit(2)
+		}
+	}
+	nCode := 0
+	for _, h := range pl.Hunks {
+		if h.Class == "code" || h.Class == "" {
+			nCode++
+		}
+	}
+	switch {
+	case len(mask) > len(pl.Hunks):
+		fmt.Fprintf(os.Stderr, "rnav %s: mask has %d votes but the ballot has %d candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.\n", cmd, len(mask), len(pl.Hunks))
+		os.Exit(2)
+	case len(mask) < nCode:
+		fmt.Fprintf(os.Stderr, "rnav %s: mask has %d votes but there are %d code candidates — vote every code candidate (0 to skip one); only the comment/string tail may be left off. Nothing applied.\n", cmd, len(mask), nCode)
+		os.Exit(2)
+	}
 }

@@ -64,7 +64,7 @@ rnav plan   rename OldName --to NewName
 rnav commit rename OldName --to NewName 1101 --verify
 ```
 
-`plan` prints a numbered list of everywhere the name appears — code candidates first, then any comment/string occurrences as a labeled tail. You give `commit` a string of 1s and 0s — one per item — to say which ones to change (leave it off to accept them all). A mask covering just the code candidates automatically skips the tail, so the common case stays short; but nothing is hidden, so if you want to rename the name where it appears in a comment or string too (or a real code site the classifier mislabeled), you can vote that item up in the same pass. `commit` confirms nothing moved since you planned before applying a partial vote (see "How it keeps edits safe" below). `--verify` runs your build afterward to catch anything that broke.
+`plan` prints a numbered list of everywhere the name appears — code candidates first, then any comment/string occurrences as a labeled tail. Each line brackets the occurrence it stands for (`return «Foo»() + Foo()`), so two hits on one line are two distinct votes. You give `commit` a string of 1s and 0s — one per item — to say which ones to change (leave it off to accept them all). The mask must vote on every code candidate; a mask that's too short, too long, or has any other character is refused before anything is written. A mask covering just the code candidates automatically skips the tail, so the common case stays short; but nothing is hidden, so if you want to rename the name where it appears in a comment or string too (or a real code site the classifier mislabeled), you can vote that item up in the same pass. `commit` confirms nothing moved since you planned before applying a partial vote (see "How it keeps edits safe" below). `--verify` runs your build afterward to catch anything that broke.
 
 - `--substring` matches the name *inside* larger identifiers and across capitalization — handy for renaming a whole concept that appears as `fooBar`, `FooBar`, and `FOO_BAR`. Because it matches broadly, you skim the list and skip anything it shouldn't touch.
 
@@ -76,6 +76,8 @@ rnav commit replace --in file.go:20-25 --new '...'     # rewrite specific lines
 rnav commit drop    --in file.go:20-25                 # delete specific lines
 rnav commit create  path/new.go --content '...'        # create a file
 ```
+
+A literal `replace` has to match exactly one place. If `--old` also appears somewhere else, commit lists the matches and writes nothing; widen the text until it's unique, or pass `--all` to change every match.
 
 For several edits at once, or any text with quotes and `$` in it, pipe
 conflict-marker blocks through a heredoc. Nothing needs escaping, the blocks
@@ -133,6 +135,8 @@ For anything multi-line, `--old`, `--new`, `--content`, and `set`'s `--value` ca
 It's worth wiring up **verify**. `--verify` looks for a `.rnav/verify` script in your repo, then a `$RNAV_VERIFY_CMD` environment variable, and falls back to `go vet` for Go projects. With none of those, it exits 3 (the edit is applied but nothing checked it) and suggests the command it detected (Rails, rspec, npm, cargo, pytest, `make test`, …). `rnav verify --save` confirms that suggestion into `.rnav/verify`. `--verify=related` passes just the tests mapped from the files you changed, so verifying every edit stays cheap on a big suite.
 
 When verify fails, rnav reads the log for you: every file:line in your own code that the output points at is printed as a `file:Symbol` address with its source line, so the next step is a `focus`, not scrolling. Verify also compares the git working tree before and after the check and warns if the check itself rewrote tracked files — a test run re-dumping `db/structure.sql`, a formatter — so those writes don't slip into a commit. Edits to generated files (lock files, schema dumps, `DO NOT EDIT` headers) get a warning at plan and commit time.
+
+You can run rnav from any directory in a repo. Every command covers the whole enclosing git repository, so a rename started in a subdirectory still finds every site. Paths you type are relative to where you stand. A typo'd flag is an error rather than being ignored.
 
 ## How it keeps edits safe
 

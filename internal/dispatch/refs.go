@@ -22,6 +22,7 @@ import (
 // the listing instead of by opening every file. Roles are lexical guesses, like
 // everything in refs: a hint for the reader, never a filter.
 func runRefs(args []string) {
+	checkFlags("refs", args, nil, []string{"--ballot", "--json", "--in-loop"})
 	args, ballot := takeFlag(args, "--ballot")
 	args, asJSON := takeFlag(args, "--json")
 	args, inLoop := takeFlag(args, "--in-loop")
@@ -126,7 +127,7 @@ func runRefs(args []string) {
 
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	for i, r := range rows {
-		addr := fmt.Sprintf("%s:%d", r.o.File, r.o.Line)
+		addr := fmt.Sprintf("%s:%d", relPath(r.o.File, root), r.o.Line)
 		if r.sym != "" {
 			addr += " [" + r.sym + "]"
 		}

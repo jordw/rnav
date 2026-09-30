@@ -40,6 +40,7 @@ const instrBanner = "# CRITICAL/MANDATORY: Use `rnav` for code navigation and ed
 
 // runInstall manages the rnav-instructions block in the target file.
 func runInstall(args []string) {
+	checkFlags("install", args, []string{"--target"}, []string{"--uninstall", "--print", "--dry-run"})
 	args, uninstall := takeFlag(args, "--uninstall")
 	args, printOnly := takeFlag(args, "--print")
 	args, dry := takeFlag(args, "--dry-run")

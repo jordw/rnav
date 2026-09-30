@@ -2,8 +2,9 @@
 
 rnav is an agent-first code tool: cheap retrieval + addressing + safe edits, no
 binding/scope graph (the agent's vote recovers correctness). One loop —
-**enumerate → render → vote → act** (DESIGN.md §4A). Run everything from the repo
-root; rnav is on PATH.
+**enumerate → render → vote → act** (DESIGN.md §4A). rnav is on PATH. Every
+command works on the whole enclosing git repo, from any subdirectory; paths you
+type are relative to where you stand, and output paths are repo-relative.
 
 ## Read / enumerate
 
@@ -134,6 +135,11 @@ rnav commit rename Old --to New <mask> --verify           # apply the voted subs
   signal (catches a missed or wrong site). A blank/absent mask accepts all.
   Note: `--verify` confirms the result *compiles*; it does not confirm you renamed
   the *right* symbol — that's the vote's job.
+- Each ballot line brackets its occurrence — `return «Foo»() + Foo()` — so two
+  hits on one line are distinct votes. A mask is `0`/`1` (or `?`, which skips)
+  per candidate and must cover **every code candidate**; commit refuses (exit 2,
+  nothing applied) a mask with other characters, one longer than the ballot, or
+  one that stops inside the code candidates.
 - Comment/string occurrences are class-tagged in a tail after the code
   candidates. A mask that covers only the code prefix **auto-rejects the tail**
   (ids past the mask are skipped), so the common code-only vote stays short —
@@ -207,7 +213,11 @@ literal text. Bytes are taken exactly as given: a heredoc contributes a trailing
 newline, so match it in `--old` or expect one in `--new`.
 
 `replace` is *literal* (not word-bounded, not classified) — it changes exactly
-the bytes you name. **A zero-match `replace` is an error, not a no-op**: `plan`
+the bytes you name. **`--old` (and each edit block) must match exactly one
+site**: `commit` refuses an ambiguous one and lists the matches — widen the old
+text, narrow `--in`, or pass `--all` to replace every match. A multi-line edit
+written with LF line endings still matches a CRLF file (and keeps its CRLF).
+**A zero-match `replace` is an error, not a no-op**: `plan`
 and `commit` both refuse with `no occurrences of …` and exit 1, so a quoting bug
 can't read as success; if the old text has backslash escapes (`\"`, `\$`) and
 the unescaped form *does* occur, the error says so. The outcomes are distinct by
@@ -299,6 +309,11 @@ rnav commit create <path> --content '<text>'          # or --content @body.txt
 
 - First command in a repo builds a symbol index under `~/.rnav/repos/`; later
   commands reuse it (much faster). Everything also works with no index (on-demand).
+- Unknown flags are an error (exit 2), never silently ignored — a typo'd
+  `--verfy` would otherwise skip the build check. For a `files` pattern that
+  starts with `-`, put it after `--`.
+- Symlinked files are skipped by search and ballots (their target is listed
+  under its own path); an edit addressed through a symlink lands in its target.
 - rnav never resolves bindings/types. For a rename it shows you the lexical
   candidates; *you* judge which are real. That's the point — the tool addresses
   and applies; you decide.

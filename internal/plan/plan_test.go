@@ -499,3 +499,111 @@ func TestApply_HashGuardRejectsStaleFile(t *testing.T) {
 		t.Error("expected hash-guard rejection on a file changed since plan time")
 	}
 }
+
+// Scopes are normalized before matching: "." is the whole repo, "./x/" is x,
+// and an absolute path inside the root is made repo-relative.
+func TestInScope_Normalizes(t *testing.T) {
+	root, f := "/repo", "/repo/internal/plan/plan.go"
+	for _, c := range []struct {
+		scope string
+		want  bool
+	}{
+		{".", true},
+		{"./", true},
+		{"./internal/plan/", true},
+		{"/repo/internal/plan", true},
+		{"/repo/internal/refs", false},
+		{"./internal/refs", false},
+	} {
+		if got := inScope(f, root, c.scope); got != c.want {
+			t.Errorf("inScope(scope=%q) = %v, want %v", c.scope, got, c.want)
+		}
+	}
+}
+
+// A symlinked file as --in scopes to its target: the walk lists the target
+// only, so the link's own path would match nothing.
+func TestInScope_SymlinkScopeResolvesToTarget(t *testing.T) {
+	root := t.TempDir()
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
+	target := filepath.Join(root, "a.go")
+	if err := os.WriteFile(target, []byte("package a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("a.go", filepath.Join(root, "link.go")); err != nil {
+		t.Skip("symlinks unsupported:", err)
+	}
+	if !inScope(target, root, "link.go") {
+		t.Error("--in link.go should scope to the link's target a.go")
+	}
+}
+
+// Two occurrences on one line render distinguishably on the ballot.
+func TestRename_MarksOccurrenceOnLine(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.go")
+	src := "package a\n\nfunc bar() int { return Foo() + Foo() }\n"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := Rename(dir, "Foo", "Baz", "", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.Hunks) != 2 {
+		t.Fatalf("got %d hunks, want 2", len(pl.Hunks))
+	}
+	want := []string{
+		"func bar() int { return «Foo»() + Foo() }",
+		"func bar() int { return Foo() + «Foo»() }",
+	}
+	for i, h := range pl.Hunks {
+		if h.Text != want[i] {
+			t.Errorf("hunk %d text = %q, want %q", i, h.Text, want[i])
+		}
+	}
+}
+
+func TestAdaptEOL(t *testing.T) {
+	crlf := []byte("a\r\nb\r\n")
+	o, n := AdaptEOL(crlf, []byte("a\nb"), []byte("x\ny"))
+	if string(o) != "a\r\nb" || string(n) != "x\r\ny" {
+		t.Errorf("CRLF file: got %q/%q", o, n)
+	}
+	// LF file, single-line old, or an old that already matches: unchanged.
+	for _, c := range []struct{ data, old string }{
+		{"a\nb\n", "a\nb"},
+		{"a\r\nb\r\n", "a"},
+		{"a\nb\r\n", "a\nb"},
+	} {
+		if o, _ := AdaptEOL([]byte(c.data), []byte(c.old), nil); string(o) != c.old {
+			t.Errorf("AdaptEOL(%q, %q) rewrote old to %q", c.data, c.old, o)
+		}
+	}
+}
+
+// A multi-line --old written with LF matches a CRLF file, and the replacement
+// keeps the file's CRLF line endings.
+func TestReplace_CRLF(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.go")
+	if err := os.WriteFile(path, []byte("func c() {\r\n\treturn 1\r\n}\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := Replace(dir, "\treturn 1\n}", "\treturn 3\n}", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.Hunks) != 1 {
+		t.Fatalf("got %d hunks, want 1", len(pl.Hunks))
+	}
+	if _, err := pl.Apply(""); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(path)
+	if want := "func c() {\r\n\treturn 3\r\n}\r\n"; string(got) != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

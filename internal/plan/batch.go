@@ -157,7 +157,10 @@ func ReplaceBatch(root string, edits []Edit, scope string) (*Plan, []EditResult,
 			return nil
 		}
 		for _, e := range edits {
-			if !inScope(path, root, editScope(e, scope)) || !bytes.Contains(data, []byte(e.Old)) {
+			if !inScope(path, root, editScope(e, scope)) {
+				continue
+			}
+			if old, _ := AdaptEOL(data, []byte(e.Old), nil); !bytes.Contains(data, old) {
 				continue
 			}
 			fh, herr := edit.FileHash(path)
@@ -183,7 +186,8 @@ func ReplaceBatch(root string, edits []Edit, scope string) (*Plan, []EditResult,
 			if !inScope(path, root, es) {
 				continue
 			}
-			out, n, first := replaceAll(fs.cur, []byte(e.Old), []byte(e.New), e.DropLine)
+			old, repl := AdaptEOL(fs.cur, []byte(e.Old), []byte(e.New))
+			out, n, first := replaceAll(fs.cur, old, repl, e.DropLine)
 			if n == 0 {
 				continue
 			}

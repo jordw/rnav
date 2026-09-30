@@ -326,3 +326,23 @@ func TestIgnoreFilter_NoGitignore(t *testing.T) {
 		t.Error("did not expect src/app.go to be ignored")
 	}
 }
+
+// Symlinked files are skipped at the root and in subtrees (ripgrep's default):
+// the target is listed under its own path, so a link would double every hit,
+// and an edit through the link path would replace the link with a copy.
+func TestRepoFiles_SkipsSymlinkedFiles(t *testing.T) {
+	root := t.TempDir()
+	mkfile(t, root, "a.go", []byte("package a"))
+	mkfile(t, root, "pkg/b.go", []byte("package pkg"))
+	if err := os.Symlink("a.go", filepath.Join(root, "link.go")); err != nil {
+		t.Skip("symlinks unsupported:", err)
+	}
+	if err := os.Symlink("b.go", filepath.Join(root, "pkg", "blink.go")); err != nil {
+		t.Fatal(err)
+	}
+	got := collect(t, root)
+	want := []string{"a.go", "pkg/b.go"}
+	if !equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}

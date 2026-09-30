@@ -27,11 +27,16 @@ import (
 //	rnav changed <rev>            one commit: <rev>^..<rev>
 //	rnav changed <a>..<b>         between two revisions (<a>...<b>: from their merge base)
 func runChanged(args []string) {
+	checkFlags("changed", args, []string{"--since", "--in"}, []string{"--json"})
 	args, asJSON := takeFlag(args, "--json")
 	args, since := takeFlagValue(args, "--since")
 	args, scope := takeFlagValue(args, "--in")
 
-	cwd := mustWd("changed")
+	cwd, err := os.Getwd() // changed finds its own git toplevel and prints cwd-relative
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rnav changed:", err)
+		os.Exit(1)
+	}
 	top, err := gitTop(cwd)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav changed: not a git repository:", err)

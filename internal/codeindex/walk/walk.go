@@ -122,7 +122,7 @@ func DirFiles(root, dir string, fn func(path string) error) error {
 			}
 			return nil
 		}
-		if shouldIgnoreFile(d.Name()) {
+		if shouldIgnoreFile(d.Name()) || isSymlink(d) {
 			return nil
 		}
 		if gitignore != nil {
@@ -235,7 +235,7 @@ func walkPaths(root string, onPath func(path string) error) error {
 			continue
 		}
 		name := e.Name()
-		if shouldIgnoreFile(name) {
+		if shouldIgnoreFile(name) || e.Type()&fs.ModeSymlink != 0 {
 			continue
 		}
 		if gitignore != nil && gitignore.IsIgnored(name, false) {
@@ -264,7 +264,7 @@ func walkPaths(root string, onPath func(path string) error) error {
 				}
 				return nil
 			}
-			if shouldIgnoreFile(d.Name()) {
+			if shouldIgnoreFile(d.Name()) || isSymlink(d) {
 				return nil
 			}
 			if gitignore != nil {
@@ -339,6 +339,15 @@ func shouldIgnoreDir(name, path, root string, gitignore *GitIgnoreMatcher) bool 
 		}
 	}
 	return false
+}
+
+// isSymlink reports whether a walked entry is a symbolic link. Symlinked files
+// are skipped, as ripgrep does by default: the link's target is walked under
+// its own path when it lives in the repo. Following links would list one file
+// under two paths — a double hit in every search and ballot, and an edit
+// through the link path would replace the link with a regular-file copy.
+func isSymlink(d fs.DirEntry) bool {
+	return d.Type()&fs.ModeSymlink != 0
 }
 
 func shouldIgnoreFile(name string) bool {

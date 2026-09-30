@@ -138,3 +138,25 @@ func TestUnescapeCandidates(t *testing.T) {
 		t.Error("no backslashes → no candidates")
 	}
 }
+
+// Edit blocks come from a heredoc (LF); they still match a CRLF file.
+func TestReplaceBatch_CRLF(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.go")
+	if err := os.WriteFile(path, []byte("x\r\ny\r\nz\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pl, res, err := ReplaceBatch(dir, []Edit{{Old: "x\ny", New: "X\nY"}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res[0].Count != 1 {
+		t.Fatalf("count = %d, want 1", res[0].Count)
+	}
+	if _, err := pl.Apply(""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "X\r\nY\r\nz\r\n" {
+		t.Errorf("got %q", got)
+	}
+}

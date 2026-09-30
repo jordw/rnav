@@ -44,10 +44,6 @@ func batchEdits(cmd string, args []string, oldS, newS string) ([]plan.Edit, bool
 		fmt.Fprintf(os.Stderr, "rnav %s replace: nothing to find — give --old <text>, a range (--in file:lo-hi), or edit blocks on stdin:\n"+
 			"  rnav %s replace --in <file> <<'EOF'\n  <<<<<<< old\n  <text>\n  =======\n  <replacement>\n  >>>>>>> new\n  EOF\n", cmd, cmd)
 		os.Exit(2)
-	case oldS == "":
-		fmt.Fprintf(os.Stderr, "rnav %s replace: nothing to find — give --old <text>, a range (--in file:lo-hi), or edit blocks on stdin:\n"+
-			"  rnav %s replace --in <file> <<'EOF'\n  <<<<<<< old\n  <text>\n  =======\n  <replacement>\n  >>>>>>> new\n  EOF\n", cmd, cmd)
-		os.Exit(2)
 	default:
 		return nil, false
 	}
@@ -102,7 +98,7 @@ func pipedStdin() bool {
 
 // runReplaceBatch plans (apply=false) or commits a batched replace. Every edit
 // must match before anything is written; a miss names the edit and exits 1.
-func runReplaceBatch(cmd string, edits []plan.Edit, scope, root string, apply bool, verify string) {
+func runReplaceBatch(cmd string, edits []plan.Edit, scope, root string, apply, all bool, verify string) {
 	pl, res, err := plan.ReplaceBatch(root, edits, scope)
 	var be *plan.BatchError
 	if errors.As(err, &be) {
@@ -122,6 +118,20 @@ func runReplaceBatch(cmd string, edits []plan.Edit, scope, root string, apply bo
 	ctx := context.Background()
 	for k, r := range res {
 		fmt.Fprintf(os.Stderr, "edit %d: %d× %s:%d%s\n", k+1, r.Count, relPath(r.File, root), r.Line, hitSymbol(ctx, od, r.File, r.Line))
+	}
+	var multi []string
+	for k, r := range res {
+		if r.Count > 1 {
+			multi = append(multi, fmt.Sprintf("edit %d (%d×)", k+1, r.Count))
+		}
+	}
+	if len(multi) > 0 && !all {
+		msg := fmt.Sprintf("%s matched more than one site. Widen its old text until it is unique, or pass --all to replace every match", strings.Join(multi, ", "))
+		if apply {
+			fmt.Fprintf(os.Stderr, "rnav commit replace: %s — nothing written\n", msg)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "warning: %s; commit refuses without it\n", msg)
 	}
 	if !apply {
 		for _, h := range pl.Hunks {

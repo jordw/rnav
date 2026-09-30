@@ -21,6 +21,7 @@ import (
 // Matching is literal by default. `--regex` opts into RE2. Several patterns
 // are the literal answer to alternation: `rnav files multisearchable PgSearch`.
 func runFiles(args []string) {
+	checkFlags("files", args, []string{"--context"}, []string{"--ballot", "--word", "--regex", "--json", "--in-loop"})
 	args, ballot := takeFlag(args, "--ballot")
 	args, word := takeFlag(args, "--word")
 	args, regex := takeFlag(args, "--regex")
@@ -113,7 +114,7 @@ func runFiles(args []string) {
 		mode += ", in loops"
 	}
 	if contextN > 0 && !asJSON {
-		filesContext(ctx, od, lines, contextN, label, mode)
+		filesContext(ctx, od, root, lines, contextN, label, mode)
 		return
 	}
 
@@ -147,7 +148,7 @@ func runFiles(args []string) {
 		}
 		// The address carries its enclosing symbol, so the hit is directly
 		// re-openable with `focus` instead of via a raw line number (hitSymbol).
-		addr := fmt.Sprintf("%s:%d%s%s", l.Path, l.Line, hitSymbol(ctx, od, l.Path, l.Line), loopAt[i].tag())
+		addr := fmt.Sprintf("%s:%d%s%s", relPath(l.Path, root), l.Line, hitSymbol(ctx, od, l.Path, l.Line), loopAt[i].tag())
 		if ballot {
 			fmt.Fprintf(tw, "[%d] %s\t%s\n", i, addr, strings.TrimSpace(l.Text))
 		} else {
