@@ -39,6 +39,16 @@ func lineEndByte(offsets []uint32, line int, srcLen int) uint32 {
 	return offsets[line]
 }
 
+// ParseBytes parses src as if it were the file at path (the extension picks
+// the parser) and resolves method receivers: the symbols GetSymbolsByFile
+// would return for that content, but from bytes rather than disk, so a caller
+// can outline a historical revision that isn't checked out.
+func ParseBytes(path string, src []byte) []SymbolInfo {
+	syms := Parse(path, src)
+	resolveReceivers(syms)
+	return syms
+}
+
 // resolveReceivers populates the Receiver field for methods whose
 // ParentIndex points to a class, struct, interface, or impl block.
 func resolveReceivers(syms []SymbolInfo) {

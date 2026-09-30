@@ -112,6 +112,17 @@ var Registry = []Command{
 			{"budget", "<n>", "cap output size (tokens)"},
 		},
 	},
+	{
+		Name:     "changed",
+		Category: CategoryRead,
+		Args:     "[<rev> | <a>..<b> | --since <rev>]",
+		Summary:  "Symbols added / removed / modified per file: working tree vs HEAD (default), since <rev> (incl. uncommitted), one commit, or a range.",
+		Flags: []Flag{
+			{"since", "<rev>", "compare <rev> to the working tree (commits since it, plus uncommitted and untracked changes)"},
+			{"in", "<scope>", "only files under this path"},
+			{"json", "", "machine-readable output: one JSON object per changed file"},
+		},
+	},
 
 	// --- Edit (one-shot plan -> commit; no CLI buffer) ---
 	{

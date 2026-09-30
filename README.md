@@ -50,6 +50,7 @@ The first command in a new repo builds a small search index under `~/.rnav/`. Af
 - **`focus`** reads code. Point it at a file and you get an outline; at a `file:Symbol` and you get that symbol's source; at a `file:10-25` and you get those lines. A bare symbol name works too, and so does `Class:method` — when the part before the colon isn't a file, it's resolved as a container symbol and the member is found by receiver or nesting.
 - **`files`** searches file contents and returns the matching lines. If your pattern looks like a path glob (`**/*.go`), it searches filenames instead.
 - **`refs`** finds where a symbol is used, labeling each result as real code versus a mention in a comment or string.
+- **`changed`** summarizes what changed at the symbol level: per file, which functions, methods and classes were added, removed or modified. With no argument it compares your working tree to `HEAD`; `rnav changed --since <rev>` catches you up on everything since a revision (uncommitted work included), `rnav changed <rev>` reviews a single commit, and `rnav changed a..b` covers a range. Removed symbols say where they used to be (`was <rev>:path:line`), symbols moved between files are linked, and every added or modified line ends in an address you can pass straight to `focus`. Files rnav can't parse are listed with their line counts; `--in <path>` narrows it and `--json` makes it scriptable.
 
 ## Making changes
 

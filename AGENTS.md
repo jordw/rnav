@@ -33,7 +33,17 @@ rnav files <text> --context <n>      # ±n lines around each hit, merged per fil
 rnav files <text> --ballot           # numbered, for triage
 rnav files <text> --word             # only word-bounded hits (->D, not ->Data)
 rnav files -- <text>                 # end-of-flags: for a pattern starting with '-'
+
+rnav changed                         # symbols +added / -removed / ~modified per file: HEAD vs working tree
+rnav changed --since <rev>           # everything since <rev>, uncommitted + untracked included
+rnav changed <rev>                   # one commit (<rev>^..<rev>) — review without `git show`
+rnav changed <a>..<b>                # a range (<a>...<b>: from the merge base); --in <scope>, --json
 ```
+
+`changed` is the catch-up read after someone else's commits: a deleted symbol
+shows as `- function Foo  was <rev>:path:line` (not a surprise zero-hit `refs`),
+a moved one says `(moved to …)`, and every `+`/`~` line ends in a focus address.
+A pure line shift isn't a change; a class isn't `~` just because a method is.
 
 `files`/`refs` take `--json` for scripts. A zero-hit literal search whose
 pattern looks like a regex says so, and reports what `--regex` would find.

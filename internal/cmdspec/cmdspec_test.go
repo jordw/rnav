@@ -9,10 +9,11 @@ import "testing"
 func TestRegistrySurface(t *testing.T) {
 	want := map[string]Category{
 		// Enumerators + the read act.
-		"orient": CategoryRead,
-		"focus":  CategoryRead,
-		"files":  CategoryRead,
-		"refs":   CategoryRead,
+		"orient":  CategoryRead,
+		"focus":   CategoryRead,
+		"files":   CategoryRead,
+		"refs":    CategoryRead,
+		"changed": CategoryRead,
 		// The edit act (plan = ballot/dry-run half, commit = apply half).
 		"plan":   CategoryEdit,
 		"commit": CategoryEdit,
