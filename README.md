@@ -22,7 +22,7 @@ cd rnav
 make install
 ```
 
-This builds `rnav` into `~/.local/bin` and adds a short instruction block to `~/.claude/CLAUDE.md`, so a Claude Code session knows to route its file operations through rnav. To manage a different file, use `rnav install --target <path>`; to preview the block without writing anything, `rnav install --print`; to undo it all, `make uninstall`.
+This builds `rnav` into `~/.local/bin` and adds a short instruction block to `~/.claude/CLAUDE.md`, so a Claude Code session knows to route its file operations through rnav. The block is kept to the essentials so it's cheap to load every session; the rest lives behind `rnav help <topic>` (focus, search, replace, rename, drop, set, changed, verify). To manage a different file, use `rnav install --target <path>`; to preview the block without writing anything, `rnav install --print`; to undo it all, `make uninstall`.
 
 If you just want the binary:
 

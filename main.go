@@ -6,10 +6,12 @@
 package main
 
 import (
-	_ "embed"
+	"embed"
 	"fmt"
 	"io"
 	"os"
+	"sort"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/jordw/rnav/internal/cmdspec"
@@ -22,13 +24,31 @@ import (
 //go:embed AGENTS.md
 var agentDoc string
 
+// helpDocs holds the per-topic reference (`rnav help <topic>`): the detail the
+// installed cheatsheet leaves out so it stays short enough to load every session.
+//
+//go:embed help/*.md
+var helpDocs embed.FS
+
+// helpAliases maps the names an agent reaches for onto the topic that covers them.
+var helpAliases = map[string]string{
+	"orient": "focus", "read": "focus", "address": "focus", "addresses": "focus",
+	"files": "search", "refs": "search", "grep": "search",
+	"edit": "replace", "create": "replace", "commit": "replace", "plan": "replace",
+	"vote": "rename", "mask": "rename", "ballot": "rename",
+	"json": "set", "yaml": "set",
+}
+
 func main() {
 	dispatch.SetAgentDoc(agentDoc)
 
 	args := os.Args[1:]
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
 		printSurface(os.Stdout)
 		return
+	}
+	if args[0] == "help" {
+		os.Exit(runHelp(args[1:]))
 	}
 
 	cmd := cmdspec.Lookup(args[0])
@@ -44,6 +64,48 @@ func main() {
 
 	fmt.Fprintf(os.Stderr, "rnav %s: not implemented yet (see PORTING.md)\n", cmd.Name)
 	os.Exit(2)
+}
+
+// helpTopics lists the embedded topic names, sorted.
+func helpTopics() []string {
+	entries, _ := helpDocs.ReadDir("help")
+	var names []string
+	for _, e := range entries {
+		names = append(names, strings.TrimSuffix(e.Name(), ".md"))
+	}
+	sort.Strings(names)
+	return names
+}
+
+// runHelp prints `rnav help` (the command surface plus the topic list),
+// `rnav help <topic>` (one topic, or an alias of one), or `rnav help all`.
+func runHelp(args []string) int {
+	if len(args) == 0 {
+		printSurface(os.Stdout)
+		fmt.Printf("\nTopics (rnav help <topic>, or rnav help all):\n  %s\n", strings.Join(helpTopics(), ", "))
+		return 0
+	}
+	topic := strings.ToLower(args[0])
+	if topic == "all" {
+		for i, t := range helpTopics() {
+			if i > 0 {
+				fmt.Println()
+			}
+			body, _ := helpDocs.ReadFile("help/" + t + ".md")
+			fmt.Print(string(body))
+		}
+		return 0
+	}
+	if a, ok := helpAliases[topic]; ok {
+		topic = a
+	}
+	body, err := helpDocs.ReadFile("help/" + topic + ".md")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "rnav help: no topic %q — topics: %s (or all)\n", args[0], strings.Join(helpTopics(), ", "))
+		return 2
+	}
+	fmt.Print(string(body))
+	return 0
 }
 
 func printSurface(w io.Writer) {

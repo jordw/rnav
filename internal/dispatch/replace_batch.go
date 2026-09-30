@@ -228,9 +228,16 @@ func reportTouched(root string, before map[string][]byte, changed []string) {
 		}
 		rel := relPath(f, root)
 		syms := ondemand.Parse(f, after)
+		spans := edit.ChangedLineSpans(before[f], after)
+		if len(syms) == 0 && len(spans) > 0 {
+			// No symbols to name (prose, config): one covering range says it.
+			fmt.Fprintf(os.Stderr, "  now: %s:%d-%d\n", rel, spans[0].Lo, spans[len(spans)-1].Hi)
+			shown++
+			continue
+		}
 		var lines []string
 		seen := map[string]bool{}
-		for _, sp := range edit.ChangedLineSpans(before[f], after) {
+		for _, sp := range spans {
 			var hits []ondemand.SymbolInfo
 			for _, s := range syms {
 				if int(s.StartLine) <= sp.Hi && sp.Lo <= int(s.EndLine) {

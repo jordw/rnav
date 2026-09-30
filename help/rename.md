@@ -1,0 +1,43 @@
+# rnav help rename — multi-site renames by vote
+
+```
+rnav plan rename Old --to New                 # the ballot: every textual occurrence, numbered
+rnav plan rename Old --to New --in <scope>    # scope to a file or directory
+rnav plan rename Old --to New --round tight|wide|widest   # locality rounds (default widest)
+rnav plan rename Old --to New --expand <ids|all>          # full enclosing symbol for hunks
+rnav plan rename old --to new --substring                 # inside larger tokens, all case forms
+
+rnav commit rename Old --to New <mask> --verify           # apply the voted subset, then build
+```
+
+Use `rename Old --to New`, not `Old->New` (the `>` is a shell redirect).
+
+**The ballot.** Every word-bounded occurrence of the name, code first; comment
+and string occurrences follow in a labelled tail. Classification ranks, it
+never filters, so a real site the classifier mistagged (a Rust lifetime `'a`)
+is still on the ballot to vote up. Each line brackets its occurrence —
+`return «Foo»() + Foo()` — so two hits on one line are two distinct votes.
+
+**The mask.** One character per candidate: `1` rename, `0` skip, `?` unsure
+(skipped). It must cover every code candidate; the comment/string tail may be
+left off (skipped). Commit refuses (exit 2, nothing applied) a mask with other
+characters, one longer than the ballot, or one that stops inside the code
+candidates. A blank mask accepts everything. Pass the same `--in`, `--round`
+and `--substring` you planned with.
+
+**Freshness.** `plan` records the ballot's fingerprint; a partial-vote commit
+refuses if the tree moved since (a new occurrence, a shifted file). Re-run
+`plan` and re-vote. A blank-mask commit needs no plan. `--force` skips the
+check.
+
+**Voting.** When a name belongs to several symbols (a method on multiple types,
+an alias and its target), the ballot mixes them: accept the target's sites,
+reject the rest. Always `--verify`: it catches a missed or wrong site, but a
+consistent over-rename compiles too, so the vote is what picks the right
+symbol.
+
+**--substring** retires a concept across token forms and cases: `edr`→`rnav`,
+`Edr`→`Rnav`, `EDR`→`RNAV`, inside `edrDir`, `HomeEdrDir`, `EDR_HOME`. Recall is
+raw substring, so reject coincidental matches on the ballot.
+
+Commands cover the whole git repo from any subdirectory.
