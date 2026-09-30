@@ -33,6 +33,7 @@ rnav files <text> --context <n>      # ±n lines around each hit, merged per fil
 rnav files <text> --ballot           # numbered, for triage
 rnav files <text> --word             # only word-bounded hits (->D, not ->Data)
 rnav files -- <text>                 # end-of-flags: for a pattern starting with '-'
+rnav files <text> --in-loop          # only hits that run per item (N+1 hunting); refs too
 
 rnav changed                         # symbols +added / -removed / ~modified per file: HEAD vs working tree
 rnav changed --since <rev>           # everything since <rev>, uncommitted + untracked included
@@ -59,6 +60,16 @@ rnav route                           # the whole route table
 
 `files`/`refs`/`route` take `--json` for scripts. A zero-hit literal search whose
 pattern looks like a regex says so, and reports what `--regex` would find.
+
+**Hits that run per item are tagged** — `app/x.rb:42 [index] [in loop: .each L38]`
+(innermost loop, its opener line to `focus`; `, 2 deep` when nested). Ruby/ERB:
+blocks on iterating methods (`each`/`map`/`find_each`/`times`/…, `do…end` or
+`{…}`, `map(&:x)`), `for`/`while`/`until`, `loop do`; `transaction do` /
+`respond_to do` are not loops. ERB also tags `[collection render]` (`render
+partial:, collection:` / `render @photos`) and `[in collection partial]` (a hit
+inside a partial some view renders that way). Brace languages: `for`/`while`/`do`
+with braces, `.forEach(`/`.map(`…; Python: `for`/`while`. Lexical — the
+receiver on the loop's own line (`@photos.each do`) is not in it. `--json`: `loop`.
 
 `focus <file>` prints the outline, **except** when the outline would say less
 than the file itself — a file rnav indexes no symbols in (Makefile, README,
