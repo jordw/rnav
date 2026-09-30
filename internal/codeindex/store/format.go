@@ -148,20 +148,22 @@ const (
 	KindConstant  SymbolKind = 7
 	KindEnum      SymbolKind = 8
 	KindImpl      SymbolKind = 9
+	KindField     SymbolKind = 10 // attr_accessor, Rails associations, record fields
+	KindBlock     SymbolKind = 11 // RSpec describe/context
 )
 
 var kindToString = map[SymbolKind]string{
 	KindFunction: "function", KindMethod: "method", KindStruct: "struct",
 	KindClass: "class", KindInterface: "interface", KindType: "type",
 	KindVariable: "variable", KindConstant: "constant", KindEnum: "enum",
-	KindImpl: "impl",
+	KindImpl: "impl", KindField: "field", KindBlock: "block",
 }
 
 var stringToKind = map[string]SymbolKind{
 	"function": KindFunction, "method": KindMethod, "struct": KindStruct,
 	"class": KindClass, "interface": KindInterface, "type": KindType,
 	"variable": KindVariable, "constant": KindConstant, "enum": KindEnum,
-	"impl": KindImpl,
+	"impl": KindImpl, "field": KindField, "block": KindBlock,
 }
 
 func (k SymbolKind) String() string {

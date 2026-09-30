@@ -14,6 +14,8 @@ func TestRegistrySurface(t *testing.T) {
 		"files":   CategoryRead,
 		"refs":    CategoryRead,
 		"changed": CategoryRead,
+		// Framework routing (internal/framework): URL ↔ handler.
+		"route": CategoryRead,
 		// The edit act (plan = ballot/dry-run half, commit = apply half).
 		"plan":   CategoryEdit,
 		"commit": CategoryEdit,

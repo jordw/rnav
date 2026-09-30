@@ -45,7 +45,19 @@ shows as `- function Foo  was <rev>:path:line` (not a surprise zero-hit `refs`),
 a moved one says `(moved to …)`, and every `+`/`~` line ends in a focus address.
 A pure line shift isn't a change; a class isn't `~` just because a method is.
 
-`files`/`refs` take `--json` for scripts. A zero-hit literal search whose
+**Rails** (detected by `config/routes.rb`): DSL defs (`scope`, associations,
+`delegate`, `attribute`, `enum` values, `define_method`) are symbols —
+`focus Photo:recent`; `test "x y" do` is `test_x_y`; `it "…"` is its string.
+
+```
+rnav refs app/views/shared/_watch_photo.html.erb   # a partial's render sites (or shared/watch_photo, _watch_photo)
+rnav route '/p/rolex?f=js'           # URL → routes.rb line → `focus`-ready controller action
+rnav route POST /photos/1/like       # a verb narrows the match; the first match is the one Rails runs
+rnav route Public::SeoController#index   # handler → its routes (also seo#index, a controller file)
+rnav route                           # the whole route table
+```
+
+`files`/`refs`/`route` take `--json` for scripts. A zero-hit literal search whose
 pattern looks like a regex says so, and reports what `--regex` would find.
 
 `focus <file>` prints the outline, **except** when the outline would say less

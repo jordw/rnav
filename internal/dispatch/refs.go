@@ -34,12 +34,17 @@ func runRefs(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav refs: needs a target (file:symbol | symbol)")
 		os.Exit(2)
 	}
+	root := mustWd("refs")
+	// A framework target first: a Rails partial is referenced by a render
+	// string, not by its identifier, so lexical refs can't see its uses.
+	if frameworkRefs(root, target, ballot, asJSON) {
+		return
+	}
 	name := target
 	if i := strings.LastIndexByte(target, ':'); i >= 0 {
 		name = target[i+1:]
 	}
 
-	root := mustWd("refs")
 	occ, err := refs.Find(root, name)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav refs:", err)

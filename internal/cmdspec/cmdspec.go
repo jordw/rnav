@@ -124,6 +124,16 @@ var Registry = []Command{
 		},
 	},
 
+	{
+		Name:     "route",
+		Category: CategoryRead,
+		Args:     "[VERB] <url-path | controller#action>",
+		Summary:  "Framework routes (Rails config/routes.rb): URL → route line → controller action address, or handler → its routes; bare lists the table.",
+		Flags: []Flag{
+			{"json", "", "machine-readable output"},
+		},
+	},
+
 	// --- Edit (one-shot plan -> commit; no CLI buffer) ---
 	{
 		Name:     "plan",

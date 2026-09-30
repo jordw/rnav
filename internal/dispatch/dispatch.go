@@ -40,6 +40,8 @@ func Run(name string, args []string) bool {
 		runFiles(args)
 	case "changed":
 		runChanged(args)
+	case "route":
+		runRoute(args)
 	case "plan":
 		runPlan(args)
 	case "commit":

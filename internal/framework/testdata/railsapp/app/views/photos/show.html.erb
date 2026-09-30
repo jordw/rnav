@@ -1,0 +1,5 @@
+<h1><%= @photo.title %></h1>
+<%= render 'shared/watch_photo', photo: @photo %>
+<%= render partial: "shared/watch_photo", collection: @related, as: :photo %>
+<%= render "watch_photo", photo: @photo %>
+<%= render @photo.comments %>
