@@ -89,6 +89,28 @@ rnav commit replace --in deploy.yml --verify <<'EOF'
 EOF
 ```
 
+**Config values** in JSON and YAML files can be changed by path. You don't need
+a script that loads the file, changes a key and dumps it back, which rewrites
+every line in the process. `set` splices only the value's bytes, so
+indentation, key order, quoting and comments are unchanged. `plan set` shows the
+diff.
+
+```sh
+rnav plan   set cf.json DistributionConfig.HttpVersion http2and3
+rnav commit set deploy.yml on.push.branches '[master]'
+rnav commit set deploy.yml 'jobs.deploy.steps[Verify rollout].run' 'make verify'
+rnav commit set deploy.yml env.LEGACY_FLAG --delete
+```
+
+Paths use dotted keys, `[n]` indices, and quoted keys for names that contain
+dots or spaces (`a."b.c"` or `a["b.c"]`). YAML list items can also be picked by
+their `name:`, the same address `focus` shows. Values are read as JSON/YAML
+literals, so `true`, `42` and `[a, b]` keep their types. Pass `--string` to
+store the value as a string instead. If the last key in the path is missing, it
+is added after its siblings at their indentation. `--create` also adds any
+missing parent maps. Any other missing segment is an error that lists the keys
+available at that point.
+
 **Sweeping deletions** get the same ballot treatment as a rename. `drop --match`
 lists every occurrence of a literal text — each hunk is the occurrence's whole
 line, extended to the end of its statement when the line leaves brackets open —
@@ -104,7 +126,7 @@ regions merge into a single hunk, and a partial vote is bound to the ballot you
 saw — if the tree changed since `plan`, commit refuses and asks you to re-plan.
 
 
-For anything multi-line, `--old`, `--new`, and `--content` can read their value from a file with `@path` instead of the command line.
+For anything multi-line, `--old`, `--new`, `--content`, and `set`'s `--value` can read their value from a file with `@path` instead of the command line.
 
 It's worth wiring up **verify**. `--verify` looks for a `.rnav/verify` script in your repo, then a `$RNAV_VERIFY_CMD` environment variable, and falls back to `go vet` for Go projects. With none of those, it exits 3 (the edit is applied but nothing checked it) and suggests the command it detected (Rails, rspec, npm, cargo, pytest, `make test`, …). `rnav verify --save` confirms that suggestion into `.rnav/verify`. `--verify=related` passes just the tests mapped from the files you changed, so verifying every edit stays cheap on a big suite.
 

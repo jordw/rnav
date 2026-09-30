@@ -576,6 +576,9 @@ func runPlan(args []string) {
 	case "drop":
 		runPlanDrop(args)
 		return
+	case "set":
+		runSet("plan", args, false)
+		return
 	}
 	args, scope := takeFlagValue(args, "--in")
 	args, round := takeFlagValue(args, "--round")
@@ -721,6 +724,9 @@ func runCommit(args []string) {
 		return
 	case "drop":
 		runCommitDrop(args)
+		return
+	case "set":
+		runSet("commit", args, true)
 		return
 	}
 	args, verify := takeVerify(args)
