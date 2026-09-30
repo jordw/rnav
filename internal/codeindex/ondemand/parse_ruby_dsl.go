@@ -231,3 +231,70 @@ func rbScanQuoted(src []byte, i int) (end int, text string, interp bool, newline
 	}
 	return j, b.String(), interp, newlines
 }
+
+// rbNotDecl are core-Ruby Module methods whose symbol arguments name methods
+// that already exist (visibility, removal) — references, not declarations.
+var rbNotDecl = map[string]bool{
+	"private": true, "public": true, "protected": true, "module_function": true,
+	"private_class_method": true, "public_class_method": true,
+	"private_constant": true, "public_constant": true, "deprecate_constant": true,
+	"remove_method": true, "undef_method": true, "remove_const": true,
+	"instance_method": true, "method": true, "send": true, "public_send": true,
+}
+
+// parseSymbolDecl reads Ruby's metaprogramming convention: in a class/module
+// body, a call whose leading arguments are symbol literals (`has_many :photos`,
+// `delegate :url, :size, to: :image`, `const :id, Integer`) almost always
+// declares something by those names. Nothing here knows any library — the rule
+// is purely syntactic — so the symbols get their own kind, "declared": they
+// rank beside real defs in orient/focus, but refs tags them `decl`, not `def`,
+// since some such calls reference rather than declare (`before_action :auth`).
+func (p *rbParser) parseSymbolDecl(word string) bool {
+	if rbNotDecl[word] || !validRubyIdent(word) || word[0] < 'a' || word[0] > 'z' {
+		return false
+	}
+	// Directly in the class/module body: inside any block (`test "x" do`,
+	// `included do`, an `if`) the call is a statement, not a declaration.
+	parent := p.stack.NearestSym()
+	if top := p.stack.Top(); parent < 0 || top == nil || top.SymIdx != parent ||
+		(p.result.Symbols[parent].Type != "class" && p.result.Symbols[parent].Type != "module") {
+		return false
+	}
+	// Cheap gate before tokenizing: the next non-space bytes must open a
+	// symbol argument, `:name` or `(:name` — not `::`, `.`, `=` or a label.
+	src, i := p.s.Src, p.s.Pos
+	for i < len(src) && (src[i] == ' ' || src[i] == '\t') {
+		i++
+	}
+	if i == p.s.Pos && (i >= len(src) || src[i] != '(') {
+		return false // `name:sym` / `name.x` — not a command call with args
+	}
+	if i < len(src) && src[i] == '(' {
+		i++
+	}
+	if i+1 >= len(src) || src[i] != ':' || src[i+1] == ':' {
+		return false
+	}
+	toks, endLine := rbStatementTokens(src, p.s.Pos, p.s.Line, false)
+	argDepth := 0
+	if len(toks) > 0 && toks[0].kind == 'p' && toks[0].text == "(" {
+		argDepth = 1
+		toks = toks[1:]
+	}
+	start := p.s.Line
+	emitted := false
+	for k := 0; k < len(toks); k += 2 {
+		t := toks[k]
+		if t.kind != 's' || t.depth != argDepth || !validRubyIdent(strings.TrimSuffix(t.text, "=")) {
+			break
+		}
+		p.result.Symbols = append(p.result.Symbols, RubySymbol{
+			Type: "declared", Name: t.text, StartLine: start, EndLine: endLine, Parent: parent,
+		})
+		emitted = true
+		if k+1 >= len(toks) || toks[k+1].kind != 'p' || toks[k+1].text != "," {
+			break
+		}
+	}
+	return emitted
+}

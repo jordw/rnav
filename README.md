@@ -144,7 +144,7 @@ C, C++, C#, Go, Java, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Swift, TypeSc
 
 YAML and ERB files get lighter structural outlines, so config and templates have durable addresses too: `deploy.yml:jobs.deploy.steps[Verify rollout]`, `show.html.erb:content_for:sidebar`. These names only mean something inside their file, so they're used for reading and editing a file, not for repo-wide symbol search.
 
-rnav is framework-agnostic by design: it understands languages, not libraries built on them. Methods defined by a framework DSL (`has_many :photos`), templates referenced by a string (`render 'shared/photo'`) and routes are found with `files`, the same way in every framework.
+rnav is framework-agnostic by design: it understands languages, not libraries built on them. Where a language has a general convention, rnav uses it: in Ruby, a class-body call whose leading arguments are symbols (`has_many :photos`, `delegate :url, to: :image`, `const :id, Integer`) usually declares those names, so they're indexed as `declared` symbols — `orient` and `focus` find them, and `refs` tags the line `decl` rather than `def`, because the same shape is sometimes a reference (`before_action :authenticate`). Templates referenced by a string (`render 'shared/photo'`) and routes are found with `files`, the same way in every framework.
 
 ## Status
 

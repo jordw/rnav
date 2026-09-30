@@ -79,7 +79,8 @@ var trigramOnce sync.Map // rnavDir -> *sync.Once
 //
 //	2: Ruby define_method/alias_method defs; field/block kinds stored as
 //	   themselves.
-const ExtractorVersion = "2"
+//	3: Ruby "declared" symbols (leading symbol args of class-body calls).
+const ExtractorVersion = "3"
 
 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
 	v, _ := trigramOnce.LoadOrStore(rnavDir, &sync.Once{})

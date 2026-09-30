@@ -150,20 +150,21 @@ const (
 	KindImpl      SymbolKind = 9
 	KindField     SymbolKind = 10 // attr_accessor, record fields
 	KindBlock     SymbolKind = 11 // ERB do-blocks
+	KindDeclared  SymbolKind = 12 // Ruby `has_many :photos`: a leading symbol arg in a class-body call
 )
 
 var kindToString = map[SymbolKind]string{
 	KindFunction: "function", KindMethod: "method", KindStruct: "struct",
 	KindClass: "class", KindInterface: "interface", KindType: "type",
 	KindVariable: "variable", KindConstant: "constant", KindEnum: "enum",
-	KindImpl: "impl", KindField: "field", KindBlock: "block",
+	KindImpl: "impl", KindField: "field", KindBlock: "block", KindDeclared: "declared",
 }
 
 var stringToKind = map[string]SymbolKind{
 	"function": KindFunction, "method": KindMethod, "struct": KindStruct,
 	"class": KindClass, "interface": KindInterface, "type": KindType,
 	"variable": KindVariable, "constant": KindConstant, "enum": KindEnum,
-	"impl": KindImpl, "field": KindField, "block": KindBlock,
+	"impl": KindImpl, "field": KindField, "block": KindBlock, "declared": KindDeclared,
 }
 
 func (k SymbolKind) String() string {

@@ -275,6 +275,11 @@ func (p *rbParser) handleIdent(word []byte) {
 			p.regexOK = true
 			return
 		}
+		if p.parseSymbolDecl(string(word)) {
+			p.stmtStart = false
+			p.regexOK = true
+			return
+		}
 		// Constant assignment: `FOO = 1`, `Pi = 3.14`, etc.
 		// Ruby treats any identifier starting with an uppercase letter
 		// as a constant. Emit when (a) we're at file top-level OR

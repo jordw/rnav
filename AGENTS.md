@@ -22,7 +22,7 @@ rnav focus <addr> --pad <n>          # widen any of the above by n lines each si
 rnav focus <Symbol>                  # resolve a bare name, then read it
 rnav focus <addr> <addr> …           # several disjoint regions in one call
 
-rnav refs <Symbol>                   # reference candidates, code-classified, role-tagged (def/call/ref, test/view)
+rnav refs <Symbol>                   # reference candidates, code-classified, role-tagged (def/decl/call/ref, test/view)
 rnav refs <Symbol> --ballot          # §6.3 vote wire format
 
 rnav files <text>                    # fulltext search — matching lines (file:line: text)
@@ -65,6 +65,11 @@ config) or one under ~100 lines. Then it prints the source and says so.
 So `focus` is the right first move on a build file or a small header too; there
 is no case where it hands back an empty list and leaves you to guess a line
 range.
+
+**Ruby `declared` symbols**: a class-body call's leading symbol args
+(`has_many :photos`, `delegate :url, to: :image`) are indexed as kind
+`declared` — `orient`/`focus Watch:url` find them; `refs` tags the line `decl`,
+not `def` (the same shape can reference: `before_action :auth`).
 
 **YAML and ERB get path addresses** (file-scoped — not in `orient`/`refs`):
 YAML keys by dotted path to depth 3, `name:`d list items in brackets; ERB

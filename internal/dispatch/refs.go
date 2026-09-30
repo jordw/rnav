@@ -79,7 +79,8 @@ func runRefs(args []string) {
 	nonDef, nonDefTest, nLoop := 0, 0, 0
 	for _, o := range code {
 		r := row{o: o, role: rl.role(o), where: where(o.File)}
-		if r.role != "def" {
+		decl := r.role == "def" || r.role == "decl"
+		if !decl {
 			r.loop = lt.at(o.File, o.Line, []int{o.Col})
 		}
 		if r.loop.any() {
@@ -95,7 +96,7 @@ func runRefs(args []string) {
 		if r.where != "" {
 			counts[r.where]++
 		}
-		if r.role != "def" {
+		if !decl {
 			nonDef++
 			if r.where == "test" {
 				nonDefTest++
@@ -142,12 +143,16 @@ func runRefs(args []string) {
 		}
 	}
 	tw.Flush()
-	fmt.Fprintf(os.Stderr, "\n%s: %d code candidates — %d def, %d call, %d ref (%d in tests, %d in views); filtered %d comment + %d string by classification\n",
-		name, len(rows), counts["def"], counts["call"], counts["ref"], counts["test"], counts["view"], nComment, nString)
+	decls := ""
+	if counts["decl"] > 0 {
+		decls = fmt.Sprintf(", %d decl", counts["decl"])
+	}
+	fmt.Fprintf(os.Stderr, "\n%s: %d code candidates — %d def%s, %d call, %d ref (%d in tests, %d in views); filtered %d comment + %d string by classification\n",
+		name, len(rows), counts["def"], decls, counts["call"], counts["ref"], counts["test"], counts["view"], nComment, nString)
 	if inLoop {
-		fmt.Fprintf(os.Stderr, "  --in-loop: only candidates inside a loop or collection render; %d others hidden\n", len(code)-nLoop)
+		fmt.Fprintf(os.Stderr, "  --in-loop: only candidates inside a loop; %d others hidden\n", len(code)-nLoop)
 	} else if nLoop > 0 {
-		fmt.Fprintf(os.Stderr, "  %d inside a loop or collection render (--in-loop shows only those)\n", nLoop)
+		fmt.Fprintf(os.Stderr, "  %d inside a loop (--in-loop shows only those)\n", nLoop)
 	}
 	if nonDef > 0 && nonDef == nonDefTest && !inLoop {
 		fmt.Fprintf(os.Stderr, "  every non-definition use of %s is in test code\n", name)
@@ -160,11 +165,11 @@ type roler struct {
 	od    *ondemand.OnDemand
 	name  string
 	lines map[string][]string
-	defs  map[string]map[int]bool // file → lines a symbol named `name` is declared on
+	defs  map[string]map[int]string // file → line → "def" | "decl" for symbols named `name`
 }
 
 func newRoler(ctx context.Context, od *ondemand.OnDemand, name string) *roler {
-	return &roler{ctx: ctx, od: od, name: name, lines: map[string][]string{}, defs: map[string]map[int]bool{}}
+	return &roler{ctx: ctx, od: od, name: name, lines: map[string][]string{}, defs: map[string]map[int]string{}}
 }
 
 func (r *roler) fileLines(file string) []string {
@@ -179,11 +184,13 @@ func (r *roler) fileLines(file string) []string {
 
 // defLines finds, per symbol named r.name in file, the first line of its span
 // that mentions the name — its declaration line (past any decorators/doc).
-func (r *roler) defLines(file string) map[int]bool {
+// A "declared" symbol (Ruby's `has_many :photos` convention — lexical, and
+// sometimes a reference in disguise) is a "decl", never overriding a "def".
+func (r *roler) defLines(file string) map[int]string {
 	if d, ok := r.defs[file]; ok {
 		return d
 	}
-	d := map[int]bool{}
+	d := map[int]string{}
 	syms, _ := r.od.GetSymbolsByFile(r.ctx, file)
 	ls := r.fileLines(file)
 	for _, s := range syms {
@@ -192,7 +199,11 @@ func (r *roler) defLines(file string) map[int]bool {
 		}
 		for ln := int(s.StartLine); ln <= int(s.EndLine) && ln <= len(ls); ln++ {
 			if strings.Contains(ls[ln-1], r.name) {
-				d[ln] = true
+				if s.Type != "declared" {
+					d[ln] = "def"
+				} else if d[ln] == "" {
+					d[ln] = "decl"
+				}
 				break
 			}
 		}
@@ -202,8 +213,8 @@ func (r *roler) defLines(file string) map[int]bool {
 }
 
 func (r *roler) role(o refs.Occurrence) string {
-	if r.defLines(o.File)[o.Line] {
-		return "def"
+	if role := r.defLines(o.File)[o.Line]; role != "" {
+		return role
 	}
 	ls := r.fileLines(o.File)
 	if o.Line >= 1 && o.Line <= len(ls) {
