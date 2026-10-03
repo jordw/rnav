@@ -1,6 +1,6 @@
 # rnav
 
-rnav is a command-line tool for reading and editing code. It's designed for AI coding agents, but works just as well typed by hand.
+rnav is a command-line tool that AI coding agents use to read and edit code.
 
 Agents lose a lot of time on two things: finding the code they need, and changing it without breaking something. Reading whole files to find one function burns context, and editing by pasting text back is error-prone. rnav gives the agent outlines, single symbols and precise search hits to read, and it applies edits only when they match the file exactly. It supports 16 languages and needs no language server, build step or configuration.
 
