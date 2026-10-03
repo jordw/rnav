@@ -1,18 +1,16 @@
 # rnav
 
-rnav is a command-line tool that lets AI coding agents edit code quickly — get to the right spot, change it safely, and move on.
+rnav is a command-line tool for reading and editing code. I built it for AI coding agents, though it works fine typed by hand.
 
-How fast an agent gets work done on a real codebase comes down to two things: how quickly it finds the code that matters, and how reliably it changes it. The usual approach is slow on both counts — reading whole files to locate things eats the agent's context and its turns, and editing by pasting text back invites mistakes that cost still more turns to undo. rnav makes both fast. It hands back compact outlines and exact search hits, so the agent lands on the right code in one shot (and a fraction of the tokens), then applies edits through a reviewable, all-or-nothing process that goes in cleanly the first time.
+Agents lose a lot of time on two things: finding the code they need, and changing it without breaking something. Reading whole files to find one function burns context, and editing by pasting text back is error-prone. rnav gives the agent outlines, single symbols and precise search hits to read, and it applies edits only when they match the file exactly. It supports 16 languages and needs no language server, build step or configuration.
 
-It covers 14 languages, needs no language server, build step, or configuration, and works just as well typed by hand as driven by an agent.
+## Why it works this way
 
-## The idea
+A lot of code tooling tries to understand what code means, using language servers, type checkers and reference graphs. That's a lot of machinery, it's slow to start, and it tends to break on reflection, macros, generated code and dynamic dispatch.
 
-Most code tools try to be the smart one — language servers, type checkers, graphs that model what your code *means*. It's enormous machinery, it's never quite finished, and it falls apart exactly where real code gets interesting: reflection, macros, code generation, dynamic dispatch.
+rnav doesn't try to understand code. The agent is already good at that. rnav handles the mechanical parts: searching text, outlining files, finding symbols and writing edits safely. The agent decides what the code means.
 
-rnav bets the other way. A good coding agent already understands code — reading it and reasoning about it is the thing it does best. So rnav doesn't try to duplicate that. It sticks to what a tool can do perfectly and fast — search text, outline structure, locate symbols, edit files atomically — and leaves the meaning to the agent. Less machinery to run is less for the agent to wait on.
-
-Renaming shows the division of labor. A function is used in 80 places: rnav finds all 80 and lists them, numbered. The agent marks each one keep or skip with a single `1` or `0` — fast to read, fast to answer. rnav applies exactly those edits, stops cold if a file changed since you planned, and runs your build afterward to confirm nothing broke. No reference-graph analysis to wait on — just a complete list, a careful apply, and the whole rename done in one turn.
+Renaming is a good example. Say a function is used in 80 places. rnav lists all 80, numbered, and the agent replies with a `1` or `0` for each one. rnav changes the ones marked `1`, refuses if any file changed in the meantime, and can run your build afterwards. The agent gets the whole rename done in one turn.
 
 ## Install
 
@@ -22,15 +20,18 @@ cd rnav
 make install
 ```
 
-This builds `rnav` into `~/.local/bin` and adds a short instruction block to `~/.claude/CLAUDE.md`, so a Claude Code session knows to route its file operations through rnav. The block is kept to the essentials so it's cheap to load every session; the rest lives behind `rnav help <topic>` (focus, search, replace, rename, drop, set, changed, verify). To manage a different file, use `rnav install --target <path>`; to preview the block without writing anything, `rnav install --print`; to undo it all, `make uninstall`.
+This puts `rnav` in `~/.local/bin` and adds a short block of instructions to `~/.claude/CLAUDE.md` so Claude Code knows to use it. I kept the block short because it's loaded every session. The rest is available through `rnav help <topic>`.
 
-If you just want the binary:
+Other options:
 
 ```sh
-go build -o rnav .   # needs Go 1.24+
+rnav install --target <path>   # write the instructions to a different file
+rnav install --print           # show the instructions without writing them
+make uninstall                 # undo the install
+go build -o rnav .             # just build the binary (needs Go 1.24+)
 ```
 
-## Trying it out
+## Quick start
 
 ```sh
 rnav orient                              # list every symbol in the repo
@@ -42,46 +43,82 @@ rnav files "TODO"                        # search file contents
 rnav refs Rename                         # find where a symbol is used
 ```
 
-The first command in a new repo builds a small search index under `~/.rnav/`. After that everything is fast, and there's still nothing to set up.
+The first time you run rnav in a repo it builds a small index under `~/.rnav/`. It's quick after that.
 
-## Reading and searching
+You can run rnav from any directory in a repo. Commands always cover the whole git repository, so a rename started in a subdirectory still finds everything. Paths you type are relative to your current directory, and paths rnav prints are relative to the repo root. If you mistype a flag you'll get an error rather than having it silently ignored.
 
-- **`orient`** is your map of the codebase. With no argument it lists every symbol; give it a name to search. `rnav orient --address Foo` prints the shortest unambiguous way to refer to a symbol, and you can narrow results with `--grep`, `--kind`, `--lang`, or `--glob`.
-- **`focus`** reads code. Point it at a file and you get an outline; at a `file:Symbol` and you get that symbol's source; at a `file:10-25` and you get those lines. A bare symbol name works too, and so does `Class:method` — when the part before the colon isn't a file, it's resolved as a container symbol and the member is found by receiver or nesting.
-- **`files`** searches file contents and returns the matching lines. If your pattern looks like a path glob (`**/*.go`), it searches filenames instead.
-- **`refs`** finds where a symbol is used, labeling each result as real code versus a mention in a comment or string.
-- Both tag hits that run once per item — `[in loop: .each L42]` inside a Ruby block on a core iterating method (`each`, `map`, `times`, …), a `for`/`while` loop, or a JS `.forEach`/`.map` callback. That's the question an N+1 query hunt turns on, and `--in-loop` shows only those hits: `rnav files '.comments' --in-loop`.
-- **`changed`** summarizes what changed at the symbol level: per file, which functions, methods and classes were added, removed or modified. With no argument it compares your working tree to `HEAD`; `rnav changed --since <rev>` catches you up on everything since a revision (uncommitted work included), `rnav changed <rev>` reviews a single commit, and `rnav changed a..b` covers a range. Removed symbols say where they used to be (`was <rev>:path:line`), symbols moved between files are linked, and every added or modified line ends in an address you can pass straight to `focus`. Files rnav can't parse are listed with their line counts; `--in <path>` narrows it and `--json` makes it scriptable.
+## Reading code
 
-## Making changes
+`orient` lists symbols. With no argument you get all of them; with a name you get the ones that match. You can filter with `--grep`, `--kind`, `--lang` or `--glob`, and `--address Foo` prints the shortest unambiguous way to refer to `Foo`.
 
-Edits happen in two steps. `plan` shows you exactly what would change and touches nothing. `commit` re-derives the plan from the current tree and applies your vote — but a positional vote (a partial keep/skip mask) only applies if the tree hasn't moved since you planned. `plan` records a fingerprint of the ballot it showed you; if a new occurrence appeared or a file shifted before `commit`, the fingerprints won't match and commit refuses and asks you to re-plan, rather than silently applying your vote to the wrong sites. You don't pass anything for this — it's automatic.
+`focus` shows code. What you get depends on what you point it at:
 
-**Renaming** is the headline feature:
+| Target         | Shows                                         |
+| -------------- | --------------------------------------------- |
+| `file`         | an outline, or the whole file if it's short   |
+| `file:Symbol`  | that symbol's source                          |
+| `file:10-25`   | those lines                                   |
+| `Symbol`       | the symbol, looked up by name                 |
+| `Class:method` | a method, found by its class or receiver      |
+
+`files` searches file contents and prints the matching lines. If the pattern looks like a path glob, such as `**/*.go`, it matches filenames instead.
+
+`refs` finds uses of a symbol and says whether each one is in code or just in a comment or string.
+
+`files` and `refs` also mark hits that sit inside a loop, like `[in loop: .each L42]`. This covers `for` and `while` loops, Ruby blocks on methods like `each`, `map` and `times`, and JavaScript `.forEach` and `.map` callbacks. Add `--in-loop` to see only those hits. I use it to look for N+1 queries:
+
+```sh
+rnav files '.comments' --in-loop
+```
+
+`changed` tells you which functions, methods and classes were added, removed or modified in each file:
+
+```sh
+rnav changed                 # working tree vs HEAD
+rnav changed --since <rev>   # everything since a revision, including uncommitted work
+rnav changed <rev>           # a single commit
+rnav changed a..b            # a range
+```
+
+Removed symbols show where they used to live (`was <rev>:path:line`), and symbols that moved between files are linked. Each added or modified line ends with an address you can pass straight to `focus`. Files rnav can't parse are listed with their line counts. Use `--in <path>` to narrow it down or `--json` to get output for scripts.
+
+## Editing code
+
+Every edit has two steps. `plan` shows you what would change without touching anything, and `commit` makes the change.
+
+For edits that touch many places (`rename` and `drop --match`), `plan` prints a numbered list and you vote on which entries to change. rnav remembers the list it showed you. If a file changes before you commit, so the list would come out differently, `commit` refuses and asks you to plan again. That way your votes never get applied to the wrong lines. You don't have to do anything to turn this on.
+
+### Rename
 
 ```sh
 rnav plan   rename OldName --to NewName
 rnav commit rename OldName --to NewName 1101 --verify
 ```
 
-`plan` prints a numbered list of everywhere the name appears — code candidates first, then any comment/string occurrences as a labeled tail. Each line brackets the occurrence it stands for (`return «Foo»() + Foo()`), so two hits on one line are two distinct votes. You give `commit` a string of 1s and 0s — one per item — to say which ones to change (leave it off to accept them all). The mask must vote on every code candidate; a mask that's too short, too long, or has any other character is refused before anything is written. A mask covering just the code candidates automatically skips the tail, so the common case stays short; but nothing is hidden, so if you want to rename the name where it appears in a comment or string too (or a real code site the classifier mislabeled), you can vote that item up in the same pass. `commit` confirms nothing moved since you planned before applying a partial vote (see "How it keeps edits safe" below). `--verify` runs your build afterward to catch anything that broke.
+`plan` lists every place the name appears. Code comes first, and mentions in comments and strings follow in a separate section at the end. Each entry marks the exact occurrence it refers to, like `return «Foo»() + Foo()`, so two hits on the same line get two separate votes.
 
-- `--substring` matches the name *inside* larger identifiers and across capitalization — handy for renaming a whole concept that appears as `fooBar`, `FooBar`, and `FOO_BAR`. Because it matches broadly, you skim the list and skip anything it shouldn't touch.
+The `1101` is the vote: one digit per entry, `1` to change it and `0` to leave it. The rules:
 
-**Smaller edits** skip the review and just apply:
+- You have to vote on every code entry. If the mask is too short, too long, or has anything other than `1` and `0`, nothing is written.
+- You can stop before the comment and string section, and those entries are left alone. If you do want to change some of them, or one of them is actually code that got misfiled, just keep voting.
+- If you leave the mask off, every entry is changed.
+
+`--substring` also matches the name inside longer identifiers and in different cases, so renaming `foo` can catch `fooBar`, `FooBar` and `FOO_BAR`. It casts a wide net, so read the list carefully and vote `0` on anything that shouldn't change.
+
+### Replace, drop and create
+
+Smaller edits don't need a vote:
 
 ```sh
-rnav commit replace --in file.go --old 'x' --new 'y'   # find and replace, scoped to a file
-rnav commit replace --in file.go:20-25 --new '...'     # rewrite specific lines
-rnav commit drop    --in file.go:20-25                 # delete specific lines
+rnav commit replace --in file.go --old 'x' --new 'y'   # find and replace in one file
+rnav commit replace --in file.go:20-25 --new '...'     # rewrite some lines
+rnav commit drop    --in file.go:20-25                 # delete some lines
 rnav commit create  path/new.go --content '...'        # create a file
 ```
 
-A literal `replace` has to match exactly one place. If `--old` also appears somewhere else, commit lists the matches and writes nothing; widen the text until it's unique, or pass `--all` to change every match.
+The `--old` text has to appear exactly once. If it shows up in more than one place, rnav lists the matches and doesn't write anything. Include more surrounding text to make it unique, or pass `--all` if you really do want every match changed.
 
-For several edits at once, or any text with quotes and `$` in it, pipe
-conflict-marker blocks through a heredoc. Nothing needs escaping, the blocks
-apply in order, and either every one of them matches or nothing is written:
+To make several edits at once, or when your text has lots of quotes and `$` signs, you can send conflict-marker blocks through a heredoc. You don't need to escape anything. The blocks are applied in order, and if any of them fails to match, none of them are applied.
 
 ```sh
 rnav commit replace --in deploy.yml --verify <<'EOF'
@@ -93,11 +130,22 @@ rnav commit replace --in deploy.yml --verify <<'EOF'
 EOF
 ```
 
-**Config values** in JSON and YAML files can be changed by path. You don't need
-a script that loads the file, changes a key and dumps it back, which rewrites
-every line in the process. `set` splices only the value's bytes, so
-indentation, key order, quoting and comments are unchanged. `plan set` shows the
-diff.
+You can also pass `@path` to `--old`, `--new`, `--content` or `--value` to read the text from a file.
+
+### Delete by match
+
+`drop --match` works like rename, but for deleting. It lists every line containing some text and you vote on which ones to remove:
+
+```sh
+rnav plan   drop --match 'debugPrint('
+rnav commit drop --match 'debugPrint(' 1101 --verify
+```
+
+Each entry is the whole line. If the line opens a bracket it doesn't close, the entry runs to the end of the statement. Entries that overlap are merged, and matches inside comments and strings go in the section at the end.
+
+### Config values
+
+`set` changes one value in a JSON or YAML file. It only rewrites the value itself, so your indentation, key order, quoting and comments stay exactly as they were. Loading the file in a script and dumping it back out would reformat the whole thing.
 
 ```sh
 rnav plan   set cf.json DistributionConfig.HttpVersion http2and3
@@ -106,62 +154,64 @@ rnav commit set deploy.yml 'jobs.deploy.steps[Verify rollout].run' 'make verify'
 rnav commit set deploy.yml env.LEGACY_FLAG --delete
 ```
 
-Paths use dotted keys, `[n]` indices, and quoted keys for names that contain
-dots or spaces (`a."b.c"` or `a["b.c"]`). YAML list items can also be picked by
-their `name:`, the same address `focus` shows. Values are read as JSON/YAML
-literals, so `true`, `42` and `[a, b]` keep their types. Pass `--string` to
-store the value as a string instead. If the last key in the path is missing, it
-is added after its siblings at their indentation. `--create` also adds any
-missing parent maps. Any other missing segment is an error that lists the keys
-available at that point.
+Paths use dots between keys and `[n]` for list positions. Put quotes around keys that contain dots or spaces, as in `a."b.c"` or `a["b.c"]`. In YAML you can also pick a list item by its `name:`, which is the same address `focus` shows.
 
-**Sweeping deletions** get the same ballot treatment as a rename. `drop --match`
-lists every occurrence of a literal text — each hunk is the occurrence's whole
-line, extended to the end of its statement when the line leaves brackets open —
-and you vote which ones to delete:
+Values are read as JSON or YAML, so `true`, `42` and `[a, b]` keep their types. Use `--string` if you want the value stored as text.
 
-```sh
-rnav plan   drop --match 'debugPrint('        # numbered ballot of deletion candidates
-rnav commit drop --match 'debugPrint(' 1101 --verify
-```
+If the last key in the path doesn't exist, rnav adds it next to its siblings. `--create` will also add any missing parent keys. Any other missing key is an error, and the message lists the keys that do exist at that level.
 
-Occurrences in comments and strings rank into the labeled tail, overlapping
-regions merge into a single hunk, and a partial vote is bound to the ballot you
-saw — if the tree changed since `plan`, commit refuses and asks you to re-plan.
+## Checking your edits
 
+Add `--verify` to a commit and rnav runs a check once the edit is written. It uses the first of these it finds:
 
-For anything multi-line, `--old`, `--new`, `--content`, and `set`'s `--value` can read their value from a file with `@path` instead of the command line.
+1. a `.rnav/verify` script in the repo
+2. the `$RNAV_VERIFY_CMD` environment variable
+3. `go vet`, if it's a Go module
 
-It's worth wiring up **verify**. `--verify` looks for a `.rnav/verify` script in your repo, then a `$RNAV_VERIFY_CMD` environment variable, and falls back to `go vet` for Go projects. With none of those, it exits 3 (the edit is applied but nothing checked it) and suggests the command it detected (Rails, rspec, npm, cargo, pytest, `make test`, …). `rnav verify --save` confirms that suggestion into `.rnav/verify`. `--verify=related` passes just the tests mapped from the files you changed, so verifying every edit stays cheap on a big suite.
+If there's nothing to run, the edit is still written, rnav exits with code 3, and it suggests a command based on what it sees in the repo (Rails, rspec, npm, cargo, pytest, `make test` and so on). Run `rnav verify --save` to accept the suggestion. On a big test suite, `--verify=related` runs only the tests that map to the files you changed.
 
-When verify fails, rnav reads the log for you: every file:line in your own code that the output points at is printed as a `file:Symbol` address with its source line, so the next step is a `focus`, not scrolling. Verify also compares the git working tree before and after the check and warns if the check itself rewrote tracked files — a test run re-dumping `db/structure.sql`, a formatter — so those writes don't slip into a commit. Edits to generated files (lock files, schema dumps, `DO NOT EDIT` headers) get a warning at plan and commit time.
+A failed check doesn't undo the edit. rnav does a few things to make the failure easier to deal with:
 
-You can run rnav from any directory in a repo. Every command covers the whole enclosing git repository, so a rename started in a subdirectory still finds every site. Paths you type are relative to where you stand. A typo'd flag is an error rather than being ignored.
+- When the log mentions a `file:line` in your code, rnav prints it as a `file:Symbol` address along with the source line, so you can go straight to `focus`.
+- If the check itself modifies tracked files (a test run that regenerates `db/structure.sql`, or a formatter), rnav warns you so those changes don't end up in your commit by accident.
+- If you edit a generated file, like a lock file, a schema dump or anything with a `DO NOT EDIT` header, you get a warning at plan and commit time.
 
-## How it keeps edits safe
+Exit codes:
 
-There's only one way rnav changes a file, and it's deliberately boring. It works out the exact byte ranges to edit, records a checksum of each file, and writes the changes only if every checksum still matches — otherwise it stops and asks you to re-plan. It keeps backups while it works, and verifies the result by reading it back (and building, if you asked). One honest caveat: edits across several files are safe file-by-file but not one atomic transaction, so a crash mid-write could leave some files changed and others not.
+| Code | Meaning                                               |
+| ---- | ----------------------------------------------------- |
+| 0    | applied                                               |
+| 1    | no match, or refused (ambiguous match, stale plan)    |
+| 2    | bad input or unknown flag, nothing applied            |
+| 3    | applied, but there was no check to run                |
 
-## What it supports
+## How edits are written
 
-C, C++, C#, Go, Java, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Swift, TypeScript/JavaScript, and Zig. rnav reads structure with hand-written parsers and deliberately stops short of deep type analysis — that's the part the agent handles.
+All edits go through the same code path. rnav works out the exact bytes to change and takes a checksum of each file. It only writes if every checksum still matches; if not, it stops and asks you to plan again. It keeps backups while writing and reads each file back afterwards to make sure the write worked.
 
-YAML and ERB files get lighter structural outlines, so config and templates have durable addresses too: `deploy.yml:jobs.deploy.steps[Verify rollout]`, `show.html.erb:content_for:sidebar`. These names only mean something inside their file, so they're used for reading and editing a file, not for repo-wide symbol search.
+There is one gap. An edit across several files is safe for each file, but the files aren't written as a single transaction. If rnav crashed halfway through, some files could be changed and others not.
 
-rnav is framework-agnostic by design: it understands languages, not libraries built on them. Where a language has a general convention, rnav uses it: in Ruby, a class-body call whose leading arguments are symbols (`has_many :photos`, `delegate :url, to: :image`, `const :id, Integer`) usually declares those names, so they're indexed as `declared` symbols — `orient` and `focus` find them, and `refs` tags the line `decl` rather than `def`, because the same shape is sometimes a reference (`before_action :authenticate`). Templates referenced by a string (`render 'shared/photo'`) and routes are found with `files`, the same way in every framework.
+## Languages
+
+C, C++, C#, Go, Java, JavaScript, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Swift, TypeScript and Zig. Each has a hand-written parser. rnav doesn't do type analysis; that's left to the agent.
+
+YAML and ERB files get simpler outlines, enough to give config and templates addresses like `deploy.yml:jobs.deploy.steps[Verify rollout]` or `show.html.erb:content_for:sidebar`. These names only mean something within their own file, so you can use them to read and edit but they don't show up in repo-wide symbol search.
+
+rnav knows about languages, not frameworks. It does pick up general language conventions, though. In Ruby, a call in a class body whose first arguments are symbols, like `has_many :photos`, `delegate :url, to: :image` or `const :id, Integer`, usually declares those names. rnav indexes them as `declared` symbols, so `orient` and `focus` can find them. `refs` labels these lines `decl` instead of `def`, because the same pattern is sometimes just a reference, as in `before_action :authenticate`. For templates referenced by a string (`render 'shared/photo'`) and for routes, use `files`. That works the same way whatever framework you use.
 
 ## Status
 
-rnav works and is well-tested across all 14 languages — it's built by using it to build itself. But it's an experiment by one person, not a finished product.
+rnav works, it has tests for every language, and I use it to develop rnav itself. It's still a one-person experiment and not a finished product.
 
-It also isn't trying to be a language server, a type checker, or a refactoring engine you'd run unattended in CI. It finds and edits; the agent supplies the understanding. Where that trade-off has real limits — names that only appear through reflection or macros, atomicity across many files — they're written up plainly in [DESIGN.md](DESIGN.md) rather than papered over.
+It isn't a language server or a type checker, and it isn't meant to run refactors unattended in CI. It finds code and edits it, and it relies on the agent to understand it. The places where that approach falls short, such as names that only appear through reflection or macros and the lack of atomic writes across files, are written up in [DESIGN.md](DESIGN.md).
 
-## Going deeper
+## More
 
-- **[DESIGN.md](DESIGN.md)** — the full design and the reasoning behind it.
-- **[AGENTS.md](AGENTS.md)** — the cheat sheet rnav hands to an agent.
-- **[experiments/vote/](experiments/vote/)** — the measurements the design rests on.
+- [DESIGN.md](DESIGN.md) explains the design and the reasoning behind it.
+- [AGENTS.md](AGENTS.md) is the cheat sheet rnav gives to agents.
+- [experiments/vote/](experiments/vote/) has the measurements the design is based on.
+- `rnav help <topic>` has details on focus, search, replace, rename, drop, set, changed and verify.
 
 ## License
 
-rnav is released under the [MIT License](LICENSE).
+MIT. See [LICENSE](LICENSE).
