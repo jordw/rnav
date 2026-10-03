@@ -1,6 +1,6 @@
 # rnav
 
-rnav is a command-line tool for reading and editing code. I built it for AI coding agents, though it works fine typed by hand.
+rnav is a command-line tool for reading and editing code. It's designed for AI coding agents, but works just as well typed by hand.
 
 Agents lose a lot of time on two things: finding the code they need, and changing it without breaking something. Reading whole files to find one function burns context, and editing by pasting text back is error-prone. rnav gives the agent outlines, single symbols and precise search hits to read, and it applies edits only when they match the file exactly. It supports 16 languages and needs no language server, build step or configuration.
 
@@ -20,7 +20,7 @@ cd rnav
 make install
 ```
 
-This puts `rnav` in `~/.local/bin` and adds a short block of instructions to `~/.claude/CLAUDE.md` so Claude Code knows to use it. I kept the block short because it's loaded every session. The rest is available through `rnav help <topic>`.
+This puts `rnav` in `~/.local/bin` and adds a short block of instructions to `~/.claude/CLAUDE.md` so Claude Code knows to use it. The block is short because it's loaded every session; the rest is available through `rnav help <topic>`.
 
 Other options:
 
@@ -65,7 +65,7 @@ You can run rnav from any directory in a repo. Commands always cover the whole g
 
 `refs` finds uses of a symbol and says whether each one is in code or just in a comment or string.
 
-`files` and `refs` also mark hits that sit inside a loop, like `[in loop: .each L42]`. This covers `for` and `while` loops, Ruby blocks on methods like `each`, `map` and `times`, and JavaScript `.forEach` and `.map` callbacks. Add `--in-loop` to see only those hits. I use it to look for N+1 queries:
+`files` and `refs` also mark hits that sit inside a loop, like `[in loop: .each L42]`. This covers `for` and `while` loops, Ruby blocks on methods like `each`, `map` and `times`, and JavaScript `.forEach` and `.map` callbacks. Add `--in-loop` to see only those hits, which is useful for finding N+1 queries:
 
 ```sh
 rnav files '.comments' --in-loop
@@ -201,7 +201,7 @@ rnav knows about languages, not frameworks. It does pick up general language con
 
 ## Status
 
-rnav works, it has tests for every language, and I use it to develop rnav itself. It's still a one-person experiment and not a finished product.
+rnav works, has tests for every language, and is used to develop itself. It's still an experiment, not a finished product.
 
 It isn't a language server or a type checker, and it isn't meant to run refactors unattended in CI. It finds code and edits it, and it relies on the agent to understand it. The places where that approach falls short, such as names that only appear through reflection or macros and the lack of atomic writes across files, are written up in [DESIGN.md](DESIGN.md).
 
