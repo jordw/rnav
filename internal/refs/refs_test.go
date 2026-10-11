@@ -1,6 +1,10 @@
 package refs
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestScanFile_Classifies(t *testing.T) {
 	src := []byte(`package p
@@ -75,5 +79,34 @@ func TestLineTable(t *testing.T) {
 	}
 	if l, _ := lt.locate(7); l != 3 {
 		t.Errorf("offset 7 → line %d, want 3", l)
+	}
+}
+
+// Build output that git ignores (a nested .gitignore) or that is binary is
+// never a rename candidate: renaming bytes inside a .dll corrupts it.
+func TestFind_SkipsIgnoredAndBinary(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, body string) {
+		t.Helper()
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(".gitignore", "*.tmp\n")
+	write("fixtures/.gitignore", "**/bin/\n")
+	write("fixtures/demo/Vec.cs", "int Magnitude() => 1;\n")
+	write("fixtures/demo/bin/Demo.dll", "MZ\x00\x00 Magnitude \x00")
+	write("assets/blob.dat", "\x00\x01 Magnitude \x02")
+
+	occ, err := Find(root, "Magnitude")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(occ) != 1 || filepath.Base(occ[0].File) != "Vec.cs" {
+		t.Fatalf("got %d occurrences %+v, want only Vec.cs", len(occ), occ)
 	}
 }

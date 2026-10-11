@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/pprof"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -51,6 +52,14 @@ func main() {
 		os.Exit(runHelp(args[1:]))
 	}
 
+	// RNAV_CPUPROFILE=<file> profiles one command (written when it returns
+	// normally; a handler that exits early leaves no profile).
+	if path := os.Getenv("RNAV_CPUPROFILE"); path != "" {
+		if f, err := os.Create(path); err == nil && pprof.StartCPUProfile(f) == nil {
+			defer pprof.StopCPUProfile()
+		}
+	}
+
 	cmd := cmdspec.Lookup(args[0])
 	if cmd == nil {
 		fmt.Fprintf(os.Stderr, "rnav: unknown command %q\n\n", args[0])
@@ -61,6 +70,7 @@ func main() {
 	if dispatch.Run(cmd.Name, args[1:]) {
 		return
 	}
+	pprof.StopCPUProfile()
 
 	fmt.Fprintf(os.Stderr, "rnav %s: not implemented yet (see PORTING.md)\n", cmd.Name)
 	os.Exit(2)

@@ -21,7 +21,22 @@ func StatChanges(root, rnavDir string) *staleness.Diff {
 	if snap == nil {
 		return nil
 	}
-	return staleness.CheckWithDirMtimes(root, snap, walk.IsAlwaysIgnoredPath)
+	d := staleness.CheckWithDirMtimes(root, snap, walk.IsAlwaysIgnoredPath)
+	// The scan finds new paths by listing directories, which also turns up
+	// symlinks, gitignored and oversized files the walk never indexes. Keep only
+	// what the walk would admit, or those paths read as "added" on every tick
+	// and each tick rewrites the whole index.
+	if d != nil && len(d.Added) > 0 {
+		f := walk.NewIgnoreFilter(root)
+		kept := d.Added[:0]
+		for _, rel := range d.Added {
+			if f.Admits(root, rel) {
+				kept = append(kept, rel)
+			}
+		}
+		d.Added = kept
+	}
+	return d
 }
 
 // snapshotFromTrigram mmaps the trigram index and parses the file
@@ -78,15 +93,11 @@ func snapshotFromTrigram(rnavDir string) *staleness.Snapshot {
 
 // isBinary returns true when the first 512 bytes of data contain a NUL.
 // Used by build/patch paths to skip binary files.
-func isBinary(data []byte) bool {
-	check := data
-	if len(check) > 512 {
-		check = check[:512]
-	}
-	for _, b := range check {
-		if b == 0 {
-			return true
-		}
-	}
-	return false
-}
+// isBinary is the walker's rule (a NUL in the first 8000 bytes), so the index
+// and every content reader agree on what is binary.
+//
+// recordBinary: a binary file is still recorded in the file table, with no
+// trigrams or symbols. Leaving it out made every staleness walk report it as
+// newly added, and each such "change" rewrote the whole index: on linux that
+// was a 770 MB write, ~7 s, once per walkTTL.
+func isBinary(data []byte) bool { return walk.IsBinary(data) }

@@ -205,7 +205,7 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 			return nil
 		}
 		data, rerr := os.ReadFile(path)
-		if rerr != nil {
+		if rerr != nil || codeindex.IsBinary(data) {
 			return nil
 		}
 		ob, nb := AdaptEOL(data, []byte(oldStr), []byte(newStr))

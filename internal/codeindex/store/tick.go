@@ -85,13 +85,12 @@ func stampWalk(rnavDir string) {
 // read-only, so there's nothing to serialize. Locking the fast path
 // would turn every command into a rendezvous point.
 func IncrementalTick(root, rnavDir string, walkFn func(root string, fn func(path string) error) error, extractSymbols SymbolExtractFn) {
-	// Fast path: skip the lock + walk only when nothing on disk has
-	// changed AND no edits are queued. Without the tracker check
-	// here, edit-marked files (rename, write, smart edit) would never
-	// be re-extracted across processes — the next `rnav rename` would
-	// see a stale symbol index, miss cross-file refs, and silently
-	// undercount rewrites.
-	if !Staleness(root, rnavDir) && !staleness.OpenTracker(rnavDir, DirtyTrackerName).IsDirty() {
+	// Fast path: skip the lock + walk when nothing on disk has changed. Files
+	// in the dirty tracker (rnav's own edits, or changes a tick deferred) don't
+	// force a patch here: every reader treats a tracked file as unindexed —
+	// content search re-reads files whose stat moved, symbol lookups re-parse
+	// tracked files — so the index may lag them (see deferPatch).
+	if !Staleness(root, rnavDir) {
 		return
 	}
 	unlock, ok := acquireTickLock(rnavDir)
@@ -107,7 +106,7 @@ func IncrementalTick(root, rnavDir string, walkFn func(root string, fn func(path
 	// caught us up. Without this, two ticks racing for the lock both
 	// end up doing the full StatChanges walk back-to-back — correct
 	// but wasteful.
-	if !Staleness(root, rnavDir) && !staleness.OpenTracker(rnavDir, DirtyTrackerName).IsDirty() {
+	if !Staleness(root, rnavDir) {
 		return
 	}
 	// Find what changed on disk. Deleted files must be pruned from
@@ -122,8 +121,27 @@ func IncrementalTick(root, rnavDir string, walkFn func(root string, fn func(path
 		dirty = append(dirty, changes.Added...)
 		// Include any edit-marked files so the patch covers edits
 		// made since the last successful build.
-		dirty = append(dirty, staleness.OpenTracker(rnavDir, DirtyTrackerName).Dirty()...)
+		tracker := staleness.OpenTracker(rnavDir, DirtyTrackerName)
+		tracked := tracker.Dirty()
+		dirty = append(dirty, tracked...)
 		dirty = dedupStrings(dirty)
+		if len(dirty) > 0 && deferPatch(rnavDir, len(dirty)) {
+			// Record the new ones as pending instead of rewriting the index.
+			known := make(map[string]bool, len(tracked))
+			for _, p := range tracked {
+				known[p] = true
+			}
+			var fresh []string
+			for _, p := range dirty {
+				if !known[p] {
+					fresh = append(fresh, p)
+				}
+			}
+			tracker.Mark(fresh...)
+			stampMtime(root, rnavDir)
+			stampWalk(rnavDir)
+			return
+		}
 		if len(dirty) > 0 {
 			PatchDirtyFiles(root, rnavDir, dirty, extractSymbols)
 			// PatchDirtyFiles stamps the new git mtime via the
@@ -183,4 +201,24 @@ func gitIndexMtime(repoRoot string) int64 {
 		return 0
 	}
 	return info.ModTime().UnixNano()
+}
+
+// A patch rewrites the whole index file, so its cost scales with the repo, not
+// with the edit: ~8 s for linux's 740 MB index after a one-line change. Below
+// deferPatchMinBytes that is cheap and the index is kept exact. Above it, up
+// to deferPatchMaxFiles changed files are left pending in the dirty tracker
+// instead (readers handle them); the patch runs once the set outgrows that.
+var (
+	deferPatchMinBytes int64 = 32 << 20
+	deferPatchMaxFiles       = 256
+)
+
+// deferPatch reports whether n pending files should stay pending rather than
+// be patched into the index now.
+func deferPatch(rnavDir string, n int) bool {
+	if n > deferPatchMaxFiles {
+		return false
+	}
+	fi, err := os.Stat(filepath.Join(rnavDir, TrigramFile))
+	return err == nil && fi.Size() >= deferPatchMinBytes
 }

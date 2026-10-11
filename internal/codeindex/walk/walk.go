@@ -2,12 +2,14 @@
 //
 // Callers that only need to enumerate files in a repo can import this
 // package without dragging in parsers, resolvers, or the rest of
-// internal/ondemand. Behaviour (gitignore rules, binary/max-size filters,
-// always-ignored directories) matches what was previously in
-// internal/ondemand.WalkRepoFiles.
+// internal/ondemand. Behaviour (gitignore rules including nested .gitignore
+// files, the max-size filter, always-ignored directories) matches what was
+// previously in internal/ondemand.WalkRepoFiles. Binary detection needs file
+// contents, so it is left to callers that read them (IsBinary).
 package walk
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"os"
@@ -105,6 +107,27 @@ func (f *IgnoreFilter) Ignored(rel string) bool {
 		}
 	}
 	return f.gi.IsIgnored(rel, false)
+}
+
+// Admits reports whether a live walk of root would yield rel (repo-relative):
+// a regular file, not a symlink, at most 1 MiB, not ignored, and not inside a
+// nested git repository. It is for callers that discover paths some other way
+// (the staleness scan) and must agree with the walk, or a path the walk never
+// indexes looks new forever.
+func (f *IgnoreFilter) Admits(root, rel string) bool {
+	if f.Ignored(rel) {
+		return false
+	}
+	info, err := os.Lstat(filepath.Join(root, rel))
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		return false
+	}
+	for dir := filepath.Dir(filepath.FromSlash(rel)); dir != "." && dir != string(filepath.Separator); dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(root, dir, ".git")); err == nil {
+			return false
+		}
+	}
+	return true
 }
 
 // DirFiles walks a subdirectory of root, respecting .gitignore from root.
@@ -348,6 +371,16 @@ func shouldIgnoreDir(name, path, root string, gitignore *GitIgnoreMatcher) bool 
 // through the link path would replace the link with a regular-file copy.
 func isSymlink(d fs.DirEntry) bool {
 	return d.Type()&fs.ModeSymlink != 0
+}
+
+// IsBinary reports whether data looks like a binary file, by git's rule: a NUL
+// byte in the first 8000 bytes. The walk doesn't read file contents, so callers
+// that do (search, refs, edits) apply it to skip compiled output and images.
+func IsBinary(data []byte) bool {
+	if len(data) > 8000 {
+		data = data[:8000]
+	}
+	return bytes.IndexByte(data, 0) >= 0
 }
 
 func shouldIgnoreFile(name string) bool {

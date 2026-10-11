@@ -87,9 +87,9 @@ func collectPatches(root string, dirty []string, extract SymbolExtractFn) (patch
 			continue
 		}
 		data, err := os.ReadFile(absPath)
-		if err != nil || isBinary(data) {
-			// File exists but became unreadable/binary. Preserve the
-			// old entry — the user can always force a full rebuild.
+		if err != nil {
+			// File exists but became unreadable. Preserve the old entry —
+			// the user can always force a full rebuild.
 			continue
 		}
 		pe := patchEntry{
@@ -98,10 +98,12 @@ func collectPatches(root string, dirty []string, extract SymbolExtractFn) (patch
 				Mtime: info.ModTime().UnixNano(),
 				Size:  info.Size(),
 			},
-			tris: ExtractTrigrams(data),
 		}
-		if extract != nil {
-			pe.syms = extract(absPath, data)
+		if !isBinary(data) { // binary: recorded without trigrams; see recordBinary
+			pe.tris = ExtractTrigrams(data)
+			if extract != nil {
+				pe.syms = extract(absPath, data)
+			}
 		}
 		patches = append(patches, pe)
 	}

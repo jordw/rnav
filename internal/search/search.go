@@ -58,7 +58,7 @@ func Fulltext(root, rnavDir, pattern string) ([]LineMatch, error) {
 			return nil // index vouches this file lacks a query trigram
 		}
 		data, rerr := os.ReadFile(path)
-		if rerr != nil || !bytes.Contains(data, pat) {
+		if rerr != nil || !bytes.Contains(data, pat) || codeindex.IsBinary(data) {
 			return nil
 		}
 		for n, line := range bytes.Split(data, nl) {
@@ -85,52 +85,7 @@ func Fulltext(root, rnavDir, pattern string) ([]LineMatch, error) {
 // candidates. New files (unknown to the index) and changed files (stat mismatch)
 // are always read, so a stale index only reads *more* files, never fewer.
 func trigramPrefilter(rnavDir, root, pattern string) (func(path string) bool, bool) {
-	if rnavDir == "" {
-		return nil, false
-	}
-	// The index stores lowercased trigrams (case-insensitive), so query with the
-	// lowercased pattern: candidates are a case-insensitive superset, and the
-	// exact (case-sensitive) match is verified by the scan. Pruned files lack the
-	// trigram in ANY case, so they can't contain the pattern either.
-	tris := codeindex.QueryTrigrams(strings.ToLower(pattern)) // nil for sub-trigram patterns
-	if len(tris) == 0 {
-		return nil, false
-	}
-	candidates, ok := codeindex.Query(rnavDir, tris)
-	if !ok {
-		return nil, false // no index built yet
-	}
-	files, err := codeindex.LoadFileTable(rnavDir)
-	if err != nil {
-		return nil, false
-	}
-	candidateSet := make(map[string]struct{}, len(candidates))
-	for _, p := range candidates {
-		candidateSet[p] = struct{}{}
-	}
-	indexed := make(map[string]codeindex.FileEntry, len(files))
-	for _, f := range files {
-		indexed[f.Path] = f
-	}
-	return func(path string) bool {
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return true // can't classify → read it (safe)
-		}
-		if _, isCand := candidateSet[rel]; isCand {
-			return true
-		}
-		fe, known := indexed[rel]
-		if !known {
-			return true // new since the index was built — the index can't vouch for it
-		}
-		info, err := os.Stat(path)
-		if err != nil {
-			return true
-		}
-		// Indexed but changed since → its trigram record is stale; read to be safe.
-		return info.ModTime().UnixNano() != fe.Mtime || info.Size() != fe.Size
-	}, true
+	return codeindex.ContentFilter(rnavDir, root, pattern)
 }
 
 // Glob returns repo files whose path matches the glob pattern.
@@ -184,7 +139,7 @@ func Regex(root string, re *regexp.Regexp) ([]LineMatch, error) {
 	var out []LineMatch
 	err := codeindex.RepoFiles(root, func(path string) error {
 		data, rerr := os.ReadFile(path)
-		if rerr != nil || (werr == nil && !whole.Match(data)) {
+		if rerr != nil || (werr == nil && !whole.Match(data)) || codeindex.IsBinary(data) {
 			return nil
 		}
 		for n, line := range bytes.Split(data, nl) {

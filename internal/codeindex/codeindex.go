@@ -31,6 +31,7 @@ var (
 	RepoFiles           = walk.RepoFiles
 	DirFiles            = walk.DirFiles
 	IsAlwaysIgnoredPath = walk.IsAlwaysIgnoredPath
+	IsBinary            = walk.IsBinary
 	OpenTracker         = staleness.OpenTracker
 )
 

@@ -392,39 +392,20 @@ func (o *OnDemand) SearchSymbols(ctx context.Context, pattern string, limit ...i
 	if len(limit) > 0 && limit[0] > 0 {
 		lim = limit[0]
 	}
+	lowerPattern := strings.ToLower(pattern)
+	match := func(name string) bool { return strings.Contains(strings.ToLower(name), lowerPattern) }
 
-	// Fast path: scan symbol names from index
-	if !codeindex.TrigramTracker(o.rnavDir).IsDirty() && codeindex.HasSymbolIndex(o.rnavDir) {
-		allSyms, files := codeindex.LoadAllSymbols(o.rnavDir)
-		if allSyms != nil {
-			lowerPattern := strings.ToLower(pattern)
-			var results []SymbolInfo
-			for _, s := range allSyms {
-				if strings.Contains(strings.ToLower(s.Name), lowerPattern) {
-					file := ""
-					if int(s.FileID) < len(files) {
-						file = filepath.Join(o.root, files[s.FileID].Path)
-					}
-					results = append(results, SymbolInfo{
-						Name: s.Name, Type: s.Kind.String(), File: file,
-						StartLine: s.StartLine, EndLine: s.EndLine,
-						StartByte: s.StartByte, EndByte: s.EndByte,
-					})
-					if len(results) >= lim {
-						return results, nil
-					}
-				}
-			}
-			return results, nil
-		}
+	// Fast path: scan symbol names from the index, with files edited since it
+	// was written re-parsed (symbolsWithDirty).
+	if results, ok := o.symbolsWithDirty(match, lim); ok {
+		return results, nil
 	}
 
 	all := o.parseCandidateFiles(ctx, pattern)
-	lowerPattern := strings.ToLower(pattern)
 	var results []SymbolInfo
 	for _, cf := range all {
 		for _, s := range cf.symbols {
-			if strings.Contains(strings.ToLower(s.Name), lowerPattern) {
+			if match(s.Name) {
 				results = append(results, s)
 				if len(results) >= lim {
 					return results, nil
@@ -436,24 +417,10 @@ func (o *OnDemand) SearchSymbols(ctx context.Context, pattern string, limit ...i
 }
 
 func (o *OnDemand) AllSymbols(ctx context.Context) ([]SymbolInfo, error) {
-	// Fast path: read from symbol index
-	if !codeindex.TrigramTracker(o.rnavDir).IsDirty() && codeindex.HasSymbolIndex(o.rnavDir) {
-		allSyms, files := codeindex.LoadAllSymbols(o.rnavDir)
-		if allSyms != nil {
-			results := make([]SymbolInfo, 0, len(allSyms))
-			for _, s := range allSyms {
-				file := ""
-				if int(s.FileID) < len(files) {
-					file = filepath.Join(o.root, files[s.FileID].Path)
-				}
-				results = append(results, SymbolInfo{
-					Name: s.Name, Type: s.Kind.String(), File: file,
-					StartLine: s.StartLine, EndLine: s.EndLine,
-					StartByte: s.StartByte, EndByte: s.EndByte,
-				})
-			}
-			return results, nil
-		}
+	// Fast path: read from the symbol index, files edited since it was written
+	// re-parsed (symbolsWithDirty).
+	if results, ok := o.symbolsWithDirty(nil, 0); ok {
+		return results, nil
 	}
 
 	all := o.parseAll(ctx)
@@ -462,6 +429,64 @@ func (o *OnDemand) AllSymbols(ctx context.Context) ([]SymbolInfo, error) {
 		results = append(results, cf.symbols...)
 	}
 	return results, nil
+}
+
+// symbolsWithDirty returns the index's symbols whose name passes match (nil:
+// all), up to limit (0: no limit), with the files in the dirty tracker taken
+// from a fresh parse instead of the index. The index is allowed to lag those
+// files (the tick defers rewriting a large index for a few edits), so readers
+// must never trust its entries for them. ok is false when there is no symbol
+// index to read.
+func (o *OnDemand) symbolsWithDirty(match func(name string) bool, limit int) (results []SymbolInfo, ok bool) {
+	if !codeindex.HasSymbolIndex(o.rnavDir) {
+		return nil, false
+	}
+	allSyms, files := codeindex.LoadAllSymbols(o.rnavDir)
+	if allSyms == nil {
+		return nil, false
+	}
+	dirtyList := codeindex.TrigramTracker(o.rnavDir).Dirty()
+	dirty := make(map[string]bool, len(dirtyList))
+	for _, f := range dirtyList {
+		dirty[f] = true
+	}
+	full := func() bool { return limit > 0 && len(results) >= limit }
+	for _, s := range allSyms {
+		if match != nil && !match(s.Name) {
+			continue
+		}
+		rel := ""
+		if int(s.FileID) < len(files) {
+			rel = files[s.FileID].Path
+		}
+		if dirty[rel] {
+			continue
+		}
+		results = append(results, SymbolInfo{
+			Name: s.Name, Type: s.Kind.String(), File: filepath.Join(o.root, rel),
+			StartLine: s.StartLine, EndLine: s.EndLine,
+			StartByte: s.StartByte, EndByte: s.EndByte,
+		})
+		if full() {
+			return results, true
+		}
+	}
+	for _, rel := range dirtyList {
+		cf, err := o.parseFile(filepath.Join(o.root, rel))
+		if err != nil {
+			continue // deleted since
+		}
+		for _, s := range cf.symbols {
+			if match != nil && !match(s.Name) {
+				continue
+			}
+			results = append(results, s)
+			if full() {
+				return results, true
+			}
+		}
+	}
+	return results, true
 }
 
 func (o *OnDemand) FilteredSymbols(ctx context.Context, dir, symbolType, namePattern string) ([]SymbolInfo, error) {

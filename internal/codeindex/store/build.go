@@ -40,7 +40,7 @@ func BuildFull(root string, paths []string, gitMtime int64) *Snapshot {
 			continue
 		}
 		if isBinary(data) {
-			continue
+			data = nil // recorded without trigrams; see recordBinary
 		}
 		indexed = append(indexed, indexedFile{
 			entry: FileEntry{
@@ -206,7 +206,7 @@ func buildFullFromWalk(root, rnavDir string, walkFn func(root string, fn func(pa
 			for idx := range pathCh {
 				pi := needIndex[idx]
 				data, err := os.ReadFile(pi.abs)
-				if err != nil || isBinary(data) {
+				if err != nil {
 					if progress != nil {
 						n := int(done.Add(1))
 						progress(n, total)
@@ -214,9 +214,12 @@ func buildFullFromWalk(root, rnavDir string, walkFn func(root string, fn func(pa
 					continue
 				}
 				entry := FileEntry{Path: pi.rel, Mtime: pi.info.ModTime().UnixNano(), Size: pi.info.Size()}
-				fr := fileResult{entry: entry, tris: ExtractTrigrams(data)}
-				if extractSymbols != nil {
-					fr.syms = extractSymbols(pi.abs, data)
+				fr := fileResult{entry: entry}
+				if !isBinary(data) { // binary: recorded without trigrams; see recordBinary
+					fr.tris = ExtractTrigrams(data)
+					if extractSymbols != nil {
+						fr.syms = extractSymbols(pi.abs, data)
+					}
 				}
 				resultCh <- fr
 				if progress != nil {

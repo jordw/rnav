@@ -126,6 +126,45 @@ func TestRepoFiles_SkipsDirsViaGitignore(t *testing.T) {
 	}
 }
 
+// A .gitignore in a subdirectory applies to that subtree, relative to its own
+// directory, and a deeper file can re-include what a shallower one ignored.
+func TestRepoFiles_NestedGitignore(t *testing.T) {
+	root := t.TempDir()
+	mkfile(t, root, ".gitignore", []byte("*.log\n"))
+	mkfile(t, root, "fixtures/.gitignore", []byte("**/bin/\n/out.txt\n!keep.log\n"))
+	mkfile(t, root, "fixtures/demo/App.cs", []byte("class App {}"))
+	mkfile(t, root, "fixtures/demo/bin/Demo.dll", []byte("x"))
+	mkfile(t, root, "fixtures/out.txt", []byte("x"))      // anchored to fixtures/
+	mkfile(t, root, "fixtures/demo/out.txt", []byte("x")) // anchored pattern: not this one
+	mkfile(t, root, "fixtures/keep.log", []byte("x"))     // re-included by the deeper file
+	mkfile(t, root, "fixtures/drop.log", []byte("x"))
+	mkfile(t, root, "bin/tool.sh", []byte("x")) // outside fixtures/: its rules don't apply
+
+	got := collect(t, root)
+	want := []string{".gitignore", "bin/tool.sh", "fixtures/.gitignore", "fixtures/demo/App.cs",
+		"fixtures/demo/out.txt", "fixtures/keep.log"}
+	if !equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	f := NewIgnoreFilter(root)
+	if !f.Ignored("fixtures/demo/bin/Demo.dll") || f.Ignored("fixtures/demo/App.cs") {
+		t.Fatalf("IgnoreFilter disagrees with the walk on nested .gitignore")
+	}
+}
+
+func TestIsBinary(t *testing.T) {
+	if IsBinary([]byte("package main\n")) {
+		t.Error("text reported binary")
+	}
+	if !IsBinary([]byte("MZ\x90\x00\x03")) {
+		t.Error("NUL in header not reported binary")
+	}
+	late := append([]byte(strings.Repeat("a", 9000)), 0)
+	if IsBinary(late) {
+		t.Error("NUL past the 8000-byte sniff window reported binary")
+	}
+}
+
 func TestDirFiles_ScopedWalk(t *testing.T) {
 	root := t.TempDir()
 	mkfile(t, root, ".gitignore", []byte("build/\n"))

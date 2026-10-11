@@ -5,11 +5,19 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
-// GitIgnoreMatcher matches file paths against .gitignore patterns.
+// GitIgnoreMatcher matches file paths against the repo's .gitignore files:
+// the root one, plus any in subdirectories, each scoped to its own directory.
+// Nested files load lazily on first use and are cached; the matcher is safe
+// for concurrent use by the parallel walk.
 type GitIgnoreMatcher struct {
-	patterns []ignorePattern
+	root     string
+	patterns []ignorePattern // root .gitignore
+
+	mu     sync.RWMutex
+	nested map[string][]ignorePattern // dir (slash-relative) -> its patterns; nil = none
 }
 
 type ignorePattern struct {
@@ -19,17 +27,25 @@ type ignorePattern struct {
 	anchored bool // contains / so matches full path, not just basename
 }
 
-// LoadGitIgnore reads a .gitignore file and returns a matcher.
-// Returns nil (not an error) if the file doesn't exist.
+// LoadGitIgnore reads the repo's root .gitignore and returns a matcher that
+// also honors nested .gitignore files. Returns nil (not an error) if the root
+// .gitignore doesn't exist; callers then fall back to DefaultIgnore.
 func LoadGitIgnore(repoRoot string) *GitIgnoreMatcher {
-	path := filepath.Join(repoRoot, ".gitignore")
+	patterns, ok := readIgnoreFile(filepath.Join(repoRoot, ".gitignore"))
+	if !ok {
+		return nil
+	}
+	return &GitIgnoreMatcher{root: repoRoot, patterns: patterns, nested: map[string][]ignorePattern{}}
+}
+
+// readIgnoreFile parses one .gitignore; ok is false if it can't be opened.
+func readIgnoreFile(path string) (patterns []ignorePattern, ok bool) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	defer f.Close()
 
-	m := &GitIgnoreMatcher{}
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -52,24 +68,54 @@ func LoadGitIgnore(repoRoot string) *GitIgnoreMatcher {
 			line = strings.TrimPrefix(line, "/")
 		}
 		p.pattern = line
-		m.patterns = append(m.patterns, p)
+		patterns = append(patterns, p)
 	}
-	return m
+	return patterns, true
+}
+
+// nestedPatterns returns the patterns of dir's own .gitignore (dir is
+// slash-separated, relative to the root, non-empty), loading it on first use.
+func (m *GitIgnoreMatcher) nestedPatterns(dir string) []ignorePattern {
+	m.mu.RLock()
+	p, seen := m.nested[dir]
+	m.mu.RUnlock()
+	if seen {
+		return p
+	}
+	p, _ = readIgnoreFile(filepath.Join(m.root, filepath.FromSlash(dir), ".gitignore"))
+	m.mu.Lock()
+	m.nested[dir] = p
+	m.mu.Unlock()
+	return p
 }
 
 // IsIgnored returns true if the given relative path should be ignored.
+// Patterns apply root first, then each ancestor directory's .gitignore from
+// shallowest to deepest, each matched against the path relative to its own
+// directory; the last match wins, so deeper files override shallower ones.
 func (m *GitIgnoreMatcher) IsIgnored(relPath string, isDir bool) bool {
 	if m == nil {
 		return false
 	}
+	relPath = filepath.ToSlash(relPath)
 
 	ignored := false
-	for _, p := range m.patterns {
-		if p.dirOnly && !isDir {
-			continue
+	apply := func(patterns []ignorePattern, sub string) {
+		for _, p := range patterns {
+			if p.dirOnly && !isDir {
+				continue
+			}
+			if matchPattern(sub, p.pattern, p.anchored) {
+				ignored = !p.negated
+			}
 		}
-		if matchPattern(relPath, p.pattern, p.anchored) {
-			ignored = !p.negated
+	}
+	apply(m.patterns, relPath)
+	if m.nested != nil {
+		for i := 0; i < len(relPath); i++ {
+			if relPath[i] == '/' {
+				apply(m.nestedPatterns(relPath[:i]), relPath[i+1:])
+			}
 		}
 	}
 	return ignored

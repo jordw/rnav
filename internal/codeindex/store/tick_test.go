@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jordw/rnav/internal/codeindex/staleness"
 )
 
 // TestStaleness_WalkTTLCatchesExternalEdits is the regression for the
@@ -98,5 +100,59 @@ func TestStaleness_WalkTTLCatchesExternalEdits(t *testing.T) {
 	// fast-paths again.
 	if Staleness(root, rnavDir) {
 		t.Error("tick did not restart the walk-TTL clock")
+	}
+}
+
+// On a large index a few changed files stay pending in the dirty tracker
+// instead of rewriting the index; past the cap they are patched in.
+func TestIncrementalTick_DefersSmallPatchOnLargeIndex(t *testing.T) {
+	root, rnavDir := t.TempDir(), t.TempDir()
+	write := func(rel, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, rel), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.go", "package a\nfunc Alpha() {}\n")
+	write("b.go", "package a\nfunc Beta() {}\n")
+	walkAll := func(root string, fn func(string) error) error {
+		for _, n := range []string{"a.go", "b.go"} {
+			if err := fn(filepath.Join(root, n)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := BuildFullFromWalk(root, rnavDir, walkAll, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	oldMin, oldMax := deferPatchMinBytes, deferPatchMaxFiles
+	defer func() { deferPatchMinBytes, deferPatchMaxFiles = oldMin, oldMax }()
+	deferPatchMinBytes, deferPatchMaxFiles = 0, 1 // every index is "large"; cap of one file
+
+	idx := filepath.Join(rnavDir, TrigramFile)
+	before, _ := os.ReadFile(idx)
+	time.Sleep(10 * time.Millisecond)
+	write("a.go", "package a\nfunc AlphaRenamed() {}\n")
+	_ = os.Remove(filepath.Join(rnavDir, walkStampFile)) // force a reconcile
+	IncrementalTick(root, rnavDir, walkAll, nil)
+	tr := staleness.OpenTracker(rnavDir, DirtyTrackerName)
+	if got := tr.Dirty(); len(got) != 1 || got[0] != "a.go" {
+		t.Fatalf("want a.go pending, got %v", got)
+	}
+	after, _ := os.ReadFile(idx)
+	if string(before[headerSize:]) != string(after[headerSize:]) {
+		t.Fatal("index body rewritten for a deferred change")
+	}
+
+	// A second changed file exceeds the cap: patch both, clear the tracker.
+	write("b.go", "package a\nfunc BetaRenamed() {}\n")
+	_ = os.Remove(filepath.Join(rnavDir, walkStampFile))
+	IncrementalTick(root, rnavDir, walkAll, nil)
+	if got := tr.Dirty(); len(got) != 0 {
+		t.Fatalf("want tracker cleared after patch, got %v", got)
+	}
+	if d := StatChanges(root, rnavDir); d != nil && len(d.Modified) > 0 {
+		t.Fatalf("index still stale after patch: %v", d.Modified)
 	}
 }

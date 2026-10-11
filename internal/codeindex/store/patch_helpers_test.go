@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 // Targeted unit tests for the helpers that PatchDirtyFiles was
@@ -271,7 +272,7 @@ func TestCollectPatches_ExtractorProducesSymbols(t *testing.T) {
 	}
 }
 
-func TestCollectPatches_BinaryFileIsSilentlySkipped(t *testing.T) {
+func TestCollectPatches_BinaryFileRecordedWithoutTrigrams(t *testing.T) {
 	root := t.TempDir()
 	p := filepath.Join(root, "blob.bin")
 	// NUL byte triggers isBinary.
@@ -279,14 +280,42 @@ func TestCollectPatches_BinaryFileIsSilentlySkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 	patches, deletedSet := collectPatches(root, []string{"blob.bin"}, nil)
-	// Neither in patches (would re-index) nor in deletedSet (would evict) —
-	// binary files preserve the old entry on the theory that a transient
-	// IO or detection hiccup shouldn't destroy a known-good record.
-	if len(patches) != 0 {
-		t.Errorf("binary file should not produce patch, got %+v", patches)
+	// Recorded (so staleness walks stop reporting it as added) but with no
+	// trigrams or symbols, and never evicted.
+	if len(patches) != 1 || patches[0].entry.Path != "blob.bin" || patches[0].entry.Size != 4 {
+		t.Fatalf("binary file should be recorded, got %+v", patches)
+	}
+	if len(patches[0].tris) != 0 || len(patches[0].syms) != 0 {
+		t.Errorf("binary file should carry no trigrams or symbols: %+v", patches[0])
 	}
 	if deletedSet["blob.bin"] {
 		t.Errorf("binary file should not be marked deleted: %+v", deletedSet)
+	}
+}
+
+// A binary file left out of the index used to come back from every staleness
+// walk as "added", and each such change rewrote the whole index.
+func TestStatChanges_BinaryFileIsNotPerpetuallyAdded(t *testing.T) {
+	root, rnavDir := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a.go"), []byte("package a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "tool.o"), []byte("\x7fELF\x00\x00"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	walkAll := func(root string, fn func(string) error) error {
+		for _, n := range []string{"a.go", "tool.o"} {
+			if err := fn(filepath.Join(root, n)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := BuildFullFromWalk(root, rnavDir, walkAll, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if d := StatChanges(root, rnavDir); d != nil && len(d.Added)+len(d.Modified)+len(d.Deleted) > 0 {
+		t.Fatalf("unchanged tree reported as changed: %+v", d)
 	}
 }
 
@@ -419,5 +448,44 @@ func TestRebuildSymbolTable_ExtractorMergesFreshWithRemapped(t *testing.T) {
 	}
 	if byName["Bar"] != 1 {
 		t.Errorf("Bar.FileID=%d want 1 (unchanged, remapped)", byName["Bar"])
+	}
+}
+
+// Paths the walk never indexes (symlinks, gitignored, oversized) must not read
+// as "added" either, or every tick re-patches and rewrites the index.
+func TestStatChanges_IgnoresWhatTheWalkSkips(t *testing.T) {
+	root, rnavDir := t.TempDir(), t.TempDir()
+	write := func(rel string, data []byte) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, rel), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(".gitignore", []byte("*.log\n"))
+	write("a.go", []byte("package a\n"))
+	walkAll := func(root string, fn func(string) error) error {
+		for _, n := range []string{".gitignore", "a.go"} {
+			if err := fn(filepath.Join(root, n)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := BuildFullFromWalk(root, rnavDir, walkAll, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	// Bump the directory past the indexed files' mtimes so the scan lists it.
+	time.Sleep(10 * time.Millisecond)
+	write("debug.log", []byte("noise"))
+	write("huge.txt", make([]byte, 2<<20))
+	if err := os.Symlink("a.go", filepath.Join(root, "alias.go")); err != nil {
+		t.Fatal(err)
+	}
+	if d := StatChanges(root, rnavDir); d != nil && len(d.Added) > 0 {
+		t.Fatalf("walk-skipped paths reported as added: %v", d.Added)
+	}
+	write("b.go", []byte("package a\n")) // a real new file is still seen
+	if d := StatChanges(root, rnavDir); d == nil || len(d.Added) != 1 || d.Added[0] != "b.go" {
+		t.Fatalf("want b.go added, got %+v", d)
 	}
 }

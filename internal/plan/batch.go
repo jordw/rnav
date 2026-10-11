@@ -157,7 +157,7 @@ func ReplaceBatch(root string, edits []Edit, scope string) (*Plan, []EditResult,
 	// earlier edit's old text, so it is already a candidate.
 	err := codeindex.RepoFiles(root, func(path string) error {
 		data, rerr := os.ReadFile(path)
-		if rerr != nil {
+		if rerr != nil || codeindex.IsBinary(data) {
 			return nil
 		}
 		for _, e := range edits {

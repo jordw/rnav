@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/jordw/rnav/internal/codeindex"
+	"github.com/jordw/rnav/internal/codeindex/ondemand"
 	"github.com/jordw/rnav/internal/lexkit"
 )
 
@@ -52,7 +53,13 @@ type Occurrence struct {
 // classified. Code occurrences first, then by file/line — so the high-precision
 // (code) candidates lead the ballot.
 func Find(root, name string) ([]Occurrence, error) {
-	return findWith(root, func(path string, data []byte) []Occurrence {
+	// Only files the index can't rule out are read: on a large repo this turns
+	// a read of every file into a read of the few that hold the name.
+	read, ok := codeindex.ContentFilter(ondemand.HomeRnavDir(root), root, name)
+	if !ok {
+		read = nil
+	}
+	return findWith(root, read, func(path string, data []byte) []Occurrence {
 		return scanFile(path, data, name)
 	})
 }
@@ -64,19 +71,23 @@ func Find(root, name string) ([]Occurrence, error) {
 // every hit is class-tagged and voted, so false positives (rnav inside an
 // unrelated word) are rejected, not blindly applied.
 func FindSubstring(root, pattern string) ([]Occurrence, error) {
-	return findWith(root, func(path string, data []byte) []Occurrence {
+	return findWith(root, nil, func(path string, data []byte) []Occurrence {
 		return scanFileSubstring(path, data, pattern)
 	})
 }
 
 // findWith walks the repo, scans each file with scan, and returns occurrences
 // ordered Code-first then by file/line so the high-precision candidates lead.
-func findWith(root string, scan func(path string, data []byte) []Occurrence) ([]Occurrence, error) {
+// findWith scans every walked file for which read (if non-nil) is true.
+func findWith(root string, read func(path string) bool, scan func(path string, data []byte) []Occurrence) ([]Occurrence, error) {
 	var occ []Occurrence
 	err := codeindex.RepoFiles(root, func(path string) error {
+		if read != nil && !read(path) {
+			return nil
+		}
 		data, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return nil // skip unreadable files; recall is best-effort per file
+		if rerr != nil || codeindex.IsBinary(data) {
+			return nil // skip unreadable and binary files; recall is best-effort per file
 		}
 		occ = append(occ, scan(path, data)...)
 		return nil
