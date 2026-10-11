@@ -91,3 +91,33 @@ zig:ambiguous-method|rnav|scripts/eval/fixtures/zig-ambiguous/app.zig:Box|Crate|
 
 # Single-file many-calls (10 internal calls).
 zig:many-calls|rnav|scripts/eval/fixtures/zig-many-calls/app.zig:compute|calculate|cd scripts/eval/fixtures/zig-many-calls && zig run app.zig
+
+# === zig (real repo) ===
+# The clone (0.16.0-dev.1503+738d2be9d) is older than the installed zig 0.16.0,
+# whose compiler rejects the clone's std, so build_cmd runs a zig2 bootstrapped
+# from the clone's own bootstrap.c into ../.zig-dev-src (see README; puts
+# bin/zig first on PATH). It semantically analyzes the worktree's whole std
+# test suite (--zig-lib-dir lib lib/std/std.zig, -fno-emit-bin: Sema only, ~10s)
+# so std-internal cross-file refs are resolved. Zig analysis is lazy: every
+# target below was mutation-checked (breaking any single code occurrence fails
+# the build). Targets are std-only names (no hits in src/, test/, tools/).
+
+# Struct type, cross-file: base64.zig decl + base64.Base64Encoder in
+# crypto/bcrypt.zig and fs.zig; the '// Base64Encoder' comment must stay.
+zig:std-base64-encoder|zig|lib/std/base64.zig:Base64Encoder|Base64Emitter|env PATH="$EVAL_SRC/../.zig-dev-src/bin:$PATH" zig test --zig-lib-dir lib lib/std/std.zig -fno-emit-bin --cache-dir "$EVAL_SRC/../.zig-dev-src/eval-cache"
+
+# pub fn imported under the same name: const X = @import(...).X in parse_float.zig.
+zig:std-eisel-lemire|zig|lib/std/fmt/parse_float/convert_eisel_lemire.zig:convertEiselLemire|convertLemireFast|env PATH="$EVAL_SRC/../.zig-dev-src/bin:$PATH" zig test --zig-lib-dir lib lib/std/std.zig -fno-emit-bin --cache-dir "$EVAL_SRC/../.zig-dev-src/eval-cache"
+
+# Nested pub const inside a generic type fn, read cross-file as Decimal(T).x.
+zig:std-decimal-point-range|zig|lib/std/fmt/parse_float/decimal.zig:decimal_point_range|decimal_point_limit|env PATH="$EVAL_SRC/../.zig-dev-src/bin:$PATH" zig test --zig-lib-dir lib lib/std/std.zig -fno-emit-bin --cache-dir "$EVAL_SRC/../.zig-dev-src/eval-cache"
+
+# pub fn referenced by a decl-test (test bytesToHex {...}) and std.fmt.bytesToHex in tar/test.zig.
+zig:std-bytes-to-hex|zig|lib/std/fmt.zig:bytesToHex|bytesAsHex|env PATH="$EVAL_SRC/../.zig-dev-src/bin:$PATH" zig test --zig-lib-dir lib lib/std/std.zig -fno-emit-bin --cache-dir "$EVAL_SRC/../.zig-dev-src/eval-cache"
+
+# Method on the file-struct Uri, called as r.uri.resolveInPlace in http/Client.zig.
+zig:std-uri-resolve-in-place|zig|lib/std/Uri.zig:resolveInPlace|resolveWithin|env PATH="$EVAL_SRC/../.zig-dev-src/bin:$PATH" zig test --zig-lib-dir lib lib/std/std.zig -fno-emit-bin --cache-dir "$EVAL_SRC/../.zig-dev-src/eval-cache"
+
+# File-as-struct type (const FloatStream = @This()) imported by two siblings;
+# the @import("FloatStream.zig") path strings must stay.
+zig:std-float-stream|zig|lib/std/fmt/parse_float/FloatStream.zig:FloatStream|FloatCursor|env PATH="$EVAL_SRC/../.zig-dev-src/bin:$PATH" zig test --zig-lib-dir lib lib/std/std.zig -fno-emit-bin --cache-dir "$EVAL_SRC/../.zig-dev-src/eval-cache"

@@ -9,3 +9,24 @@ go:rnav-newTransaction|rnav|internal/edit/transaction.go:NewTransaction|NewTrans
 go:rnav-spliceBlock|rnav|internal/dispatch/install.go:spliceBlock|spliceBlockRenamed|go build ./...
 go:rnav-hasValidSpan|rnav|internal/codeindex/ondemand/ondemand.go:hasValidSpan|hasValidSpanRenamed|go build ./...
 go:rnav-syncDir|rnav|internal/edit/transaction.go:syncDir|syncDirRenamed|go build ./...
+go:rnav-inScope|rnav|internal/plan/plan.go:inScope|inScopeRenamed|go build ./...
+go:rnav-Occurrence|rnav|internal/refs/refs.go:Occurrence|OccurrenceRenamed|go build ./...
+
+# === kubernetes (real repo) ===
+# Names checked repo-wide (rg -w): every code occurrence is the one symbol,
+# the new name occurs nowhere. `go vet` type-checks each touched package
+# including its _test.go files (most renames reach tests); listed packages are
+# exactly the ones the plan touches. ~1 min cold, seconds warm.
+# struct type, used heavily by the package's tests
+go:k8s-podSyncStatus|kubernetes|pkg/kubelet/pod_workers.go:podSyncStatus|podSyncStatus2|go vet ./pkg/kubelet
+# exported func in pkg/kubelet/types, called from 7 packages (cross-package)
+go:k8s-IsStaticPod|kubernetes|pkg/kubelet/types/pod_update.go:IsStaticPod|IsStaticPod2|go vet ./pkg/kubelet ./pkg/kubelet/config ./pkg/kubelet/lifecycle ./pkg/kubelet/pod ./pkg/kubelet/status ./pkg/kubelet/types
+# exported const in apis/config/v1beta1, read from pkg/kubelet (cross-package)
+go:k8s-MaxContainerBackOff|kubernetes|pkg/kubelet/apis/config/v1beta1/defaults.go:MaxContainerBackOff|MaxContainerBackOff2|go vet ./pkg/kubelet ./pkg/kubelet/apis/config/v1beta1
+# iota enum constant of PodWorkerState
+go:k8s-TerminatingPod|kubernetes|pkg/kubelet/pod_workers.go:TerminatingPod|TerminatingPod2|go vet ./pkg/kubelet
+# method: PodWorkers interface member + *podWorkers impl + fakePodWorkers fake
+go:k8s-IsPodForMirrorTerm|kubernetes|pkg/kubelet/pod_workers.go:IsPodForMirrorPodTerminatingByFullName|IsPodForMirrorPodTerminatingByFullName2|go vet ./pkg/kubelet
+# method shared by two interfaces (kubelet.PodWorkers, kuberuntime.podStateProvider)
+# that *podWorkers satisfies together, plus a fake in each package
+go:k8s-ShouldPodContentBeRm|kubernetes|pkg/kubelet/pod_workers.go:ShouldPodContentBeRemoved|ShouldPodContentBeRemoved2|go vet ./pkg/kubelet ./pkg/kubelet/kuberuntime

@@ -96,3 +96,42 @@ php:closure-apply|rnav|scripts/eval/fixtures/php-closure/lib.php:apply_closure|i
 
 # --- Tier 2: anonymous class enclosing-fn rename ---
 php:anon-class-fn|rnav|scripts/eval/fixtures/php-anon/lib.php:make_runner|build_runner|cd scripts/eval/fixtures/php-anon && php app.php
+
+# === laravel (real repo: laravel/framework) ===
+# Check: run focused, existing PHPUnit test files that load and exercise every
+# file the rename touches (PHP resolves classes/functions/constants at
+# call time, so a missed or wrong reference is a fatal "not found" error).
+# vendor/ comes from the clone's untracked $EVAL_SRC/vendor (composer install,
+# see README one-time setup) and is rebuilt in the worktree as symlinks per
+# package, with vendor/composer, vendor/bin and vendor/autoload.php COPIED:
+# composer's autoloader derives the project root from its own __DIR__, so a
+# symlinked vendor/ would silently load the pristine clone's src/.
+# Not targeted: PSR-4-autoloaded classes/traits/interfaces under src/ — the
+# autoloader maps class name -> file name, so renaming one without moving its
+# file can never pass (rnav doesn't move files). The class/enum targets below
+# are test fixtures pulled in by include_once instead.
+# Blind spots: only code paths the chosen tests execute; facade @method
+# docblocks are comments and left stale.
+
+# Namespaced function (Illuminate\Filesystem\join_paths) imported with
+# `use function` in ~12 files; its function_exists('...') guard is a string
+# and must stay.
+php:laravel-namespaced-fn|laravel|src/Illuminate/Filesystem/functions.php:join_paths|join_paths2|{ [ -d vendor ] || { mkdir vendor && for p in "$EVAL_SRC"/vendor/*; do case ${p##*/} in composer|bin|autoload.php) cp -R "$p" vendor/;; *) ln -s "$p" vendor/;; esac; done; }; } && php vendor/bin/phpunit tests/Filesystem/JoinPathsHelperTest.php tests/Session/FileSessionHandlerTest.php tests/Console/ConsoleApplicationTest.php tests/Foundation/FoundationApplicationTest.php
+
+# Interface constant read as Interface::C from other classes and as static::C
+# from the implementing FileViewFinder.
+php:laravel-interface-const|laravel|src/Illuminate/View/ViewFinderInterface.php:HINT_PATH_DELIMITER|HINT_PATH_DELIMITER2|{ [ -d vendor ] || { mkdir vendor && for p in "$EVAL_SRC"/vendor/*; do case ${p##*/} in composer|bin|autoload.php) cp -R "$p" vendor/;; *) ln -s "$p" vendor/;; esac; done; }; } && php vendor/bin/phpunit tests/View/ViewFileViewFinderTest.php tests/View/Blade/BladeComponentTagCompilerTest.php tests/View/ViewFactoryTest.php
+
+# Public method called via $this-> internally and $url-> from a test.
+php:laravel-method|laravel|src/Illuminate/Routing/UrlGenerator.php:signatureHasNotExpired|signatureHasNotExpired2|{ [ -d vendor ] || { mkdir vendor && for p in "$EVAL_SRC"/vendor/*; do case ${p##*/} in composer|bin|autoload.php) cp -R "$p" vendor/;; *) ln -s "$p" vendor/;; esac; done; }; } && php vendor/bin/phpunit tests/Routing/RoutingUrlGeneratorTest.php
+
+# Class (test fixture in a multi-class file, loaded by include_once) imported
+# with `use` and instantiated in two other test files.
+php:laravel-fixture-class|laravel|tests/Support/Fixtures/Common.php:TestJsonableObject|TestJsonableObject2|{ [ -d vendor ] || { mkdir vendor && for p in "$EVAL_SRC"/vendor/*; do case ${p##*/} in composer|bin|autoload.php) cp -R "$p" vendor/;; *) ln -s "$p" vendor/;; esac; done; }; } && php vendor/bin/phpunit tests/Support/SupportArrTest.php tests/Support/SupportCollectionTest.php
+
+# Enum (test fixture) used as a type hint and via Enum::Case across files.
+php:laravel-fixture-enum|laravel|tests/Routing/Fixtures/Enums.php:CategoryEnum|CategoryEnum2|{ [ -d vendor ] || { mkdir vendor && for p in "$EVAL_SRC"/vendor/*; do case ${p##*/} in composer|bin|autoload.php) cp -R "$p" vendor/;; *) ln -s "$p" vendor/;; esac; done; }; } && php vendor/bin/phpunit tests/Routing/RoutingUrlGeneratorTest.php tests/Routing/ImplicitRouteBindingTest.php
+
+# Global helper function (Composer "files" autoload), recursive self-call plus
+# a caller in class_uses_recursive; function_exists('...') guard must stay.
+php:laravel-global-helper-fn|laravel|src/Illuminate/Support/helpers.php:trait_uses_recursive|trait_uses_recursive2|{ [ -d vendor ] || { mkdir vendor && for p in "$EVAL_SRC"/vendor/*; do case ${p##*/} in composer|bin|autoload.php) cp -R "$p" vendor/;; *) ln -s "$p" vendor/;; esac; done; }; } && php vendor/bin/phpunit tests/Support/SupportHelpersTest.php

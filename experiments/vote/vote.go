@@ -2,7 +2,7 @@
 //
 // It prices rnav's central bet (DESIGN.md §6, §11.1): that an agent reading
 // rendered candidate hunks and emitting a positional 1/0/? bit-vector can
-// recover a scope-correct rename site-set cheaply, replacing edr's binding graph.
+// recover a scope-correct rename site-set cheaply, without a binding graph.
 //
 // Pipeline for one rename target (file:symbol):
 //
@@ -14,12 +14,11 @@
 //     disposable git worktree and compiled (DESIGN.md §12.0: "switch to a
 //     build-based oracle — apply rename → compile"). A clean build means the
 //     vote was complete + consistent; a break means a site was missed
-//     (undefined) or a wrong one accepted. This replaces edr's scope-correct
-//     `refs-to` oracle entirely — the harness no longer depends on edr.
+//     (undefined) or a wrong one accepted.
 //
 // `prepare` renders the (blind) candidate list for a voter; `score` applies the
 // returned vote and builds. The harness shells out to `git` (the widest round
-// and the worktree) and the project's build command — never edr.
+// and the worktree) and the project's build command.
 package main
 
 import (

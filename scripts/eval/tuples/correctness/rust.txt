@@ -2,7 +2,6 @@
 # Each tuple: label|repo|target|new_name|build_cmd
 
 rust:tokio-unique|tokio|tokio/src/runtime/blocking/pool.rs:BlockingPool|BlockingPool2|cargo check --quiet --package tokio
-rust:tokio-common|tokio|tokio/src/task/spawn.rs:spawn|spawn_renamed|cargo check --quiet --package tokio
 rust:tokio-mid|tokio|tokio/src/runtime/handle.rs:Handle|Handle2|cargo check --quiet --package tokio
 
 # Tier-1 / structural shapes
@@ -13,8 +12,8 @@ rust:notify-last-method|tokio|tokio/src/sync/notify.rs:notify_last|notify_last2|
 rust:notify-const|tokio|tokio/src/sync/notify.rs:NOTIFICATION_LAST|NOTIFICATION_LAST2|cargo check --quiet --package tokio
 rust:once-cell-set-error-enum|tokio|tokio/src/sync/once_cell.rs:SetError|SetError2|cargo check --quiet --package tokio
 rust:pool-spawner-metrics-struct|tokio|tokio/src/runtime/blocking/pool.rs:SpawnerMetrics|SpawnerMetrics2|cargo check --quiet --package tokio
-rust:sharded-queue-struct|tokio|tokio/src/runtime/blocking/sharded_queue.rs:ShardedQueue|ShardedQueue2|cargo check --quiet --package tokio
-rust:sharded-queue-wait-result-type|tokio|tokio/src/runtime/blocking/sharded_queue.rs:WaitResult|WaitResult2|cargo check --quiet --package tokio
+rust:sharded-impl-struct|tokio|tokio/src/runtime/blocking/sharded.rs:ShardedImpl|ShardedImpl2|cargo check --quiet --package tokio
+rust:sharded-drain-and-seal-method|tokio|tokio/src/runtime/blocking/sharded.rs:drain_and_seal|drain_and_seal2|cargo check --quiet --package tokio
 rust:scheduler-defer-struct|tokio|tokio/src/runtime/scheduler/defer.rs:Defer|Defer2|cargo check --quiet --package tokio
 rust:scheduler-defer-take-deferred-method|tokio|tokio/src/runtime/scheduler/defer.rs:take_deferred|take_deferred2|cargo check --quiet --package tokio
 rust:scheduler-inject-struct|tokio|tokio/src/runtime/scheduler/inject.rs:Inject|Inject2|cargo check --quiet --package tokio

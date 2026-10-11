@@ -104,3 +104,42 @@ py:decorator-name|rnav|scripts/eval/fixtures/python-decorator/pkg/lib.py:cached|
 # MRO fixture: rename one of the parent classes (A) that participates
 # in multiple inheritance.
 py:mro-parent|rnav|scripts/eval/fixtures/python-mro/pkg/mixins.py:A|AlphaBase|cd scripts/eval/fixtures/python-mro && python3 -B -m pkg
+
+# === pytorch (real repo) ===
+# Targets live in torchgen/ (pure-Python ATen codegen; no compiled torch._C
+# needed) and are word-unique across the whole repo, C++ included.
+# Check, cheapest-first, all from the worktree root:
+#   1. pyflakes over torchgen/ + tools/, failing only on "undefined name
+#      '<Old|New>'" (catches a missed/over-renamed bare-name ref anywhere in
+#      those trees, even in files rnav didn't touch; blind to attribute
+#      access like obj.method and to names behind torchgen.api.types' `import *`);
+#   2. import every torchgen module (catches a stale `from x import Old`);
+#   3. tools/test codegen unit tests (test_codegen, test_codegen_model, test_utils);
+#   4. run the real ATen codegen (python -m torchgen.gen) into build/ (gitignored).
+# Deps (pyyaml, typing_extensions, pyflakes, expecttest) live in the clone's
+# untracked $EVAL_SRC/.eval-pydeps — see README one-time setup.
+# Blind spots: code paths only reached by other generators (gen_lazy_tensor,
+# gen_backend_stubs, tools/autograd) get only the pyflakes + import checks.
+
+# Class: utils.py def, imported by model.py/gen.py/gen_backend_stubs.py/
+# gen_lazy_tensor.py + tools/test; used via ctor and classmethod call.
+py:torchgen-namespace-helper-class|pytorch|torchgen/utils.py:NamespaceHelper|NamespaceHelper2|export PYTHONPATH="$EVAL_SRC/.eval-pydeps" && ! { python3 -m pyflakes torchgen tools || true; } | grep -E "undefined name '(NamespaceHelper|NamespaceHelper2)'" && python3 -B -c 'import pkgutil,importlib,torchgen; [importlib.import_module(m.name) for m in pkgutil.walk_packages(torchgen.__path__, "torchgen.") if not m.name.endswith(("gen_mobile_upgraders","gen_static_runtime_ops"))]' && python3 -B -m unittest -q tools.test.test_codegen tools.test.test_codegen_model tools.test.test_utils && python3 -B -m torchgen.gen -s aten/src/ATen -d build/rnav-eval-aten
+
+# Module-level constant in model.py, imported by gen.py and
+# native_function_generation.py (also mentioned in a comment: must survive).
+py:torchgen-default-kernel-ns-const|pytorch|torchgen/model.py:DEFAULT_KERNEL_NAMESPACE|DEFAULT_KERNEL_NAMESPACE2|export PYTHONPATH="$EVAL_SRC/.eval-pydeps" && ! { python3 -m pyflakes torchgen tools || true; } | grep -E "undefined name '(DEFAULT_KERNEL_NAMESPACE|DEFAULT_KERNEL_NAMESPACE2)'" && python3 -B -c 'import pkgutil,importlib,torchgen; [importlib.import_module(m.name) for m in pkgutil.walk_packages(torchgen.__path__, "torchgen.") if not m.name.endswith(("gen_mobile_upgraders","gen_static_runtime_ops"))]' && python3 -B -m unittest -q tools.test.test_codegen tools.test.test_codegen_model tools.test.test_utils && python3 -B -m torchgen.gen -s aten/src/ATen -d build/rnav-eval-aten
+
+# Free function re-exported by package __init__ (`from .native_functions
+# import f as f` — both sides renamed) and called as dest.f(...) across files.
+py:torchgen-reexported-fn|pytorch|torchgen/dest/native_functions.py:compute_native_function_declaration|compute_native_function_declaration2|export PYTHONPATH="$EVAL_SRC/.eval-pydeps" && ! { python3 -m pyflakes torchgen tools || true; } | grep -E "undefined name '(compute_native_function_declaration|compute_native_function_declaration2)'" && python3 -B -c 'import pkgutil,importlib,torchgen; [importlib.import_module(m.name) for m in pkgutil.walk_packages(torchgen.__path__, "torchgen.") if not m.name.endswith(("gen_mobile_upgraders","gen_static_runtime_ops"))]' && python3 -B -m unittest -q tools.test.test_codegen tools.test.test_codegen_model tools.test.test_utils && python3 -B -m torchgen.gen -s aten/src/ATen -d build/rnav-eval-aten
+
+# Decorator defined in context.py, imported and applied as @name in another file.
+py:torchgen-decorator-fn|pytorch|torchgen/context.py:with_native_function_and_index|with_native_function_and_index2|export PYTHONPATH="$EVAL_SRC/.eval-pydeps" && ! { python3 -m pyflakes torchgen tools || true; } | grep -E "undefined name '(with_native_function_and_index|with_native_function_and_index2)'" && python3 -B -c 'import pkgutil,importlib,torchgen; [importlib.import_module(m.name) for m in pkgutil.walk_packages(torchgen.__path__, "torchgen.") if not m.name.endswith(("gen_mobile_upgraders","gen_static_runtime_ops"))]' && python3 -B -m unittest -q tools.test.test_codegen tools.test.test_codegen_model tools.test.test_utils && python3 -B -m torchgen.gen -s aten/src/ATen -d build/rnav-eval-aten
+
+# Instance method reached only through attribute access (helper.m(...)) from
+# model.py and tools/test — pyflakes can't see these; the runtime checks do.
+py:torchgen-instance-method|pytorch|torchgen/utils.py:get_cpp_namespace|get_cpp_namespace2|export PYTHONPATH="$EVAL_SRC/.eval-pydeps" && ! { python3 -m pyflakes torchgen tools || true; } | grep -E "undefined name '(get_cpp_namespace|get_cpp_namespace2)'" && python3 -B -c 'import pkgutil,importlib,torchgen; [importlib.import_module(m.name) for m in pkgutil.walk_packages(torchgen.__path__, "torchgen.") if not m.name.endswith(("gen_mobile_upgraders","gen_static_runtime_ops"))]' && python3 -B -m unittest -q tools.test.test_codegen tools.test.test_codegen_model tools.test.test_utils && python3 -B -m torchgen.gen -s aten/src/ATen -d build/rnav-eval-aten
+
+# @staticmethod called as Cls.m(...) from gen.py, native_function_generation.py
+# and tools/test/test_codegen.py.
+py:torchgen-staticmethod|pytorch|torchgen/model.py:grow_index|grow_index2|export PYTHONPATH="$EVAL_SRC/.eval-pydeps" && ! { python3 -m pyflakes torchgen tools || true; } | grep -E "undefined name '(grow_index|grow_index2)'" && python3 -B -c 'import pkgutil,importlib,torchgen; [importlib.import_module(m.name) for m in pkgutil.walk_packages(torchgen.__path__, "torchgen.") if not m.name.endswith(("gen_mobile_upgraders","gen_static_runtime_ops"))]' && python3 -B -m unittest -q tools.test.test_codegen tools.test.test_codegen_model tools.test.test_utils && python3 -B -m torchgen.gen -s aten/src/ATen -d build/rnav-eval-aten

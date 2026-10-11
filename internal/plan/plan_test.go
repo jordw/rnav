@@ -281,7 +281,7 @@ func TestRename_DefaultSweepsAllClasses(t *testing.T) {
 }
 
 func TestCaseVariants(t *testing.T) {
-	// Neutral token so a project-wide edr→rnav sweep can't rewrite this fixture.
+	// Neutral token so a project-wide substring sweep can't rewrite this fixture.
 	v := caseVariants("foo", "bar")
 	got := map[string]string{}
 	for _, p := range v {

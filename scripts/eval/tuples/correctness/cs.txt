@@ -102,3 +102,28 @@ cs:hierarchy-class|rnav|scripts/eval/fixtures/csharp-hierarchy/Greeter.cs:Loud|L
 
 # Generic class type rename.
 cs:generic-class-type|rnav|scripts/eval/fixtures/csharp-generic/Lib.cs:Box|Holder|cd scripts/eval/fixtures/csharp-generic && dotnet build --nologo
+
+# === roslyn (real repo) ===
+# All targets live in the MSBuild task assembly (src/Compilers/Core/MSBuildTask,
+# compiled by both MSBuild/ and Sdk/ projects from the same files; building
+# one covers them). Every word-bounded code occurrence of each old name
+# repo-wide is that one symbol and sits in this project, so accept-all == the
+# correct rename. (Directory.Build.props names some files, e.g.
+# PropertyDictionary.cs, in <Compile Include> strings: tail, left alone.)
+# global.json pins a .NET 11 preview SDK, so the build uses the repo-local SDK
+# that eng/common/dotnet.sh installs into the clone's .dotnet/ (ignored).
+# One-time: in the clone, `./eng/common/dotnet.sh --version` (installs the
+# SDK), then run the build once to fill ~/.nuget/packages.
+
+# internal class deriving Dictionary<,>: parameter type, field type and `new`.
+cs:roslyn-class|roslyn|src/Compilers/Core/MSBuildTask/PropertyDictionary.cs:PropertyDictionary|TaskPropertyBag|export PATH="$EVAL_SRC/.dotnet:$PATH" DOTNET_ROOT="$EVAL_SRC/.dotnet" && dotnet build src/Compilers/Core/MSBuildTask/MSBuild/Microsoft.Build.Tasks.CodeAnalysis.csproj --nologo -v q
+# Interface: declaration plus nullable type and `as` cast in Csc.cs.
+cs:roslyn-interface|roslyn|src/Compilers/Core/MSBuildTask/ICscHostObject5.cs:ICscHostObject5|ICscHostObjectV5|export PATH="$EVAL_SRC/.dotnet:$PATH" DOTNET_ROOT="$EVAL_SRC/.dotnet" && dotnet build src/Compilers/Core/MSBuildTask/MSBuild/Microsoft.Build.Tasks.CodeAnalysis.csproj --nologo -v q
+# Instance method on CommandLineBuilderExtension, called from Csc/Vbc/ManagedCompiler.
+cs:roslyn-method|roslyn|src/Compilers/Core/MSBuildTask/CommandLineBuilderExtension.cs:AppendSwitchWithSplitting|AppendSplitSwitch|export PATH="$EVAL_SRC/.dotnet:$PATH" DOTNET_ROOT="$EVAL_SRC/.dotnet" && dotnet build src/Compilers/Core/MSBuildTask/MSBuild/Microsoft.Build.Tasks.CodeAnalysis.csproj --nologo -v q
+# Static method, called qualified (Utilities.X) from three files.
+cs:roslyn-static-method|roslyn|src/Compilers/Core/MSBuildTask/Utilities.cs:TryConvertItemMetadataToBool|TryReadItemMetadataAsBool|export PATH="$EVAL_SRC/.dotnet:$PATH" DOTNET_ROOT="$EVAL_SRC/.dotnet" && dotnet build src/Compilers/Core/MSBuildTask/MSBuild/Microsoft.Build.Tasks.CodeAnalysis.csproj --nologo -v q
+# const in a nested class: Parts.X field initializers, CanonicalError.Parts.X from Vbc.cs.
+cs:roslyn-const|roslyn|src/Compilers/Core/MSBuildTask/CanonicalError.cs:numberNotSpecified|unspecifiedNumber|export PATH="$EVAL_SRC/.dotnet:$PATH" DOTNET_ROOT="$EVAL_SRC/.dotnet" && dotnet build src/Compilers/Core/MSBuildTask/MSBuild/Microsoft.Build.Tasks.CodeAnalysis.csproj --nologo -v q
+# Private nested enum: member accesses, a switch expression, a parameter type.
+cs:roslyn-enum|roslyn|src/Compilers/Core/MSBuildTask/ManagedCompiler.cs:CompilationKind|CompilerInvocationKind|export PATH="$EVAL_SRC/.dotnet:$PATH" DOTNET_ROOT="$EVAL_SRC/.dotnet" && dotnet build src/Compilers/Core/MSBuildTask/MSBuild/Microsoft.Build.Tasks.CodeAnalysis.csproj --nologo -v q

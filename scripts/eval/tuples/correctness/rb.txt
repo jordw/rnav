@@ -109,3 +109,39 @@ rb:class-nested-mod|rnav|scripts/eval/fixtures/ruby-classmod/store.rb:pick|choos
 # in dispatch_rename_scope.go: same-file fallback admits property_access
 # refs whose enclosing class scope matches the target's enclosing class.
 rb:alias-method|rnav|scripts/eval/fixtures/ruby-alias/greeter.rb:old_name|EdrEvalRen|cd scripts/eval/fixtures/ruby-alias && ruby app.rb
+
+# === rails (real repo) ===
+# Each check runs focused, existing Rails unit-test files that load and
+# exercise every component the rename touches (via bundle exec, so a missed
+# or wrong reference surfaces as NameError/NoMethodError at load or call time).
+# Toolchain: Homebrew Ruby (rails main needs >= 3.3.5; macOS /usr/bin/ruby is
+# 2.6) and gems bundled into the clone's untracked $EVAL_SRC/.eval-bundle with
+# the heavy groups skipped — see README one-time setup. `ruby -Itest file`
+# without bundle exec trips over default-gem activation (date), hence the -e
+# loader. Targets avoid `autoload :Const` constants and anything reached by
+# send/symbol, and are word-unique across the whole repo.
+
+# Class nested in ActiveSupport (same file as the autoloaded KeyGenerator),
+# used by railties (Rails::Application#key_generator) and actionpack tests.
+# The railties ref is in a method body, so a tiny app is booted to call it.
+rb:rails-caching-key-generator-class|rails|activesupport/lib/active_support/key_generator.rb:CachingKeyGenerator|CachingKeyGenerator2|export PATH="/opt/homebrew/opt/ruby/bin:$PATH" BUNDLE_PATH="$EVAL_SRC/.eval-bundle" BUNDLE_WITHOUT="rubocop mdl doc job cable storage db" && cd railties && bundle exec ruby -Ilib -e 'require "rails"; require "action_controller/railtie"; class EvalApp < Rails::Application; config.eager_load = false; config.secret_key_base = "a" * 64; config.logger = Logger.new(nil); end; EvalApp.initialize!; EvalApp.key_generator.generate_key("s")' && cd ../actionpack && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/controller/flash_test.rb test/controller/http_digest_authentication_test.rb && cd ../activesupport && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/key_generator_test.rb
+
+# Mixin module: `include ActiveSupport::DeepMergeable` in Hash and in
+# ActionController::Parameters, plus is_a? checks.
+rb:rails-deep-mergeable-module|rails|activesupport/lib/active_support/deep_mergeable.rb:DeepMergeable|DeepMergeable2|export PATH="/opt/homebrew/opt/ruby/bin:$PATH" BUNDLE_PATH="$EVAL_SRC/.eval-bundle" BUNDLE_WITHOUT="rubocop mdl doc job cable storage db" && cd actionpack && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/controller/parameters/parameters_permit_test.rb && cd ../activesupport && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/deep_mergeable_test.rb test/core_ext/hash_ext_test.rb
+
+# Constant in DateAndTime::Calculations, read unqualified there and as
+# Date::DAYS_INTO_WEEK from core_ext/date and actionview's form_options_helper.
+rb:rails-days-into-week-const|rails|activesupport/lib/active_support/core_ext/date_and_time/calculations.rb:DAYS_INTO_WEEK|DAYS_INTO_WEEK2|export PATH="/opt/homebrew/opt/ruby/bin:$PATH" BUNDLE_PATH="$EVAL_SRC/.eval-bundle" BUNDLE_WITHOUT="rubocop mdl doc job cable storage db" && cd actionview && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/template/form_options_helper_test.rb && cd ../activesupport && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/core_ext/date_ext_test.rb test/core_ext/time_ext_test.rb test/core_ext/date_time_ext_test.rb
+
+# Predicate module method (name ends in ?), called bare inside its module and
+# qualified from actionpack's AbstractController::Translation.
+rb:rails-html-safe-key-predicate|rails|activesupport/lib/active_support/html_safe_translation.rb:html_safe_translation_key?|safe_html_translation_key?|export PATH="/opt/homebrew/opt/ruby/bin:$PATH" BUNDLE_PATH="$EVAL_SRC/.eval-bundle" BUNDLE_WITHOUT="rubocop mdl doc job cable storage db" && cd actionpack && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/abstract/translation_test.rb && cd ../actionview && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/template/translation_helper_test.rb
+
+# Nested error class: raised bare inside EncryptedFile, rescued fully
+# qualified in tests (test-name strings mention it and must stay).
+rb:rails-nested-error-class|rails|activesupport/lib/active_support/encrypted_file.rb:InvalidKeyLengthError|InvalidKeyLengthError2|export PATH="/opt/homebrew/opt/ruby/bin:$PATH" BUNDLE_PATH="$EVAL_SRC/.eval-bundle" BUNDLE_WITHOUT="rubocop mdl doc job cable storage db" && cd activesupport && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/encrypted_file_test.rb
+
+# Module nested three deep (Cache::Strategy::LocalCache::LocalCacheRegistry),
+# single file; MemoryStore/NullStore prepend LocalCache, so their tests use it.
+rb:rails-local-cache-registry-module|rails|activesupport/lib/active_support/cache/strategy/local_cache.rb:LocalCacheRegistry|LocalCacheRegistry2|export PATH="/opt/homebrew/opt/ruby/bin:$PATH" BUNDLE_PATH="$EVAL_SRC/.eval-bundle" BUNDLE_WITHOUT="rubocop mdl doc job cable storage db" && cd activesupport && bundle exec ruby -Itest -e 'ARGV.each { |f| require File.expand_path(f) }' test/cache/stores/memory_store_test.rb test/cache/stores/null_store_test.rb

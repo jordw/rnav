@@ -129,3 +129,37 @@ kt:top-level-fn|rnav|scripts/eval/fixtures/kotlin-toplevel/Lib.kt:bound|clamp|cd
 # to index `val`/`var` declarations at file scope. See cluster B in
 # project_rename_bug_backlog_2026_05_02.md.
 kt:top-level-const|rnav|scripts/eval/fixtures/kotlin-toplevel/Lib.kt:limit|threshold|cd scripts/eval/fixtures/kotlin-toplevel && kotlinc *.kt -include-runtime -d /tmp/kt_top_const.jar
+
+# === kotlin (real repo) ===
+# The Gradle build is far too big, so each target sits in a small module that
+# depends only on the stdlib and is compiled directly with kotlinc (~10s):
+#   kotlinx.cli (kotlin-native/endorsedLibraries/kotlinx.cli): common
+#     src/main/kotlin + the JVM actuals in src/main/kotlin-jvm, compiled as a
+#     multiplatform fragment (-Xmulti-platform -Xcommon-sources); the code uses
+#     positional [a, b] destructuring, hence -Xname-based-destructuring.
+#   kotlin-tooling-core (libraries/tools/kotlin-tooling-core): src/main only.
+# Test sources are not compiled (kotlin.test.Test needs JUnit jars that aren't
+# local), so every target's occurrences are all in compiled main sources.
+# Class names in kotlinx.cli are avoided: a checked-in kotlinx-cli jar
+# (kotlin-documentation-model test resources) holds them in its zip directory
+# and rnav offers those binary hits as code candidates.
+
+# Top-level internal fn, called from Arguments.kt and Options.kt.
+kt:cli-fail-assertion|kotlin|kotlin-native/endorsedLibraries/kotlinx.cli/src/main/kotlin/kotlinx/cli/Arguments.kt:failAssertion|raiseAssertion|cd kotlin-native/endorsedLibraries/kotlinx.cli/src/main && kotlinc -nowarn -Xmulti-platform -Xname-based-destructuring=complete -Xcommon-sources=kotlin kotlin kotlin-jvm -d /tmp/kt_cli_fail.jar
+
+# Private method of ArgParser with one caller.
+kt:cli-short-form-method|kotlin|kotlin-native/endorsedLibraries/kotlinx.cli/src/main/kotlin/kotlinx/cli/ArgParser.kt:recognizeAndSaveOptionShortForm|parseShortOptionCluster|cd kotlin-native/endorsedLibraries/kotlinx.cli/src/main && kotlinc -nowarn -Xmulti-platform -Xname-based-destructuring=complete -Xcommon-sources=kotlin kotlin kotlin-jvm -d /tmp/kt_cli_short.jar
+
+# Internal method of ArgParser with four call sites.
+kt:cli-internal-method|kotlin|kotlin-native/endorsedLibraries/kotlinx.cli/src/main/kotlin/kotlinx/cli/ArgParser.kt:saveOptionWithoutParameter|storeFlagOption|cd kotlin-native/endorsedLibraries/kotlinx.cli/src/main && kotlinc -nowarn -Xmulti-platform -Xname-based-destructuring=complete -Xcommon-sources=kotlin kotlin kotlin-jvm -d /tmp/kt_cli_flag.jar
+
+# Private val property, including a use inside a [a, b] destructuring declaration.
+kt:cli-private-property|kotlin|kotlin-native/endorsedLibraries/kotlinx.cli/src/main/kotlin/kotlinx/cli/ArgParser.kt:argumentsUsageNumber|remainingArgumentUses|cd kotlin-native/endorsedLibraries/kotlinx.cli/src/main && kotlinc -nowarn -Xmulti-platform -Xname-based-destructuring=complete -Xcommon-sources=kotlin kotlin kotlin-jvm -d /tmp/kt_cli_prop.jar
+
+# @PublishedApi internal fn used across files; also listed in the checked-in
+# api/kotlin-tooling-core.api ABI dump, which rnav renames too (consistent).
+kt:tooling-render-type-sig|kotlin|libraries/tools/kotlin-tooling-core/src/main/kotlin/org/jetbrains/kotlin/tooling/core/typeUtils.kt:renderReifiedTypeSignatureString|renderReifiedTypeName|cd libraries/tools/kotlin-tooling-core && kotlinc -nowarn src/main/kotlin -d /tmp/kt_tooling_sig.jar
+
+# Private class with nested types imported by qualified name
+# (import ...InternerImpl.Store.Strong) in the same file.
+kt:tooling-interner-impl|kotlin|libraries/tools/kotlin-tooling-core/src/main/kotlin/org/jetbrains/kotlin/tooling/core/Interner.kt:InternerImpl|InternerBackend|cd libraries/tools/kotlin-tooling-core && kotlinc -nowarn src/main/kotlin -d /tmp/kt_tooling_interner.jar

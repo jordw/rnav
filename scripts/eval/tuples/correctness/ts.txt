@@ -117,3 +117,66 @@ ts:arrow-fn|rnav|scripts/eval/fixtures/ts-arrow/src/lib.ts:compute|calculate|cd 
 # methods (callers walk the dotted path tools.helper).
 ts:const-object|rnav|scripts/eval/fixtures/ts-arrow/src/lib.ts:tools|utils|cd scripts/eval/fixtures/ts-arrow && tsc
 
+# === vscode (real repo) ===
+# Build: full `tsc -p src/tsconfig.json --noEmit` (~40-60s; covers all of
+# src/vs including tests). Targets are workbench-only names: the copilot
+# extension vendors a copy of src/vs/base and src/vs/editor, so base/editor
+# names are not repo-unique. Needs one-time setup in the clone:
+# `npm ci --ignore-scripts` and `node build/npm/electronTypes.ts` (writes
+# .build/typings/electron.d.ts). .build is copied, not symlinked: `.build/`
+# in .gitignore only matches a directory, so a symlink would be untracked.
+
+# Class with static self-calls; imported by editor, input and test files.
+vscode:class|vscode|src/vs/workbench/services/preferences/browser/keybindingsEditorModel.ts:KeybindingsEditorModel|KeybindingsTableModel|ln -sfn "$EVAL_SRC/node_modules" node_modules && mkdir -p .build/typings && cp "$EVAL_SRC/.build/typings/electron.d.ts" .build/typings/ && node --max-old-space-size=8192 node_modules/.bin/tsc -p src/tsconfig.json --noEmit
+
+# Interface: extended (INestingReplElement), implemented by classes, used as
+# a type across ~9 debug files.
+vscode:interface|vscode|src/vs/workbench/contrib/debug/common/debug.ts:IReplElement|IReplNode|ln -sfn "$EVAL_SRC/node_modules" node_modules && mkdir -p .build/typings && cp "$EVAL_SRC/.build/typings/electron.d.ts" .build/typings/ && node --max-old-space-size=8192 node_modules/.bin/tsc -p src/tsconfig.json --noEmit
+
+# `const enum`, member access `Reason.X` across ~13 files (services + contrib).
+vscode:const-enum|vscode|src/vs/workbench/services/extensionRecommendations/common/extensionRecommendations.ts:ExtensionRecommendationReason|RecommendationSourceKind|ln -sfn "$EVAL_SRC/node_modules" node_modules && mkdir -p .build/typings && cp "$EVAL_SRC/.build/typings/electron.d.ts" .build/typings/ && node --max-old-space-size=8192 node_modules/.bin/tsc -p src/tsconfig.json --noEmit
+
+# Exported free function, used only from a test file (named import).
+vscode:function|vscode|src/vs/workbench/contrib/debug/browser/breakpointsView.ts:getExpandedBodySize|computeBreakpointsBodyHeight|ln -sfn "$EVAL_SRC/node_modules" node_modules && mkdir -p .build/typings && cp "$EVAL_SRC/.build/typings/electron.d.ts" .build/typings/ && node --max-old-space-size=8192 node_modules/.bin/tsc -p src/tsconfig.json --noEmit
+
+# Static method called as `Source.getEncodedDebugData(...)` from 4 files.
+vscode:static-method|vscode|src/vs/workbench/contrib/debug/common/debugSource.ts:getEncodedDebugData|decodeDebugSourceUri|ln -sfn "$EVAL_SRC/node_modules" node_modules && mkdir -p .build/typings && cp "$EVAL_SRC/.build/typings/electron.d.ts" .build/typings/ && node --max-old-space-size=8192 node_modules/.bin/tsc -p src/tsconfig.json --noEmit
+
+# Instance method called through fields of two other classes
+# (searchView, searchEditor).
+vscode:method|vscode|src/vs/workbench/contrib/search/browser/patternInputWidget.ts:setOnlySearchInOpenEditors|setRestrictToOpenEditors|ln -sfn "$EVAL_SRC/node_modules" node_modules && mkdir -p .build/typings && cp "$EVAL_SRC/.build/typings/electron.d.ts" .build/typings/ && node --max-old-space-size=8192 node_modules/.bin/tsc -p src/tsconfig.json --noEmit
+
+# === react (real repo) ===
+# Build: Flow `full-check` on the dom-node renderer config (~2 min; no
+# server). This is what `yarn flow-ci dom-node` checks, but in flow 0.317
+# `flow check` is an alias of `status` and leaves a server running, so the
+# config is generated and full-check is run directly. Flow reports an
+# unresolved name (cannot-resolve-name) or a missing named export, so a missed
+# or extra rename site fails; __tests__ are not Flow-typed, so targets avoid
+# names used in tests. Needs one-time setup in the clone:
+# `npx yarn@1.22.22 install --frozen-lockfile --ignore-scripts`.
+# node_modules is rebuilt as a dir of per-entry symlinks: yarn's workspace
+# links (node_modules/react-reconciler -> ../packages/react-reconciler) are
+# relative and must resolve to the worktree's packages, not the clone's.
+
+# Constructor function used as a class (`new X`, `X.prototype.m = ...`).
+react:ctor-class|react|packages/react-dom/src/client/ReactDOMRoot.js:ReactDOMHydrationRoot|HydrationRootHandle|mkdir -p node_modules && for e in "$EVAL_SRC"/node_modules/* "$EVAL_SRC"/node_modules/.bin; do if [ -L "$e" ]; then t=$(readlink "$e"); else t=$e; fi; ln -sfn "$t" "node_modules/${e##*/}"; done && node scripts/flow/createFlowConfigs.js && cp scripts/flow/dom-node/.flowconfig .flowconfig && node node_modules/.bin/flow full-check
+
+# Flow object type in shared/, imported by react, react-reconciler,
+# react-server and react-debug-tools.
+react:type-cross-pkg|react|packages/shared/ReactTypes.js:StartTransitionOptions|TransitionStartOptions|mkdir -p node_modules && for e in "$EVAL_SRC"/node_modules/* "$EVAL_SRC"/node_modules/.bin; do if [ -L "$e" ]; then t=$(readlink "$e"); else t=$e; fi; ln -sfn "$t" "node_modules/${e##*/}"; done && node scripts/flow/createFlowConfigs.js && cp scripts/flow/dom-node/.flowconfig .flowconfig && node node_modules/.bin/flow full-check
+
+# Flow type used in annotations and `as` casts across 6 reconciler files.
+react:type|react|packages/react-reconciler/src/ReactFiberOffscreenComponent.js:OffscreenState|OffscreenMemoState|mkdir -p node_modules && for e in "$EVAL_SRC"/node_modules/* "$EVAL_SRC"/node_modules/.bin; do if [ -L "$e" ]; then t=$(readlink "$e"); else t=$e; fi; ln -sfn "$t" "node_modules/${e##*/}"; done && node scripts/flow/createFlowConfigs.js && cp scripts/flow/dom-node/.flowconfig .flowconfig && node node_modules/.bin/flow full-check
+
+# Lane bitmask const: `case X:`, `~X`, `X as Lane`, imports in 9 files; also
+# 10 comment mentions that must stay untouched.
+react:const|react|packages/react-reconciler/src/ReactFiberLane.js:OffscreenLane|HiddenSubtreeLane|mkdir -p node_modules && for e in "$EVAL_SRC"/node_modules/* "$EVAL_SRC"/node_modules/.bin; do if [ -L "$e" ]; then t=$(readlink "$e"); else t=$e; fi; ln -sfn "$t" "node_modules/${e##*/}"; done && node scripts/flow/createFlowConfigs.js && cp scripts/flow/dom-node/.flowconfig .flowconfig && node node_modules/.bin/flow full-check
+
+# Exported function, imported and called from two other reconciler modules.
+react:function|react|packages/react-reconciler/src/ReactFiber.js:createFiberFromFragment|createFragmentFiber|mkdir -p node_modules && for e in "$EVAL_SRC"/node_modules/* "$EVAL_SRC"/node_modules/.bin; do if [ -L "$e" ]; then t=$(readlink "$e"); else t=$e; fi; ln -sfn "$t" "node_modules/${e##*/}"; done && node scripts/flow/createFlowConfigs.js && cp scripts/flow/dom-node/.flowconfig .flowconfig && node node_modules/.bin/flow full-check
+
+# Function whose new name is a substring of an existing identifier
+# (workInProgressRootIsPrerendering): word-bounded rename must not touch it.
+react:function-substr|react|packages/react-reconciler/src/ReactFiberLane.js:checkIfRootIsPrerendering|rootIsPrerendering|mkdir -p node_modules && for e in "$EVAL_SRC"/node_modules/* "$EVAL_SRC"/node_modules/.bin; do if [ -L "$e" ]; then t=$(readlink "$e"); else t=$e; fi; ln -sfn "$t" "node_modules/${e##*/}"; done && node scripts/flow/createFlowConfigs.js && cp scripts/flow/dom-node/.flowconfig .flowconfig && node node_modules/.bin/flow full-check
+

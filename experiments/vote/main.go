@@ -28,7 +28,7 @@ Usage:
 
 Flags must precede the subcommand. All subcommands need git; score also needs
 the project's build (an executable .rnav/verify, else $RNAV_VERIFY_CMD, else
-`+"`go build ./...`"+` for a Go module). No edr dependency.
+`+"`go build ./...`"+` for a Go module).
 `)
 	os.Exit(2)
 }

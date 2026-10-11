@@ -47,7 +47,7 @@ java:generic-method|rnav|scripts/eval/fixtures/java-generics/src/com/example/gen
 
 # Instance method called on a generic-typed receiver, with a
 # higher-arity rename target (`b.map(...)`). Same fix path.
-java:generic-map|rnav|scripts/eval/fixtures/java-generics/src/com/example/gen/Box.java:map|apply|cd scripts/eval/fixtures/java-generics && javac -d /tmp/javabuild_gen_mp $(find src -name '*.java')
+java:generic-map|rnav|scripts/eval/fixtures/java-generics/src/com/example/gen/Box.java:map|mapTo|cd scripts/eval/fixtures/java-generics && javac -d /tmp/javabuild_gen_mp $(find src -name '*.java')
 
 # === java-overload (single-signature method to keep oracle clean) ===
 
@@ -127,3 +127,37 @@ java:lambda-produce|rnav|scripts/eval/fixtures/java-lambda/src/com/example/lm/Li
 java:lambda-runsupplier|rnav|scripts/eval/fixtures/java-lambda/src/com/example/lm/Lib.java:runSupplier|invokeSupplier|cd scripts/eval/fixtures/java-lambda && javac -d /tmp/javabuild_lm_rs $(find src -name '*.java')
 java:lambda-uselambda|rnav|scripts/eval/fixtures/java-lambda/src/com/example/lm/Lib.java:useLambda|invokeLambda|cd scripts/eval/fixtures/java-lambda && javac -d /tmp/javabuild_lm_ul $(find src -name '*.java')
 java:lambda-usemethodref|rnav|scripts/eval/fixtures/java-lambda/src/com/example/lm/Lib.java:useMethodRef|invokeMethodRef|cd scripts/eval/fixtures/java-lambda && javac -d /tmp/javabuild_lm_um $(find src -name '*.java')
+
+# === spring-framework (real repo) ===
+# Every word-bounded occurrence of each old name repo-wide is that one symbol,
+# all in main sources of spring-core/-beans/-context (none in tests, Kotlin, or
+# the java21/java24 source sets), so accept-all == the correct rename.
+# The build needs a JDK 25 toolchain (JavaConventions pins languageVersion 25,
+# and buildSrc's TestKit tests need it as the *running* JVM, so a
+# -Porg.gradle.java.installations.paths override is not enough): JAVA_HOME is
+# set inline, from $JDK25_HOME if given. `sh gradlew`, not `./gradlew`: the
+# harness checks the toolchain with `command -v` on the first word.
+# One-time: run the same command once in the clone without --offline to fetch
+# the Gradle distribution and dependencies; the Gradle build cache then makes
+# the pristine baseline nearly free.
+# Type targets are package-private top-level types: javac requires a *public*
+# top-level type to match its file name, and rnav does not rename files (see
+# generic-class above), so a public class/interface rename can never build.
+
+# Package-private interface: field/param/return types, an inner class's
+# `implements`, and `getBean(..., X.class)`.
+java:spring-iface|spring-framework|spring-context/src/main/java/org/springframework/context/annotation/ImportRegistry.java:ImportRegistry|ImportOriginRegistry|export JAVA_HOME="${JDK25_HOME:-/opt/homebrew/opt/openjdk@25}" && sh gradlew :spring-context:compileJava --offline -q
+# Package-private class: two ctors, `new X(...)` from four files, X.class in a
+# logger, field type; "No TypeConverterDelegate" message strings stay put.
+java:spring-class|spring-framework|spring-beans/src/main/java/org/springframework/beans/TypeConverterDelegate.java:TypeConverterDelegate|TypeConversionDelegate|export JAVA_HOME="${JDK25_HOME:-/opt/homebrew/opt/openjdk@25}" && sh gradlew :spring-beans:compileJava --offline -q
+# Package-private functional interface threaded through parameters of two classes;
+# a spring-context comment names jakarta's unrelated ValueExtractor (tail, skipped).
+java:spring-functional-iface|spring-framework|spring-core/src/main/java/org/springframework/core/annotation/ValueExtractor.java:ValueExtractor|AttributeValueExtractor|export JAVA_HOME="${JDK25_HOME:-/opt/homebrew/opt/openjdk@25}" && sh gradlew :spring-core:compileJava --offline -q
+# Static method called as StringUtils.x(...) from core, beans and context.
+java:spring-static-xmodule|spring-framework|spring-core/src/main/java/org/springframework/util/StringUtils.java:uncapitalizeAsProperty|decapitalizeAsProperty|export JAVA_HOME="${JDK25_HOME:-/opt/homebrew/opt/openjdk@25}" && sh gradlew :spring-context:compileJava --offline -q
+# Package-private static method: bare self-call, qualified calls, and four
+# `AnnotationUtils::x` method references.
+java:spring-method-ref|spring-framework|spring-core/src/main/java/org/springframework/core/annotation/AnnotationUtils.java:invokeAnnotationMethod|callAnnotationMethod|export JAVA_HOME="${JDK25_HOME:-/opt/homebrew/opt/openjdk@25}" && sh gradlew :spring-core:compileJava --offline -q
+# public static final constant: bare uses in its class, ResourceUtils.X elsewhere,
+# next to the look-alike URL_PROTOCOL_VFSFILE (must stay untouched).
+java:spring-constant|spring-framework|spring-core/src/main/java/org/springframework/util/ResourceUtils.java:URL_PROTOCOL_FILE|URL_SCHEME_FILE|export JAVA_HOME="${JDK25_HOME:-/opt/homebrew/opt/openjdk@25}" && sh gradlew :spring-core:compileJava --offline -q

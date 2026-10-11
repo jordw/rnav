@@ -142,3 +142,24 @@ c:wrap-value|rnav|scripts/eval/fixtures/c-shadow-param/lib.c:wrap_value|inc_para
 # Same result, different starting target — exercises the header-side
 # canonical resolution.
 c:fnptr-from-header|rnav|scripts/eval/fixtures/c-fnptr/cmp.h:apply_cmp|exec_cmp|cd scripts/eval/fixtures/c-fnptr && gcc -Wall -Werror -o /tmp/c_fnptr_h *.c
+
+# === linux (real repo) ===
+# The kernel proper can't be built on macOS, so these targets live in
+# scripts/kconfig, the host-side Kconfig engine, which builds natively. Each
+# name was checked repo-wide (rg -w): it occurs only in kconfig's core files
+# (conf/confdata/expr/menu/preprocess/symbol/util .c + expr.h/lkc*.h), never in
+# parser.y, lexer.l, the mconf/nconf/gconf/qconf front ends, or anywhere else
+# in the tree; the new name occurs nowhere. build_cmd generates the parser and
+# lexer into a temp dir and compiles AND LINKS the `conf` binary from every
+# core file, so a missed call site (implicit declaration, made an error) or a
+# missed definition (undefined symbol at link) both fail. ~2s.
+# cross-file function: def in expr.c, prototype in expr.h, calls in menu.c/symbol.c
+c:linux-expr_calc_value|linux|scripts/kconfig/expr.c:expr_calc_value|expr_calc_value2|O=$(mktemp -d) && bison -t -o $O/parser.tab.c --defines=$O/parser.tab.h scripts/kconfig/parser.y && flex -o $O/lexer.lex.c scripts/kconfig/lexer.l && cc -Werror=implicit-function-declaration -I scripts/include -I scripts/kconfig -I $O -o $O/conf scripts/kconfig/conf.c scripts/kconfig/confdata.c scripts/kconfig/expr.c scripts/kconfig/menu.c scripts/kconfig/preprocess.c scripts/kconfig/symbol.c scripts/kconfig/util.c $O/parser.tab.c $O/lexer.lex.c
+# cross-file function: prototype in lkc_proto.h, def in symbol.c, calls in confdata.c/menu.c
+c:linux-sym_get_choice_menu|linux|scripts/kconfig/symbol.c:sym_get_choice_menu|sym_get_choice_menu2|O=$(mktemp -d) && bison -t -o $O/parser.tab.c --defines=$O/parser.tab.h scripts/kconfig/parser.y && flex -o $O/lexer.lex.c scripts/kconfig/lexer.l && cc -Werror=implicit-function-declaration -I scripts/include -I scripts/kconfig -I $O -o $O/conf scripts/kconfig/conf.c scripts/kconfig/confdata.c scripts/kconfig/expr.c scripts/kconfig/menu.c scripts/kconfig/preprocess.c scripts/kconfig/symbol.c scripts/kconfig/util.c $O/parser.tab.c $O/lexer.lex.c
+# object-like #define flag in expr.h, used in symbol.c/confdata.c
+c:linux-SYMBOL_WRITE|linux|scripts/kconfig/expr.h:SYMBOL_WRITE|SYMBOL_WRITE2|O=$(mktemp -d) && bison -t -o $O/parser.tab.c --defines=$O/parser.tab.h scripts/kconfig/parser.y && flex -o $O/lexer.lex.c scripts/kconfig/lexer.l && cc -Werror=implicit-function-declaration -I scripts/include -I scripts/kconfig -I $O -o $O/conf scripts/kconfig/conf.c scripts/kconfig/confdata.c scripts/kconfig/expr.c scripts/kconfig/menu.c scripts/kconfig/preprocess.c scripts/kconfig/symbol.c scripts/kconfig/util.c $O/parser.tab.c $O/lexer.lex.c
+# enumerator of enum expr_type in expr.h, used in expr.c/menu.c/symbol.c
+c:linux-E_SYMBOL|linux|scripts/kconfig/expr.h:E_SYMBOL|E_SYMBOL2|O=$(mktemp -d) && bison -t -o $O/parser.tab.c --defines=$O/parser.tab.h scripts/kconfig/parser.y && flex -o $O/lexer.lex.c scripts/kconfig/lexer.l && cc -Werror=implicit-function-declaration -I scripts/include -I scripts/kconfig -I $O -o $O/conf scripts/kconfig/conf.c scripts/kconfig/confdata.c scripts/kconfig/expr.c scripts/kconfig/menu.c scripts/kconfig/preprocess.c scripts/kconfig/symbol.c scripts/kconfig/util.c $O/parser.tab.c $O/lexer.lex.c
+# struct tag declared in expr.h, used as member type of struct symbol/property
+c:linux-expr_value|linux|scripts/kconfig/expr.h:expr_value|expr_value2|O=$(mktemp -d) && bison -t -o $O/parser.tab.c --defines=$O/parser.tab.h scripts/kconfig/parser.y && flex -o $O/lexer.lex.c scripts/kconfig/lexer.l && cc -Werror=implicit-function-declaration -I scripts/include -I scripts/kconfig -I $O -o $O/conf scripts/kconfig/conf.c scripts/kconfig/confdata.c scripts/kconfig/expr.c scripts/kconfig/menu.c scripts/kconfig/preprocess.c scripts/kconfig/symbol.c scripts/kconfig/util.c $O/parser.tab.c $O/lexer.lex.c

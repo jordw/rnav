@@ -74,3 +74,28 @@ swift:ambiguous-method|rnav|scripts/eval/fixtures/swift-ambiguous/Types.swift:Fo
 # --- swift-assoctype: protocol with associated type ---
 swift:assoctype-method|rnav|scripts/eval/fixtures/swift-assoctype/Container.swift:fetch|retrieve|cd scripts/eval/fixtures/swift-assoctype && swiftc Container.swift App.swift main.swift -o /tmp/swift_assoctype
 swift:assoctype-conformer|rnav|scripts/eval/fixtures/swift-assoctype/Container.swift:IntBox|Numeric|cd scripts/eval/fixtures/swift-assoctype && swiftc Container.swift App.swift main.swift -o /tmp/swift_assoctype_cf
+
+# === vapor (real repo) ===
+# Every word-bounded occurrence of each old name repo-wide is that one symbol,
+# all under Sources/ (none in Tests/, which `swift build` does not compile), so
+# accept-all == the correct rename and the build covers every touched file.
+# --scratch-path reuses the clone's .build (dependency checkouts and compiled
+# deps): a fresh worktree otherwise refetches and recompiles swift-nio,
+# swift-crypto, … for every tuple. The first tuple of a run still rebuilds
+# most of it (new worktree path); the rest only recompile Vapor.
+# One-time: `swift build` in the clone (~6 min cold).
+
+# Protocol adopted by 16 stdlib/Foundation types via `extension T: P`, used as
+# an existential (`as? any P`, `any P.Type`) in the form encoder/decoder.
+swift:vapor-protocol|vapor|Sources/Vapor/URLEncodedForm/URLQueryFragmentConvertible.swift:URLQueryFragmentConvertible|URLQueryParamConvertible|swift build --scratch-path "$EVAL_SRC/.build"
+# final class, used as a stored-property and init-parameter type in two other files.
+swift:vapor-class|vapor|Sources/Vapor/Application+State.swift:ApplicationStateMachine|AppLifecycleStateMachine|swift build --scratch-path "$EVAL_SRC/.build"
+# Public enum with three extensions, used as a parameter type across modules
+# (Vapor and VaporTesting).
+swift:vapor-enum-xmodule|vapor|Sources/Vapor/Request/BodySizeLimit.swift:BodySizeLimit|BodyCollectLimit|swift build --scratch-path "$EVAL_SRC/.build"
+# Enum case: `.case` shorthand in ternaries and tuple patterns across two files.
+swift:vapor-enum-case|vapor|Sources/Vapor/Validation/Validation.swift:skipAlways|skipIfAbsent|swift build --scratch-path "$EVAL_SRC/.build"
+# Extension method called as `self.x(...)` from eight header files.
+swift:vapor-method|vapor|Sources/Vapor/HTTP/Headers/HTTPFields+Directive.swift:parseDirectives|parseHeaderDirectives|swift build --scratch-path "$EVAL_SRC/.build"
+# Public mutating method, called from Vapor and the Development executable.
+swift:vapor-method-xmodule|vapor|Sources/Vapor/HTTP/Headers/HTTPFields+Connection.swift:removeHopByHopFields|stripHopByHopFields|swift build --scratch-path "$EVAL_SRC/.build"

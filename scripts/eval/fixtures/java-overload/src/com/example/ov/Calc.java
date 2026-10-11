@@ -3,7 +3,7 @@ package com.example.ov;
 /**
  * Calc has overloaded add() methods. Renaming the int version
  * should rewrite only the int call site, not the long/String ones
- * (extractive ceiling: edr today renames by name only across overloads).
+ * (a lexical rename matches by name, so it can't tell overloads apart).
  *
  * To keep this tuple within reach, we rename `addAll` which has
  * a single signature and is unambiguous.
