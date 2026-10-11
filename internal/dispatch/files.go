@@ -134,6 +134,12 @@ func runFiles(args []string) {
 		lines, loopAt = kept, keptAt
 		mode += ", in loops"
 	}
+	// A handful of hits comes with its neighbourhood unasked: the next step after
+	// a narrow search is nearly always reading around the hit, and that is one
+	// turn an agent no longer spends. --context 0 keeps the one-line form.
+	if contextStr == "" && !asJSON && !ballot && len(lines) > 0 && len(lines) <= autoContextMaxHits {
+		contextN = autoContextLines
+	}
 	if contextN > 0 && !asJSON {
 		filesContext(ctx, od, root, lines, contextN, label, mode)
 		return
@@ -310,3 +316,10 @@ func writeJSON(v any) {
 		os.Exit(1)
 	}
 }
+
+// Searches with at most autoContextMaxHits hits print autoContextLines of
+// context around each (unless --context is given).
+const (
+	autoContextMaxHits = 8
+	autoContextLines   = 3
+)

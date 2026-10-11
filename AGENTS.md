@@ -17,7 +17,7 @@ rnav focus <file>:<Symbol>          # one symbol; also <Class>:<method> or a bar
 rnav focus <file>:<a>-<b>           # lines; <file>:<Sym1>-<Sym2> for a span; --pad <n> widens
 rnav focus <addr> <addr> …          # several regions in one call
 rnav files <text> [<text2> …]       # literal fulltext; --regex '<re>' for a regex
-rnav files <text> --context <n>     # hits with their neighbourhood; --in <scope>, --word
+rnav files <text> --context <n>     # hits with their neighbourhood (automatic for ≤8 hits); --in, --word
 rnav files '**/*.go'                # path glob (auto on ** or */)
 rnav refs <Symbol> [--in <scope>]   # code uses, role-tagged def/call/ref
 rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
@@ -58,9 +58,14 @@ EOF
 ## Edit: many sites, by vote
 
 ```
+rnav commit rename Old --to New --code --verify   # one shot for a unique name
 rnav plan   rename Old --to New [--in <scope>] [--substring]
 rnav commit rename Old --to New <mask> --verify
 ```
+
+- `--code` renames every code occurrence in one call, comments and strings
+  untouched, no plan. If the name has more than one definition it applies
+  nothing and prints the ballot: vote it (or `--force` if they are one symbol).
 
 - The ballot numbers every textual occurrence, code first, with the match
   bracketed (`return «Old»()`); comment/string hits form a tail after it.

@@ -731,8 +731,9 @@ func runCommit(args []string) {
 		runSet("commit", args, true)
 		return
 	}
-	checkFlags("commit rename", args, []string{"--in", "--round", "--to"}, []string{"--force", "--include-text", "--substring"})
+	checkFlags("commit rename", args, []string{"--in", "--round", "--to"}, []string{"--force", "--include-text", "--substring", "--code"})
 	args, verify := takeVerify(args)
+	args, codeOnly := takeFlag(args, "--code")
 	force := false
 	var rest []string
 	for _, a := range args {
@@ -763,6 +764,42 @@ func runCommit(args []string) {
 		fmt.Fprintln(os.Stderr, "rnav commit:", err)
 		os.Exit(1)
 	}
+	if codeOnly {
+		// --code: the one-shot rename. Vote 1 for every code candidate and leave
+		// the comment/string tail, derived from the tree right now — so no plan
+		// step and no stale-plan guard. Refused when the name has more than one
+		// definition: that's where a blind accept renames the wrong symbol.
+		if mask != "" {
+			fmt.Fprintln(os.Stderr, "rnav commit: --code votes for you; drop the mask (or drop --code and vote)")
+			os.Exit(2)
+		}
+		nCode := 0
+		for _, h := range pl.Hunks {
+			if h.Class == "code" {
+				nCode++
+			}
+		}
+		if nCode == 0 {
+			fmt.Fprintf(os.Stderr, "rnav commit: no code occurrences of %s to rename (`rnav plan rename %s --to %s%s` lists any in comments and strings)\n",
+				oldName, oldName, newName, renameFlags(scope, round, substring))
+			os.Exit(1)
+		}
+		if defs := definitionSites(root, oldName, pl); len(defs) > 1 && !force && !substring {
+			renderBallot(pl, root)
+			if fp := pl.Fingerprint(); fp != "" {
+				plancache.Write(ondemand.HomeRnavDir(root),
+					plancache.Key("rename", oldName, newName, scope, round, substring), fp)
+			}
+			fmt.Fprintf(os.Stderr,
+				"\nrnav commit: nothing applied — %s has %d definitions (%s), so --code can't tell which one you mean.\n"+
+					"  One symbol (prototype + body, interface + implementations)?  rnav commit rename %s --to %s%s --code --force --verify\n"+
+					"  Different symbols? vote the ballot above:                   rnav commit rename %s --to %s%s <mask> --verify\n",
+				oldName, len(defs), strings.Join(defs, ", "),
+				oldName, newName, renameFlags(scope, round, substring), oldName, newName, renameFlags(scope, round, substring))
+			os.Exit(1)
+		}
+		mask = strings.Repeat("1", nCode) // code hunks lead the ballot
+	}
 	checkMask("commit", mask, pl)
 	// Stale-plan guard (safe by default, DESIGN.md §5.2): a non-empty mask is a
 	// positional vote, so it only aligns if commit's re-derived ballot matches the
@@ -772,7 +809,7 @@ func runCommit(args []string) {
 	// needs no guard.
 	rnavDir := ondemand.HomeRnavDir(root)
 	key := plancache.Key("rename", oldName, newName, scope, round, substring)
-	if mask != "" && !force {
+	if mask != "" && !force && !codeOnly {
 		switch want, ok := plancache.Lookup(rnavDir, key); {
 		case !ok:
 			fmt.Fprintf(os.Stderr,

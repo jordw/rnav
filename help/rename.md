@@ -8,7 +8,15 @@ rnav plan rename Old --to New --expand <ids|all>          # full enclosing symbo
 rnav plan rename old --to new --substring                 # inside larger tokens, all case forms
 
 rnav commit rename Old --to New <mask> --verify           # apply the voted subset, then build
+rnav commit rename Old --to New --code --verify           # one shot: every code site, no plan
 ```
+
+**One shot.** When every code occurrence is the symbol you mean (a unique
+name), `--code` renames them all in one call and leaves comments and strings
+alone, with no `plan` step. It refuses, prints the ballot and applies nothing
+when the name has more than one definition (a header and its source count as
+one); then vote the ballot, or add `--force` if the definitions are one symbol
+(an interface and its implementations).
 
 Use `rename Old --to New`, not `Old->New` (the `>` is a shell redirect).
 
@@ -36,8 +44,8 @@ reject the rest. Always `--verify`: it catches a missed or wrong site, but a
 consistent over-rename compiles too, so the vote is what picks the right
 symbol.
 
-**--substring** retires a concept across token forms and cases: `edr`→`rnav`,
-`Edr`→`Rnav`, `EDR`→`RNAV`, inside `edrDir`, `HomeEdrDir`, `EDR_HOME`. Recall is
-raw substring, so reject coincidental matches on the ballot.
+**--substring** retires a concept across token forms and cases: `cart`→`basket`,
+`Cart`→`Basket`, `CART`→`BASKET`, inside `cartItems`, `NewCartID`, `CART_TTL`.
+Recall is raw substring, so reject coincidental matches on the ballot.
 
 Commands cover the whole git repo from any subdirectory.

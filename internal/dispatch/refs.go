@@ -266,3 +266,28 @@ func where(file string) string {
 	}
 	return ""
 }
+
+// definitionSites lists the code hunks of a rename plan that sit on a
+// definition of name (repo-relative file:line), the way `refs` tags them —
+// one per file stem (dir + name without extension), since a header and its
+// source (compute.h / compute.c, Foo.hpp / Foo.cpp) hold one symbol's
+// declaration and body. More than one site means more than one symbol.
+func definitionSites(root, name string, pl *plan.Plan) []string {
+	ctx := context.Background()
+	rl := newRoler(ctx, ondemand.NewOnDemand(root), name)
+	var defs []string
+	stems := map[string]bool{}
+	for _, h := range pl.Hunks {
+		if h.Class != "code" || rl.defLines(h.File)[h.Line] != "def" {
+			continue
+		}
+		rel := relPath(h.File, root)
+		stem := strings.TrimSuffix(rel, filepath.Ext(rel))
+		if stems[stem] {
+			continue
+		}
+		stems[stem] = true
+		defs = append(defs, fmt.Sprintf("%s:%d", rel, h.Line))
+	}
+	return defs
+}

@@ -6,6 +6,7 @@ rnav files <text1> <text2>           # any of several literals (the alternation 
 rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
+                                     # (8 hits or fewer: ±3 by default; --context 0 for one line each)
 rnav files <text> --in <scope>       # only hits under a file or directory (globs too)
 rnav files <text> --word             # only word-bounded hits (->D, not ->Data)
 rnav files <text> --in-loop          # only hits that run per item (N+1 hunting)
