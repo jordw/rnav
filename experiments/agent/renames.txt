@@ -1,0 +1,14 @@
+# Plain renames for the A/B, by eval tuple label. Unique names: a blind
+# find-and-replace is right on these, so they test effort, not judgement.
+go:k8s-IsStaticPod
+go:k8s-podSyncStatus
+c:linux-E_SYMBOL
+vscode:interface
+rb:rails-caching-key-generator-class
+php:laravel-namespaced-fn
+java:spring-class
+rust:blocking-schedule-struct
+py:torchgen-namespace-helper-class
+cs:roslyn-class
+zig:std-base64-encoder
+kt:cli-fail-assertion
