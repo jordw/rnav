@@ -116,6 +116,16 @@ def run_one(task, arm, rep, model, out, locks, write_lock):
         prompt = task["prompt"]
         if task.get("check_hint"):
             prompt += f"\n\nTo check your work, run this from the repository root:\n{task['check_hint']}"
+            if arm == "rnav":
+                # Set up the way a real user does once (`rnav verify --save`):
+                # --verify on a commit runs the project's check, so the agent
+                # needn't run it a second time by hand.
+                verify = wt / ".rnav" / "verify"
+                verify.parent.mkdir(exist_ok=True)
+                verify.write_text("#!/usr/bin/env bash\ncd \"$(git rev-parse --show-toplevel)\" || exit 1\n"
+                                  + task["check_hint"] + "\n")
+                verify.chmod(0o755)
+                prompt += "\n(`--verify` on an rnav commit runs this same check.)"
         cmd, aenv = agent_cmd(arm, prompt, model)
         aenv["EVAL_SRC"] = env["EVAL_SRC"]
         t0 = time.time()
