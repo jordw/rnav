@@ -509,6 +509,14 @@ func inScope(file, root, scope string) bool {
 	if scope == "" {
 		return true
 	}
+	if strings.Contains(scope, ",") { // several scopes (--in a,b): any of them
+		for _, s := range strings.Split(scope, ",") {
+			if inScope(file, root, s) {
+				return true
+			}
+		}
+		return false
+	}
 	scope = normScope(root, scope)
 	if scope == "" { // "." — the whole repo
 		return true

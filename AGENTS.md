@@ -11,10 +11,10 @@ replace, rename, drop, set, changed, verify.
 ## Read
 
 ```
-rnav orient <name>                  # symbols matching a name, defs first
+rnav orient <name>                  # symbols matching a name; --kind --lang --glob --in --grep filter
 rnav focus <file>                   # outline (or the source, if short or symbol-less)
 rnav focus <file>:<Symbol>          # one symbol; also <Class>:<method> or a bare <Symbol>
-rnav focus <file>:<a>-<b>           # lines; <file>:<Sym1>-<Sym2> for a span; --pad <n> widens
+rnav focus <file>:<a>-<b>           # lines (<file>:<n>: the symbol around n); <Sym1>-<Sym2> spans
 rnav focus <addr> <addr> …          # several regions in one call
 rnav files <text> [<text2> …]       # literal fulltext; --regex '<re>' for a regex
 rnav files <text> --context <n>     # hits with their neighbourhood (automatic for ≤8 hits); --in, --word

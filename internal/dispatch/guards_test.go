@@ -127,3 +127,29 @@ func TestRepoRootAndRebase(t *testing.T) {
 		}
 	}
 }
+
+func TestIsLineNumber(t *testing.T) {
+	for s, want := range map[string]bool{"120": true, "1": true, "0": false, "-3": false, "12-14": false, "Foo": false, "": false} {
+		if got := isLineNumber(s); got != want {
+			t.Errorf("isLineNumber(%q) = %v, want %v", s, got, want)
+		}
+	}
+}
+
+// --in is repeatable and takes comma lists; a second scope given after a
+// space would otherwise be read as a search pattern.
+func TestTakeScope_Several(t *testing.T) {
+	root := t.TempDir()
+	rest, scope := takeScope(root, []string{"pat", "--in", "a,b", "--in", "c"})
+	if strings.Join(rest, " ") != "pat" {
+		t.Errorf("rest = %v, want [pat]", rest)
+	}
+	for _, s := range []string{"a", "b", "c"} {
+		if !strings.Contains(","+scope+",", ","+s+",") {
+			t.Errorf("scope %q missing %q", scope, s)
+		}
+	}
+	if !plan.InScope(filepath.Join(root, "c", "x.go"), root, scope) || plan.InScope(filepath.Join(root, "d", "x.go"), root, scope) {
+		t.Errorf("InScope with %q: want c/x.go in, d/x.go out", scope)
+	}
+}

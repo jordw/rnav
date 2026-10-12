@@ -66,13 +66,12 @@ var Registry = []Command{
 		Summary:  "Repo / directory overview, symbol listing, and address resolution.",
 		Flags: []Flag{
 			{"grep", "<re>", "filter symbols by name (regex)"},
-			{"body", "<str>", "filter symbols whose body contains the string"},
 			{"glob", "<pat>", "restrict to files matching the glob"},
+			{"in", "<scope>", "restrict to a file or directory (repeatable, or comma-separated)"},
 			{"lang", "<id>", "restrict to one language"},
 			{"kind", "<k>", "restrict to one symbol kind"},
 			{"address", "", "resolve the target to its shortest unique handle (former anchor; §7)"},
 			{"ballot", "", "number the results for triage (surfaced vote, §4A.1)"},
-			{"budget", "<n>", "cap output size (tokens)"},
 		},
 	},
 	{

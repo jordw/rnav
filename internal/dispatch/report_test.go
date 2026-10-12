@@ -1,10 +1,13 @@
 package dispatch
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jordw/rnav/internal/plan"
 )
 
 func fiveFuncs(body [5]string) string {
@@ -42,6 +45,66 @@ func TestReportTouched_SeparateEdits(t *testing.T) {
 }
 
 // Past the per-file cap the report says how many it left out.
+// The diff after a commit shows only changed lines, each run headed by the
+// file:line of its first changed line (not the hunk's context start).
+func TestShowChanges_HeadsEachRunAtItsLine(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "p.go")
+	before := fiveFuncs([5]string{"1", "2", "3", "4", "5"})
+	after := fiveFuncs([5]string{"10", "2", "3", "4", "50"})
+	if err := os.WriteFile(f, []byte(after), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr := captureOutput(t, func() {
+		showChanges(dir, map[string][]byte{f: []byte(before)}, []string{f})
+	})
+	lines := strings.Split(after, "\n")
+	for _, want := range []string{"return 10", "return 50"} {
+		ln := 0
+		for i, l := range lines {
+			if strings.Contains(l, want) {
+				ln = i + 1
+			}
+		}
+		if !strings.Contains(stderr, fmt.Sprintf("p.go:%d\n", ln)) || !strings.Contains(stderr, "+\t"+want) {
+			t.Errorf("want a p.go:%d run adding %q:\n%s", ln, want, stderr)
+		}
+	}
+	if strings.Contains(stderr, "return 3") {
+		t.Errorf("context lines leaked into the diff:\n%s", stderr)
+	}
+}
+
+// After a partial rename the summary lists what of the old name was left in
+// code, so the agent needn't grep for it.
+func TestRenameSummary_ListsWhatIsLeft(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	root := t.TempDir()
+	for rel, body := range map[string]string{
+		"a.go": "package p\n\nfunc Alpha() int { return 1 }\n",
+		"b.go": "package p\n\n// Alpha is also named here.\nfunc use() int { return Alpha() + Alpha() }\n",
+	} {
+		if err := os.WriteFile(filepath.Join(root, rel), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := plan.Rename(root, "Alpha", "Beta", "", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pl.Apply("110"); err != nil { // the def and one call; one call left
+		t.Fatal(err)
+	}
+	_, stderr := captureOutput(t, func() {
+		renameSummary(root, "Alpha", "Beta", "", "110", pl, false)
+	})
+	for _, want := range []string{"renamed 2 site(s) in 2 file(s)", "left: 1 code occurrence(s) of Alpha", "1 in comments/strings", "b.go:4"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("summary missing %q:\n%s", want, stderr)
+		}
+	}
+}
+
 func TestReportTouched_SaysWhatItOmits(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "p.go")

@@ -13,6 +13,7 @@ import (
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
 	"github.com/jordw/rnav/internal/edit"
 	"github.com/jordw/rnav/internal/plan"
+	"github.com/jordw/rnav/internal/refs"
 )
 
 // batchEdits returns the edits of a batched replace, if this invocation is one:
@@ -203,6 +204,7 @@ func afterCommit(root string, before map[string][]byte, verify string, report bo
 	changed := changedFiles(before)
 	if report {
 		reportTouched(root, before, changed)
+		showChanges(root, before, changed)
 	}
 	warnGenerated(root, "edited", changed)
 	runVerify(root, verify, changed)
@@ -308,4 +310,120 @@ func srcSymbol(file string, src []byte, line int) string {
 		return ""
 	}
 	return " [" + hits[0].Name + "]"
+}
+
+// showChanges prints the edit itself — only the removed and added lines, under
+// a file:line header — so the agent sees what landed without a `git diff`.
+// Capped: a large edit prints its head and says how much is left.
+func showChanges(root string, before map[string][]byte, changed []string) {
+	const maxLines, maxRun = 30, 4
+	printed, hidden := 0, 0
+	emit := func(line string) {
+		if printed >= maxLines {
+			hidden++
+			return
+		}
+		fmt.Fprintln(os.Stderr, line)
+		printed++
+	}
+	for _, f := range changed {
+		after, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		rel := relPath(f, root)
+		runs, ok := edit.ChangedRuns(before[f], after)
+		if !ok {
+			emit(fmt.Sprintf("  %s: large change (git diff %s)", rel, rel))
+			continue
+		}
+		for _, r := range runs {
+			emit(fmt.Sprintf("  %s:%d", rel, r.At))
+			// A long run that only adds (or only removes) is text the agent just
+			// wrote (or chose to delete): its first line and a count say enough.
+			// Runs that replace lines are shown in full: that is what to check.
+			switch {
+			case len(r.Removed) == 0 && len(r.Added) > maxRun:
+				emit("    +" + r.Added[0])
+				emit(fmt.Sprintf("    … %d more lines added", len(r.Added)-1))
+			case len(r.Added) == 0 && len(r.Removed) > maxRun:
+				emit("    -" + r.Removed[0])
+				emit(fmt.Sprintf("    … %d more lines removed", len(r.Removed)-1))
+			default:
+				for _, l := range r.Removed {
+					emit("    -" + l)
+				}
+				for _, l := range r.Added {
+					emit("    +" + l)
+				}
+			}
+		}
+	}
+	if hidden > 0 {
+		fmt.Fprintf(os.Stderr, "  … %d more diff lines (git diff for the rest)\n", hidden)
+	}
+}
+
+// renameSummary says where a committed rename landed and what of the old name
+// is left — the two things an agent otherwise checks with git diff and grep.
+func renameSummary(root, oldName, newName, scope, mask string, pl *plan.Plan, substring bool) {
+	perFile := map[string]int{}
+	var order []string
+	for i, h := range pl.Hunks {
+		if mask != "" && (i >= len(mask) || mask[i] != '1') {
+			continue
+		}
+		if perFile[h.File] == 0 {
+			order = append(order, h.File)
+		}
+		perFile[h.File]++
+	}
+	sort.Strings(order)
+	parts := make([]string, 0, len(order))
+	n := 0
+	for i, f := range order {
+		n += perFile[f]
+		if i < 8 {
+			parts = append(parts, fmt.Sprintf("%s %d", relPath(f, root), perFile[f]))
+		}
+	}
+	if len(order) > 8 {
+		parts = append(parts, fmt.Sprintf("+%d more files", len(order)-8))
+	}
+	fmt.Fprintf(os.Stderr, "  renamed %d site(s) in %d file(s): %s\n", n, len(order), strings.Join(parts, ", "))
+	if substring {
+		return // case variants: no single old token to count
+	}
+	occ, err := refs.Find(root, oldName)
+	if err != nil {
+		return
+	}
+	var code []refs.Occurrence
+	other := 0
+	for _, o := range occ {
+		if !plan.InScope(o.File, root, scope) {
+			continue
+		}
+		if o.Class == refs.Code {
+			code = append(code, o)
+		} else {
+			other++
+		}
+	}
+	tail := ""
+	if other > 0 {
+		tail = fmt.Sprintf("; %d in comments/strings, unchanged", other)
+	}
+	if len(code) == 0 {
+		fmt.Fprintf(os.Stderr, "  left: no code occurrences of %s%s\n", oldName, tail)
+		return
+	}
+	fmt.Fprintf(os.Stderr, "  left: %d code occurrence(s) of %s not renamed%s:\n", len(code), oldName, tail)
+	for i, o := range code {
+		if i == 5 {
+			fmt.Fprintf(os.Stderr, "    … %d more (rnav refs %s)\n", len(code)-5, oldName)
+			break
+		}
+		fmt.Fprintf(os.Stderr, "    %s:%d  %s\n", relPath(o.File, root), o.Line, strings.TrimSpace(o.Text))
+	}
 }

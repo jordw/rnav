@@ -1,6 +1,9 @@
 package edit
 
-import "bytes"
+import (
+	"bytes"
+	"strings"
+)
 
 // LineSpan is an inclusive, 1-based line range in the new text.
 type LineSpan struct{ Lo, Hi int }
@@ -74,6 +77,52 @@ func ChangedLineSpans(before, after []byte) []LineSpan {
 		x, y = m[0]+1, m[1]+1
 	}
 	return spans
+}
+
+// Run is one contiguous change between two versions of a file: the lines
+// removed and the lines added in their place, at new-side line At (1-based).
+type Run struct {
+	At             int
+	Removed, Added []string
+}
+
+// ChangedRuns is ChangedLineSpans with the content: each changed region's
+// removed and added lines, from the same Myers matching (so it lines up where
+// a greedy LCS can pair unrelated lines in a large file). ok is false when the
+// edit is too large to match; the caller should point at git diff instead.
+func ChangedRuns(before, after []byte) (runs []Run, ok bool) {
+	if bytes.Equal(before, after) {
+		return nil, true
+	}
+	a, b := splitKeep(before), splitKeep(after)
+	p := 0
+	for p < len(a) && p < len(b) && bytes.Equal(a[p], b[p]) {
+		p++
+	}
+	s := 0
+	for s < len(a)-p && s < len(b)-p && bytes.Equal(a[len(a)-1-s], b[len(b)-1-s]) {
+		s++
+	}
+	A, B := a[p:len(a)-s], b[p:len(b)-s]
+	matched, ok := myersMatches(A, B)
+	if !ok {
+		return nil, false
+	}
+	text := func(ls [][]byte) []string {
+		out := make([]string, len(ls))
+		for i, l := range ls {
+			out[i] = strings.TrimRight(string(l), "\r\n")
+		}
+		return out
+	}
+	x, y := 0, 0
+	for _, m := range append(matched, [2]int{len(A), len(B)}) {
+		if m[0] > x || m[1] > y {
+			runs = append(runs, Run{At: p + y + 1, Removed: text(A[x:m[0]]), Added: text(B[y:m[1]])})
+		}
+		x, y = m[0]+1, m[1]+1
+	}
+	return runs, true
 }
 
 // splitKeep splits into lines, each keeping its '\n' (a final unterminated

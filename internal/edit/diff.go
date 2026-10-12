@@ -26,7 +26,32 @@ func lcsLines(old, new []string) []lcsMatch {
 		return nil
 	}
 	if m*n > 1000000 {
-		return lcsGreedy(old, new)
+		// Too big for the table. Strip the common head and tail (an edit is
+		// usually a few lines in a long file) and match only the middle; a
+		// greedy pass pairs unrelated lines, so it is the last resort.
+		p := 0
+		for p < m && p < n && old[p] == new[p] {
+			p++
+		}
+		s := 0
+		for s < m-p && s < n-p && old[m-1-s] == new[n-1-s] {
+			s++
+		}
+		mid := lcsMiddle(old[p:m-s], new[p:n-s])
+		if mid == nil && m-s-p > 0 && n-s-p > 0 {
+			return lcsGreedy(old, new)
+		}
+		var out []lcsMatch
+		for i := 0; i < p; i++ {
+			out = append(out, lcsMatch{i, i})
+		}
+		for _, mt := range mid {
+			out = append(out, lcsMatch{mt.oldIdx + p, mt.newIdx + p})
+		}
+		for i := 0; i < s; i++ {
+			out = append(out, lcsMatch{m - s + i, n - s + i})
+		}
+		return out
 	}
 
 	dp := make([][]int, m+1)
@@ -283,4 +308,31 @@ func splitLines(s string) []string {
 // stripToRelative converts an absolute path to a repo-relative path for diff headers.
 func stripToRelative(path string) string {
 	return output.Rel(path)
+}
+
+// lcsMiddle matches the changed middle of a large diff: exact LCS when the
+// table is small enough, else Myers; nil only when both give up.
+func lcsMiddle(old, new []string) []lcsMatch {
+	if len(old) == 0 || len(new) == 0 {
+		return []lcsMatch{}
+	}
+	if len(old)*len(new) <= 1000000 {
+		return lcsLines(old, new)
+	}
+	A, B := make([][]byte, len(old)), make([][]byte, len(new))
+	for i, l := range old {
+		A[i] = []byte(l)
+	}
+	for i, l := range new {
+		B[i] = []byte(l)
+	}
+	pairs, ok := myersMatches(A, B)
+	if !ok {
+		return nil
+	}
+	out := make([]lcsMatch, len(pairs))
+	for i, pr := range pairs {
+		out[i] = lcsMatch{pr[0], pr[1]}
+	}
+	return out
 }

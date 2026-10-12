@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"hash/fnv"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,6 +23,7 @@ import (
 	"github.com/jordw/rnav/internal/atomic"
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
+	"github.com/jordw/rnav/internal/langspec"
 	"github.com/jordw/rnav/internal/plan"
 	"github.com/jordw/rnav/internal/plancache"
 	"github.com/jordw/rnav/internal/search"
@@ -60,21 +63,47 @@ func runOrient(args []string) {
 	address := false
 	ballot := false
 	pos := ""
-	for _, a := range args {
+	var grep, kind, lang, glob string
+	var scopeArgs []string
+	valued := map[string]*string{"--grep": &grep, "--kind": &kind, "--lang": &lang, "--glob": &glob}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		switch {
 		case a == "--address":
 			address = true
 		case a == "--ballot":
 			ballot = true
+		case valued[a] != nil || a == "--in":
+			if i+1 >= len(args) {
+				fmt.Fprintf(os.Stderr, "rnav orient: %s needs a value\n", a)
+				os.Exit(2)
+			}
+			if a == "--in" {
+				scopeArgs = append(scopeArgs, a, args[i+1])
+			} else {
+				*valued[a] = args[i+1]
+			}
+			i++
 		case strings.HasPrefix(a, "-"):
-			fmt.Fprintf(os.Stderr, "rnav orient: unknown flag %q (accepts --address, --ballot)\n", a)
+			fmt.Fprintf(os.Stderr, "rnav orient: unknown flag %q (accepts --grep <re>, --kind <k>, --lang <id>, --glob <pat>, --in <scope>, --address, --ballot)\n", a)
 			os.Exit(2)
 		case pos == "":
 			pos = a
 		}
 	}
+	var nameRe *regexp.Regexp
+	if grep != "" {
+		re, err := regexp.Compile(grep)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "rnav orient: --grep: %v\n", err)
+			os.Exit(2)
+		}
+		nameRe = re
+	}
+	filtered := nameRe != nil || kind != "" || lang != "" || glob != "" || len(scopeArgs) > 0
 
 	root := mustWd("orient")
+	_, scope := takeScope(root, scopeArgs)
 	if address {
 		pos = rebaseArg(root, pos)
 	}
@@ -94,7 +123,9 @@ func runOrient(args []string) {
 
 	var syms []ondemand.SymbolInfo
 	var err error
-	if pos != "" {
+	if pos != "" && filtered {
+		syms, err = od.SearchSymbols(ctx, pos, math.MaxInt32) // filter the full match set, not the first 50
+	} else if pos != "" {
 		syms, err = od.SearchSymbols(ctx, pos)
 	} else {
 		syms, err = od.AllSymbols(ctx)
@@ -102,6 +133,22 @@ func runOrient(args []string) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav orient:", err)
 		os.Exit(1)
+	}
+	if filtered {
+		kept := syms[:0]
+		for _, s := range syms {
+			rel := relPath(s.File, root)
+			switch {
+			case nameRe != nil && !nameRe.MatchString(s.Name):
+			case kind != "" && !strings.EqualFold(s.Type, kind):
+			case lang != "" && !langIs(s.File, lang):
+			case glob != "" && !search.MatchGlob(glob, rel):
+			case scope != "" && !plan.InScope(s.File, root, scope):
+			default:
+				kept = append(kept, s)
+			}
+		}
+		syms = kept
 	}
 
 	sort.SliceStable(syms, func(i, j int) bool {
@@ -349,6 +396,15 @@ func focusTarget(ctx context.Context, od *ondemand.OnDemand, root, target string
 		}
 		printSymbol(sym, root, pad)
 		return true
+	case isLineNumber(rest):
+		// file:N — the address every hit prints. Show what the line is in: its
+		// enclosing symbol when that is a readable size, else N±10.
+		n, _ := strconv.Atoi(rest)
+		if s := enclosingSymbol(ctx, od, file, n); s != nil && int(s.EndLine)-int(s.StartLine) < 120 {
+			printSymbol(s, root, pad)
+			return true
+		}
+		return focusTarget(ctx, od, root, fmt.Sprintf("%s:%d-%d", file, max(1, n-10), n+10), pad)
 	case isLineRange(rest):
 		lo, hi := parseLineRange(rest)
 		lo, hi = padSpan(lo, hi, pad)
@@ -833,6 +889,7 @@ func runCommit(args []string) {
 	}
 	plancache.Consume(rnavDir, key) // spent ballot; keep the cache clean
 	fmt.Fprintf(os.Stderr, "committed %d/%d hunks: rename %s->%s\n", n, len(pl.Hunks), oldName, newName)
+	renameSummary(root, oldName, newName, scope, mask, pl, substring)
 	afterCommit(root, before, verify, false)
 }
 
@@ -1282,9 +1339,21 @@ func chdirRoot(cmd, root string) {
 }
 
 // takeScope pulls the --in value and rebases it onto the repo root.
+// takeScope takes --in: repeatable, and each value may be a comma-separated
+// list (--in pkg/a,pkg/b), so several scopes don't have to be space-separated
+// — where the second would read as a search pattern. The result joins the
+// rebased scopes with commas; plan.InScope matches any of them.
 func takeScope(root string, args []string) ([]string, string) {
-	args, scope := takeFlagValue(args, "--in")
-	return args, rebaseArg(root, scope)
+	var scopes []string
+	args, vals := takeFlagValues(args, "--in")
+	for _, v := range vals {
+		for _, s := range strings.Split(v, ",") {
+			if s = strings.TrimSpace(s); s != "" {
+				scopes = append(scopes, rebaseArg(root, s))
+			}
+		}
+	}
+	return args, strings.Join(scopes, ",")
 }
 
 func inNote(scope string) string {
@@ -1320,6 +1389,19 @@ func parseRenameIntent(cmd string, args []string, toNew string) (oldName, newNam
 
 // takeFlagValue removes `--flag value` from args and returns the remaining args
 // plus the value ("" if absent).
+// takeFlagValues is takeFlagValue for a repeatable flag: all its values, in order.
+func takeFlagValues(args []string, flag string) (rest []string, values []string) {
+	for i := 0; i < len(args); i++ {
+		if args[i] == flag && i+1 < len(args) {
+			values = append(values, args[i+1])
+			i++
+			continue
+		}
+		rest = append(rest, args[i])
+	}
+	return rest, values
+}
+
 func takeFlagValue(args []string, flag string) (rest []string, value string) {
 	for i := 0; i < len(args); i++ {
 		if args[i] == flag && i+1 < len(args) {
@@ -1497,6 +1579,13 @@ func oneLine(s string) string {
 }
 
 // isLineRange reports whether s looks like "a-b" (two line numbers).
+// isLineNumber reports whether s is a bare line number (file:N). No
+// identifier starts with a digit, so it can't shadow a symbol.
+func isLineNumber(s string) bool {
+	n, err := strconv.Atoi(s)
+	return err == nil && n > 0
+}
+
 func isLineRange(s string) bool {
 	a, b, ok := strings.Cut(s, "-")
 	if !ok {
@@ -1780,4 +1869,11 @@ func checkMask(cmd, mask string, pl *plan.Plan) {
 		fmt.Fprintf(os.Stderr, "rnav %s: mask has %d votes but there are %d code candidates — vote every code candidate (0 to skip one); only the comment/string tail may be left off. Nothing applied.\n", cmd, len(mask), nCode)
 		os.Exit(2)
 	}
+}
+
+// langIs reports whether file is in language id (by ID or display name, any
+// case: go, typescript, "C++", ...).
+func langIs(file, id string) bool {
+	c := langspec.ByPath(file)
+	return c != nil && (strings.EqualFold(c.ID, id) || strings.EqualFold(c.DisplayName, id))
 }
