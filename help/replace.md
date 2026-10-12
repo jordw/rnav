@@ -52,6 +52,18 @@ trailing newline: match it in `--old` or expect it in `--new`.
 (exit 1), and if the old text has backslash escapes whose unescaped form does
 occur, the error says so.
 
+**By symbol**, when the edit is a whole function, type or block — nothing of
+the current code to quote:
+
+```
+rnav commit replace --in <file>:<Symbol> --new @- <<'EOF'      # rewrite the symbol (its doc comment stays)
+rnav commit replace --in <file>:<Symbol> --old 'x' --new 'y'   # the old text need only be unique inside it
+rnav commit insert --after  <file>:<Symbol> --content @-       # below it, a blank line between
+rnav commit insert --before <file>:<Symbol> --content @-       # above it and its doc comment/attributes
+rnav commit insert --after  <file>:<n> --content 'import "x"'  # below line n (--before: above it)
+rnav commit insert --after  <file> --content @-                # at the end of the file
+```
+
 **By line range**, when you know the lines rather than the bytes:
 
 ```

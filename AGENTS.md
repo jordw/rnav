@@ -50,10 +50,15 @@ EOF
   error. An empty new section deletes.
 - `plan replace` with the same input previews the diff. One-liner:
   `--old '<t>' --new '<t>'`.
+- By symbol, nothing to quote: `commit replace --in <file>:<Symbol> --new @-`
+  rewrites the whole symbol; add `--old` to match text only inside it.
+  `commit insert --after|--before <file>:<Symbol> --content @-` adds code next
+  to one (also `<file>:<n>`, or a bare `<file>` for its end).
 - By lines: `commit replace --in <file>:<a>-<b> --new @-`, or
   `commit drop --in <file>:<a>-<b>`. New file: `commit create <path> --content @-`.
-- After each commit, `now: <file>:<Symbol>  lines a-b` names every symbol you
-  edited, with fresh line numbers.
+- Each commit reports what landed: the edited symbols (`now: <file>:<Symbol>`,
+  fresh line numbers) and the changed lines; a rename says what of the old
+  name is left. No need to re-read or grep to check.
 
 ## Edit: many sites, by vote
 

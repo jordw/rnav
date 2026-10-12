@@ -366,6 +366,25 @@ func ReplaceRange(root, file string, lo, hi int, newText string) (*Plan, error) 
 	return rangeEdit(root, file, lo, hi, newText, "replace")
 }
 
+// Insert compiles an insertion: text spliced in at byte offset off of file (a
+// zero-length hunk), guarded by the file hash like every edit. The caller
+// picks the offset (a line boundary) and the surrounding newlines.
+func Insert(root, file string, off int, text string) (*Plan, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	if off < 0 || off > len(data) {
+		return nil, fmt.Errorf("insert: offset %d is outside %s (%d bytes)", off, filepath.Base(file), len(data))
+	}
+	fh, err := edit.FileHash(file)
+	if err != nil {
+		return nil, err
+	}
+	h := Hunk{File: file, Offset: off, Len: 0, Repl: text, FileHash: fh, Line: lineAt(data, off), Text: lineTextAt(data, off)}
+	return &Plan{Intent: "insert", Hunks: []Hunk{h}, Total: 1}, nil
+}
+
 func rangeEdit(root, file string, lo, hi int, repl, intent string) (*Plan, error) {
 	if lo < 1 || hi < lo {
 		return nil, fmt.Errorf("%s: invalid line range %d-%d", intent, lo, hi)

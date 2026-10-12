@@ -780,6 +780,9 @@ func runCommit(args []string) {
 	case "create":
 		runCommitCreate(args)
 		return
+	case "insert":
+		runCommitInsert(args)
+		return
 	case "drop":
 		runCommitDrop(args)
 		return
@@ -1115,6 +1118,12 @@ func runCommitReplace(args []string) {
 	args, verify := takeVerify(args)
 	oldS, newS, scope := replaceFlags("commit", args)
 	root := mustWd("commit")
+	// Symbol form (`--in file:Symbol`): replace the symbol, or a literal inside it.
+	if a, ok := symbolScope(root, scope); ok {
+		_, all := takeFlag(args, "--all")
+		commitSymbolReplace(root, a, oldS, newS, verify, all)
+		return
+	}
 	// Range form (`--in file:lo-hi`, no --old) replaces a line span directly.
 	if file, lo, hi, ok := parseRangeTarget(scope); ok && oldS == "" {
 		pl, err := plan.ReplaceRange(root, resolveFile(root, file), lo, hi, newS)
