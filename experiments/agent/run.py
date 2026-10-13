@@ -52,11 +52,14 @@ def rename_tasks():
     return tasks
 
 
-def load_tasks():
-    tasks = rename_tasks()
-    extra = HERE / "tasks.json"
-    if extra.exists():
-        tasks += json.loads(extra.read_text())
+def load_tasks(files):
+    """files: task JSON files under experiments/agent; "renames" is renames.txt."""
+    tasks = []
+    for f in files:
+        if f == "renames":
+            tasks += rename_tasks()
+        else:
+            tasks += json.loads((HERE / f).read_text())
     return tasks
 
 
@@ -78,7 +81,10 @@ def worktree(repo):
         # Warm up once: rnav's symbol index and the OS file cache (which the
         # baseline's searches benefit from too), so no run pays a cold start.
         sh("rnav orient >/dev/null 2>&1; rnav plan rename rnavWarmupZz --to x >/dev/null 2>&1", cwd=wt)
-    reset = sh("git reset -q --hard HEAD && git clean -qfd", cwd=wt)
+    # Back to the corpus commit, not HEAD: a task's setup commits its planted
+    # state, which must not leak into the next task on this repo.
+    base = sh(["git", "-C", str(CORPUS / repo), "rev-parse", "HEAD"], cwd="/").stdout.strip()
+    reset = sh(f"git reset -q --hard {base} && git clean -qfd", cwd=wt)
     if reset.returncode != 0:
         raise RuntimeError(f"{repo}: can't reset worktree: {reset.stderr.strip()}")
     return wt
@@ -87,9 +93,12 @@ def worktree(repo):
 CLAUDE = shutil.which("claude")
 
 
+BUDGET_USD = "5"  # per run; --budget
+
+
 def agent_cmd(arm, prompt, model):
     cmd = [CLAUDE, "-p", prompt, "--output-format", "json", "--setting-sources", "",
-           "--dangerously-skip-permissions", "--max-budget-usd", "5"]
+           "--dangerously-skip-permissions", "--max-budget-usd", BUDGET_USD]
     if model:
         cmd += ["--model", model]
     env = dict(os.environ)
@@ -113,6 +122,14 @@ def run_one(task, arm, rep, model, out, locks, write_lock):
     with locks.setdefault(repo, threading.Lock()):
         wt = worktree(repo)
         env = dict(os.environ, EVAL_SRC=str(CORPUS / repo))
+        if task.get("setup"):
+            # The task's starting state (e.g. a planted bug), the same for both
+            # arms; scored diffs and checks are relative to HEAD as usual.
+            st = sh(task["setup"], cwd=wt, env=env, timeout=600)
+            if st.returncode != 0:
+                raise RuntimeError(f"{task['id']}: setup failed: {st.stderr.strip()[-300:]}")
+            # Commit it, so a planted bug isn't one `git status` away.
+            sh("git add -A && git -c user.name=eval -c user.email=eval@local commit -qm 'task setup'", cwd=wt)
         prompt = task["prompt"]
         if task.get("check_hint"):
             prompt += f"\n\nTo check your work, run this from the repository root:\n{task['check_hint']}"
@@ -165,9 +182,14 @@ def main():
     ap.add_argument("--model", default="", help="model for both arms (default: the CLI default)")
     ap.add_argument("--jobs", type=int, default=4, help="parallel runs (never two on one repo)")
     ap.add_argument("--out", default=str(HERE / "results"))
+    ap.add_argument("--tasks", default="renames,tasks.json",
+                    help="comma-separated task files (renames = renames.txt), e.g. tasks-long.json")
+    ap.add_argument("--budget", default="5", help="max USD per agent run")
     a = ap.parse_args()
+    global BUDGET_USD
+    BUDGET_USD = a.budget
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    tasks = [t for t in load_tasks() if t["id"].startswith(tuple(a.only.split(",")))]
+    tasks = [t for t in load_tasks(a.tasks.split(",")) if t["id"].startswith(tuple(a.only.split(",")))]
     # interleave arms so drift over time (load, caches) hits both equally
     runs = [(t, arm, r) for r in range(a.reps) for t in tasks for arm in ("rnav", "base")]
     print(f"{len(tasks)} tasks x 2 arms x {a.reps} reps = {len(runs)} runs -> {out}", flush=True)
