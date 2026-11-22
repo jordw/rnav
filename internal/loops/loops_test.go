@@ -3,6 +3,7 @@ package loops
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // at finds the (innermost) loop containing the first occurrence of needle on
@@ -403,6 +404,74 @@ func TestBraceLoops_JSMinifiedStrings(t *testing.T) {
 				expectLoop(t, path, src, "h(x)", "for", 2, 1)
 			}
 		}
+	}
+	// A quote that doesn't close on its line is stray: only it is skipped.
+	stray := "a = b ' c; for (;;) { g(); } after();\n"
+	for _, path := range []string{"a.js", "a.ts"} {
+		expectLoop(t, path, stray, "g()", "for", 1, 1)
+		expectLoop(t, path, stray, "after()", "", 0, 0)
+	}
+	// A keyword after `.` is a property: `stats.in / 2` divides.
+	prop := "const a = stats.in / 2; if (a) { for (;;) { g(); } } const b = a / 2; after();\n"
+	for _, path := range []string{"a.js", "a.ts"} {
+		expectLoop(t, path, prop, "g()", "for", 1, 1)
+		expectLoop(t, path, prop, "after()", "", 0, 0)
+	}
+}
+
+// A `<` that only looks like it opens an element in operand position — after
+// `<<` or a postfix ++/--, or a TS type parameter list — isn't JSX.
+func TestBraceLoops_JSXFalseTags(t *testing.T) {
+	body := "export function C({us}) {\n  for (const u of us) {\n    out.push(<p>{u.name}'s {u.xs.map(x => (\n" +
+		"      <i>{x}</i>\n    ))}</p>);\n    step();\n  }\n  after();\n}\n"
+	for _, head := range []string{
+		"type F = <T = string>(x: T) => T;",
+		"type F = <const T,>(x: T) => T;",
+		"type F = <const T>(x: T) => T;",
+		"type F = <T extends X = Y>(x: T) => T;",
+		"type F = <in T>(x: T) => void;",
+		"type F = <out T>() => T;",
+		"const mask = 1<<bits;",
+		"const m = x<<k;",
+		"for (let i = 0; i++<n;) {}",
+		"while (n--<lim) {}",
+	} {
+		src := head + "\n" + body
+		for _, path := range []string{"a.tsx", "a.jsx"} {
+			if strings.HasPrefix(head, "type") && path == "a.jsx" {
+				continue
+			}
+			expectLoop(t, path, src, "<i>{x}", ".map", 4, 2)
+			expectLoop(t, path, src, "step()", "for", 3, 1)
+			expectLoop(t, path, src, "after()", "", 0, 0)
+			if l, _ := at(t, path, src, "step()"); l != nil && l.EndLine != 8 {
+				t.Errorf("%s %q: for ends L%d, want L8", path, head, l.EndLine)
+			}
+		}
+	}
+
+	// A false entry that closes mustn't swallow the code between.
+	js := "const m = 1<<i;\nconst f = x => \"<b>\" + x;\nfor (const y of ys) {\n  g(y);\n}\n" +
+		"const h = \"</b></b>\";\nfor (;;) {\n  step();\n}\n"
+	expectLoop(t, "a.js", js, "g(y)", "for", 3, 1)
+	expectLoop(t, "a.js", js, "step()", "for", 7, 1)
+
+	// An unclosed element at the top spends the rescan budget: the rest of
+	// the file gets the plain scan, quotes included, not worse than that.
+	src := "const v = a ? <b>{x}</b : 0;\n" + body
+	expectLoop(t, "a.jsx", src, "<i>{x}", ".map", 4, 2)
+	expectLoop(t, "a.jsx", src, "step()", "for", 3, 1)
+	expectLoop(t, "a.jsx", src, "after()", "", 0, 0)
+}
+
+// Elements after open frames don't copy the frame stack: N of each stays fast.
+func TestBraceLoops_JSXLinear(t *testing.T) {
+	n := 80000
+	src := strings.Repeat("(", n) + strings.Repeat("<a/>,", n)
+	start := time.Now()
+	Analyze("a.jsx", []byte(src))
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("a.jsx: %d open frames and elements took %v", n, d)
 	}
 }
 

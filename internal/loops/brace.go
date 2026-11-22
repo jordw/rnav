@@ -50,19 +50,25 @@ func scanBrace(src []byte, mode braceMode) []Loop {
 	// JSX: jsxWait holds the elements whose `{…}` expression is being lexed
 	// as code, each resumed when its frame closes. snap is the state before
 	// the outermost element, restored if that element never closes: the scan
-	// then resumes after its `<` with JSX off, so a misread `<` costs at most
-	// one extra pass and loses nothing the plain scan would have found.
+	// then resumes just after its `<`, so a misread `<` loses nothing the
+	// plain scan would have found. Rescans are charged to jsxBudget (one
+	// file's length) to stay linear; once it's spent JSX is off, and so are
+	// the JS string rules, leaving exactly the plain C-family scan.
 	var jsxWait []jsxState
 	type snapshot struct {
 		pos, out, pendAt, pendDepth int
-		stack                       []braceFrame
-		pendKw                      string
-		pendParen                   bool
+		// Frames below low are as they were at the snapshot; saved holds the
+		// ones popped since from below its stack length, top first.
+		low       int
+		saved     []braceFrame
+		pendKw    string
+		pendParen bool
 	}
 	var snap *snapshot
-	jsxOff := false
+	jsxOff, jsxBudget, failAt := false, len(src), len(src)
 	// runJSX scans JSX from i in state st up to the element's end, its next
-	// `{` (pushed as a code frame, the element waiting on it) or EOF.
+	// `{` (pushed as a code frame, the element waiting on it) or a failure,
+	// which jumps to EOF to rewind.
 	runJSX := func(st jsxState, i int) {
 		i, r := jsxScan(src, i, &st)
 		s.Pos = i
@@ -74,6 +80,8 @@ func scanBrace(src []byte, mode braceMode) []Loop {
 			stack = append(stack, braceFrame{kind: '{', open: i})
 			s.Pos++
 			value = false
+		case jsxFail:
+			failAt, s.Pos = i, len(src) // rewind
 		case jsxDone:
 			if len(jsxWait) == 0 {
 				snap = nil
@@ -88,6 +96,11 @@ func scanBrace(src []byte, mode braceMode) []Loop {
 						out = append(out, span{stack[j].label, stack[j].open, end})
 					}
 				}
+				if snap != nil {
+					for ; snap.low > i; snap.low-- {
+						snap.saved = append(snap.saved, stack[snap.low-1])
+					}
+				}
 				stack = stack[:i]
 				return
 			}
@@ -98,29 +111,40 @@ func scanBrace(src []byte, mode braceMode) []Loop {
 			if snap == nil {
 				break
 			}
-			stack = append(stack[:0], snap.stack...)
+			stack = stack[:snap.low]
+			for i := len(snap.saved) - 1; i >= 0; i-- {
+				stack = append(stack, snap.saved[i])
+			}
 			out = out[:snap.out]
 			pendKw, pendAt, pendDepth, pendParen = snap.pendKw, snap.pendAt, snap.pendDepth, snap.pendParen
+			jsxBudget -= failAt - snap.pos
+			failAt = len(src)
 			s.Pos = snap.pos + 1
 			lastIdent, lastDot, value = "", false, false
-			jsxWait, snap, jsxOff = nil, nil, true
+			jsxWait, snap, jsxOff = nil, nil, jsxBudget <= 0
 			continue
 		}
 		c := s.Peek()
 		switch {
 		case c == '/' && (s.PeekAt(1) == '/' || s.PeekAt(1) == '*'):
 			lexkit.CFamilyStrings(&s)
-		case js && (c == '"' || c == '\''):
-			// JS strings end at an unescaped newline.
-			for end := jsStringEnd(src, s.Pos); s.Pos < end; s.Pos++ {
-				if src[s.Pos] == '\n' {
-					s.Line++
+		case js && !jsxOff && (c == '"' || c == '\''):
+			// A JS string closes on its line (a backslash-newline continues
+			// it); a quote with no close is stray — step over just it.
+			if end, ok := jsStringEnd(src, s.Pos); ok {
+				for ; s.Pos < end; s.Pos++ {
+					if src[s.Pos] == '\n' {
+						s.Line++
+					}
 				}
+			} else {
+				s.Pos++
 			}
 			lastIdent, value = "", true
-		case jsx && !jsxOff && c == '<' && !value && jsxLooksLikeTag(src, s.Pos):
+		case jsx && !jsxOff && c == '<' && !value && (s.Pos == 0 || src[s.Pos-1] != '<') && jsxLooksLikeTag(src, s.Pos):
+			// (`x<<k`: the second `<` follows an operator but isn't a tag.)
 			if snap == nil && len(jsxWait) == 0 {
-				snap = &snapshot{pos: s.Pos, out: len(out), stack: append([]braceFrame(nil), stack...),
+				snap = &snapshot{pos: s.Pos, out: len(out), low: len(stack),
 					pendKw: pendKw, pendAt: pendAt, pendDepth: pendDepth, pendParen: pendParen}
 			}
 			runJSX(jsxState{inTag: true}, s.Pos+1)
@@ -182,7 +206,7 @@ func scanBrace(src []byte, mode braceMode) []Loop {
 					pendParen = nextNonSpaceAt(src, s.Pos) == '('
 				}
 				lastIdent, value = "", false
-			} else if js && jsOperandKeywords[word] {
+			} else if js && !lastDot && jsOperandKeywords[word] {
 				lastIdent, value = "", false // `return <p/>`, `return /re/`
 			} else {
 				lastIdent, value = word, true
@@ -243,6 +267,9 @@ func scanBrace(src []byte, mode braceMode) []Loop {
 				s.Pos++
 			}
 			lastIdent, value = "", true
+		case js && value && (c == '+' || c == '-') && s.PeekAt(1) == c:
+			s.Pos += 2 // postfix `i++`, `n--`: still a value (`i++<n`)
+			lastIdent = ""
 		default:
 			s.Pos++
 			if c != '?' && c != '!' { // x?.map / x!.map keep the chain
@@ -315,9 +342,9 @@ func regexClosesOnLine(src []byte, i int) bool {
 }
 
 // jsStringEnd returns the end of the JS '…' or "…" string at i: just past its
-// closing quote, or at the unescaped newline (or EOF) that cuts it off. A
-// backslash-newline continues the string.
-func jsStringEnd(src []byte, i int) int {
+// closing quote, with ok; or, not ok, at the unescaped newline (or EOF) that
+// cuts it off. A backslash-newline continues the string.
+func jsStringEnd(src []byte, i int) (end int, ok bool) {
 	q := src[i]
 	for i++; i < len(src); i++ {
 		switch src[i] {
@@ -327,12 +354,12 @@ func jsStringEnd(src []byte, i int) int {
 				i++
 			}
 		case q:
-			return i + 1
+			return i + 1, true
 		case '\n':
-			return i
+			return i, false
 		}
 	}
-	return len(src)
+	return len(src), false
 }
 
 // braceMode picks scanBrace's dialect: plain C-family, JS/TS (strings end
@@ -362,13 +389,14 @@ type jsxState struct {
 const (
 	jsxDone = iota // the outermost element closed
 	jsxExpr        // stopped at a `{` expression
-	jsxEOF         // ran out of source
+	jsxFail        // ran out of source, or met something not JSX
 )
 
 // jsxScan steps over JSX from i: tag names, attribute strings (raw, may span
 // lines) and children text (raw: quotes, apostrophes and slashes are text),
 // tracking nested elements. It stops at the element's end, at a `{` (in a
-// tag or in children), or at EOF, returning the position and why.
+// tag or in children), or where it fails (EOF, a malformed closing tag),
+// returning the position and why.
 func jsxScan(src []byte, i int, st *jsxState) (int, int) {
 	for i < len(src) {
 		c := src[i]
@@ -389,7 +417,7 @@ func jsxScan(src []byte, i int, st *jsxState) (int, int) {
 			case c == '/' && i+1 < len(src) && src[i+1] == '*':
 				k := bytes.Index(src[i+2:], []byte("*/"))
 				if k < 0 {
-					return len(src), jsxEOF
+					return len(src), jsxFail
 				}
 				i += k + 4
 			case c == '/' && i+1 < len(src) && src[i+1] == '/':
@@ -399,7 +427,7 @@ func jsxScan(src []byte, i int, st *jsxState) (int, int) {
 			case c == '"' || c == '\'':
 				k := bytes.IndexByte(src[i+1:], c)
 				if k < 0 {
-					return len(src), jsxEOF
+					return len(src), jsxFail
 				}
 				i += k + 2
 			default:
@@ -417,11 +445,15 @@ func jsxScan(src []byte, i int, st *jsxState) (int, int) {
 			}
 			switch {
 			case j < len(src) && src[j] == '/':
-				k := bytes.IndexByte(src[j:], '>')
-				if k < 0 {
-					return len(src), jsxEOF
+				// `</name>`; anything else means this wasn't JSX after all.
+				k := skipSpace(src, j+1)
+				for k < len(src) && (lexkit.DefaultIdentCont[src[k]] || src[k] == '.' || src[k] == '-' || src[k] == ':') {
+					k++
 				}
-				i = j + k + 1
+				if k = skipSpace(src, k); k >= len(src) || src[k] != '>' {
+					return k, jsxFail
+				}
+				i = k + 1
 				if st.depth--; st.depth <= 0 {
 					return i, jsxDone
 				}
@@ -435,13 +467,14 @@ func jsxScan(src []byte, i int, st *jsxState) (int, int) {
 			i++
 		}
 	}
-	return len(src), jsxEOF
+	return len(src), jsxFail
 }
 
 // jsxLooksLikeTag reports whether the `<` at i, in operand position, opens
 // a JSX element rather than a TSX generic arrow or type parameter list:
 // `<T,>(x) => x`, `<T extends U>(x) => x` and a bare `<T>` followed by `(`
-// are not JSX. (The rules of ondemand's tsLooksLikeJSX.)
+// are not JSX (the rules of ondemand's tsLooksLikeJSX), nor are `<T = U>`,
+// `<const T>`, `<in T>` and `<out T>`.
 func jsxLooksLikeTag(src []byte, i int) bool {
 	i++
 	if i < len(src) && src[i] == '>' {
@@ -450,6 +483,7 @@ func jsxLooksLikeTag(src []byte, i int) bool {
 	if i >= len(src) || !lexkit.DefaultIdentStart[src[i]] {
 		return false
 	}
+	name := i
 	for i < len(src) && (lexkit.DefaultIdentCont[src[i]] || src[i] == '.' || src[i] == '-' || src[i] == ':') {
 		i++
 	}
@@ -458,8 +492,10 @@ func jsxLooksLikeTag(src []byte, i int) bool {
 		return false
 	}
 	switch c := src[k]; {
-	case c == ',':
-		return false
+	case c == ',' || c == '=':
+		return false // `<T,>`, `<T = string>`
+	case lexkit.DefaultIdentStart[c] && jsTypeParamModifiers[string(src[name:i])]:
+		return false // `<const T>`, `<in T>`, `<out T>`
 	case c == '>':
 		m := skipSpace(src, k+1)
 		return m >= len(src) || src[m] != '('
@@ -479,6 +515,9 @@ func jsxLooksLikeTag(src []byte, i int) bool {
 	}
 	return true
 }
+
+// jsTypeParamModifiers may precede a TS type parameter's name.
+var jsTypeParamModifiers = setOf("const", "in", "out")
 
 func skipSpace(src []byte, i int) int {
 	for i < len(src) && (src[i] == ' ' || src[i] == '\t' || src[i] == '\r' || src[i] == '\n') {
