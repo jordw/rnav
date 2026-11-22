@@ -315,6 +315,34 @@ func TestBraceLoops_JSXTextApostrophe(t *testing.T) {
 	expectLoop(t, "a.cpp", cc, "done()", "", 0, 0)
 }
 
+// JS strings can't span an unescaped newline, so a lone `"` in JSX text ends
+// at its line; one right after a word is an inch mark, not a string.
+func TestBraceLoops_JSXTextDoubleQuote(t *testing.T) {
+	for _, text := range []string{`a "quote`, `5" {x}`, `5" {xs.map((x) => (`} {
+		jsx := "for (;;) {\n  y = <p>" + text + "</p>;\n  step();\n}\nafter()\n"
+		if strings.HasSuffix(text, "(") {
+			jsx = "for (;;) {\n  y = <p>" + text + "\n    <i>{x}</i>\n  ))}</p>;\n  step();\n}\nafter()\n"
+		}
+		for _, path := range []string{"a.jsx", "a.tsx", "a.mts"} {
+			expectLoop(t, path, jsx, "step()", "for", 1, 1)
+			expectLoop(t, path, jsx, "after()", "", 0, 0)
+		}
+	}
+	// `return'x'` (minified) still opens a string; a backslash-newline
+	// continues one, so the `{` on the next line stays inside it.
+	js := "for (;;) {\n  if (a) return'{'\n  s = \"a\\\n  {\";\n  step();\n}\nafter()\n"
+	expectLoop(t, "a.js", js, "step()", "for", 1, 1)
+	expectLoop(t, "a.js", js, "after()", "", 0, 0)
+
+	// Rust and PHP strings still span lines, braces inside them inert.
+	rs := "fn f() {\n  for x in xs {\n    let s = \"a {\n    b\";\n    g(x);\n  }\n  done();\n}\n"
+	expectLoop(t, "a.rs", rs, "g(x)", "for", 2, 1)
+	expectLoop(t, "a.rs", rs, "done()", "", 0, 0)
+	php := "<?php\nforeach ($xs as $x) {\n  $s = \"a }\n  b\";\n  g($x);\n}\ndone();\n"
+	expectLoop(t, "a.php", php, "g($x)", "foreach", 2, 1)
+	expectLoop(t, "a.php", php, "done()", "", 0, 0)
+}
+
 func TestPythonLoops(t *testing.T) {
 	py := `def f(xs):
     """

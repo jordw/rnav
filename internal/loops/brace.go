@@ -26,8 +26,9 @@ type braceFrame struct {
 
 // scanBrace finds for/while/do/foreach loops with a braced body, and iterator
 // calls (.forEach(...), .map { ... }), in C-family source. Brace-less bodies
-// (`for (...) stmt;`) are not tracked.
-func scanBrace(src []byte) []Loop {
+// (`for (...) stmt;`) are not tracked. js selects the JS/TS string rules
+// that JSX text needs (see jsProseQuote); other languages ignore it.
+func scanBrace(src []byte, js bool) []Loop {
 	s := lexkit.New(src)
 	var stack []braceFrame
 	type span struct {
@@ -59,25 +60,34 @@ func scanBrace(src []byte) []Loop {
 		switch {
 		case c == '/' && (s.PeekAt(1) == '/' || s.PeekAt(1) == '*'):
 			lexkit.CFamilyStrings(&s)
+		case js && (c == '"' || c == '\''):
+			// JS strings end at an unescaped newline. A quote straight after a
+			// word (not a keyword like `return`) can't open one: it's JSX text,
+			// `Don't {a ? 'x' : 'y'}` or `5" {x}`, and is stepped over.
+			if jsProseQuote(src, s.Pos) {
+				s.Pos++
+			} else {
+				for end := jsStringEnd(src, s.Pos); s.Pos < end; s.Pos++ {
+					if src[s.Pos] == '\n' {
+						s.Line++
+					}
+				}
+			}
+			lastIdent, value = "", true
 		case c == '"' || c == '`':
 			lexkit.CFamilyStrings(&s)
 			lastIdent, value = "", true
 		case c == '\'':
 			// A char literal closes on its own line; otherwise it's a Rust
-			// lifetime / label ('a) — step over the quote. So is an apostrophe
-			// inside a word, as in JSX text (`Don't {a ? 'x' : 'y'}`): paired
-			// with a later quote it would hide a brace. A prefixed literal
-			// like Rust's b'x' closes right after its one char.
+			// lifetime / label ('a) — step over the quote.
 			end := s.Pos + 1
-			inWord := s.Pos > 0 && lexkit.IsASCIIAlpha(src[s.Pos-1]) &&
-				end+1 < len(src) && lexkit.IsASCIIAlpha(src[end]) && src[end+1] != '\''
 			for end < len(src) && src[end] != '\'' && src[end] != '\n' {
 				if src[end] == '\\' {
 					end++
 				}
 				end++
 			}
-			if !inWord && end < len(src) && src[end] == '\'' && end-s.Pos <= 12 {
+			if end < len(src) && src[end] == '\'' && end-s.Pos <= 12 {
 				s.Pos = end + 1
 			} else {
 				s.Pos++
@@ -244,3 +254,40 @@ func regexClosesOnLine(src []byte, i int) bool {
 	}
 	return false
 }
+
+// jsStringEnd returns the end of the JS '…' or "…" string at i: just past its
+// closing quote, or at the unescaped newline (or EOF) that cuts it off. A
+// backslash-newline continues the string.
+func jsStringEnd(src []byte, i int) int {
+	q := src[i]
+	for i++; i < len(src); i++ {
+		switch src[i] {
+		case '\\':
+			i++
+			if i+1 < len(src) && src[i] == '\r' && src[i+1] == '\n' {
+				i++
+			}
+		case q:
+			return i + 1
+		case '\n':
+			return i
+		}
+	}
+	return len(src)
+}
+
+// jsProseQuote reports whether the quote at i directly follows a word or
+// number that isn't an expression keyword: no JS string starts there, so it's
+// an apostrophe or inch mark in JSX text.
+func jsProseQuote(src []byte, i int) bool {
+	j := i
+	for j > 0 && (lexkit.IsASCIIAlnum(src[j-1]) || src[j-1] == '_' || src[j-1] == '$') {
+		j--
+	}
+	return j < i && !jsQuoteKeywords[string(src[j:i])]
+}
+
+// jsQuoteKeywords may be followed by a string with no space between
+// (`return'x'`, as minifiers write it).
+var jsQuoteKeywords = setOf("return", "case", "typeof", "void", "delete", "throw",
+	"in", "of", "instanceof", "yield", "await", "else", "do", "new", "extends")

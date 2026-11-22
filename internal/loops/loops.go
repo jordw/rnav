@@ -90,13 +90,13 @@ func (in *Info) At(line int, cols []int) (*Loop, int) {
 // Analyze scans one file's source. The language is chosen by extension.
 func Analyze(path string, src []byte) *Info {
 	var loops []Loop
-	switch lang(path) {
+	switch l := lang(path); l {
 	case "ruby":
 		loops = scanRuby(src)
 	case "erb":
 		loops = scanRuby(erbToRuby(src))
-	case "brace":
-		loops = scanBrace(src)
+	case "brace", "js":
+		loops = scanBrace(src, l == "js")
 	case "python":
 		loops = scanPython(src)
 	}
@@ -123,8 +123,10 @@ func lang(path string) string {
 	case ".py":
 		return "python"
 	case ".go", ".c", ".h", ".cc", ".cpp", ".hpp", ".cxx", ".java", ".cs", ".kt", ".kts",
-		".swift", ".rs", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".php", ".scala", ".zig", ".dart":
+		".swift", ".rs", ".php", ".scala", ".zig", ".dart":
 		return "brace"
+	case ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts":
+		return "js"
 	}
 	return ""
 }
