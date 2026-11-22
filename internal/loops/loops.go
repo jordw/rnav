@@ -90,13 +90,17 @@ func (in *Info) At(line int, cols []int) (*Loop, int) {
 // Analyze scans one file's source. The language is chosen by extension.
 func Analyze(path string, src []byte) *Info {
 	var loops []Loop
-	switch lang(path) {
+	switch l := lang(path); l {
 	case "ruby":
 		loops = scanRuby(src)
 	case "erb":
 		loops = scanRuby(erbToRuby(src))
 	case "brace":
-		loops = scanBrace(src)
+		loops = scanBrace(src, braceC)
+	case "js":
+		loops = scanBrace(src, braceJS)
+	case "jsx":
+		loops = scanBrace(src, braceJSX)
 	case "python":
 		loops = scanPython(src)
 	}
@@ -123,8 +127,12 @@ func lang(path string) string {
 	case ".py":
 		return "python"
 	case ".go", ".c", ".h", ".cc", ".cpp", ".hpp", ".cxx", ".java", ".cs", ".kt", ".kts",
-		".swift", ".rs", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".php", ".scala", ".zig", ".dart":
+		".swift", ".rs", ".php", ".scala", ".zig", ".dart":
 		return "brace"
+	case ".ts", ".mts", ".cts": // `<T>x` is a type assertion, not JSX
+		return "js"
+	case ".js", ".jsx", ".mjs", ".cjs", ".tsx":
+		return "jsx"
 	}
 	return ""
 }

@@ -3,6 +3,7 @@ package loops
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // at finds the (innermost) loop containing the first occurrence of needle on
@@ -273,6 +274,217 @@ function after() {
 	expectLoop(t, "a.swift", sw, "g()", "", 0, 0)
 	if l, _ := at(t, "a.swift", sw, "f(x)"); l != nil && l.EndLine != 6 {
 		t.Errorf("a.swift: for ends L%d, want L6", l.EndLine)
+	}
+}
+
+// A `</` is a JSX closing tag even when another `/` follows on its line: read
+// as a regex it would eat a comment's start, or a `.map(` between two tags.
+func TestBraceLoops_JSXClosingTagBeforeSlash(t *testing.T) {
+	// The reviewer's repro: `/p> /` as a regex left `{` of the comment as code.
+	repro := "for (;;) {\n  y = <p>\n  </p> // {\n}\nafter()\n"
+	expectLoop(t, "a.jsx", repro, "y = ", "for", 1, 1)
+	expectLoop(t, "a.jsx", repro, "after()", "", 0, 0)
+	if l, _ := at(t, "a.jsx", repro, "y = "); l != nil && l.EndLine != 4 {
+		t.Errorf("a.jsx: for ends L%d, want L4", l.EndLine)
+	}
+
+	two := "const a = <p><b>x</b> <i>y</i></p>;\nfor (;;) {\n  step();\n}\nafter()\n"
+	expectLoop(t, "a.jsx", two, "step()", "for", 2, 1)
+	expectLoop(t, "a.jsx", two, "after()", "", 0, 0)
+
+	// `/b> {xs.map((x) => <i>{x}</` as a regex hid the .map call.
+	mp := "const a = <p><b>n</b> {xs.map((x) => <i>{x}</i>)}</p>;\nafter()\n"
+	expectLoop(t, "a.tsx", mp, "{x}", ".map", 1, 1)
+	expectLoop(t, "a.tsx", mp, "after()", "", 0, 0)
+}
+
+// An apostrophe inside a word in JSX text isn't a char literal: paired with a
+// later quote it hid a `{`, and the unmatched `}` then closed the loop early.
+func TestBraceLoops_JSXTextApostrophe(t *testing.T) {
+	jsx := "for (;;) {\n  y = <p>Don't {a ? 'x' : 'y'}</p>;\n  z = <p>it's\n  {b} it's</p>;\n  step();\n}\nafter()\n"
+	expectLoop(t, "a.jsx", jsx, "step()", "for", 1, 1)
+	expectLoop(t, "a.jsx", jsx, "after()", "", 0, 0)
+
+	// Char literals that follow a letter still close: Rust b'{', C++ L'}'
+	// and u8'x', and lifetimes after `&`/`<` are untouched.
+	rs := "fn f<'a>(s: &'a [u8]) {\n  for c in s {\n    if *c == b'{' || *c == b'}' { g(); }\n    h(c);\n  }\n  done();\n}\n"
+	expectLoop(t, "a.rs", rs, "h(c)", "for", 2, 1)
+	expectLoop(t, "a.rs", rs, "g()", "for", 2, 1)
+	expectLoop(t, "a.rs", rs, "done()", "", 0, 0)
+	cc := "for (;;) {\n  if (c == L'}' || c == u8'x') { g(); }\n  h(1'000);\n}\ndone();\n"
+	expectLoop(t, "a.cpp", cc, "h(1", "for", 1, 1)
+	expectLoop(t, "a.cpp", cc, "done()", "", 0, 0)
+}
+
+// A lone `"` in JSX text is text, not a string to the next `"` across lines.
+func TestBraceLoops_JSXTextDoubleQuote(t *testing.T) {
+	for _, text := range []string{`a "quote`, `5" {x}`, `5" {xs.map((x) => (`} {
+		jsx := "for (;;) {\n  y = <p>" + text + "</p>;\n  step();\n}\nafter()\n"
+		if strings.HasSuffix(text, "(") {
+			jsx = "for (;;) {\n  y = <p>" + text + "\n    <i>{x}</i>\n  ))}</p>;\n  step();\n}\nafter()\n"
+		}
+		for _, path := range []string{"a.jsx", "a.tsx", "a.js"} {
+			expectLoop(t, path, jsx, "step()", "for", 1, 1)
+			expectLoop(t, path, jsx, "after()", "", 0, 0)
+		}
+	}
+	// JS strings end at an unescaped newline; `return'x'` (minified) opens
+	// one, and a backslash-newline continues it, so the `{` stays inside.
+	js := "for (;;) {\n  if (a) return'{'\n  s = \"a\\\n  {\";\n  step();\n}\nafter()\n"
+	expectLoop(t, "a.js", js, "step()", "for", 1, 1)
+	expectLoop(t, "a.js", js, "after()", "", 0, 0)
+
+	// Rust and PHP strings still span lines, braces inside them inert.
+	rs := "fn f() {\n  for x in xs {\n    let s = \"a {\n    b\";\n    g(x);\n  }\n  done();\n}\n"
+	expectLoop(t, "a.rs", rs, "g(x)", "for", 2, 1)
+	expectLoop(t, "a.rs", rs, "done()", "", 0, 0)
+	php := "<?php\nforeach ($xs as $x) {\n  $s = \"a }\n  b\";\n  g($x);\n}\ndone();\n"
+	expectLoop(t, "a.php", php, "g($x)", "foreach", 2, 1)
+	expectLoop(t, "a.php", php, "done()", "", 0, 0)
+}
+
+// JSX text is stepped over as text: a quote in it never opens a string,
+// wherever it stands, while `{…}` inside it is code with its loops.
+func TestBraceLoops_JSXTextContext(t *testing.T) {
+	for _, text := range []string{"{u.name}'s", "José's", "'Quoted", "do's", `say "x`} {
+		jsx := "for (const u of us) {\n  y = <p>" + text + " {u.xs.map(x => (\n    <i>{x}</i>\n  ))}</p>;\n  step();\n}\nafter()\n"
+		for _, path := range []string{"a.jsx", "a.tsx"} {
+			expectLoop(t, path, jsx, "<i>{x}", ".map", 2, 2)
+			expectLoop(t, path, jsx, "step()", "for", 1, 1)
+			expectLoop(t, path, jsx, "after()", "", 0, 0)
+			if l, _ := at(t, path, jsx, "step()"); l != nil && l.EndLine != 6 {
+				t.Errorf("%s %q: for ends L%d, want L6", path, text, l.EndLine)
+			}
+		}
+	}
+
+	// Attribute strings are raw and may span lines; `{…}` in a tag is code;
+	// `return`, `?` and `:` put JSX in operand position.
+	attr := "function f(xs) {\n  if (a) return <a title=\"{ x\n  }\" k={xs.map(x => x)}>t/x</a>;\n" +
+		"  const v = a ? <b>it's</b> : <>{xs.forEach(g)}</>;\n  for (;;) {\n    step();\n  }\n}\nafter()\n"
+	expectLoop(t, "a.jsx", attr, "x => x", ".map", 3, 1)
+	expectLoop(t, "a.jsx", attr, "(g)", ".forEach", 4, 1)
+	expectLoop(t, "a.jsx", attr, "step()", "for", 5, 1)
+	expectLoop(t, "a.jsx", attr, "after()", "", 0, 0)
+
+	// TSX generic arrows aren't elements; in .ts `<T>x` is a type assertion.
+	gen := "const f = <T,>(x: T) => {\n  for (;;) {\n    g();\n  }\n};\nconst v = <Foo>bar;\nafter()\n"
+	for _, path := range []string{"a.tsx", "a.ts"} {
+		expectLoop(t, path, gen, "g()", "for", 2, 1)
+		expectLoop(t, path, gen, "after()", "", 0, 0)
+	}
+
+	// An element that never closes falls back to the plain scan from its `<`.
+	for _, src := range []string{
+		"for (;;) {\n  y = <p>it's\n  g();\n}\nafter()\n",
+		"x = <div>{a}\nfor (;;) {\n  g();\n}\nafter()\n",
+		"x = <div>{a\nfor (;;) {\n  g();\n}\nafter()\n",
+	} {
+		expectLoop(t, "a.jsx", src, "g()", "for", nthLine(src, "for"), 1)
+		expectLoop(t, "a.jsx", src, "after()", "", 0, 0)
+	}
+}
+
+func nthLine(src, needle string) int {
+	return strings.Count(src[:strings.Index(src, needle)], "\n") + 1
+}
+
+// Minified ESM: a string right after import/from/export/default is a string.
+func TestBraceLoops_JSMinifiedStrings(t *testing.T) {
+	for _, src := range []string{
+		`import{a}from"https://esm.sh/x";for(;;){g()}`,
+		"import{a}from\"./x/\";for(;;){g()}\nfor (const x of xs) {\n  h(x);\n}\n",
+		`import"./polyfill/";for(;;){g()}`,
+		`export*from"./a/";for(;;){g()}`,
+		`export default"{";for(;;){g()}`,
+	} {
+		for _, path := range []string{"a.js", "a.mjs", "a.ts"} {
+			expectLoop(t, path, src, "g()", "for", 1, 1)
+			if strings.Contains(src, "h(x)") {
+				expectLoop(t, path, src, "h(x)", "for", 2, 1)
+			}
+		}
+	}
+	// A quote that doesn't close on its line is stray: only it is skipped.
+	stray := "a = b ' c; for (;;) { g(); } after();\n"
+	for _, path := range []string{"a.js", "a.ts"} {
+		expectLoop(t, path, stray, "g()", "for", 1, 1)
+		expectLoop(t, path, stray, "after()", "", 0, 0)
+	}
+	// A keyword after `.` is a property: `stats.in / 2` divides.
+	prop := "const a = stats.in / 2; if (a) { for (;;) { g(); } } const b = a / 2; after();\n"
+	for _, path := range []string{"a.js", "a.ts"} {
+		expectLoop(t, path, prop, "g()", "for", 1, 1)
+		expectLoop(t, path, prop, "after()", "", 0, 0)
+	}
+}
+
+// A `<` that only looks like it opens an element in operand position — after
+// `<<` or a postfix ++/--, or a TS type parameter list — isn't JSX.
+func TestBraceLoops_JSXFalseTags(t *testing.T) {
+	body := "export function C({us}) {\n  for (const u of us) {\n    out.push(<p>{u.name}'s {u.xs.map(x => (\n" +
+		"      <i>{x}</i>\n    ))}</p>);\n    step();\n  }\n  after();\n}\n"
+	for _, head := range []string{
+		"type F = <T = string>(x: T) => T;",
+		"type F = <const T,>(x: T) => T;",
+		"type F = <const T>(x: T) => T;",
+		"type F = <T extends X = Y>(x: T) => T;",
+		"type F = <in T>(x: T) => void;",
+		"type F = <out T>() => T;",
+		"const mask = 1<<bits;",
+		"const m = x<<k;",
+		"for (let i = 0; i++<n;) {}",
+		"while (n--<lim) {}",
+	} {
+		src := head + "\n" + body
+		for _, path := range []string{"a.tsx", "a.jsx"} {
+			if strings.HasPrefix(head, "type") && path == "a.jsx" {
+				continue
+			}
+			expectLoop(t, path, src, "<i>{x}", ".map", 4, 2)
+			expectLoop(t, path, src, "step()", "for", 3, 1)
+			expectLoop(t, path, src, "after()", "", 0, 0)
+			if l, _ := at(t, path, src, "step()"); l != nil && l.EndLine != 8 {
+				t.Errorf("%s %q: for ends L%d, want L8", path, head, l.EndLine)
+			}
+		}
+	}
+
+	// A false entry that closes mustn't swallow the code between.
+	js := "const m = 1<<i;\nconst f = x => \"<b>\" + x;\nfor (const y of ys) {\n  g(y);\n}\n" +
+		"const h = \"</b></b>\";\nfor (;;) {\n  step();\n}\n"
+	expectLoop(t, "a.js", js, "g(y)", "for", 3, 1)
+	expectLoop(t, "a.js", js, "step()", "for", 7, 1)
+
+	// An unclosed element at the top spends the rescan budget: the rest of
+	// the file gets the plain scan, quotes included, not worse than that.
+	src := "const v = a ? <b>{x}</b : 0;\n" + body
+	expectLoop(t, "a.jsx", src, "<i>{x}", ".map", 4, 2)
+	expectLoop(t, "a.jsx", src, "step()", "for", 3, 1)
+	expectLoop(t, "a.jsx", src, "after()", "", 0, 0)
+}
+
+// Elements after open frames don't copy the frame stack: N of each stays fast.
+func TestBraceLoops_JSXLinear(t *testing.T) {
+	n := 80000
+	src := strings.Repeat("(", n) + strings.Repeat("<a/>,", n)
+	start := time.Now()
+	Analyze("a.jsx", []byte(src))
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("a.jsx: %d open frames and elements took %v", n, d)
+	}
+
+	// A run of escaped quotes with no close: each is stray, none rescans
+	// the line. A real string on the next line still closes.
+	for _, q := range []string{`\"`, `\'`} {
+		src := "x=" + strings.Repeat(q, n) + "\ns = \"{\" + '{'; for (;;) { g(); }\nafter();\n"
+		start := time.Now()
+		Analyze("a.js", []byte(src))
+		if d := time.Since(start); d > time.Second {
+			t.Errorf("a.js: %d of %s took %v", n, q, d)
+		}
+		expectLoop(t, "a.js", src, "g()", "for", 2, 1)
+		expectLoop(t, "a.js", src, "after()", "", 0, 0)
 	}
 }
 
