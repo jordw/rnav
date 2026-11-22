@@ -10,7 +10,12 @@ import (
 // Handles:
 //   - function / class / interface / type / enum / namespace / module / const / let / var
 //   - class members: methods, getters, setters, constructor, generics, modifiers
-//   - async / generator functions, decorators (skipped)
+//   - async / generator functions
+//   - decorators (`@a.b`, `@a<T>(...)`, `@(e)`) skipped whole, leaving the
+//     member-start state as they found it (`@Input() x`, `@dec *gen()`)
+//   - destructuring declarations (every bound name: renames, defaults,
+//     nested, rest, holes, computed keys) and every declarator of a
+//     top-level declaration list (`var a = 1,\n  b = 2`)
 //   - imports: default, named, namespace, side-effect, type-only
 //   - line + block comments, single/double/template strings with nested ${}
 //   - regex vs division disambiguation (a regex never spans a newline)
@@ -30,7 +35,18 @@ import (
 //     `<b>(x) => y</b>` or `<b>(note): y</b>` is not skipped as JSX
 //   - Once failed JSX probes have scanned 4x the file, '<' stops being
 //     tried as JSX (keeps files full of unclosed '<' linear)
-//   - Destructuring declarations only extract the first name
+//   - A destructuring default with a top-level ',' outside brackets (a
+//     generic call `{ a = f<A, B>() }`) makes the pattern unrecognised: none
+//     of its names are recorded
+//   - A declaration list ends at a newline unless the line ends in an
+//     operator, ',' or '=>' or the next starts with ',' or an operator (see
+//     declContinues); a comment ending the line hides its last token
+//   - In a declaration list, a '<' with a '>' after it on the line is taken
+//     as a type list whose commas are not declarators': `a < b, c > d`
+//     drops c (missing a declarator beats inventing one); so does a second
+//     '<' before a failed lookahead's end (`a < b < c, d = 1` drops d)
+//   - A decorator whose arguments never close is a plain '@': members on
+//     its own line after it are missed
 //   - Object-literal return types in method signatures may confuse body detection
 //   - Computed [key]() method names recorded as the first ident
 //   - Nested functions inside function/arrow bodies intentionally skipped
@@ -76,7 +92,8 @@ func ParseTSX(src []byte) TSResult { return parseTS(src, true) }
 
 func parseTS(src []byte, jsx bool) TSResult {
 	p := &tsParser{s: lexkit.New(src), memberStart: true, regexOK: true, jsx: jsx, varSym: -1,
-		probeBudget: 4*len(src) + 4096}
+		probeBudget: 4*len(src) + 4096, declBudget: 4*len(src) + 4096,
+		decoBudget: 4*len(src) + 4096}
 	p.run()
 	for p.stack.Depth() > 0 {
 		e, _ := p.stack.Pop()
@@ -97,7 +114,8 @@ type tsParser struct {
 	jsx          bool // recognise JSX elements in operand position
 	probeBudget  int  // bytes failed JSX probes may still scan (keeps worst case linear)
 	probing      bool // inside a JSX probe (skipJSX): a nested failure fails it
-	// starOK: the last token was ';', '{', '}' or a class modifier, so a
+	// starOK: the last token was ';', '{', '}', a class modifier or a
+	// decorator at a member start, so a
 	// '*' here is a generator method's, not multiplication continuing a
 	// field initializer from the line before (no ASI before '*').
 	starOK  bool
@@ -113,6 +131,24 @@ type tsParser struct {
 	// trackVarInit for where the initializer ends.
 	varSym   int
 	varDepth int
+	// declKind is the kind (const/let/var) of the top-level declaration
+	// list being scanned ("" if none); declDepth counts the brackets open
+	// in it. A ',' at depth 0 starts the next declarator (see trackDecl).
+	declKind  string
+	declDepth int
+	// declAngleEnd: the end of the type argument/parameter list last seen
+	// at depth 0 in the list (its commas are not declarators' ones);
+	// declContTo: where the statement goes on after newlines already
+	// looked past (see declContinues).
+	declAngleEnd, declContTo int
+	// angleNoFrom, angleNoTo: the range the last failed angleEnd scanned.
+	angleNoFrom, angleNoTo int
+	// declBudget: bytes that failed destructuring-pattern and type
+	// annotation scans may still cover before they are no longer tried
+	// (each failure rescans its bytes; keeps the worst case linear).
+	declBudget int
+	// decoBudget: the same for decorators whose arguments never close.
+	decoBudget int
 }
 
 // trackVarInit ends the current declaration's initializer, conservatively,
@@ -143,6 +179,9 @@ func (p *tsParser) run() {
 		c := p.s.Peek()
 		if p.varSym >= 0 {
 			p.trackVarInit(c)
+		}
+		if p.declKind != "" && p.trackDecl(c) {
+			continue
 		}
 		// Whitespace and comments keep starOK; any other token clears it
 		// unless its handler sets it again.
@@ -201,6 +240,10 @@ func (p *tsParser) run() {
 			p.handleCloseBrace()
 		case c == ';':
 			p.s.Pos++
+			// A body-less declaration (`function f(): T;`, `declare
+			// module "m";`) opens no scope: its pending one must not
+			// claim a later brace.
+			p.pendingScope = nil
 			p.memberStart = true
 			p.regexOK = true
 			p.starOK = true
@@ -218,7 +261,20 @@ func (p *tsParser) run() {
 			p.regexOK = true
 			p.memberStart = false
 		case c == '@':
-			p.s.Pos++
+			// A decorator leaves the state as it found it, so a member
+			// on the same line still starts one; at a member start it
+			// ends any field before it, so a '*' after it is a generator's.
+			memberStart, regexOK := p.memberStart, p.regexOK
+			at, atLine := p.s.Pos, p.s.Line
+			if p.decoBudget > 0 && p.skipDecorator() {
+				p.memberStart, p.regexOK = memberStart, regexOK
+				p.starOK = starOK || memberStart
+				break
+			}
+			// Unclosed arguments (or no budget left to rescan them): the
+			// '@' is a plain character, so they cannot swallow members.
+			p.decoBudget -= p.s.Pos - at
+			p.s.Pos, p.s.Line = at+1, atLine
 			p.regexOK = false
 			p.memberStart = false
 		case lexkit.IsDefaultIdentStart(c) || c == '$':
@@ -313,6 +369,23 @@ func (p *tsParser) handleIdent(word []byte) {
 			"return", "throw":
 			// A new statement or declaration: the initializer has ended.
 			p.varSym = -1
+		}
+	}
+	if p.declKind != "" && p.declDepth == 0 {
+		switch string(word) {
+		case "interface", "enum", "export", "const", "let", "var", "if", "else",
+			"for", "while", "do", "switch", "try", "return", "throw":
+			// A new statement: the declaration list has ended.
+			p.declKind = ""
+		case "import":
+			// Not `import('x')` or `import.meta`: expressions.
+			i := p.s.Pos
+			for i < len(p.s.Src) && (p.s.Src[i] == ' ' || p.s.Src[i] == '\t') {
+				i++
+			}
+			if i >= len(p.s.Src) || (p.s.Src[i] != '(' && p.s.Src[i] != '.') {
+				p.declKind = ""
+			}
 		}
 	}
 
@@ -616,22 +689,434 @@ func (p *tsParser) parseTypeAlias() {
 	p.regexOK = true
 }
 
+// parseVarDecl records a top-level const/let/var declaration's first
+// declarator and starts following its declaration list (trackDecl) for
+// the others.
 func (p *tsParser) parseVarDecl(kind string) {
-	startLine := p.s.Line
-	p.skipWS()
-	if !p.s.EOF() && tsIdentStart(p.s.Peek()) {
-		name := string(p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable))
-		if !p.inFunction() {
-			parent := p.stack.NearestSym()
-			p.varSym = len(p.result.Symbols)
-			p.varDepth = 0
-			p.result.Symbols = append(p.result.Symbols, TSSymbol{
-				Type: kind, Name: name, StartLine: startLine, EndLine: startLine, Parent: parent,
-			})
-		}
+	if !p.inFunction() {
+		p.declKind, p.declDepth = kind, 0
+		p.parseDeclarator(p.s.Line, true)
 	}
 	p.memberStart = false
 	p.regexOK = true
+}
+
+// parseDeclarator records the declarator at the scanner: a name, as a
+// symbol from startLine (the keyword's line; for a later declarator its
+// own) to its line, or a destructuring pattern, each name it binds as a
+// symbol from startLine to the pattern's closing bracket. A type
+// annotation after it is skipped too; the initializer is left to run. A
+// declarator after the first (first false) must look like one, a name
+// followed by '=', ',', ';', ':', '!:' or the line's end, since a ',' at
+// depth 0 may also be a generic's (`<T, U>() => ...`).
+func (p *tsParser) parseDeclarator(startLine int, first bool) {
+	p.skipWS()
+	if p.s.EOF() {
+		return
+	}
+	save, saveLine := p.s.Pos, p.s.Line
+	if !first {
+		startLine = saveLine
+	}
+	parent := p.stack.NearestSym()
+	switch c := p.s.Peek(); {
+	case tsIdentStart(c):
+		name := string(p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable))
+		after := p.s.Pos
+		for after < len(p.s.Src) && (p.s.Src[after] == ' ' || p.s.Src[after] == '\t' || p.s.Src[after] == '\r') {
+			after++
+		}
+		next := byte('\n')
+		if after < len(p.s.Src) {
+			next = p.s.Src[after]
+		}
+		if next == '!' && after+1 < len(p.s.Src) && p.s.Src[after+1] == ':' {
+			next = ':'
+			after++
+		}
+		switch next {
+		case '=', ',', ';', ':', '\n':
+		default:
+			if !first {
+				p.s.Pos, p.s.Line = save, saveLine
+				return
+			}
+		}
+		p.varSym = len(p.result.Symbols)
+		p.varDepth = 0
+		p.result.Symbols = append(p.result.Symbols, TSSymbol{
+			Type: p.declKind, Name: name, StartLine: startLine, EndLine: saveLine, Parent: parent,
+		})
+		if next == ':' && p.declBudget > 0 {
+			p.s.Pos = after + 1
+			p.skipTypeAnnotation()
+		}
+	case (c == '{' || c == '[') && p.declBudget > 0:
+		names, ok := p.parsePattern(nil, 0)
+		endLine := p.s.Line
+		if ok {
+			ok = p.patternInitFollows()
+		}
+		if !ok {
+			p.declBudget -= p.s.Pos - save
+			p.s.Pos, p.s.Line = save, saveLine
+			return
+		}
+		p.varSym = -1 // a destructured name is never a function expression's
+		for _, name := range names {
+			p.result.Symbols = append(p.result.Symbols, TSSymbol{
+				Type: p.declKind, Name: name, StartLine: startLine, EndLine: endLine, Parent: parent,
+			})
+		}
+	}
+}
+
+// patternInitFollows reports whether the destructuring pattern just
+// scanned is followed by its initializer's '=', after an optional type
+// annotation (skipped). The scanner is left before the '='.
+func (p *tsParser) patternInitFollows() bool {
+	p.skipWS()
+	if !p.s.EOF() && p.s.Peek() == ':' {
+		p.s.Pos++
+		if !p.skipTypeAnnotation() {
+			return false
+		}
+	}
+	return !p.s.EOF() && p.s.Peek() == '=' && p.s.PeekAt(1) != '='
+}
+
+// parsePattern parses the destructuring pattern at the scanner ('{' or
+// '['), appending the names it binds to names: shorthand properties, the
+// targets of `key: target` (keys may be names, strings, numbers or
+// [computed]), array elements (holes allowed), `...rest` and nested
+// patterns. Defaults (`= expr`) are skipped with skipExpr. ok is false if
+// it is not a pattern (or nests deeper than 64).
+func (p *tsParser) parsePattern(names []string, depth int) (_ []string, ok bool) {
+	if depth > 64 {
+		return names, false
+	}
+	open, close := p.s.Peek(), byte('}')
+	if open == '[' {
+		close = ']'
+	}
+	p.s.Pos++
+	for {
+		p.skipWS()
+		if p.s.EOF() {
+			return names, false
+		}
+		c := p.s.Peek()
+		if c == close {
+			p.s.Pos++
+			return names, true
+		}
+		if open == '[' && c == ',' { // a hole
+			p.s.Pos++
+			continue
+		}
+		target := true
+		if c == '.' && p.s.PeekAt(1) == '.' && p.s.PeekAt(2) == '.' {
+			p.s.Advance(3)
+		} else if open == '{' {
+			// The key; a shorthand property binds the key's name.
+			switch {
+			case tsIdentStart(c):
+				key := string(p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable))
+				p.skipWS()
+				if p.s.EOF() || p.s.Peek() != ':' {
+					names = append(names, key)
+					target = false
+				}
+			case c == '\'' || c == '"':
+				p.s.ScanSimpleString(c)
+			case lexkit.IsASCIIDigit(c):
+				for !p.s.EOF() && (tsIdentCont(p.s.Peek()) || p.s.Peek() == '.') {
+					p.s.Pos++
+				}
+			case c == '[':
+				p.s.Pos++
+				if !p.skipExpr(']') {
+					return names, false
+				}
+			default:
+				return names, false
+			}
+			if target {
+				p.skipWS()
+				if p.s.EOF() || p.s.Peek() != ':' {
+					return names, false
+				}
+				p.s.Pos++
+			}
+		}
+		if target {
+			p.skipWS()
+			if p.s.EOF() {
+				return names, false
+			}
+			switch c := p.s.Peek(); {
+			case tsIdentStart(c):
+				names = append(names, string(p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable)))
+			case c == '{' || c == '[':
+				if names, ok = p.parsePattern(names, depth+1); !ok {
+					return names, false
+				}
+			default:
+				return names, false
+			}
+		}
+		p.skipWS()
+		if p.s.EOF() {
+			return names, false
+		}
+		switch c := p.s.Peek(); {
+		case c == '=' && p.s.PeekAt(1) != '=' && p.s.PeekAt(1) != '>':
+			// A default: skipExpr consumes the ',' after it, or stops
+			// before the pattern's closing bracket.
+			p.s.Pos++
+			if !p.skipExpr(',') && (p.s.EOF() || p.s.Peek() != close) {
+				return names, false
+			}
+		case c == ',':
+			p.s.Pos++
+		case c != close:
+			return names, false
+		}
+	}
+}
+
+// skipTypeAnnotation skips a declarator's type after its ':' up to the
+// '=', ',' or ';' that follows it at depth 0 (generic angles count as
+// brackets, '=>' closes none), an unbalanced closing bracket, or a newline
+// at depth 0 the type does not continue across (a line ending in ':', '|'
+// or '&', or the next starting with '|' or '&'). If it reaches EOF
+// instead, it restores the scanner and reports false.
+func (p *tsParser) skipTypeAnnotation() bool {
+	save, saveLine := p.s.Pos, p.s.Line
+	depth := 0
+	last := byte(':')
+	for !p.s.EOF() {
+		c := p.s.Peek()
+		switch {
+		case c == '=' && p.s.PeekAt(1) == '>':
+			p.s.Advance(2)
+			last = '>'
+			continue
+		case depth == 0 && (c == '=' || c == ',' || c == ';'):
+			return true
+		case c == '(' || c == '[' || c == '{' || c == '<':
+			depth++
+			p.s.Pos++
+		case c == ')' || c == ']' || c == '}' || c == '>':
+			if depth == 0 {
+				return true
+			}
+			depth--
+			p.s.Pos++
+		case c == '\n':
+			if depth == 0 && last != '|' && last != '&' && last != ':' {
+				// Look past the blank and comment lines once: the type
+				// goes on at a '|' or '&', else it ended at nl.
+				nl, nlLine := p.s.Pos, p.s.Line
+				p.skipWS()
+				if next := p.s.Peek(); next != '|' && next != '&' {
+					p.s.Pos, p.s.Line = nl, nlLine
+					return true
+				}
+				continue
+			}
+			p.s.Next()
+			continue
+		case c == ' ' || c == '\t' || c == '\r':
+			p.s.Pos++
+			continue
+		case c == '/' && p.s.PeekAt(1) == '/':
+			p.s.SkipLineComment()
+			continue
+		case c == '/' && p.s.PeekAt(1) == '*':
+			p.s.Advance(2)
+			p.s.SkipBlockComment("*/")
+			continue
+		case c == '\'' || c == '"':
+			p.s.ScanSimpleString(c)
+		case c == '`':
+			p.skipTemplate()
+		default:
+			p.s.Pos++
+		}
+		last = c
+	}
+	p.declBudget -= p.s.Pos - save
+	p.s.Pos, p.s.Line = save, saveLine
+	return false
+}
+
+// trackDecl follows a top-level declaration list at the token c: brackets
+// change declDepth, and a ',' at depth 0 starts the next declarator, which
+// it parses (reporting true: c was consumed). The list ends at a ';' at
+// depth 0, an unbalanced closing bracket, a statement keyword at depth 0
+// (see handleIdent), or a newline at depth 0 the statement does not
+// continue across (see declContinues). A ',' inside a type argument or
+// parameter list (`f<A, B, C>()`, `<T, U>(a: T) => a`) is not a
+// declarator's: a '<' at depth 0 whose '>' follows (see angleEnd) makes
+// the commas up to it plain ones.
+func (p *tsParser) trackDecl(c byte) bool {
+	switch c {
+	case '<':
+		src, i := p.s.Src, p.s.Pos
+		if p.declDepth != 0 || i < p.declAngleEnd || (i > 0 && src[i-1] == '<') ||
+			p.s.PeekAt(1) == '<' || p.s.PeekAt(1) == '=' {
+			break
+		}
+		if p.angleNoFrom < i && i < p.angleNoTo {
+			// Inside a failed lookahead's range: this '<' may still open
+			// a list closing before the range ends. Rather than rescan,
+			// take the commas up to its end as plain (missing a
+			// declarator beats inventing one).
+			p.declAngleEnd = p.angleNoTo
+			break
+		}
+		if end := p.angleEnd(); end >= 0 {
+			p.declAngleEnd = end
+		}
+	case '(', '[', '{':
+		p.declDepth++
+	case ')', ']', '}':
+		p.declDepth--
+		if p.declDepth < 0 {
+			p.declKind = ""
+		}
+	case ';':
+		if p.declDepth == 0 {
+			p.declKind = ""
+		}
+	case '\n':
+		if p.declDepth == 0 && p.s.Pos >= p.declContTo && p.s.Pos >= p.declAngleEnd && !p.declContinues() {
+			p.declKind = ""
+		}
+	case ',':
+		if p.declDepth == 0 && p.s.Pos >= p.declAngleEnd {
+			p.s.Pos++
+			p.parseDeclarator(p.s.Line, false)
+			p.memberStart = false
+			p.regexOK = true
+			return true
+		}
+	}
+	return false
+}
+
+// declContinues reports whether a statement continues across the newline
+// under the scanner: its line ends in a binary operator, ',', '.' or '=>'
+// (`var a = 1,\n  b = 2`), or the next line starts with ',' (`var a = 1\n
+// , b = 2`), '.', '?', ':', '|', '&', '*', '=' or '%'. A comment ending the
+// line hides its last token: the list then ends there.
+func (p *tsParser) declContinues() bool {
+	src, i := p.s.Src, p.s.Pos-1
+	for i >= 0 && (src[i] == ' ' || src[i] == '\t' || src[i] == '\r') {
+		i--
+	}
+	if i >= 0 {
+		switch src[i] {
+		case '=', ',', '?', ':', '|', '&', '*', '%', '.':
+			return true
+		case '+', '-': // not `x++`
+			return i == 0 || src[i-1] != src[i]
+		case '>':
+			return i > 0 && src[i-1] == '='
+		}
+	}
+	save, saveLine := p.s.Pos, p.s.Line
+	p.skipWS()
+	next, nextPos := p.s.Peek(), p.s.Pos
+	p.s.Pos, p.s.Line = save, saveLine
+	switch next {
+	case ',', '.', '?', ':', '|', '&', '*', '=', '%':
+		// The newlines before nextPos need no second look.
+		p.declContTo = nextPos
+		return true
+	}
+	return false
+}
+
+// angleEnd reports where the type argument or parameter list opening at
+// the '<' under the scanner ends (just past its '>'), or -1 if it looks
+// like a less-than: no matching '>' (one in '=>' closes nothing; each of
+// '>>' closes one, as in `Map<A, Map<B, C>>`) before a '>=', a ';' or
+// unbalanced bracket at depth 0, '&&' or '||', or a newline at depth 0
+// after a line not ending in ',', '<', '|' or '&'. Strings and comments
+// are skipped. A failed scan records the range it covered (angleNoFrom,
+// angleNoTo; see trackDecl), so no byte is scanned twice.
+func (p *tsParser) angleEnd() int {
+	src, start := p.s.Src, p.s.Pos
+	angles, depth := 0, 0
+	last := byte(0)
+	i := start
+scan:
+	for ; i < len(src); i++ {
+		c := src[i]
+		switch c {
+		case '<':
+			angles++
+		case '>':
+			if last == '=' && src[i-1] == '=' {
+				break // '=>'
+			}
+			if i+1 < len(src) && src[i+1] == '=' {
+				break scan // '>=': a comparison
+			}
+			if angles--; angles == 0 {
+				return i + 1
+			}
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth--; depth < 0 {
+				break scan
+			}
+		case ';':
+			if depth == 0 {
+				break scan
+			}
+		case '&', '|':
+			if i+1 < len(src) && src[i+1] == c {
+				break scan
+			}
+		case '\n':
+			if depth == 0 && last != ',' && last != '<' && last != '|' && last != '&' {
+				break scan
+			}
+		case '\'', '"', '`':
+			for i++; i < len(src) && src[i] != c; i++ {
+				if src[i] == '\n' && c != '`' {
+					i-- // an unclosed string: the newline is looked at next
+					break
+				}
+				if src[i] == '\\' {
+					i++
+				}
+			}
+		case '/':
+			if i+1 < len(src) && src[i+1] == '/' {
+				for i < len(src) && src[i] != '\n' {
+					i++
+				}
+				i-- // the newline is looked at next
+				continue
+			}
+			if i+1 < len(src) && src[i+1] == '*' {
+				for i += 2; i+1 < len(src) && !(src[i] == '*' && src[i+1] == '/'); i++ {
+				}
+				i++
+				continue
+			}
+		}
+		if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+			last = c
+		}
+	}
+	p.angleNoFrom, p.angleNoTo = start, min(i, len(src))
+	return -1
 }
 
 func (p *tsParser) parseMethod(name string) {
@@ -782,6 +1267,46 @@ func (p *tsParser) parseImport() {
 	}
 }
 
+// skipDecorator skips a decorator from its '@': `@(expr)`, or a dotted
+// name `@a.b.c` with optional type arguments and arguments on its line
+// (`@a<T>(...)`), the arguments with skipToClose. It reports false if the
+// arguments do not close (they reach the enclosing scope's '}' or EOF), or
+// type arguments are not followed by any.
+func (p *tsParser) skipDecorator() bool {
+	p.s.Pos++ // '@'
+	if p.s.Peek() == '(' {
+		p.s.Pos++
+		return p.skipToClose(')')
+	}
+	for {
+		if p.s.EOF() || !tsIdentStart(p.s.Peek()) {
+			return true
+		}
+		p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable)
+		if p.s.Peek() != '.' || !tsIdentStart(p.s.PeekAt(1)) {
+			break
+		}
+		p.s.Pos++
+	}
+	save, saveLine := p.s.Pos, p.s.Line
+	for p.s.Peek() == ' ' || p.s.Peek() == '\t' {
+		p.s.Pos++
+	}
+	angles := p.s.Peek() == '<'
+	if angles {
+		p.s.SkipAngles()
+	}
+	if p.s.Peek() != '(' {
+		if angles {
+			return false
+		}
+		p.s.Pos, p.s.Line = save, saveLine
+		return true
+	}
+	p.s.Pos++
+	return p.skipToClose(')')
+}
+
 // skipToBraceEnd skips an interface or enum body, or the rest of the line
 // (or statement) if no body follows on it.
 func (p *tsParser) skipToBraceEnd() {
@@ -810,9 +1335,11 @@ func (p *tsParser) skipToStmtEnd() {
 	}
 }
 
-// skipExpr skips expression code. With close set (')' or '}'), the scanner
-// is just inside an opening bracket, and skipExpr reports whether it
-// consumed the matching close. With close 0 it skips a statement and
+// skipExpr skips expression code. With close set (')', ']' or '}'), the
+// scanner is just inside an opening bracket, and skipExpr reports whether it
+// consumed the matching close. With close ',' it skips one element of a
+// list (a destructuring default) and reports whether it consumed the ','
+// after it. With close 0 it skips a statement and
 // reports whether it consumed the ';' or newline that ends it. Either way
 // it stops before any other closing bracket that closes nothing it
 // scanned, and at EOF, reporting false.
@@ -828,7 +1355,8 @@ func (p *tsParser) skipExpr(close byte) bool {
 	for !p.s.EOF() {
 		c := p.s.Peek()
 		switch {
-		case close == 0 && depth == 0 && (c == ';' || c == '\n'):
+		case close == 0 && depth == 0 && (c == ';' || c == '\n'),
+			close == ',' && depth == 0 && c == ',':
 			p.s.Next()
 			return true
 		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
