@@ -387,9 +387,19 @@ func TestParseTSX_ProbesStayLinear(t *testing.T) {
 		// unclosed class would deepen the scope stack.
 		"unbalanced parameters": strings.Repeat("class C { m(a = /[/) {} }\n", 30000),
 		// Each failed pattern or type annotation rescans what it covered.
-		"unclosed pattern defaults": strings.Repeat("const [a = (\n", 30000),
-		"unclosed type annotations": strings.Repeat("let a: A<(\n", 30000),
-		"unclosed decorators":       "class C {\n" + strings.Repeat("  @a(<b>{ m() {}\n", 30000),
+		"unclosed pattern defaults":             strings.Repeat("const [a = (\n", 30000),
+		"unclosed type annotations":             strings.Repeat("let a: A<(\n", 30000),
+		"unclosed decorators":                   "class C {\n" + strings.Repeat("  @a(<b>{ m() {}\n", 30000),
+		"unclosed decorators, balanced members": "class C {\n" + strings.Repeat("  @a( m() {}\n", 30000) + "}\n",
+		// Blank and comment lines inside a type or a declaration list are
+		// looked past once, not once per line.
+		"blank lines in a type":      "declare const x: A" + strings.Repeat("\n", 200000) + "| B\n",
+		"comment lines in a type":    "let x: A\n" + strings.Repeat("//x\n", 100000) + "& B = 1\n",
+		"blank lines in a list":      "var a = 1" + strings.Repeat("\n", 200000) + ", b = 2\n",
+		"comment lines in a list":    "var a = 1\n" + strings.Repeat("//x\n", 100000) + ", b = 2\n",
+		"unclosed type arguments":    strings.Repeat("var a = b < c, d = e < f\n", 30000),
+		"type arguments in one list": "var a = 1" + strings.Repeat(", b = c < d", 50000) + "\n",
+		"nested unclosed type args":  "var a = " + strings.Repeat("b<", 100000) + "\n",
 	}
 	for name, src := range inputs {
 		start := time.Now()
@@ -648,6 +658,17 @@ func TestParseTS_Destructuring(t *testing.T) {
 		{"namespace",
 			"namespace N {\n  export const { a } = x, [b] = y;\n}\nfunction after() {}\n",
 			[]string{"namespace N L1-3", "const a L2-2", "const b L2-2", "function after L4-4"}},
+		{"commas in type arguments and parameters are not declarators",
+			"export const fetchUser = createAsyncThunk<User, number, { state: RootState }>('u', async () => 1);\n" +
+				"const x = foo<A, B, C>(), y = 1;\nlet v = new Foo<A, B,\n  C>()\nconst z = w as unknown as Foo<A, B, C>;\n" +
+				"const fn = <A, B, C>(a: A) => a;\nconst f = <T = A, U = B>() => 1;\nconst g = <T, U,>(a: T) => a, h = 2;\n" +
+				"const nested = m<Map<A, B>, C>(), k = 3;\nconst lt = a < b, c = d;\nfunction after() {}\n",
+			[]string{"const fetchUser L1-1", "const x L2-2", "const y L2-2", "let v L3-3", "const z L5-5", "const fn L6-6",
+				"const f L7-7", "const g L8-8", "const h L8-8", "const nested L9-9", "const k L9-9",
+				"const lt L10-10", "const c L10-10", "function after L11-11"}},
+		{"import expressions do not end the list",
+			"const a = import('x'), b = 1, m = import.meta.url, n = 2;\nfunction after() {}\n",
+			[]string{"const a L1-1", "const b L1-1", "const m L1-1", "const n L1-1", "function after L2-2"}},
 		{"object type after an overload",
 			"export declare function f(a?: string): boolean;\ndeclare const K: {\n  readonly a: { b: 1 };\n};\nexport type T = {\n  [k in X]: true;\n};\nfunction after() {}\n",
 			[]string{"function f L1-1", "const K L2-2", "type T L5-5", "function after L8-8"}},
@@ -697,6 +718,9 @@ func TestParseTS_Decorators(t *testing.T) {
 			[]string{"class C L1-20", "method m1 L2-2", "method m2 L3-3", "method m3 L4-4", "method m4 L7-7",
 				"method m5 L9-9", "method cls L10-10", "method val L11-11", "method gen L12-12", "method gen2 L15-15",
 				"method constructor L16-16", "method m6 L17-17", "method m7 L19-19", "function after L21-21"}},
+		{"unclosed decorator arguments",
+			"class C {\n  @dec(() => (x) m() {}\n  n() {}\n}\nfunction after() {}\n",
+			[]string{"class C L1-4", "method n L3-3", "function after L5-5"}},
 		{"top level",
 			"@dec export class A {}\nexport @dec class B {}\n@dec() export default class C {}\n@a.b({ x: [1, 2] })\n@c\nexport abstract class D {\n  m() {}\n}\nfunction after() {}\n",
 			[]string{"class A L1-1", "class B L2-2", "class C L3-3", "class D L6-8", "method m L7-7", "function after L9-9"}},
