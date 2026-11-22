@@ -79,8 +79,29 @@ func scanBrace(src []byte) []Loop {
 			}
 			lastIdent, value = "", true
 		case c == '/' && !value:
-			s.ScanSlashRegex()
-			value = true
+			// A regex literal can't span lines (JS/TS); a `/` with no closing
+			// `/` on its line — a JSX `</div>`, a misjudged division — is an
+			// operator, or the regex scan would swallow later lines' braces.
+			// A Swift extended literal `#/ … /#` may span lines: it ends at `/#`.
+			if s.Pos > 0 && src[s.Pos-1] == '#' {
+				if end := extendedRegexEnd(src, s.Pos); end > 0 {
+					for ; s.Pos < end; s.Pos++ {
+						if src[s.Pos] == '\n' {
+							s.Line++
+						}
+					}
+					value = true
+				} else {
+					s.Pos++
+					lastIdent, value = "", false
+				}
+			} else if regexClosesOnLine(src, s.Pos) {
+				s.ScanSlashRegex()
+				value = true
+			} else {
+				s.Pos++
+				lastIdent, value = "", false
+			}
 		case lexkit.DefaultIdentStart[c]:
 			start := s.Pos
 			s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont)
@@ -173,4 +194,43 @@ func nextNonSpaceAt(src []byte, i int) byte {
 		return src[i]
 	}
 	return 0
+}
+
+// extendedRegexEnd returns the offset just past the `/#` closing the Swift
+// extended regex literal whose opening `/` (after `#`) is at i, honouring `\`
+// escapes, or -1 if it never closes.
+func extendedRegexEnd(src []byte, i int) int {
+	for i++; i < len(src); i++ {
+		switch {
+		case src[i] == '\\':
+			i++
+		case src[i] == '/' && i+1 < len(src) && src[i+1] == '#':
+			return i + 2
+		}
+	}
+	return -1
+}
+
+// regexClosesOnLine reports whether the `/` at i has a closing `/` before the
+// next newline, outside a `[...]` class and honouring `\` escapes.
+func regexClosesOnLine(src []byte, i int) bool {
+	inClass := false
+	for i++; i < len(src) && src[i] != '\n'; i++ {
+		switch src[i] {
+		case '\\':
+			if i+1 < len(src) && src[i+1] == '\n' {
+				return false
+			}
+			i++
+		case '[':
+			inClass = true
+		case ']':
+			inClass = false
+		case '/':
+			if !inClass {
+				return true
+			}
+		}
+	}
+	return false
 }

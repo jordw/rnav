@@ -228,6 +228,54 @@ func g(xs []int) {
 	expectLoop(t, "a.rs", rs, "done()", "", 0, 0)
 }
 
+// A `/` that would start a regex but has no closing `/` on its line — a JSX
+// closing tag — is an operator: the regex scan mustn't swallow later braces.
+func TestBraceLoops_JSXClosingTagIsNotRegex(t *testing.T) {
+	jsx := `function List({ items, n }) {
+  const head = <div>
+    title
+  </div>;
+  for (const x of items) {
+    push(x);
+  }
+  const ok = /a\/b[/]c/g.test(s);
+  while (ok) {
+    spin();
+  }
+  const half = n / 2;
+  return (
+    <ul>
+      {items.map((it) => (
+        <li>{it.name}</li>
+      ))}
+    </ul>
+  );
+}
+function after() {
+  tail();
+}
+`
+	for _, path := range []string{"a.jsx", "a.tsx"} {
+		expectLoop(t, path, jsx, "push(x)", "for", 5, 1)
+		expectLoop(t, path, jsx, "spin()", "while", 9, 1)
+		expectLoop(t, path, jsx, "half", "", 0, 0)
+		expectLoop(t, path, jsx, "it.name", ".map", 15, 1)
+		expectLoop(t, path, jsx, "tail()", "", 0, 0)
+	}
+	// The class `[/]` and the escape `\/` don't end the regex: its `{` stays inert.
+	re := "const r = /[/{]\\/{/;\nfor (;;) {\n  step();\n}\nend();\n"
+	expectLoop(t, "a.js", re, "step()", "for", 2, 1)
+	expectLoop(t, "a.js", re, "end()", "", 0, 0)
+
+	// A Swift extended regex `#/ … /#` may span lines; its `}` stays inert.
+	sw := "for x in xs {\n  let r = #/\n    [}]\n  /#\n  f(x)\n}\ng()\n"
+	expectLoop(t, "a.swift", sw, "f(x)", "for", 1, 1)
+	expectLoop(t, "a.swift", sw, "g()", "", 0, 0)
+	if l, _ := at(t, "a.swift", sw, "f(x)"); l != nil && l.EndLine != 6 {
+		t.Errorf("a.swift: for ends L%d, want L6", l.EndLine)
+	}
+}
+
 func TestPythonLoops(t *testing.T) {
 	py := `def f(xs):
     """
