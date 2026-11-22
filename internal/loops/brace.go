@@ -64,15 +64,20 @@ func scanBrace(src []byte) []Loop {
 			lastIdent, value = "", true
 		case c == '\'':
 			// A char literal closes on its own line; otherwise it's a Rust
-			// lifetime / label ('a) — step over the quote.
+			// lifetime / label ('a) — step over the quote. So is an apostrophe
+			// inside a word, as in JSX text (`Don't {a ? 'x' : 'y'}`): paired
+			// with a later quote it would hide a brace. A prefixed literal
+			// like Rust's b'x' closes right after its one char.
 			end := s.Pos + 1
+			inWord := s.Pos > 0 && lexkit.IsASCIIAlpha(src[s.Pos-1]) &&
+				end+1 < len(src) && lexkit.IsASCIIAlpha(src[end]) && src[end+1] != '\''
 			for end < len(src) && src[end] != '\'' && src[end] != '\n' {
 				if src[end] == '\\' {
 					end++
 				}
 				end++
 			}
-			if end < len(src) && src[end] == '\'' && end-s.Pos <= 12 {
+			if !inWord && end < len(src) && src[end] == '\'' && end-s.Pos <= 12 {
 				s.Pos = end + 1
 			} else {
 				s.Pos++
@@ -83,7 +88,12 @@ func scanBrace(src []byte) []Loop {
 			// `/` on its line — a JSX `</div>`, a misjudged division — is an
 			// operator, or the regex scan would swallow later lines' braces.
 			// A Swift extended literal `#/ … /#` may span lines: it ends at `/#`.
-			if s.Pos > 0 && src[s.Pos-1] == '#' {
+			// A `</` is a JSX closing tag, never a regex: read as one, `</p> // {`
+			// would hide the comment and lex its `{` as code.
+			if s.Pos > 0 && src[s.Pos-1] == '<' {
+				s.Pos++
+				lastIdent, value = "", false
+			} else if s.Pos > 0 && src[s.Pos-1] == '#' {
 				if end := extendedRegexEnd(src, s.Pos); end > 0 {
 					for ; s.Pos < end; s.Pos++ {
 						if src[s.Pos] == '\n' {

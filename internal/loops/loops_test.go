@@ -276,6 +276,45 @@ function after() {
 	}
 }
 
+// A `</` is a JSX closing tag even when another `/` follows on its line: read
+// as a regex it would eat a comment's start, or a `.map(` between two tags.
+func TestBraceLoops_JSXClosingTagBeforeSlash(t *testing.T) {
+	// The reviewer's repro: `/p> /` as a regex left `{` of the comment as code.
+	repro := "for (;;) {\n  y = <p>\n  </p> // {\n}\nafter()\n"
+	expectLoop(t, "a.jsx", repro, "y = ", "for", 1, 1)
+	expectLoop(t, "a.jsx", repro, "after()", "", 0, 0)
+	if l, _ := at(t, "a.jsx", repro, "y = "); l != nil && l.EndLine != 4 {
+		t.Errorf("a.jsx: for ends L%d, want L4", l.EndLine)
+	}
+
+	two := "const a = <p><b>x</b> <i>y</i></p>;\nfor (;;) {\n  step();\n}\nafter()\n"
+	expectLoop(t, "a.jsx", two, "step()", "for", 2, 1)
+	expectLoop(t, "a.jsx", two, "after()", "", 0, 0)
+
+	// `/b> {xs.map((x) => <i>{x}</` as a regex hid the .map call.
+	mp := "const a = <p><b>n</b> {xs.map((x) => <i>{x}</i>)}</p>;\nafter()\n"
+	expectLoop(t, "a.tsx", mp, "{x}", ".map", 1, 1)
+	expectLoop(t, "a.tsx", mp, "after()", "", 0, 0)
+}
+
+// An apostrophe inside a word in JSX text isn't a char literal: paired with a
+// later quote it hid a `{`, and the unmatched `}` then closed the loop early.
+func TestBraceLoops_JSXTextApostrophe(t *testing.T) {
+	jsx := "for (;;) {\n  y = <p>Don't {a ? 'x' : 'y'}</p>;\n  z = <p>it's\n  {b} it's</p>;\n  step();\n}\nafter()\n"
+	expectLoop(t, "a.jsx", jsx, "step()", "for", 1, 1)
+	expectLoop(t, "a.jsx", jsx, "after()", "", 0, 0)
+
+	// Char literals that follow a letter still close: Rust b'{', C++ L'}'
+	// and u8'x', and lifetimes after `&`/`<` are untouched.
+	rs := "fn f<'a>(s: &'a [u8]) {\n  for c in s {\n    if *c == b'{' || *c == b'}' { g(); }\n    h(c);\n  }\n  done();\n}\n"
+	expectLoop(t, "a.rs", rs, "h(c)", "for", 2, 1)
+	expectLoop(t, "a.rs", rs, "g()", "for", 2, 1)
+	expectLoop(t, "a.rs", rs, "done()", "", 0, 0)
+	cc := "for (;;) {\n  if (c == L'}' || c == u8'x') { g(); }\n  h(1'000);\n}\ndone();\n"
+	expectLoop(t, "a.cpp", cc, "h(1", "for", 1, 1)
+	expectLoop(t, "a.cpp", cc, "done()", "", 0, 0)
+}
+
 func TestPythonLoops(t *testing.T) {
 	py := `def f(xs):
     """
