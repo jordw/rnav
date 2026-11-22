@@ -96,8 +96,8 @@ type tsParser struct {
 	jsx          bool // recognise JSX elements in operand position
 	probeBudget  int  // bytes failed JSX probes may still scan (keeps worst case linear)
 	// The last failed regex probe started at regexNoCloseFrom and found no
-	// closing '/' before regexNoClose; probes strictly between fail
-	// without rescanning.
+	// closing '/' before regexNoClose; probes strictly between need only
+	// a short scan (see regexClosesOnLine).
 	regexNoCloseFrom, regexNoClose int
 	// varSym is the index of the const/let/var symbol whose initializer is
 	// being scanned (-1 if none); varDepth counts its open ( and [. A
@@ -807,8 +807,9 @@ func (p *tsParser) skipToBraceEnd() {
 }
 
 // skipToStmtEnd skips a class member that is not a method (a field and its
-// initializer). In JSX mode, an element where an operand may start
-// (`renderX = () => (<p>Don't</p>)`) is skipped whole, as in run().
+// initializer). Where an operand may start, a same-line regex
+// (`static re = /[<{]/g`) and, in JSX mode, an element
+// (`renderX = () => (<p>Don't</p>)`) are skipped whole, as in run().
 func (p *tsParser) skipToStmtEnd() {
 	depth := 0
 	operand := false // called just after the member's name
@@ -845,6 +846,9 @@ func (p *tsParser) skipToStmtEnd() {
 		case c == '/' && p.s.PeekAt(1) == '*':
 			p.s.Advance(2)
 			p.s.SkipBlockComment("*/")
+		case c == '/' && operand && p.regexClosesOnLine():
+			p.s.ScanSlashRegex()
+			operand = false
 		case c == '<' && p.jsx && operand && p.skipJSX():
 			operand = false
 		case tsIdentStart(c):
@@ -894,14 +898,29 @@ func (p *tsParser) skipWS() {
 // operand position) is an operator, not a regex. lexkit.ScanSlashRegex
 // itself crosses newlines because Ruby regexes may.
 //
-// A failed probe records the range it scanned, and a probe starting inside
-// that range fails at once, so a line like `/[/[/[...` stays linear.
-// Such a '/' was inside an unclosed [class] (or escaped) for the earlier
-// probe, i.e. the line is not valid JS there anyway; answering "not a
-// regex" is the safe side, as it never swallows following lines.
+// A failed probe records the range it scanned; a probe starting inside that
+// range gets the same answer as a full scan from a short one (see below),
+// so a line like `/[/[/[...` stays linear.
 func (p *tsParser) regexClosesOnLine() bool {
 	src, pos := p.s.Src, p.s.Pos
 	if p.regexNoCloseFrom < pos && pos < p.regexNoClose {
+		// Inside the range of a failed probe. Had that probe been outside
+		// a [class] here, scanning on from pos would retrace it and fail.
+		// Had it been inside one, a fresh scan (outside) matches it again
+		// at the first '[' or ']' (both are then in or out of a class,
+		// in step) and fails from there. So only a '/' reached before any
+		// '[' or ']' closes; the scan stops at the first of them, so the
+		// probes inside one range scan disjoint stretches.
+		for i := pos + 1; i < p.regexNoClose; i++ {
+			switch src[i] {
+			case '\\':
+				i++
+			case '[', ']':
+				return false
+			case '/':
+				return true
+			}
+		}
 		return false
 	}
 	fail := func(end int) bool {

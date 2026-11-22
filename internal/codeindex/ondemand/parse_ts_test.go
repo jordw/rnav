@@ -340,6 +340,36 @@ func TestParseTS_RegexDoesNotCrossNewline(t *testing.T) {
 	checkTSSyms(t, "tsx", ParseTSX([]byte(src)), want)
 }
 
+// TestParseTS_RegexAfterFailedProbeOnLine: a failed regex probe caches the
+// rest of its line, but a later real regex on that line must still be
+// found when the failed probe was inside an unclosed '[' at that point.
+// Also a regex in a class field initializer (skipToStmtEnd).
+func TestParseTS_RegexAfterFailedProbeOnLine(t *testing.T) {
+	src := "function A(total, arr, s) {\n" +
+		"  const v = total\n" +
+		"    / arr[s.search(/'/g)]\n" +
+		"  return v\n" +
+		"}\n" +
+		"function After() {}\n"
+	want := []string{"function A L1-5", "function After L6-6"}
+	checkTSSyms(t, "ts", ParseTS([]byte(src)), want)
+	checkTSSyms(t, "tsx", ParseTSX([]byte(src)), want)
+
+	// The generic element is not taken as JSX, so `</Table>` reaches the
+	// regex probe, which fails inside `[`.
+	jsx := "function A(a, s) {\n" +
+		"  return <Table<Row> r={1}>x</Table>{a[s.replace(/'/g, \"\")]};\n" +
+		"}\n" +
+		"export function After() {}\n"
+	checkTSSyms(t, "generic element", ParseTSX([]byte(jsx)),
+		[]string{"function A L1-3", "function After L4-4"})
+
+	field := "class C { static re = /[<{]/g; m() {} }\nexport function After() {}\n"
+	want = []string{"class C L1-1", "method m L1-1", "function After L2-2"}
+	checkTSSyms(t, "class field regex (ts)", ParseTS([]byte(field)), want)
+	checkTSSyms(t, "class field regex (tsx)", ParseTSX([]byte(field)), want)
+}
+
 // TestParseTSX_ProbesStayLinear guards the costs of failed probes: a JSX
 // scan that never closes runs to EOF, and a regex probe with no close runs
 // to the end of the line. Retried at every '<' or '/', both were
