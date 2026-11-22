@@ -24,6 +24,11 @@ import (
 //   - In JSX mode a bare `<Name>` followed by '(' is taken as a generic
 //     arrow (`<T>(x) => x`), so `<b>(text)</b>` is not skipped as JSX
 //   - JSX tag names are not matched: `<a></b>` closes like `<a></a>`
+//   - Generic JSX elements (`<Table<Row> rows={r}>`) are not recognised
+//   - JSX is skipped in statement code and class field initializers, not in
+//     method parameter defaults, return types or template-literal ${}
+//   - Once failed JSX probes have scanned 4x the file, '<' stops being
+//     tried as JSX (keeps files full of unclosed '<' linear)
 //   - Destructuring declarations only extract the first name
 //   - Object-literal return types in method signatures may confuse body detection
 //   - Computed [key]() method names recorded as the first ident
@@ -89,11 +94,41 @@ type tsParser struct {
 	regexOK      bool
 	memberStart  bool
 	jsx          bool // recognise JSX elements in operand position
-	probeBudget  int  // bytes failed JSX/regex probes may still scan (keeps worst case linear)
-	// varSym is the index of the const/let/var symbol declared by the
-	// current statement (-1 if none); reset at ';'. A function expression
-	// named like it (`const P = memo(function P() {})`) is the same symbol.
-	varSym int
+	probeBudget  int  // bytes failed JSX probes may still scan (keeps worst case linear)
+	// The last failed regex probe started at regexNoCloseFrom and found no
+	// closing '/' before regexNoClose; probes strictly between fail
+	// without rescanning.
+	regexNoCloseFrom, regexNoClose int
+	// varSym is the index of the const/let/var symbol whose initializer is
+	// being scanned (-1 if none); varDepth counts its open ( and [. A
+	// function expression named like it inside that initializer
+	// (`const P = memo(function P() {})`) is the same symbol. See
+	// trackVarInit for where the initializer ends.
+	varSym   int
+	varDepth int
+}
+
+// trackVarInit ends the current declaration's initializer, conservatively,
+// at the token c: ';', a ',' or newline outside its parens and brackets,
+// an unbalanced ')' or ']', or any brace (a scope push or pop). The worst
+// case of ending too early is a duplicate symbol; ending too late would
+// merge an unrelated function into the variable.
+func (p *tsParser) trackVarInit(c byte) {
+	switch c {
+	case '(', '[':
+		p.varDepth++
+	case ')', ']':
+		p.varDepth--
+		if p.varDepth < 0 {
+			p.varSym = -1
+		}
+	case ',', '\n':
+		if p.varDepth == 0 {
+			p.varSym = -1
+		}
+	case ';', '{', '}':
+		p.varSym = -1
+	}
 }
 
 // tsSkipTemplateExpr consumes a "${...}" body up to its matching '}'.
@@ -157,6 +192,9 @@ func tsStringScanner(s *lexkit.Scanner) bool {
 func (p *tsParser) run() {
 	for !p.s.EOF() {
 		c := p.s.Peek()
+		if p.varSym >= 0 {
+			p.trackVarInit(c)
+		}
 		switch {
 		case c == ' ' || c == '\t' || c == '\r':
 			p.s.Pos++
@@ -208,7 +246,6 @@ func (p *tsParser) run() {
 			p.s.Pos++
 			p.memberStart = true
 			p.regexOK = true
-			p.varSym = -1
 		case c == '=' && p.s.PeekAt(1) == '>':
 			p.s.Advance(2)
 			save := p.s.Pos
@@ -305,6 +342,16 @@ func (p *tsParser) inFunction() bool {
 func (p *tsParser) handleIdent(word []byte) {
 	kind := p.currentKind()
 	atMember := p.memberStart
+
+	if p.varSym >= 0 {
+		switch string(word) {
+		case "class", "interface", "enum", "namespace", "module", "type", "import", "export",
+			"const", "let", "var", "if", "else", "for", "while", "do", "switch", "try",
+			"return", "throw":
+			// A new statement or declaration: the initializer has ended.
+			p.varSym = -1
+		}
+	}
 
 	switch string(word) {
 	case "function":
@@ -460,10 +507,13 @@ func (p *tsParser) parseFunction() {
 	if name != "" && !p.inFunction() && p.varSym >= 0 &&
 		p.result.Symbols[p.varSym].Name == name &&
 		p.result.Symbols[p.varSym].Parent == p.stack.NearestSym() {
-		// `const Panel = memo(function Panel() {...})`: the function
-		// expression's name is the variable's. Keep the const and let the
-		// function body give it its span.
+		// `const Panel = memo(function Panel() {...})` or
+		// `var isArray = function isArray() {...}`: the function
+		// expression's name is the variable's. One symbol, a function
+		// (as arrow-function consts are), from the declaration line to
+		// the end of the function body.
 		sym = p.varSym
+		p.result.Symbols[sym].Type = "function"
 		p.varSym = -1
 	} else if name != "" && !p.inFunction() {
 		parent := p.stack.NearestSym()
@@ -594,6 +644,7 @@ func (p *tsParser) parseVarDecl(kind string) {
 		if !p.inFunction() {
 			parent := p.stack.NearestSym()
 			p.varSym = len(p.result.Symbols)
+			p.varDepth = 0
 			p.result.Symbols = append(p.result.Symbols, TSSymbol{
 				Type: kind, Name: name, StartLine: startLine, EndLine: startLine, Parent: parent,
 			})
@@ -755,8 +806,12 @@ func (p *tsParser) skipToBraceEnd() {
 	}
 }
 
+// skipToStmtEnd skips a class member that is not a method (a field and its
+// initializer). In JSX mode, an element where an operand may start
+// (`renderX = () => (<p>Don't</p>)`) is skipped whole, as in run().
 func (p *tsParser) skipToStmtEnd() {
 	depth := 0
+	operand := false // called just after the member's name
 	for !p.s.EOF() {
 		c := p.s.Peek()
 		if depth == 0 && (c == ';' || c == '\n') {
@@ -768,24 +823,41 @@ func (p *tsParser) skipToStmtEnd() {
 		case c == '{' || c == '(' || c == '[':
 			depth++
 			p.s.Pos++
+			operand = true
 		case c == '}' || c == ')' || c == ']':
 			if depth == 0 {
 				return
 			}
 			depth--
 			p.s.Pos++
+			operand = false
 		case c == '\'':
 			p.s.ScanSimpleString('\'')
+			operand = false
 		case c == '"':
 			p.s.ScanSimpleString('"')
+			operand = false
 		case c == '`':
 			p.s.ScanInterpolatedString('`', "${", tsSkipTemplateExpr)
+			operand = false
 		case c == '/' && p.s.PeekAt(1) == '/':
 			p.s.SkipLineComment()
 		case c == '/' && p.s.PeekAt(1) == '*':
 			p.s.Advance(2)
 			p.s.SkipBlockComment("*/")
+		case c == '<' && p.jsx && operand && p.skipJSX():
+			operand = false
+		case tsIdentStart(c):
+			operand = tsOperandAfterWord(p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable))
+		case lexkit.IsASCIIDigit(c):
+			for !p.s.EOF() && (tsIdentCont(p.s.Peek()) || p.s.Peek() == '.') {
+				p.s.Pos++
+			}
+			operand = false
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+			p.s.Next()
 		default:
+			operand = true
 			p.s.Pos++
 		}
 	}
@@ -820,23 +892,30 @@ func (p *tsParser) skipWS() {
 // '\' escapes, before any newline. JS regex literals cannot span lines, so
 // a '/' without one (e.g. the '/' of a JSX closing tag `</p>` that reached
 // operand position) is an operator, not a regex. lexkit.ScanSlashRegex
-// itself crosses newlines because Ruby regexes may. Failed probes are
-// charged to probeBudget so a pathological line stays linear.
+// itself crosses newlines because Ruby regexes may.
+//
+// A failed probe records the range it scanned, and a probe starting inside
+// that range fails at once, so a line like `/[/[/[...` stays linear.
+// Such a '/' was inside an unclosed [class] (or escaped) for the earlier
+// probe, i.e. the line is not valid JS there anyway; answering "not a
+// regex" is the safe side, as it never swallows following lines.
 func (p *tsParser) regexClosesOnLine() bool {
-	if p.probeBudget <= 0 {
+	src, pos := p.s.Src, p.s.Pos
+	if p.regexNoCloseFrom < pos && pos < p.regexNoClose {
 		return false
 	}
-	src, pos := p.s.Src, p.s.Pos
+	fail := func(end int) bool {
+		p.regexNoCloseFrom, p.regexNoClose = pos, end
+		return false
+	}
 	inClass := false
 	for i := pos + 1; i < len(src); i++ {
 		switch src[i] {
 		case '\n':
-			p.probeBudget -= i - pos
-			return false
+			return fail(i)
 		case '\\':
 			if i+1 < len(src) && src[i+1] == '\n' {
-				p.probeBudget -= i - pos
-				return false
+				return fail(i)
 			}
 			i++
 		case '[':
@@ -849,7 +928,18 @@ func (p *tsParser) regexClosesOnLine() bool {
 			}
 		}
 	}
-	p.probeBudget -= len(src) - pos
+	return fail(len(src))
+}
+
+// tsOperandAfterWord reports whether an operand may start after the
+// identifier or keyword word: true after keywords like return, false after
+// a plain identifier.
+func tsOperandAfterWord(word []byte) bool {
+	switch string(word) {
+	case "return", "typeof", "void", "delete", "throw", "new", "in", "of",
+		"instanceof", "yield", "await", "case", "else", "do":
+		return true
+	}
 	return false
 }
 
@@ -995,6 +1085,11 @@ func (p *tsParser) skipJSXTag(depth *int) bool {
 		}
 		c := p.s.Peek()
 		switch {
+		case c == '/' && p.s.PeekAt(1) == '*':
+			p.s.Advance(2)
+			p.s.SkipBlockComment("*/")
+		case c == '/' && p.s.PeekAt(1) == '/':
+			p.s.SkipLineComment()
 		case c == '>':
 			p.s.Pos++
 			*depth++
@@ -1094,14 +1189,7 @@ func (p *tsParser) skipJSXExpr() bool {
 			p.s.Pos += 2
 			operand = true
 		case tsIdentStart(c):
-			word := p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable)
-			switch string(word) {
-			case "return", "typeof", "void", "delete", "throw", "new", "in", "of",
-				"instanceof", "yield", "await", "case", "else", "do":
-				operand = true
-			default:
-				operand = false
-			}
+			operand = tsOperandAfterWord(p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable))
 		case lexkit.IsASCIIDigit(c):
 			for !p.s.EOF() && (tsIdentCont(p.s.Peek()) || p.s.Peek() == '.') {
 				p.s.Pos++
