@@ -315,21 +315,20 @@ func TestBraceLoops_JSXTextApostrophe(t *testing.T) {
 	expectLoop(t, "a.cpp", cc, "done()", "", 0, 0)
 }
 
-// JS strings can't span an unescaped newline, so a lone `"` in JSX text ends
-// at its line; one right after a word is an inch mark, not a string.
+// A lone `"` in JSX text is text, not a string to the next `"` across lines.
 func TestBraceLoops_JSXTextDoubleQuote(t *testing.T) {
 	for _, text := range []string{`a "quote`, `5" {x}`, `5" {xs.map((x) => (`} {
 		jsx := "for (;;) {\n  y = <p>" + text + "</p>;\n  step();\n}\nafter()\n"
 		if strings.HasSuffix(text, "(") {
 			jsx = "for (;;) {\n  y = <p>" + text + "\n    <i>{x}</i>\n  ))}</p>;\n  step();\n}\nafter()\n"
 		}
-		for _, path := range []string{"a.jsx", "a.tsx", "a.mts"} {
+		for _, path := range []string{"a.jsx", "a.tsx", "a.js"} {
 			expectLoop(t, path, jsx, "step()", "for", 1, 1)
 			expectLoop(t, path, jsx, "after()", "", 0, 0)
 		}
 	}
-	// `return'x'` (minified) still opens a string; a backslash-newline
-	// continues one, so the `{` on the next line stays inside it.
+	// JS strings end at an unescaped newline; `return'x'` (minified) opens
+	// one, and a backslash-newline continues it, so the `{` stays inside.
 	js := "for (;;) {\n  if (a) return'{'\n  s = \"a\\\n  {\";\n  step();\n}\nafter()\n"
 	expectLoop(t, "a.js", js, "step()", "for", 1, 1)
 	expectLoop(t, "a.js", js, "after()", "", 0, 0)
@@ -341,6 +340,70 @@ func TestBraceLoops_JSXTextDoubleQuote(t *testing.T) {
 	php := "<?php\nforeach ($xs as $x) {\n  $s = \"a }\n  b\";\n  g($x);\n}\ndone();\n"
 	expectLoop(t, "a.php", php, "g($x)", "foreach", 2, 1)
 	expectLoop(t, "a.php", php, "done()", "", 0, 0)
+}
+
+// JSX text is stepped over as text: a quote in it never opens a string,
+// wherever it stands, while `{…}` inside it is code with its loops.
+func TestBraceLoops_JSXTextContext(t *testing.T) {
+	for _, text := range []string{"{u.name}'s", "José's", "'Quoted", "do's", `say "x`} {
+		jsx := "for (const u of us) {\n  y = <p>" + text + " {u.xs.map(x => (\n    <i>{x}</i>\n  ))}</p>;\n  step();\n}\nafter()\n"
+		for _, path := range []string{"a.jsx", "a.tsx"} {
+			expectLoop(t, path, jsx, "<i>{x}", ".map", 2, 2)
+			expectLoop(t, path, jsx, "step()", "for", 1, 1)
+			expectLoop(t, path, jsx, "after()", "", 0, 0)
+			if l, _ := at(t, path, jsx, "step()"); l != nil && l.EndLine != 6 {
+				t.Errorf("%s %q: for ends L%d, want L6", path, text, l.EndLine)
+			}
+		}
+	}
+
+	// Attribute strings are raw and may span lines; `{…}` in a tag is code;
+	// `return`, `?` and `:` put JSX in operand position.
+	attr := "function f(xs) {\n  if (a) return <a title=\"{ x\n  }\" k={xs.map(x => x)}>t/x</a>;\n" +
+		"  const v = a ? <b>it's</b> : <>{xs.forEach(g)}</>;\n  for (;;) {\n    step();\n  }\n}\nafter()\n"
+	expectLoop(t, "a.jsx", attr, "x => x", ".map", 3, 1)
+	expectLoop(t, "a.jsx", attr, "(g)", ".forEach", 4, 1)
+	expectLoop(t, "a.jsx", attr, "step()", "for", 5, 1)
+	expectLoop(t, "a.jsx", attr, "after()", "", 0, 0)
+
+	// TSX generic arrows aren't elements; in .ts `<T>x` is a type assertion.
+	gen := "const f = <T,>(x: T) => {\n  for (;;) {\n    g();\n  }\n};\nconst v = <Foo>bar;\nafter()\n"
+	for _, path := range []string{"a.tsx", "a.ts"} {
+		expectLoop(t, path, gen, "g()", "for", 2, 1)
+		expectLoop(t, path, gen, "after()", "", 0, 0)
+	}
+
+	// An element that never closes falls back to the plain scan from its `<`.
+	for _, src := range []string{
+		"for (;;) {\n  y = <p>it's\n  g();\n}\nafter()\n",
+		"x = <div>{a}\nfor (;;) {\n  g();\n}\nafter()\n",
+		"x = <div>{a\nfor (;;) {\n  g();\n}\nafter()\n",
+	} {
+		expectLoop(t, "a.jsx", src, "g()", "for", nthLine(src, "for"), 1)
+		expectLoop(t, "a.jsx", src, "after()", "", 0, 0)
+	}
+}
+
+func nthLine(src, needle string) int {
+	return strings.Count(src[:strings.Index(src, needle)], "\n") + 1
+}
+
+// Minified ESM: a string right after import/from/export/default is a string.
+func TestBraceLoops_JSMinifiedStrings(t *testing.T) {
+	for _, src := range []string{
+		`import{a}from"https://esm.sh/x";for(;;){g()}`,
+		"import{a}from\"./x/\";for(;;){g()}\nfor (const x of xs) {\n  h(x);\n}\n",
+		`import"./polyfill/";for(;;){g()}`,
+		`export*from"./a/";for(;;){g()}`,
+		`export default"{";for(;;){g()}`,
+	} {
+		for _, path := range []string{"a.js", "a.mjs", "a.ts"} {
+			expectLoop(t, path, src, "g()", "for", 1, 1)
+			if strings.Contains(src, "h(x)") {
+				expectLoop(t, path, src, "h(x)", "for", 2, 1)
+			}
+		}
+	}
 }
 
 func TestPythonLoops(t *testing.T) {

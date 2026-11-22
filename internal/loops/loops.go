@@ -95,8 +95,12 @@ func Analyze(path string, src []byte) *Info {
 		loops = scanRuby(src)
 	case "erb":
 		loops = scanRuby(erbToRuby(src))
-	case "brace", "js":
-		loops = scanBrace(src, l == "js")
+	case "brace":
+		loops = scanBrace(src, braceC)
+	case "js":
+		loops = scanBrace(src, braceJS)
+	case "jsx":
+		loops = scanBrace(src, braceJSX)
 	case "python":
 		loops = scanPython(src)
 	}
@@ -125,8 +129,10 @@ func lang(path string) string {
 	case ".go", ".c", ".h", ".cc", ".cpp", ".hpp", ".cxx", ".java", ".cs", ".kt", ".kts",
 		".swift", ".rs", ".php", ".scala", ".zig", ".dart":
 		return "brace"
-	case ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts":
+	case ".ts", ".mts", ".cts": // `<T>x` is a type assertion, not JSX
 		return "js"
+	case ".js", ".jsx", ".mjs", ".cjs", ".tsx":
+		return "jsx"
 	}
 	return ""
 }

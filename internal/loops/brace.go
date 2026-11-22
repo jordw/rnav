@@ -1,6 +1,10 @@
 package loops
 
-import "github.com/jordw/rnav/internal/lexkit"
+import (
+	"bytes"
+
+	"github.com/jordw/rnav/internal/lexkit"
+)
 
 // braceIterators are callback-taking iteration methods across the brace
 // languages: JS/TS arrays, Java streams, Kotlin/Swift/Scala collections, Rust
@@ -26,9 +30,10 @@ type braceFrame struct {
 
 // scanBrace finds for/while/do/foreach loops with a braced body, and iterator
 // calls (.forEach(...), .map { ... }), in C-family source. Brace-less bodies
-// (`for (...) stmt;`) are not tracked. js selects the JS/TS string rules
-// that JSX text needs (see jsProseQuote); other languages ignore it.
-func scanBrace(src []byte, js bool) []Loop {
+// (`for (...) stmt;`) are not tracked. mode adds JS/TS string rules and, for
+// JSX files, steps over JSX text (see jsxScan); braceC is everything else.
+func scanBrace(src []byte, mode braceMode) []Loop {
+	js, jsx := mode != braceC, mode == braceJSX
 	s := lexkit.New(src)
 	var stack []braceFrame
 	type span struct {
@@ -42,6 +47,39 @@ func scanBrace(src []byte, js bool) []Loop {
 	// not cancel it — the end of the line does instead.
 	pendKw, pendAt, pendDepth, pendParen := "", 0, -1, false
 	lastIdent, lastDot, value := "", false, false
+	// JSX: jsxWait holds the elements whose `{…}` expression is being lexed
+	// as code, each resumed when its frame closes. snap is the state before
+	// the outermost element, restored if that element never closes: the scan
+	// then resumes after its `<` with JSX off, so a misread `<` costs at most
+	// one extra pass and loses nothing the plain scan would have found.
+	var jsxWait []jsxState
+	type snapshot struct {
+		pos, out, pendAt, pendDepth int
+		stack                       []braceFrame
+		pendKw                      string
+		pendParen                   bool
+	}
+	var snap *snapshot
+	jsxOff := false
+	// runJSX scans JSX from i in state st up to the element's end, its next
+	// `{` (pushed as a code frame, the element waiting on it) or EOF.
+	runJSX := func(st jsxState, i int) {
+		i, r := jsxScan(src, i, &st)
+		s.Pos = i
+		lastIdent, lastDot, value = "", false, true
+		switch r {
+		case jsxExpr:
+			st.frame = len(stack)
+			jsxWait = append(jsxWait, st)
+			stack = append(stack, braceFrame{kind: '{', open: i})
+			s.Pos++
+			value = false
+		case jsxDone:
+			if len(jsxWait) == 0 {
+				snap = nil
+			}
+		}
+	}
 	pop := func(kind byte, end int) {
 		for i := len(stack) - 1; i >= 0; i-- {
 			if stack[i].kind == kind {
@@ -55,25 +93,37 @@ func scanBrace(src []byte, js bool) []Loop {
 			}
 		}
 	}
-	for !s.EOF() {
+	for {
+		if s.EOF() {
+			if snap == nil {
+				break
+			}
+			stack = append(stack[:0], snap.stack...)
+			out = out[:snap.out]
+			pendKw, pendAt, pendDepth, pendParen = snap.pendKw, snap.pendAt, snap.pendDepth, snap.pendParen
+			s.Pos = snap.pos + 1
+			lastIdent, lastDot, value = "", false, false
+			jsxWait, snap, jsxOff = nil, nil, true
+			continue
+		}
 		c := s.Peek()
 		switch {
 		case c == '/' && (s.PeekAt(1) == '/' || s.PeekAt(1) == '*'):
 			lexkit.CFamilyStrings(&s)
 		case js && (c == '"' || c == '\''):
-			// JS strings end at an unescaped newline. A quote straight after a
-			// word (not a keyword like `return`) can't open one: it's JSX text,
-			// `Don't {a ? 'x' : 'y'}` or `5" {x}`, and is stepped over.
-			if jsProseQuote(src, s.Pos) {
-				s.Pos++
-			} else {
-				for end := jsStringEnd(src, s.Pos); s.Pos < end; s.Pos++ {
-					if src[s.Pos] == '\n' {
-						s.Line++
-					}
+			// JS strings end at an unescaped newline.
+			for end := jsStringEnd(src, s.Pos); s.Pos < end; s.Pos++ {
+				if src[s.Pos] == '\n' {
+					s.Line++
 				}
 			}
 			lastIdent, value = "", true
+		case jsx && !jsxOff && c == '<' && !value && jsxLooksLikeTag(src, s.Pos):
+			if snap == nil && len(jsxWait) == 0 {
+				snap = &snapshot{pos: s.Pos, out: len(out), stack: append([]braceFrame(nil), stack...),
+					pendKw: pendKw, pendAt: pendAt, pendDepth: pendDepth, pendParen: pendParen}
+			}
+			runJSX(jsxState{inTag: true}, s.Pos+1)
 		case c == '"' || c == '`':
 			lexkit.CFamilyStrings(&s)
 			lastIdent, value = "", true
@@ -132,6 +182,8 @@ func scanBrace(src []byte, js bool) []Loop {
 					pendParen = nextNonSpaceAt(src, s.Pos) == '('
 				}
 				lastIdent, value = "", false
+			} else if js && jsOperandKeywords[word] {
+				lastIdent, value = "", false // `return <p/>`, `return /re/`
 			} else {
 				lastIdent, value = word, true
 			}
@@ -168,6 +220,11 @@ func scanBrace(src []byte, js bool) []Loop {
 				pendKw = ""
 			}
 			lastIdent, lastDot, value = "", false, c != '}'
+			if n := len(jsxWait); n > 0 && len(stack) <= jsxWait[n-1].frame {
+				st := jsxWait[n-1]
+				jsxWait = jsxWait[:n-1]
+				runJSX(st, s.Pos)
+			}
 		case c == ';':
 			s.Pos++
 			if pendDepth == len(stack) && pendParen {
@@ -190,6 +247,8 @@ func scanBrace(src []byte, js bool) []Loop {
 			s.Pos++
 			if c != '?' && c != '!' { // x?.map / x!.map keep the chain
 				lastIdent, value = "", false
+			} else if js && c == '?' {
+				value = false // `a ? <p/> : …`
 			}
 		}
 	}
@@ -276,18 +335,154 @@ func jsStringEnd(src []byte, i int) int {
 	return len(src)
 }
 
-// jsProseQuote reports whether the quote at i directly follows a word or
-// number that isn't an expression keyword: no JS string starts there, so it's
-// an apostrophe or inch mark in JSX text.
-func jsProseQuote(src []byte, i int) bool {
-	j := i
-	for j > 0 && (lexkit.IsASCIIAlnum(src[j-1]) || src[j-1] == '_' || src[j-1] == '$') {
-		j--
-	}
-	return j < i && !jsQuoteKeywords[string(src[j:i])]
+// braceMode picks scanBrace's dialect: plain C-family, JS/TS (strings end
+// at a newline), or JSX-bearing JS (.js .jsx .mjs .cjs .tsx), whose element
+// text is stepped over.
+type braceMode int
+
+const (
+	braceC braceMode = iota
+	braceJS
+	braceJSX
+)
+
+// jsOperandKeywords are JS keywords after which an operand — a regex, a JSX
+// element — may follow.
+var jsOperandKeywords = setOf("return", "typeof", "void", "delete", "throw", "new", "in", "of",
+	"instanceof", "yield", "await", "case", "else", "do")
+
+// jsxState is where a JSX element scan stands: depth open elements, and
+// whether it is inside a tag (attributes) or in children (text). frame is
+// the stack index of the `{…}` expression frame it waits on.
+type jsxState struct {
+	depth, frame int
+	inTag        bool
 }
 
-// jsQuoteKeywords may be followed by a string with no space between
-// (`return'x'`, as minifiers write it).
-var jsQuoteKeywords = setOf("return", "case", "typeof", "void", "delete", "throw",
-	"in", "of", "instanceof", "yield", "await", "else", "do", "new", "extends")
+const (
+	jsxDone = iota // the outermost element closed
+	jsxExpr        // stopped at a `{` expression
+	jsxEOF         // ran out of source
+)
+
+// jsxScan steps over JSX from i: tag names, attribute strings (raw, may span
+// lines) and children text (raw: quotes, apostrophes and slashes are text),
+// tracking nested elements. It stops at the element's end, at a `{` (in a
+// tag or in children), or at EOF, returning the position and why.
+func jsxScan(src []byte, i int, st *jsxState) (int, int) {
+	for i < len(src) {
+		c := src[i]
+		if st.inTag {
+			switch {
+			case c == '{':
+				return i, jsxExpr
+			case c == '>':
+				i++
+				st.inTag = false
+				st.depth++
+			case c == '/' && i+1 < len(src) && src[i+1] == '>':
+				i += 2
+				st.inTag = false
+				if st.depth == 0 {
+					return i, jsxDone
+				}
+			case c == '/' && i+1 < len(src) && src[i+1] == '*':
+				k := bytes.Index(src[i+2:], []byte("*/"))
+				if k < 0 {
+					return len(src), jsxEOF
+				}
+				i += k + 4
+			case c == '/' && i+1 < len(src) && src[i+1] == '/':
+				for i < len(src) && src[i] != '\n' {
+					i++
+				}
+			case c == '"' || c == '\'':
+				k := bytes.IndexByte(src[i+1:], c)
+				if k < 0 {
+					return len(src), jsxEOF
+				}
+				i += k + 2
+			default:
+				i++
+			}
+			continue
+		}
+		switch c {
+		case '{':
+			return i, jsxExpr
+		case '<':
+			j := i + 1
+			for j < len(src) && (src[j] == ' ' || src[j] == '\t' || src[j] == '\r' || src[j] == '\n') {
+				j++
+			}
+			switch {
+			case j < len(src) && src[j] == '/':
+				k := bytes.IndexByte(src[j:], '>')
+				if k < 0 {
+					return len(src), jsxEOF
+				}
+				i = j + k + 1
+				if st.depth--; st.depth <= 0 {
+					return i, jsxDone
+				}
+			case j == i+1 && j < len(src) && (src[j] == '>' || lexkit.DefaultIdentStart[src[j]]):
+				i++
+				st.inTag = true
+			default:
+				i++
+			}
+		default:
+			i++
+		}
+	}
+	return len(src), jsxEOF
+}
+
+// jsxLooksLikeTag reports whether the `<` at i, in operand position, opens
+// a JSX element rather than a TSX generic arrow or type parameter list:
+// `<T,>(x) => x`, `<T extends U>(x) => x` and a bare `<T>` followed by `(`
+// are not JSX. (The rules of ondemand's tsLooksLikeJSX.)
+func jsxLooksLikeTag(src []byte, i int) bool {
+	i++
+	if i < len(src) && src[i] == '>' {
+		return true // fragment <>
+	}
+	if i >= len(src) || !lexkit.DefaultIdentStart[src[i]] {
+		return false
+	}
+	for i < len(src) && (lexkit.DefaultIdentCont[src[i]] || src[i] == '.' || src[i] == '-' || src[i] == ':') {
+		i++
+	}
+	k := skipSpace(src, i)
+	if k >= len(src) {
+		return false
+	}
+	switch c := src[k]; {
+	case c == ',':
+		return false
+	case c == '>':
+		m := skipSpace(src, k+1)
+		return m >= len(src) || src[m] != '('
+	case lexkit.DefaultIdentStart[c]:
+		e := k
+		for e < len(src) && lexkit.DefaultIdentCont[src[e]] {
+			e++
+		}
+		if string(src[k:e]) == "extends" {
+			// `<T extends X>` is a type parameter; `<Foo extends="x">`,
+			// `<Foo extends>` and `<Foo extends/>` are attributes.
+			m := skipSpace(src, e)
+			if m < len(src) && src[m] != '=' && src[m] != '>' && src[m] != '/' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func skipSpace(src []byte, i int) int {
+	for i < len(src) && (src[i] == ' ' || src[i] == '\t' || src[i] == '\r' || src[i] == '\n') {
+		i++
+	}
+	return i
+}
