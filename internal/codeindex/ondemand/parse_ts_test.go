@@ -355,13 +355,13 @@ func TestParseTS_RegexAfterFailedProbeOnLine(t *testing.T) {
 	checkTSSyms(t, "ts", ParseTS([]byte(src)), want)
 	checkTSSyms(t, "tsx", ParseTSX([]byte(src)), want)
 
-	// The generic element is not taken as JSX, so `</Table>` reaches the
+	// The mismatched element is not taken as JSX, so `</b>` reaches the
 	// regex probe, which fails inside `[`.
 	jsx := "function A(a, s) {\n" +
-		"  return <Table<Row> r={1}>x</Table>{a[s.replace(/'/g, \"\")]};\n" +
+		"  return <a r={1}>x</b>{a[s.replace(/'/g, \"\")]};\n" +
 		"}\n" +
 		"export function After() {}\n"
-	checkTSSyms(t, "generic element", ParseTSX([]byte(jsx)),
+	checkTSSyms(t, "mismatched element", ParseTSX([]byte(jsx)),
 		[]string{"function A L1-3", "function After L4-4"})
 
 	field := "class C { static re = /[<{]/g; m() {} }\nexport function After() {}\n"
@@ -376,8 +376,16 @@ func TestParseTS_RegexAfterFailedProbeOnLine(t *testing.T) {
 // quadratic (seconds at these sizes); they must stay well under that.
 func TestParseTSX_ProbesStayLinear(t *testing.T) {
 	inputs := map[string]string{
-		"unclosed elements": strings.Repeat("x = <a>{y}{z}\n", 30000),
-		"unclosed classes":  strings.Repeat("/[", 200000),
+		"unclosed elements":  strings.Repeat("x = <a>{y}{z}\n", 30000),
+		"unclosed classes":   strings.Repeat("/[", 200000),
+		"bare element paren": strings.Repeat("x = <b>(y)\n", 30000),
+		"mismatched tags":    strings.Repeat("x = <a>{<b>}</a>\n", 30000),
+		"unclosed type args": strings.Repeat("x = <A<B\n", 30000),
+		"template elements":  strings.Repeat("x = `${<a>{`\n", 30000),
+		"parameter elements": "class C {\n" + strings.Repeat("  m(a = <a>{y}) {}\n", 30000) + "}\n",
+		// Unbalanced parameters must not swallow the class's '}': each
+		// unclosed class would deepen the scope stack.
+		"unbalanced parameters": strings.Repeat("class C { m(a = /[/) {} }\n", 30000),
 	}
 	for name, src := range inputs {
 		start := time.Now()
@@ -438,4 +446,125 @@ func TestParseTS_FunctionExpressionNamedLikeVar(t *testing.T) {
 		checkTSSyms(t, c.name, ParseTSX([]byte(c.src)), c.want)
 		checkTSSyms(t, c.name+" (ts)", ParseTS([]byte(c.src)), c.want)
 	}
+}
+
+// TestParseTSX_ClosedGaps covers JSX the parser used to miss: generic
+// elements, elements in method parameter defaults and template-literal ${},
+// a bare `<b>(` element, and closing tags matched against the open ones.
+// Each case would desync (a quote or brace in skipped text counted as code)
+// without the fix; the declarations after it must survive with their spans.
+func TestParseTSX_ClosedGaps(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"generic element", "function A() { return <Table<Row> rows={r}>it's</Table>; }\nfunction After() {}\n",
+			[]string{"function A L1-1", "function After L2-2"}},
+		{"generic self-closing", "const t = <Table<Row> title=\"C:\\\" />;\nfunction After() {}\n",
+			[]string{"const t L1-1", "function After L2-2"}},
+		{"generic element, arrow type arg", "const t = <List<(x: A) => B> f={g}>it's</List>;\nfunction After() {}\n",
+			[]string{"const t L1-1", "function After L2-2"}},
+		{"method parameter default", "class C {\n  render(el = <p>it's</p>) {\n    return el\n  }\n  after() {}\n}\nfunction After() {}\n",
+			[]string{"class C L1-6", "method render L2-4", "method after L5-5", "function After L7-7"}},
+		{"template expression", "const s = `${<b>it's</b>}`;\nfunction After() {}\n",
+			[]string{"const s L1-1", "function After L2-2"}},
+		{"template in JSX expression", "const a = <p>{`${<b>it's</b>}`}</p>;\nfunction After() {}\n",
+			[]string{"const a L1-1", "function After L2-2"}},
+		{"bare element before paren", "function A() { return <b>(it's)</b>; }\nfunction After() {}\n",
+			[]string{"function A L1-1", "function After L2-2"}},
+		{"mismatched closing tag", "const a = x => <a>\nfunction Mid() { return 1 }\nconst s = \"</b>\"\nfunction After() {}\n",
+			[]string{"const a L1-1", "function Mid L2-2", "const s L3-3", "function After L4-4"}},
+		{"names and spaces still match", "const a = <Foo.Bar><svg:x><my-el>it's</ my-el ></svg:x></ Foo.Bar>;\nfunction After() {}\n",
+			[]string{"const a L1-1", "function After L2-2"}},
+		{"fragments match each other", "const a = <><>it's</></>;\nfunction After() {}\n",
+			[]string{"const a L1-1", "function After L2-2"}},
+	}
+	for _, c := range cases {
+		checkTSSyms(t, c.name, ParseTSX([]byte(c.src)), c.want)
+	}
+}
+
+// TestParseTSX_BareAngleTypePositions: a bare `<T>` followed by a
+// parameter list and '=>' or ':' stays a generic signature, not JSX.
+func TestParseTSX_BareAngleTypePositions(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"type alias", "type F = <T>() => void;\nfunction After() {}\n",
+			[]string{"type F L1-1", "function After L2-2"}},
+		{"annotation", "let f: <T>(x: T) => T;\nfunction After() {}\n",
+			[]string{"let f L1-1", "function After L2-2"}},
+		{"interface member", "interface I { m: <T>() => void }\nfunction After() {}\n",
+			[]string{"interface I L1-1", "function After L2-2"}},
+		{"call signature", "type C = { <T>(x: T): T };\nfunction After() {}\n",
+			[]string{"type C L1-1", "function After L2-2"}},
+		{"generic arrow comma", "const f = <T,>(x: T) => x;\nfunction After() {}\n",
+			[]string{"const f L1-1", "function After L2-2"}},
+	}
+	for _, c := range cases {
+		checkTSSyms(t, c.name+" (tsx)", ParseTSX([]byte(c.src)), c.want)
+		checkTSSyms(t, c.name+" (ts)", ParseTS([]byte(c.src)), c.want)
+	}
+}
+
+// TestParseTS_SignaturesSkipStringsAndRegexes: method parameter lists,
+// return types and template ${} skip strings and same-line regexes whole,
+// in both modes.
+func TestParseTS_SignaturesSkipStringsAndRegexes(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"regex in parameter default", "class C {\n  m(re = /[(']/) {}\n  n() {}\n}\nfunction After() {}\n",
+			[]string{"class C L1-4", "method m L2-2", "method n L3-3", "function After L5-5"}},
+		{"string in return type", "class C {\n  m(): '{' | '}' { return '{' }\n  n() {}\n}\nfunction After() {}\n",
+			[]string{"class C L1-4", "method m L2-2", "method n L3-3", "function After L5-5"}},
+		{"regex in template expression", "const s = `${t.replace(/'/g, \"\")}`;\nfunction After() {}\n",
+			[]string{"const s L1-1", "function After L2-2"}},
+		// Stray brackets are stepped over as SkipBalanced did; a stray
+		// '}' is left to close the class.
+		{"stray paren in interface", "interface I { a(): void) }\nfunction After() {}\n",
+			[]string{"interface I L1-1", "function After L2-2"}},
+		{"stray bracket in parameters", "class C {\n  m(a]) {\n  }\n  n() {}\n}\nfunction After() {}\n",
+			[]string{"class C L1-5", "method m L2-3", "method n L4-4", "function After L6-6"}},
+		{"unbalanced parameters", "class C { m(a = /[/) {} }\nfunction After() {}\n",
+			[]string{"class C L1-1", "method m L1-1", "function After L2-2"}},
+	}
+	for _, c := range cases {
+		checkTSSyms(t, c.name+" (tsx)", ParseTSX([]byte(c.src)), c.want)
+		checkTSSyms(t, c.name+" (ts)", ParseTS([]byte(c.src)), c.want)
+	}
+}
+
+// TestParseTS_ModifierNamedMembers: a class modifier keyword followed by
+// '(' or '<' is a method's name (`get() {}`), followed by '=' or ':' a
+// field's; before a name it is still a modifier.
+func TestParseTS_ModifierNamedMembers(t *testing.T) {
+	src := "class C {\n" +
+		"  get() { return 1 }\n" +
+		"  set(v) {}\n" +
+		"  static() {}\n" +
+		"  async() {}\n" +
+		"  get<T>(k: T) {}\n" +
+		"  static = 1;\n" +
+		"  async: boolean\n" +
+		"  get value() { return 1 }\n" +
+		"  set value(v) {}\n" +
+		"  static async foo() {}\n" +
+		"  async *gen() {}\n" +
+		"  *gen2() {}\n" +
+		"  static {\n" +
+		"  }\n" +
+		"}\n" +
+		"function After() {}\n"
+	want := []string{"class C L1-16",
+		"method get L2-2", "method set L3-3", "method static L4-4", "method async L5-5", "method get L6-6",
+		"method value L9-9", "method value L10-10", "method foo L11-11", "method gen L12-12", "method gen2 L13-13",
+		"function After L17-17"}
+	checkTSSyms(t, "ts", ParseTS([]byte(src)), want)
+	checkTSSyms(t, "tsx", ParseTSX([]byte(src)), want)
 }
