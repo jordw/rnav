@@ -66,6 +66,8 @@ func scanBrace(src []byte, mode braceMode) []Loop {
 	}
 	var snap *snapshot
 	jsxOff, jsxBudget, failAt := false, len(src), len(src)
+	// strayQuote[0] (") and [1] (') is the last failed JS string scan's span.
+	strayQuote := [2][2]int{{-1, -1}, {-1, -1}}
 	// runJSX scans JSX from i in state st up to the element's end, its next
 	// `{` (pushed as a code frame, the element waiting on it) or a failure,
 	// which jumps to EOF to rewind.
@@ -130,14 +132,24 @@ func scanBrace(src []byte, mode braceMode) []Loop {
 			lexkit.CFamilyStrings(&s)
 		case js && !jsxOff && (c == '"' || c == '\''):
 			// A JS string closes on its line (a backslash-newline continues
-			// it); a quote with no close is stray — step over just it.
-			if end, ok := jsStringEnd(src, s.Pos); ok {
+			// it); a quote with no close is stray — step over just it. A
+			// failed scan from p to e saw every same quote inside as `\"`, so
+			// one of them is stray too: scanning from it would fail the same
+			// way, and rescanning each would be quadratic (`x=\"\"\"…`).
+			q := 0
+			if c == '\'' {
+				q = 1
+			}
+			if f := strayQuote[q]; s.Pos > f[0] && s.Pos < f[1] {
+				s.Pos++
+			} else if end, ok := jsStringEnd(src, s.Pos); ok {
 				for ; s.Pos < end; s.Pos++ {
 					if src[s.Pos] == '\n' {
 						s.Line++
 					}
 				}
 			} else {
+				strayQuote[q] = [2]int{s.Pos, end}
 				s.Pos++
 			}
 			lastIdent, value = "", true

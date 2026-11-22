@@ -473,6 +473,19 @@ func TestBraceLoops_JSXLinear(t *testing.T) {
 	if d := time.Since(start); d > time.Second {
 		t.Errorf("a.jsx: %d open frames and elements took %v", n, d)
 	}
+
+	// A run of escaped quotes with no close: each is stray, none rescans
+	// the line. A real string on the next line still closes.
+	for _, q := range []string{`\"`, `\'`} {
+		src := "x=" + strings.Repeat(q, n) + "\ns = \"{\" + '{'; for (;;) { g(); }\nafter();\n"
+		start := time.Now()
+		Analyze("a.js", []byte(src))
+		if d := time.Since(start); d > time.Second {
+			t.Errorf("a.js: %d of %s took %v", n, q, d)
+		}
+		expectLoop(t, "a.js", src, "g()", "for", 2, 1)
+		expectLoop(t, "a.js", src, "after()", "", 0, 0)
+	}
 }
 
 func TestPythonLoops(t *testing.T) {
