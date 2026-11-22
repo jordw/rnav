@@ -568,3 +568,27 @@ func TestParseTS_ModifierNamedMembers(t *testing.T) {
 	checkTSSyms(t, "ts", ParseTS([]byte(src)), want)
 	checkTSSyms(t, "tsx", ParseTSX([]byte(src)), want)
 }
+
+// TestParseTS_GeneratorStar: a '*' starts a generator method only after
+// ';', '{', '}' or a modifier; at the start of a line after a field
+// initializer without ';' it continues the initializer (no ASI before '*').
+func TestParseTS_GeneratorStar(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"multiplication continues field", "export class Store {\n  total = this.price\n    * qty(this.count);\n  add(item: Item) {\n    this.items.push(item);\n  }\n}\n",
+			[]string{"class Store L1-7", "method add L4-6"}},
+		{"after brace, semicolon and method", "class C {\n  *a() {}\n  x = 1;\n  *b() {}\n  m() {}\n  *c() {}\n}\nfunction After() {}\n",
+			[]string{"class C L1-7", "method a L2-2", "method b L4-4", "method m L5-5", "method c L6-6", "function After L8-8"}},
+		{"after modifiers and comments", "class C {\n  async *a() {}\n  static /* c */ *b() {}\n  x = 1; // c\n  *d() {}\n  private async\n  *e() {}\n}\n",
+			[]string{"class C L1-8", "method a L2-2", "method b L3-3", "method d L5-5", "method e L7-7"}},
+		{"same line", "class C { *a() {} *b() {} }\n",
+			[]string{"class C L1-1", "method a L1-1", "method b L1-1"}},
+	}
+	for _, c := range cases {
+		checkTSSyms(t, c.name+" (ts)", ParseTS([]byte(c.src)), c.want)
+		checkTSSyms(t, c.name+" (tsx)", ParseTSX([]byte(c.src)), c.want)
+	}
+}

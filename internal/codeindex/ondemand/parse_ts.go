@@ -94,10 +94,14 @@ type tsParser struct {
 	pendingScope *lexkit.Scope[tsScopeKind]
 	regexOK      bool
 	memberStart  bool
-	jsx          bool     // recognise JSX elements in operand position
-	probeBudget  int      // bytes failed JSX probes may still scan (keeps worst case linear)
-	probing      bool     // inside a JSX probe (skipJSX): a nested failure fails it
-	jsxOpen      [][]byte // names of the JSX elements open in the probe ("" for <>)
+	jsx          bool // recognise JSX elements in operand position
+	probeBudget  int  // bytes failed JSX probes may still scan (keeps worst case linear)
+	probing      bool // inside a JSX probe (skipJSX): a nested failure fails it
+	// starOK: the last token was ';', '{', '}' or a class modifier, so a
+	// '*' here is a generator method's, not multiplication continuing a
+	// field initializer from the line before (no ASI before '*').
+	starOK  bool
+	jsxOpen [][]byte // names of the JSX elements open in the probe ("" for <>)
 	// The last failed regex probe started at regexNoCloseFrom and found no
 	// closing '/' before regexNoClose; probes strictly between need only
 	// a short scan (see regexClosesOnLine).
@@ -140,18 +144,26 @@ func (p *tsParser) run() {
 		if p.varSym >= 0 {
 			p.trackVarInit(c)
 		}
+		// Whitespace and comments keep starOK; any other token clears it
+		// unless its handler sets it again.
+		starOK := p.starOK
+		p.starOK = false
 		switch {
 		case c == ' ' || c == '\t' || c == '\r':
 			p.s.Pos++
+			p.starOK = starOK
 		case c == '\n':
 			p.s.Next()
 			p.memberStart = true
 			p.regexOK = true
+			p.starOK = starOK
 		case c == '/' && p.s.PeekAt(1) == '/':
 			p.s.SkipLineComment()
+			p.starOK = starOK
 		case c == '/' && p.s.PeekAt(1) == '*':
 			p.s.Advance(2)
 			p.s.SkipBlockComment("*/")
+			p.starOK = starOK
 		case c == '/' && p.regexOK:
 			if p.regexClosesOnLine() {
 				p.s.ScanSlashRegex()
@@ -191,6 +203,7 @@ func (p *tsParser) run() {
 			p.s.Pos++
 			p.memberStart = true
 			p.regexOK = true
+			p.starOK = true
 		case c == '=' && p.s.PeekAt(1) == '>':
 			p.s.Advance(2)
 			save := p.s.Pos
@@ -225,7 +238,7 @@ func (p *tsParser) run() {
 			p.s.Pos++
 			p.regexOK = false
 			p.memberStart = false
-		case c == '*' && p.memberStart && p.currentKind() == tsClass:
+		case c == '*' && starOK && p.currentKind() == tsClass:
 			// `*gen() {}` / `async *gen() {}`: the name still starts a member.
 			p.s.Pos++
 		default:
@@ -263,6 +276,7 @@ func (p *tsParser) handleOpenBrace() {
 	p.stack.Push(entry)
 	p.memberStart = true
 	p.regexOK = true
+	p.starOK = true
 }
 
 func (p *tsParser) handleCloseBrace() {
@@ -274,6 +288,7 @@ func (p *tsParser) handleCloseBrace() {
 	}
 	p.memberStart = true
 	p.regexOK = false
+	p.starOK = true
 }
 
 func (p *tsParser) currentKind() tsScopeKind {
@@ -361,6 +376,7 @@ func (p *tsParser) handleIdent(word []byte) {
 		}
 		if tsIsClassModifier(word) && !p.modifierIsName() {
 			p.regexOK = true
+			p.starOK = true
 			return
 		}
 		if p.looksLikeMethodAfterName() {
@@ -790,6 +806,7 @@ func (p *tsParser) skipToBraceEnd() {
 func (p *tsParser) skipToStmtEnd() {
 	if p.skipExpr(0) {
 		p.memberStart = true
+		p.starOK = p.s.Src[p.s.Pos-1] == ';'
 	}
 }
 
