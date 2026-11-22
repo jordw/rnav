@@ -43,7 +43,8 @@ import (
 //     declContinues); a comment ending the line hides its last token
 //   - In a declaration list, a '<' with a '>' after it on the line is taken
 //     as a type list whose commas are not declarators': `a < b, c > d`
-//     drops c (missing a declarator beats inventing one)
+//     drops c (missing a declarator beats inventing one); so does a second
+//     '<' before a failed lookahead's end (`a < b < c, d = 1` drops d)
 //   - A decorator whose arguments never close is a plain '@': members on
 //     its own line after it are missed
 //   - Object-literal return types in method signatures may confuse body detection
@@ -91,7 +92,8 @@ func ParseTSX(src []byte) TSResult { return parseTS(src, true) }
 
 func parseTS(src []byte, jsx bool) TSResult {
 	p := &tsParser{s: lexkit.New(src), memberStart: true, regexOK: true, jsx: jsx, varSym: -1,
-		probeBudget: 4*len(src) + 4096, declBudget: 4*len(src) + 4096}
+		probeBudget: 4*len(src) + 4096, declBudget: 4*len(src) + 4096,
+		decoBudget: 4*len(src) + 4096}
 	p.run()
 	for p.stack.Depth() > 0 {
 		e, _ := p.stack.Pop()
@@ -139,10 +141,14 @@ type tsParser struct {
 	// declContTo: where the statement goes on after newlines already
 	// looked past (see declContinues).
 	declAngleEnd, declContTo int
+	// angleNoFrom, angleNoTo: the range the last failed angleEnd scanned.
+	angleNoFrom, angleNoTo int
 	// declBudget: bytes that failed destructuring-pattern and type
 	// annotation scans may still cover before they are no longer tried
 	// (each failure rescans its bytes; keeps the worst case linear).
 	declBudget int
+	// decoBudget: the same for decorators whose arguments never close.
+	decoBudget int
 }
 
 // trackVarInit ends the current declaration's initializer, conservatively,
@@ -260,14 +266,14 @@ func (p *tsParser) run() {
 			// ends any field before it, so a '*' after it is a generator's.
 			memberStart, regexOK := p.memberStart, p.regexOK
 			at, atLine := p.s.Pos, p.s.Line
-			if p.declBudget > 0 && p.skipDecorator() {
+			if p.decoBudget > 0 && p.skipDecorator() {
 				p.memberStart, p.regexOK = memberStart, regexOK
 				p.starOK = starOK || memberStart
 				break
 			}
 			// Unclosed arguments (or no budget left to rescan them): the
 			// '@' is a plain character, so they cannot swallow members.
-			p.declBudget -= p.s.Pos - at
+			p.decoBudget -= p.s.Pos - at
 			p.s.Pos, p.s.Line = at+1, atLine
 			p.regexOK = false
 			p.memberStart = false
@@ -962,10 +968,12 @@ func (p *tsParser) trackDecl(c byte) bool {
 			p.s.PeekAt(1) == '<' || p.s.PeekAt(1) == '=' {
 			break
 		}
-		if p.declBudget <= 0 {
-			// No more lookahead: a later ',' might be a type list's, and
-			// missing a declarator beats inventing one.
-			p.declKind = ""
+		if p.angleNoFrom < i && i < p.angleNoTo {
+			// Inside a failed lookahead's range: this '<' may still open
+			// a list closing before the range ends. Rather than rescan,
+			// take the commas up to its end as plain (missing a
+			// declarator beats inventing one).
+			p.declAngleEnd = p.angleNoTo
 			break
 		}
 		if end := p.angleEnd(); end >= 0 {
@@ -983,7 +991,7 @@ func (p *tsParser) trackDecl(c byte) bool {
 			p.declKind = ""
 		}
 	case '\n':
-		if p.declDepth == 0 && p.s.Pos >= p.declContTo && !p.declContinues() {
+		if p.declDepth == 0 && p.s.Pos >= p.declContTo && p.s.Pos >= p.declAngleEnd && !p.declContinues() {
 			p.declKind = ""
 		}
 	case ',':
@@ -1033,10 +1041,12 @@ func (p *tsParser) declContinues() bool {
 
 // angleEnd reports where the type argument or parameter list opening at
 // the '<' under the scanner ends (just past its '>'), or -1 if it looks
-// like a less-than: no matching '>' (one in '=>' closes nothing) before a
-// ';' or unbalanced bracket at depth 0, '&&' or '||', or a newline at
-// depth 0 after a line not ending in ',', '<', '|' or '&'. Strings and
-// comments are skipped. A failed scan is charged to declBudget.
+// like a less-than: no matching '>' (one in '=>' closes nothing; each of
+// '>>' closes one, as in `Map<A, Map<B, C>>`) before a '>=', a ';' or
+// unbalanced bracket at depth 0, '&&' or '||', or a newline at depth 0
+// after a line not ending in ',', '<', '|' or '&'. Strings and comments
+// are skipped. A failed scan records the range it covered (angleNoFrom,
+// angleNoTo; see trackDecl), so no byte is scanned twice.
 func (p *tsParser) angleEnd() int {
 	src, start := p.s.Src, p.s.Pos
 	angles, depth := 0, 0
@@ -1051,6 +1061,9 @@ scan:
 		case '>':
 			if last == '=' && src[i-1] == '=' {
 				break // '=>'
+			}
+			if i+1 < len(src) && src[i+1] == '=' {
+				break scan // '>=': a comparison
 			}
 			if angles--; angles == 0 {
 				return i + 1
@@ -1102,7 +1115,7 @@ scan:
 			last = c
 		}
 	}
-	p.declBudget -= min(i, len(src)) - start + 1
+	p.angleNoFrom, p.angleNoTo = start, min(i, len(src))
 	return -1
 }
 
