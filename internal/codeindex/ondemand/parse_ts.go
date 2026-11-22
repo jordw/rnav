@@ -16,17 +16,18 @@ import (
 //   - regex vs division disambiguation (a regex never spans a newline)
 //   - arrow functions opening a function scope
 //   - JSX elements in operand position (ParseTSX only), skipped as a unit:
-//     raw child text, attribute strings, {expressions} with nested JSX
+//     raw child text, attribute strings, {expressions} with nested JSX,
+//     generic elements (`<Table<Row>>`); closing tags must match the open
+//     element. Statement code, class fields, method parameters, interface
+//     and enum bodies and template ${} share one expression skipper
+//     (skipExpr), so strings, regexes and JSX are skipped the same way in each
 //
 // Known gaps:
 //   - JSX is opt-in per extension (ParseTSX): in .ts/.mts/.cts `<T>x` is a
 //     type assertion, so ParseTS never treats '<' as JSX
-//   - In JSX mode a bare `<Name>` followed by '(' is taken as a generic
-//     arrow (`<T>(x) => x`), so `<b>(text)</b>` is not skipped as JSX
-//   - JSX tag names are not matched: `<a></b>` closes like `<a></a>`
-//   - Generic JSX elements (`<Table<Row> rows={r}>`) are not recognised
-//   - JSX is skipped in statement code and class field initializers, not in
-//     method parameter defaults, return types or template-literal ${}
+//   - In JSX mode a bare `<Name>(...)` followed by '=>' or ':' is taken as a
+//     generic signature (`type F = <T>() => void`), so JSX text like
+//     `<b>(x) => y</b>` or `<b>(note): y</b>` is not skipped as JSX
 //   - Once failed JSX probes have scanned 4x the file, '<' stops being
 //     tried as JSX (keeps files full of unclosed '<' linear)
 //   - Destructuring declarations only extract the first name
@@ -95,6 +96,12 @@ type tsParser struct {
 	memberStart  bool
 	jsx          bool // recognise JSX elements in operand position
 	probeBudget  int  // bytes failed JSX probes may still scan (keeps worst case linear)
+	probing      bool // inside a JSX probe (skipJSX): a nested failure fails it
+	// starOK: the last token was ';', '{', '}' or a class modifier, so a
+	// '*' here is a generator method's, not multiplication continuing a
+	// field initializer from the line before (no ASI before '*').
+	starOK  bool
+	jsxOpen [][]byte // names of the JSX elements open in the probe ("" for <>)
 	// The last failed regex probe started at regexNoCloseFrom and found no
 	// closing '/' before regexNoClose; probes strictly between need only
 	// a short scan (see regexClosesOnLine).
@@ -131,82 +138,32 @@ func (p *tsParser) trackVarInit(c byte) {
 	}
 }
 
-// tsSkipTemplateExpr consumes a "${...}" body up to its matching '}'.
-func tsSkipTemplateExpr(s *lexkit.Scanner) {
-	depth := 1
-	for !s.EOF() && depth > 0 {
-		c := s.Peek()
-		switch {
-		case c == '{':
-			depth++
-			s.Pos++
-		case c == '}':
-			depth--
-			s.Pos++
-		case c == '\'':
-			s.ScanSimpleString('\'')
-		case c == '"':
-			s.ScanSimpleString('"')
-		case c == '`':
-			s.ScanInterpolatedString('`', "${", tsSkipTemplateExpr)
-		case c == '/' && s.PeekAt(1) == '/':
-			s.SkipLineComment()
-		case c == '/' && s.PeekAt(1) == '*':
-			s.Advance(2)
-			s.SkipBlockComment("*/")
-		case c == '\n':
-			s.Next()
-		default:
-			s.Pos++
-		}
-	}
-}
-
-// tsStringScanner is the StringScanner callback for SkipBalanced.
-func tsStringScanner(s *lexkit.Scanner) bool {
-	c := s.Peek()
-	switch c {
-	case '\'':
-		s.ScanSimpleString('\'')
-		return true
-	case '"':
-		s.ScanSimpleString('"')
-		return true
-	case '`':
-		s.ScanInterpolatedString('`', "${", tsSkipTemplateExpr)
-		return true
-	case '/':
-		if s.PeekAt(1) == '/' {
-			s.SkipLineComment()
-			return true
-		}
-		if s.PeekAt(1) == '*' {
-			s.Advance(2)
-			s.SkipBlockComment("*/")
-			return true
-		}
-	}
-	return false
-}
-
 func (p *tsParser) run() {
 	for !p.s.EOF() {
 		c := p.s.Peek()
 		if p.varSym >= 0 {
 			p.trackVarInit(c)
 		}
+		// Whitespace and comments keep starOK; any other token clears it
+		// unless its handler sets it again.
+		starOK := p.starOK
+		p.starOK = false
 		switch {
 		case c == ' ' || c == '\t' || c == '\r':
 			p.s.Pos++
+			p.starOK = starOK
 		case c == '\n':
 			p.s.Next()
 			p.memberStart = true
 			p.regexOK = true
+			p.starOK = starOK
 		case c == '/' && p.s.PeekAt(1) == '/':
 			p.s.SkipLineComment()
+			p.starOK = starOK
 		case c == '/' && p.s.PeekAt(1) == '*':
 			p.s.Advance(2)
 			p.s.SkipBlockComment("*/")
+			p.starOK = starOK
 		case c == '/' && p.regexOK:
 			if p.regexClosesOnLine() {
 				p.s.ScanSlashRegex()
@@ -235,7 +192,7 @@ func (p *tsParser) run() {
 			p.regexOK = false
 			p.memberStart = false
 		case c == '`':
-			p.s.ScanInterpolatedString('`', "${", tsSkipTemplateExpr)
+			p.skipTemplate()
 			p.regexOK = false
 			p.memberStart = false
 		case c == '{':
@@ -246,6 +203,7 @@ func (p *tsParser) run() {
 			p.s.Pos++
 			p.memberStart = true
 			p.regexOK = true
+			p.starOK = true
 		case c == '=' && p.s.PeekAt(1) == '>':
 			p.s.Advance(2)
 			save := p.s.Pos
@@ -280,6 +238,9 @@ func (p *tsParser) run() {
 			p.s.Pos++
 			p.regexOK = false
 			p.memberStart = false
+		case c == '*' && starOK && p.currentKind() == tsClass:
+			// `*gen() {}` / `async *gen() {}`: the name still starts a member.
+			p.s.Pos++
 		default:
 			p.s.Pos++
 			p.regexOK = true
@@ -315,6 +276,7 @@ func (p *tsParser) handleOpenBrace() {
 	p.stack.Push(entry)
 	p.memberStart = true
 	p.regexOK = true
+	p.starOK = true
 }
 
 func (p *tsParser) handleCloseBrace() {
@@ -326,6 +288,7 @@ func (p *tsParser) handleCloseBrace() {
 	}
 	p.memberStart = true
 	p.regexOK = false
+	p.starOK = true
 }
 
 func (p *tsParser) currentKind() tsScopeKind {
@@ -411,8 +374,9 @@ func (p *tsParser) handleIdent(word []byte) {
 			p.parseMethod("constructor")
 			return
 		}
-		if tsIsClassModifier(word) {
+		if tsIsClassModifier(word) && !p.modifierIsName() {
 			p.regexOK = true
+			p.starOK = true
 			return
 		}
 		if p.looksLikeMethodAfterName() {
@@ -435,6 +399,22 @@ func (p *tsParser) handleIdent(word []byte) {
 func tsIsClassModifier(word []byte) bool {
 	switch string(word) {
 	case "static", "public", "private", "protected", "readonly", "override", "async", "abstract", "declare", "get", "set":
+		return true
+	}
+	return false
+}
+
+// modifierIsName reports whether the class modifier just scanned is the
+// member's name: followed by '(' or '<' (a method `get() {}`, `set<T>(v)`),
+// or by '=', ';', ':', '?', '!' or '}' (a field `static = 1`). Before a name,
+// '*', '[', '#', a string or '{' (`static {}`) it is a modifier.
+func (p *tsParser) modifierIsName() bool {
+	save, saveLine := p.s.Pos, p.s.Line
+	p.skipWS()
+	c := p.s.Peek()
+	p.s.Pos, p.s.Line = save, saveLine
+	switch c {
+	case '(', '<', '=', ';', ':', '?', '!', '}':
 		return true
 	}
 	return false
@@ -670,25 +650,36 @@ func (p *tsParser) parseMethod(name string) {
 	p.result.Symbols = append(p.result.Symbols, TSSymbol{
 		Type: "method", Name: name, StartLine: startLine, Parent: parent,
 	})
-	p.s.SkipBalanced('(', ')', tsStringScanner)
-	// Skip return type annotation until '{' or ';'
+	p.s.Pos++ // '('
+	if !p.skipToClose(')') {
+		// A stray '}' closes the enclosing scope, not this signature.
+		p.result.Symbols[sym].EndLine = p.s.Line
+		return
+	}
+	// Skip the return type annotation (`: "{" | T`) until '{' or ';'.
 	for !p.s.EOF() {
 		c := p.s.Peek()
-		if c == '{' {
+		switch {
+		case c == '{':
 			p.pendingScope = &lexkit.Scope[tsScopeKind]{Data: tsFunction, SymIdx: sym, OpenLine: startLine}
 			p.memberStart = false
 			p.regexOK = false
 			return
-		}
-		if c == ';' || c == '\n' {
+		case c == ';' || c == '\n':
 			p.result.Symbols[sym].EndLine = p.s.Line
 			return
-		}
-		if c == '/' && p.s.PeekAt(1) == '/' {
+		case c == '/' && p.s.PeekAt(1) == '/':
 			p.s.SkipLineComment()
-			continue
+		case c == '/' && p.s.PeekAt(1) == '*':
+			p.s.Advance(2)
+			p.s.SkipBlockComment("*/")
+		case c == '\'' || c == '"':
+			p.s.ScanSimpleString(c)
+		case c == '`':
+			p.skipTemplate()
+		default:
+			p.s.Pos++
 		}
-		p.s.Pos++
 	}
 }
 
@@ -791,11 +782,14 @@ func (p *tsParser) parseImport() {
 	}
 }
 
+// skipToBraceEnd skips an interface or enum body, or the rest of the line
+// (or statement) if no body follows on it.
 func (p *tsParser) skipToBraceEnd() {
 	for !p.s.EOF() {
 		c := p.s.Peek()
 		if c == '{' {
-			p.s.SkipBalanced('{', '}', tsStringScanner)
+			p.s.Pos++
+			p.skipToClose('}')
 			return
 		}
 		if c == ';' || c == '\n' {
@@ -807,39 +801,60 @@ func (p *tsParser) skipToBraceEnd() {
 }
 
 // skipToStmtEnd skips a class member that is not a method (a field and its
-// initializer). Where an operand may start, a same-line regex
-// (`static re = /[<{]/g`) and, in JSX mode, an element
-// (`renderX = () => (<p>Don't</p>)`) are skipped whole, as in run().
+// initializer) through the ';' or newline that ends it; an unbalanced
+// closing bracket (the class's '}') ends it too and is left unconsumed.
 func (p *tsParser) skipToStmtEnd() {
+	if p.skipExpr(0) {
+		p.memberStart = true
+		p.starOK = p.s.Src[p.s.Pos-1] == ';'
+	}
+}
+
+// skipExpr skips expression code. With close set (')' or '}'), the scanner
+// is just inside an opening bracket, and skipExpr reports whether it
+// consumed the matching close. With close 0 it skips a statement and
+// reports whether it consumed the ';' or newline that ends it. Either way
+// it stops before any other closing bracket that closes nothing it
+// scanned, and at EOF, reporting false.
+//
+// Strings, template literals (their ${} with skipExpr), comments, and where
+// an operand may start, same-line regexes and in JSX mode elements, are
+// skipped whole so their brackets don't count. Inside a JSX probe a nested
+// element that fails fails the probe (false), keeping failed probes
+// linear; outside one, a '<' that opens no element is an operator.
+func (p *tsParser) skipExpr(close byte) bool {
 	depth := 0
-	operand := false // called just after the member's name
+	operand := close != 0 // a statement starts after a member's name
 	for !p.s.EOF() {
 		c := p.s.Peek()
-		if depth == 0 && (c == ';' || c == '\n') {
-			p.s.Next()
-			p.memberStart = true
-			return
-		}
 		switch {
+		case close == 0 && depth == 0 && (c == ';' || c == '\n'):
+			p.s.Next()
+			return true
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
+			p.s.Next()
 		case c == '{' || c == '(' || c == '[':
 			depth++
 			p.s.Pos++
 			operand = true
 		case c == '}' || c == ')' || c == ']':
 			if depth == 0 {
-				return
+				if c != close {
+					return false // left for the enclosing code
+				}
+				p.s.Pos++
+				return true
 			}
 			depth--
 			p.s.Pos++
 			operand = false
-		case c == '\'':
-			p.s.ScanSimpleString('\'')
-			operand = false
-		case c == '"':
-			p.s.ScanSimpleString('"')
+		case c == '\'' || c == '"':
+			p.s.ScanSimpleString(c)
 			operand = false
 		case c == '`':
-			p.s.ScanInterpolatedString('`', "${", tsSkipTemplateExpr)
+			if !p.skipTemplate() && p.probing {
+				return false
+			}
 			operand = false
 		case c == '/' && p.s.PeekAt(1) == '/':
 			p.s.SkipLineComment()
@@ -849,7 +864,17 @@ func (p *tsParser) skipToStmtEnd() {
 		case c == '/' && operand && p.regexClosesOnLine():
 			p.s.ScanSlashRegex()
 			operand = false
-		case c == '<' && p.jsx && operand && p.skipJSX():
+		case c == '<' && operand && p.jsx:
+			switch {
+			case p.probing && tsLooksLikeJSX(p.s.Src, p.s.Pos):
+				if !p.skipJSXElement() {
+					return false
+				}
+			case !p.probing && p.skipJSX():
+			default:
+				p.s.Pos++ // less-than, or a type parameter list
+				continue
+			}
 			operand = false
 		case tsIdentStart(c):
 			operand = tsOperandAfterWord(p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable))
@@ -858,13 +883,50 @@ func (p *tsParser) skipToStmtEnd() {
 				p.s.Pos++
 			}
 			operand = false
-		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
-			p.s.Next()
 		default:
-			operand = true
 			p.s.Pos++
+			operand = true
 		}
 	}
+	return false
+}
+
+// skipToClose is skipExpr(close) that steps over stray ')' and ']'; it
+// stops before a stray '}' (which closes an enclosing scope) and reports
+// whether it consumed close.
+func (p *tsParser) skipToClose(close byte) bool {
+	for !p.skipExpr(close) {
+		if p.s.EOF() || p.s.Peek() == '}' {
+			return false
+		}
+		p.s.Pos++
+	}
+	return true
+}
+
+// skipTemplate consumes a template literal from its opening '`', each ${}
+// with skipExpr. It reports false if the literal does not close or, inside
+// a JSX probe, an expression in it fails.
+func (p *tsParser) skipTemplate() bool {
+	p.s.Pos++ // '`'
+	for !p.s.EOF() {
+		switch c := p.s.Peek(); {
+		case c == '`':
+			p.s.Pos++
+			return true
+		case c == '\\':
+			p.s.Next()
+			p.s.Next()
+		case c == '$' && p.s.PeekAt(1) == '{':
+			p.s.Advance(2)
+			if !p.skipExpr('}') && p.probing {
+				return false
+			}
+		default:
+			p.s.Next()
+		}
+	}
+	return false
 }
 
 func (p *tsParser) skipWS() {
@@ -978,9 +1040,12 @@ func tsSkipSpace(src []byte, i int) int {
 }
 
 // tsLooksLikeJSX reports whether the '<' at src[pos], in operand position,
-// opens a JSX element rather than a generic arrow or type parameter list:
-// `<T,>(x) => x`, `<T extends U>(x) => x` and a bare `<T>` followed by '('
-// (`type F = <T>() => void`) are not JSX.
+// may open a JSX element rather than a generic arrow or type parameter list:
+// `<T,>(x) => x` and `<T extends U>(x) => x` are not JSX, nor is a bare
+// `<T>` whose parameter list is followed by '=>' or ':' (`type F = <T>() =>
+// void`, `{ <T>(x: T): T }`). Other bare `<b>(` are tried as elements, as
+// TypeScript itself parses them in .tsx (`<b>(text)</b>`); the probe only
+// accepts one closed by a matching `</b>`.
 func tsLooksLikeJSX(src []byte, pos int) bool {
 	i := pos + 1
 	if i >= len(src) {
@@ -1004,7 +1069,7 @@ func tsLooksLikeJSX(src []byte, pos int) bool {
 		return false
 	case c == '>':
 		m := tsSkipSpace(src, k+1)
-		return m >= len(src) || src[m] != '('
+		return m >= len(src) || src[m] != '(' || !tsParamsThenArrow(src, m)
 	case tsIdentStart(c):
 		e := k
 		for e < len(src) && tsIdentCont(src[e]) {
@@ -1022,6 +1087,26 @@ func tsLooksLikeJSX(src []byte, pos int) bool {
 	return true
 }
 
+// tsParamsThenArrow reports whether the '(' at src[i] opens a parameter
+// list followed by '=>' or ':'. It looks a bounded distance ahead (so each
+// '<' costs O(1)); a list it cannot close there counts as not followed.
+func tsParamsThenArrow(src []byte, i int) bool {
+	end := min(len(src), i+512)
+	depth := 0
+	for ; i < end; i++ {
+		switch src[i] {
+		case '(':
+			depth++
+		case ')':
+			if depth--; depth == 0 {
+				k := tsSkipSpace(src, i+1)
+				return k < len(src) && (src[k] == ':' || src[k] == '=' && k+1 < len(src) && src[k+1] == '>')
+			}
+		}
+	}
+	return false
+}
+
 // skipJSX consumes a JSX element starting at the '<' under the scanner, if
 // one starts there and closes before EOF. Otherwise the scanner is left
 // where it was and false is returned.
@@ -1030,10 +1115,13 @@ func (p *tsParser) skipJSX() bool {
 		return false
 	}
 	save, saveLine := p.s.Pos, p.s.Line
-	if p.skipJSXElement() {
+	p.probing = true
+	ok := p.skipJSXElement()
+	p.probing = false
+	if ok {
 		return true
 	}
-	// A failed scan usually ran to EOF; charge it so a file full of
+	// A failed scan may have run to EOF; charge it so a file full of
 	// unclosed '<' stays linear instead of rescanning the rest each time.
 	p.probeBudget -= p.s.Pos - save
 	p.s.Pos, p.s.Line = save, saveLine
@@ -1043,14 +1131,21 @@ func (p *tsParser) skipJSX() bool {
 // skipJSXElement consumes an element and its children, from its opening
 // '<' through its closing tag or '/>'. Child text is raw: quotes, slashes
 // and braces in it mean nothing, except '{', which opens an expression.
+// Each closing tag must name the innermost open element.
 func (p *tsParser) skipJSXElement() bool {
-	depth := 0
+	base := len(p.jsxOpen) // elements open in an enclosing element's {...}
+	ok := p.skipJSXTags(base)
+	p.jsxOpen = p.jsxOpen[:base]
+	return ok
+}
+
+func (p *tsParser) skipJSXTags(base int) bool {
 	for {
 		// At the '<' of a tag.
-		if !p.skipJSXTag(&depth) {
+		if !p.skipJSXTag(base) {
 			return false
 		}
-		if depth == 0 {
+		if len(p.jsxOpen) == base {
 			return true
 		}
 		// Children, up to the next tag.
@@ -1073,29 +1168,43 @@ func (p *tsParser) skipJSXElement() bool {
 	}
 }
 
-// skipJSXTag consumes one tag at '<': an opening tag (depth+1), a
-// self-closing tag (depth unchanged) or a closing tag (depth-1).
-func (p *tsParser) skipJSXTag(depth *int) bool {
+// scanJSXName consumes a tag or attribute name (`Foo.Bar`, `my-el`,
+// `svg:rect`), possibly empty, and returns it.
+func (p *tsParser) scanJSXName() []byte {
+	start := p.s.Pos
+	for !p.s.EOF() && tsJSXNameCont(p.s.Peek()) {
+		p.s.Pos++
+	}
+	return p.s.Src[start:p.s.Pos]
+}
+
+// skipJSXTag consumes one tag at '<': an opening tag (pushed on
+// p.jsxOpen), a self-closing tag, or a closing tag, which must match the
+// innermost element open above base and pops it.
+func (p *tsParser) skipJSXTag(base int) bool {
 	p.s.Pos++ // '<'
 	p.skipJSXSpace()
 	if !p.s.EOF() && p.s.Peek() == '/' {
 		// Closing tag: </name> or </>.
 		p.s.Pos++
 		p.skipJSXSpace()
-		for !p.s.EOF() && tsJSXNameCont(p.s.Peek()) {
-			p.s.Pos++
-		}
+		name := p.scanJSXName()
 		p.skipJSXSpace()
-		if p.s.EOF() || p.s.Peek() != '>' || *depth == 0 {
+		n := len(p.jsxOpen)
+		if p.s.EOF() || p.s.Peek() != '>' || n == base || string(p.jsxOpen[n-1]) != string(name) {
 			return false
 		}
 		p.s.Pos++
-		*depth--
+		p.jsxOpen = p.jsxOpen[:n-1]
 		return true
 	}
-	// Opening tag: name (empty for a fragment), then attributes.
-	for !p.s.EOF() && tsJSXNameCont(p.s.Peek()) {
-		p.s.Pos++
+	// Opening tag: name (empty for a fragment), type arguments, attributes.
+	name := p.scanJSXName()
+	if len(name) > 0 {
+		p.skipJSXSpace()
+		if !p.s.EOF() && p.s.Peek() == '<' && !p.skipJSXTypeArgs() {
+			return false
+		}
 	}
 	for {
 		p.skipJSXSpace()
@@ -1111,7 +1220,7 @@ func (p *tsParser) skipJSXTag(depth *int) bool {
 			p.s.SkipLineComment()
 		case c == '>':
 			p.s.Pos++
-			*depth++
+			p.jsxOpen = append(p.jsxOpen, name)
 			return true
 		case c == '/' && p.s.PeekAt(1) == '>':
 			p.s.Pos += 2
@@ -1121,9 +1230,7 @@ func (p *tsParser) skipJSXTag(depth *int) bool {
 				return false
 			}
 		case tsIdentStart(c):
-			for !p.s.EOF() && tsJSXNameCont(p.s.Peek()) {
-				p.s.Pos++
-			}
+			p.scanJSXName()
 			p.skipJSXSpace()
 			if p.s.EOF() || p.s.Peek() != '=' {
 				continue // boolean attribute
@@ -1161,68 +1268,30 @@ func (p *tsParser) skipJSXTag(depth *int) bool {
 	}
 }
 
-// skipJSXExpr consumes a JSX `{...}` expression through its matching '}'.
-// Strings, template literals, comments, regexes and nested JSX elements are
-// skipped whole so their braces don't count. operand tracks, roughly, whether
-// an operand may start here (where '<' opens an element and '/' a regex).
-func (p *tsParser) skipJSXExpr() bool {
-	p.s.Pos++ // '{'
-	depth := 1
-	operand := true
+// skipJSXTypeArgs consumes the type arguments of a generic element
+// (`<Table<Row>`), from '<' through its matching '>'; the '>' of '=>'
+// (`<List<(x: A) => B>`) does not count.
+func (p *tsParser) skipJSXTypeArgs() bool {
+	depth := 0
 	for !p.s.EOF() {
-		c := p.s.Peek()
-		switch {
-		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
-			p.s.Next()
-		case c == '{':
+		switch c := p.s.Peek(); {
+		case c == '<':
 			depth++
-			p.s.Pos++
-			operand = true
-		case c == '}':
-			depth--
-			p.s.Pos++
-			if depth == 0 {
+		case c == '>' && p.s.Src[p.s.Pos-1] != '=':
+			if depth--; depth == 0 {
+				p.s.Pos++
 				return true
 			}
-			operand = false
-		case c == '\'' || c == '"':
-			p.s.ScanSimpleString(c)
-			operand = false
-		case c == '`':
-			p.s.ScanInterpolatedString('`', "${", tsSkipTemplateExpr)
-			operand = false
-		case c == '/' && p.s.PeekAt(1) == '/':
-			p.s.SkipLineComment()
-		case c == '/' && p.s.PeekAt(1) == '*':
-			p.s.Advance(2)
-			p.s.SkipBlockComment("*/")
-		case c == '/' && operand && p.regexClosesOnLine():
-			p.s.ScanSlashRegex()
-			operand = false
-		case c == '<' && operand && tsLooksLikeJSX(p.s.Src, p.s.Pos):
-			if !p.skipJSXElement() {
-				return false
-			}
-			operand = false
-		case c == '=' && p.s.PeekAt(1) == '>':
-			p.s.Pos += 2
-			operand = true
-		case tsIdentStart(c):
-			operand = tsOperandAfterWord(p.s.ScanIdentTable(&tsIdentStartTable, &tsIdentContTable))
-		case lexkit.IsASCIIDigit(c):
-			for !p.s.EOF() && (tsIdentCont(p.s.Peek()) || p.s.Peek() == '.') {
-				p.s.Pos++
-			}
-			operand = false
-		case c == ')' || c == ']':
-			p.s.Pos++
-			operand = false
-		default:
-			p.s.Pos++
-			operand = true
 		}
+		p.s.Next()
 	}
 	return false
+}
+
+// skipJSXExpr consumes a JSX `{...}` expression through its matching '}'.
+func (p *tsParser) skipJSXExpr() bool {
+	p.s.Pos++ // '{'
+	return p.skipExpr('}')
 }
 
 // skipJSXSpace skips whitespace inside a JSX tag, counting newlines.
