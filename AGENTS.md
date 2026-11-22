@@ -29,6 +29,10 @@ rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
   an outline before `refs` or `rename`.
 - `files` is literal: `a\|b` finds nothing (use two patterns, or `--regex`).
   A pattern starting with `-` goes after `--`.
+- To count, filter or pipe results, add `--json` to `files`, `refs` or
+  `changed` instead of falling back to grep.
+- Another checkout: `cd <dir> && rnav …` in one command; rnav works in
+  whichever repo it is run from.
 
 ## Edit: replace (the default edit)
 
