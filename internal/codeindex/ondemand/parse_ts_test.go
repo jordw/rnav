@@ -1,6 +1,11 @@
 package ondemand
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
 
 func TestParseTS_Fixture(t *testing.T) {
 	src := []byte("// tricky.ts\n" +
@@ -180,5 +185,257 @@ func TestParseTS_OverloadSignaturesHaveValidSpan(t *testing.T) {
 		if s.EndLine < s.StartLine {
 			t.Errorf("symbol %q has EndLine=%d < StartLine=%d", s.Name, s.EndLine, s.StartLine)
 		}
+	}
+}
+
+// tsSymLines renders symbols as "type name Lstart-end" for comparison.
+func tsSymLines(r TSResult) []string {
+	out := make([]string, len(r.Symbols))
+	for i, s := range r.Symbols {
+		out[i] = fmt.Sprintf("%s %s L%d-%d", s.Type, s.Name, s.StartLine, s.EndLine)
+	}
+	return out
+}
+
+func checkTSSyms(t *testing.T, name string, r TSResult, want []string) {
+	t.Helper()
+	got := tsSymLines(r)
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("%s:\n got: %q\nwant: %q", name, got, want)
+	}
+}
+
+// TestParseTSX_JSXDoesNotDesync guards against JSX text and closing tags
+// being scanned as strings or regexes: `</p>` reached the regex scanner,
+// which ran across lines to the next '/', so later braces went uncounted
+// and every following top-level declaration was dropped as nested. Each
+// case ends with a declaration after the JSX that must survive.
+func TestParseTSX_JSXDoesNotDesync(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"closing tag", "function A() { return <p>x</p>; }\nexport function After() {}\n",
+			[]string{"function A L1-1", "function After L2-2"}},
+		{"issue example", `export function Header() {
+  return <p>Don't panic</p>;
+}
+export const Menu = () => { return <ul>{items.map(i => <li key={i}>{i}</li>)}</ul>; };
+export function Footer() { return null; }
+`, []string{"function Header L1-3", "const Menu L4-4", "function Footer L5-5"}},
+		{"quotes in text", "const A = () => <p>\"quoted\" and it's {x}</p>;\nfunction After() {}\n",
+			[]string{"const A L1-1", "function After L2-2"}},
+		{"nested and attributes", `function A() {
+  return (
+    <div className="a'b" data-x='c"d' onClick={() => { if (x) { go("}"); } }} {...rest}>
+      <Foo.Bar render={(y) => { return <span>{y}</span>; }} disabled />
+      <my-el aria-label="}" svg:x={1} />
+    </div>
+  );
+}
+class After {
+  m() {}
+}
+`, []string{"function A L1-8", "class After L9-11", "method m L10-10"}},
+		{"fragment and self-closing", "const F = () => <><br/><img src=\"a\" /></>;\nfunction After() {}\n",
+			[]string{"const F L1-1", "function After L2-2"}},
+		{"cond and", "function A() { return <div>{cond && <X/>}{list.length > 0 && <Y>}</Y>}</div>; }\nfunction After() {}\n",
+			[]string{"function A L1-1", "function After L2-2"}},
+		{"ternary with less-than", "function A() { return <div>{a < b ? <A/> : <B/>}</div>; }\nfunction After() {}\n",
+			[]string{"function A L1-1", "function After L2-2"}},
+		{"multi-line", `export function Card() {
+  return (
+    <section>
+      <h1>
+        Title: {title}
+      </h1>
+      {/* a comment with } and ' */}
+      {items.map((it) => (
+        <Item
+          key={it.id}
+          label={` + "`item ${it.name}`" + `}
+        />
+      ))}
+    </section>
+  );
+}
+
+export function After() {
+  return null;
+}
+`, []string{"function Card L1-16", "function After L18-20"}},
+		{"memo dedupe", "export const Panel = memo(function Panel() {\n  return <div/>;\n});\nexport function After() {}\n",
+			[]string{"function Panel L1-3", "function After L4-4"}},
+		{"class field initializer", "class C { renderX = () => (<p>Don't</p>); render() {} }\nexport function After() {}\n",
+			[]string{"class C L1-1", "method render L1-1", "function After L2-2"}},
+		{"multi-line class field", "class C {\n  renderX = () => {\n    return <p>it's {a}</p>;\n  };\n  render() {}\n}\nexport function After() {}\n",
+			[]string{"class C L1-6", "method render L5-5", "function After L7-7"}},
+		{"comments in tag", "const A = () => <div /* c's */ title=\"x\" // it's\n  id=\"y\">it's</div>;\nexport function After() {}\n",
+			[]string{"const A L1-1", "function After L3-3"}},
+		{"distinct function expression name kept", "const handler = wrap(function inner() {});\nfunction After() {}\n",
+			[]string{"const handler L1-1", "function inner L1-1", "function After L2-2"}},
+		{"unclosed element falls back", "const a = <div>\nfunction After() {}\n",
+			[]string{"const a L1-1", "function After L2-2"}},
+	}
+	for _, c := range cases {
+		checkTSSyms(t, c.name, ParseTSX([]byte(c.src)), c.want)
+	}
+}
+
+// TestParseTSX_NonJSXAngles checks that '<' and '/' outside JSX parse as
+// before in JSX mode (and in TS mode): generic arrows and type parameters
+// are not elements, and division is not a regex.
+func TestParseTSX_NonJSXAngles(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"generic fn type", "type F = <T>() => void;\nfunction After() {}\n",
+			[]string{"type F L1-1", "function After L2-2"}},
+		{"generic arrow comma", "const f = <T,>(x: T) => x;\nfunction After() {}\n",
+			[]string{"const f L1-1", "function After L2-2"}},
+		{"generic arrow extends", "const f = <T extends object>(x: T) => { return x; };\nfunction After() {}\n",
+			[]string{"const f L1-1", "function After L2-2"}},
+		{"comparisons", "const ok = a < b && c > d;\nfunction After() {}\n",
+			[]string{"const ok L1-1", "function After L2-2"}},
+		{"regex and division", "const r = /ab+c/g; const s = x / 2;\nfunction After() { return /[/}]/.test(s); }\n",
+			[]string{"const r L1-1", "const s L1-1", "function After L2-2"}},
+		{"chained division", "const n = a / b / c;\nfunction After() {}\n",
+			[]string{"const n L1-1", "function After L2-2"}},
+	}
+	for _, c := range cases {
+		checkTSSyms(t, c.name+" (tsx)", ParseTSX([]byte(c.src)), c.want)
+		checkTSSyms(t, c.name+" (ts)", ParseTS([]byte(c.src)), c.want)
+	}
+}
+
+// TestParseTS_AngleCastsNotJSX checks that plain TS mode (.ts/.mts/.cts)
+// keeps `<T>x` type assertions out of JSX handling.
+func TestParseTS_AngleCastsNotJSX(t *testing.T) {
+	src := "function A() { const v = <Foo>bar; const w = <any>{ x: 1 }; return v; }\n" +
+		"function B() { return <string>baz; }\n" +
+		"function After() {}\n"
+	checkTSSyms(t, "casts", ParseTS([]byte(src)), []string{
+		"function A L1-1", "function B L2-2", "function After L3-3",
+	})
+}
+
+// TestParseTS_RegexDoesNotCrossNewline: a '/' in regex position (here at
+// the start of a continuation line) with no closing '/' on its line is
+// division. Scanned as a regex it would run to the '/' on line 6 and
+// swallow A's braces and the declaration of half.
+func TestParseTS_RegexDoesNotCrossNewline(t *testing.T) {
+	src := "const total = sum\n" +
+		"  / count\n" +
+		"function A() {\n" +
+		"  return 1\n" +
+		"}\n" +
+		"const half = n / 2\n" +
+		"const re = /[{]/g\n" +
+		"function B() {}\n"
+	want := []string{"const total L1-1", "function A L3-5", "const half L6-6", "const re L7-7", "function B L8-8"}
+	checkTSSyms(t, "ts", ParseTS([]byte(src)), want)
+	checkTSSyms(t, "tsx", ParseTSX([]byte(src)), want)
+}
+
+// TestParseTS_RegexAfterFailedProbeOnLine: a failed regex probe caches the
+// rest of its line, but a later real regex on that line must still be
+// found when the failed probe was inside an unclosed '[' at that point.
+// Also a regex in a class field initializer (skipToStmtEnd).
+func TestParseTS_RegexAfterFailedProbeOnLine(t *testing.T) {
+	src := "function A(total, arr, s) {\n" +
+		"  const v = total\n" +
+		"    / arr[s.search(/'/g)]\n" +
+		"  return v\n" +
+		"}\n" +
+		"function After() {}\n"
+	want := []string{"function A L1-5", "function After L6-6"}
+	checkTSSyms(t, "ts", ParseTS([]byte(src)), want)
+	checkTSSyms(t, "tsx", ParseTSX([]byte(src)), want)
+
+	// The generic element is not taken as JSX, so `</Table>` reaches the
+	// regex probe, which fails inside `[`.
+	jsx := "function A(a, s) {\n" +
+		"  return <Table<Row> r={1}>x</Table>{a[s.replace(/'/g, \"\")]};\n" +
+		"}\n" +
+		"export function After() {}\n"
+	checkTSSyms(t, "generic element", ParseTSX([]byte(jsx)),
+		[]string{"function A L1-3", "function After L4-4"})
+
+	field := "class C { static re = /[<{]/g; m() {} }\nexport function After() {}\n"
+	want = []string{"class C L1-1", "method m L1-1", "function After L2-2"}
+	checkTSSyms(t, "class field regex (ts)", ParseTS([]byte(field)), want)
+	checkTSSyms(t, "class field regex (tsx)", ParseTSX([]byte(field)), want)
+}
+
+// TestParseTSX_ProbesStayLinear guards the costs of failed probes: a JSX
+// scan that never closes runs to EOF, and a regex probe with no close runs
+// to the end of the line. Retried at every '<' or '/', both were
+// quadratic (seconds at these sizes); they must stay well under that.
+func TestParseTSX_ProbesStayLinear(t *testing.T) {
+	inputs := map[string]string{
+		"unclosed elements": strings.Repeat("x = <a>{y}{z}\n", 30000),
+		"unclosed classes":  strings.Repeat("/[", 200000),
+	}
+	for name, src := range inputs {
+		start := time.Now()
+		ParseTSX([]byte(src))
+		ParseTS([]byte(src))
+		if d := time.Since(start); d > 2*time.Second {
+			t.Errorf("%s (%d bytes): took %v, want linear", name, len(src), d)
+		}
+	}
+}
+
+// TestParseTSX_RegexAfterJSXBudget: once failed JSX probes exhaust their
+// budget, later regexes must still be recognised. `<const T>` looks like
+// an element that never closes, so each of these lines spends a whole-file
+// scan; the regex's quote and brace must not desync what follows.
+func TestParseTSX_RegexAfterJSXBudget(t *testing.T) {
+	var b strings.Builder
+	var want []string
+	line := 1
+	for i := 0; i < 6; i++ {
+		fmt.Fprintf(&b, "export const a%d = <const T>(x: T) => x;\n", i)
+		want = append(want, fmt.Sprintf("const a%d L%d-%d", i, line, line))
+		line++
+	}
+	b.WriteString("const re = /it's {/;\n")
+	want = append(want, fmt.Sprintf("const re L%d-%d", line, line))
+	line++
+	for i := 0; i < 200; i++ {
+		fmt.Fprintf(&b, "function f%d() {\n  return %d\n}\n", i, i)
+		want = append(want, fmt.Sprintf("function f%d L%d-%d", i, line, line+2))
+		line += 3
+	}
+	checkTSSyms(t, "budget", ParseTSX([]byte(b.String())), want)
+}
+
+// TestParseTS_FunctionExpressionNamedLikeVar: a function expression named
+// like the variable whose initializer holds it is one symbol, a function
+// spanning the declaration; a same-named function in a later statement
+// (no semicolons, ASI) stays separate and must not merge across code.
+func TestParseTS_FunctionExpressionNamedLikeVar(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"direct initializer", "var isArray = function isArray(x) {\n  return x\n}\nfunction After() {}\n",
+			[]string{"function isArray L1-3", "function After L4-4"}},
+		{"ASI assignment later", "let handler = null\nfunction setup() {\n  return 1\n}\nhandler = function handler(e) {\n  return e\n}\n",
+			[]string{"let handler L1-1", "function setup L2-4", "function handler L5-7"}},
+		{"ASI if block", "var fetchImpl = globalThis.fetch\nif (!fetchImpl) {\n  function fetchImpl() {}\n}\nfunction After() {}\n",
+			[]string{"var fetchImpl L1-1", "function fetchImpl L3-3", "function After L5-5"}},
+		{"comma ends declarator", "var a = 1, b = function a() {}\n",
+			[]string{"var a L1-1", "function a L1-1"}},
+		{"object literal not merged", "const o = { f: function o() {} }\n",
+			[]string{"const o L1-1", "function o L1-1"}},
+	}
+	for _, c := range cases {
+		checkTSSyms(t, c.name, ParseTSX([]byte(c.src)), c.want)
+		checkTSSyms(t, c.name+" (ts)", ParseTS([]byte(c.src)), c.want)
 	}
 }

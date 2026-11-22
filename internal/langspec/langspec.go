@@ -104,7 +104,7 @@ var Registry = []Capability{
 		EvalTier:        "primary",
 	},
 	{
-		// JavaScript and TypeScript share parser (ParseTS) and all
+		// JavaScript and TypeScript share parser (ParseTS/ParseTSX) and all
 		// downstream feature wiring, but LangID distinguishes them so
 		// downstream consumers can tell which extension was indexed.
 		// Keep them as separate registry entries to match.

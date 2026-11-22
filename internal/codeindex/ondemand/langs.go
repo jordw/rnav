@@ -125,12 +125,12 @@ func LangContainerClose(path string) string {
 // langs_drift_test.go can introspect the registered key set.
 var parsers = map[string]func(path string, src []byte) []SymbolInfo{
 	".rb":    func(p string, s []byte) []SymbolInfo { return rubyToSymbolInfo(p, s, ParseRuby(s)) },
-	".js":    func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTS(s)) },
-	".jsx":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTS(s)) },
-	".mjs":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTS(s)) },
-	".cjs":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTS(s)) },
+	".js":    func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTSX(s)) },
+	".jsx":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTSX(s)) },
+	".mjs":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTSX(s)) },
+	".cjs":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTSX(s)) },
 	".ts":    func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTS(s)) },
-	".tsx":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTS(s)) },
+	".tsx":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTSX(s)) },
 	".mts":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTS(s)) },
 	".cts":   func(p string, s []byte) []SymbolInfo { return tsToSymbolInfo(p, s, ParseTS(s)) },
 	".go":    func(p string, s []byte) []SymbolInfo { return goToSymbolInfo(p, s, ParseGo(s)) },
