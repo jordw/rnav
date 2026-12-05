@@ -196,7 +196,7 @@ fn go_binary_from_env_when_not_next_to_rnav() {
     let probe = probe_bin();
     let out = run(&inst.rnav(), &[os("version")], None, &inst.dir, &[("RNAV_GO", probe.to_str().unwrap()), ("PROBE_EXIT", "3")]);
     assert_eq!(out.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&out.stdout).contains(&format!("arg {}", hex(b"version"))));
+    assert!(String::from_utf8_lossy(&out.stdout).contains(&format!("arg {}", hex(&arg_bytes("version")))));
 }
 
 #[test]
@@ -246,4 +246,14 @@ fn native_switch_ignores_unported_commands() {
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// An argument as the probe reports it: UTF-8 bytes on Unix, UTF-16LE code
+/// units on Windows (examples/handoff_probe.rs).
+fn arg_bytes(s: &str) -> Vec<u8> {
+    if cfg!(windows) {
+        s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect()
+    } else {
+        s.as_bytes().to_vec()
+    }
 }
