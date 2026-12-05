@@ -22,6 +22,14 @@ covered and may change in any release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Several insertions at one offset in one commit land in the order they were
+  added (they came out reversed, and past 12 edits in no fixed order).
+- A whole-line deletion's gap-closing stops at the next edit: a blank line
+  another edit inserts right after the deleted line is kept.
+- Concurrent rnav commits to one file are serialized.
+
 ## [1.0.0] - Unreleased
 
 The first stable release. rnav is a command-line tool AI coding agents use to

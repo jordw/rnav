@@ -204,6 +204,11 @@ func plainSafe(s string) bool {
 	if strings.IndexByte("?:,[]{}#&*!|>'\"%@`", s[0]) >= 0 {
 		return false
 	}
+	// Flow indicators end a plain scalar inside [ ] / { }: x,y written into a
+	// flow list would become two items. Quote them anywhere.
+	if strings.ContainsAny(s, ",[]{}") {
+		return false
+	}
 	if s[0] == '-' && (len(s) == 1 || s[1] == ' ' || strings.HasPrefix(s, "---")) {
 		return false
 	}

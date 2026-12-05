@@ -1908,25 +1908,35 @@ func checkFlagsIn(cmd string, args []string, valueFlags, boolFlags []string, das
 // It exits 2 on a refused mask. The rules are votemask.CheckMask, generated
 // from spec/RnavCore/Mask.lean (proved in spec/Proofs/Mask.lean).
 func checkMask(cmd, mask string, pl *plan.Plan) {
+	if msg := maskProblem(mask, pl); msg != "" {
+		fmt.Fprintf(os.Stderr, "rnav %s: %s\n", cmd, msg)
+		os.Exit(2)
+	}
+}
+
+// maskProblem is checkMask's verdict: "" for a mask that may be applied to
+// pl, else why not. The decision is votemask.CheckMask's (generated, proved);
+// this only words it.
+func maskProblem(mask string, pl *plan.Plan) string {
 	classes := make([]string, len(pl.Hunks))
 	for i, h := range pl.Hunks {
 		classes[i] = h.Class
 	}
 	res := votemask.CheckMask([]byte(mask), classes)
 	if res.IsNone() {
-		return
+		return ""
 	}
 	switch e := res.Value().(type) {
 	case votemask.MaskErrorBadChar:
 		i := e.Pos.Int()
 		c, _ := utf8.DecodeRuneInString(mask[i:])
-		fmt.Fprintf(os.Stderr, "rnav %s: mask %q has %q at position %d — a mask is one of 0, 1 or ? per candidate. Nothing applied.\n", cmd, mask, c, i)
+		return fmt.Sprintf("mask %q has %q at position %d — a mask is one of 0, 1 or ? per candidate. Nothing applied.", mask, c, i)
 	case votemask.MaskErrorTooLong:
-		fmt.Fprintf(os.Stderr, "rnav %s: mask has %s votes but the ballot has %s candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.\n", cmd, e.Votes, e.Cands)
+		return fmt.Sprintf("mask has %s votes but the ballot has %s candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.", e.Votes, e.Cands)
 	case votemask.MaskErrorShortOfCode:
-		fmt.Fprintf(os.Stderr, "rnav %s: mask has %s votes but there are %s code candidates — vote every code candidate (0 to skip one); only the comment/string tail may be left off. Nothing applied.\n", cmd, e.Votes, e.NCode)
+		return fmt.Sprintf("mask has %s votes but there are %s code candidates — vote every code candidate (0 to skip one); only the comment/string tail may be left off. Nothing applied.", e.Votes, e.NCode)
 	}
-	os.Exit(2)
+	return fmt.Sprintf("mask %q refused. Nothing applied.", mask)
 }
 
 // langIs reports whether file is in language id (by ID or display name, any

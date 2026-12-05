@@ -51,6 +51,26 @@ func (p *yamlParser) isMarker(li int) bool {
 		(len(t) == 3 || t[3] == ' ' || t[3] == '\t')
 }
 
+// firstDocEnd is where the first document ends: the start of the "..." or
+// next "---" line that closes it, else EOF. An insert into an empty document
+// goes there, not after a marker into the next document (or none).
+func (p *yamlParser) firstDocEnd() int {
+	started := false
+	for li := range p.lines {
+		if !p.isMarker(li) {
+			if p.isContent(li) && !strings.HasPrefix(p.text(li), "%") {
+				started = true
+			}
+			continue
+		}
+		if strings.HasPrefix(p.text(li), "...") || started {
+			return p.lines[li].start
+		}
+		started = true // the "---" that opens the first document
+	}
+	return len(p.src)
+}
+
 func (p *yamlParser) isContent(li int) bool {
 	l := p.lines[li]
 	body := p.src[l.start+l.indent : l.end]
@@ -250,6 +270,16 @@ func (p *yamlParser) inline(li, v, owner int) (*node, int) {
 	case '[', '{', '"', '\'':
 		fp := &flowParser{src: p.src, pos: v, yaml: true}
 		n := fp.value()
+		// Only a comment may follow a flow value on its line: in {}0 or "a" b
+		// the value is not the whole of what is there, and an edit of it would
+		// splice into the middle of the text.
+		j := n.end
+		for j < len(p.src) && (p.src[j] == ' ' || p.src[j] == '\t' || p.src[j] == '\r') {
+			j++
+		}
+		if j < len(p.src) && p.src[j] != '\n' && (p.src[j] != '#' || j == n.end) {
+			fail(j, "unexpected %q after a flow value", p.src[j])
+		}
 		if n.kind != kScalar {
 			for _, e := range n.entries {
 				if e.val.kind == kMap {

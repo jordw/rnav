@@ -7,13 +7,13 @@ The pure core of `edit.Transaction.Commit` for one file: sort the file's
 edits, validate their spans, and splice them into the file's bytes. Reading,
 hashing, writing, fsync and rollback stay in Go.
 
-The Go loop this replaces sorts the edits by descending start and splices
-them one by one (`spliceRef` below models it exactly: `stepRef` is one
-iteration). A closing whole-line deletion also consumes the blank lines
-after it, LF (`"\n"`) or CRLF (`"\r\n"`), judged on the bytes as they are
-when it is spliced (later edits already in). `splice` computes the same
-bytes in one forward pass; since a `"\r"` and its `"\n"` may sit on either
-side of an edit, it can hold a `"\r"` back until it sees what follows.
+The Go loop this replaces reverses the edits, stable-sorts them by
+descending start and splices them one by one (`spliceRef` below models it
+exactly: `stepRef` is one iteration), so edits at one offset land in the
+order they were added. A closing whole-line deletion also consumes the
+blank lines after it, LF (`"\n"`) or CRLF (`"\r\n"`), but only up to the
+start of the next edit: past it are that edit's bytes, and a blank line it
+inserts is kept. `splice` computes the same bytes in one forward pass.
 Replacements reach it already in the file's line ending (Go converts them).
 -/
 
@@ -93,35 +93,35 @@ def gapLen : List UInt8 → Nat
       | [] => 0
 
 /-- One iteration of the Go loop: splice `e` into the current bytes, a
-closing whole-line deletion also consuming the blank lines after it. -/
-def stepRef (d : List UInt8) (e : Edit) : List UInt8 :=
-  let eb := if closes d e then e.stop + gapLen (d.drop e.stop) else e.stop
+closing whole-line deletion also consuming the blank lines after it that
+lie below `lim` (the start of the next edit, or the end of the file: past
+it the bytes are another edit's, already spliced). -/
+def stepRef (lim : Nat) (d : List UInt8) (e : Edit) : List UInt8 :=
+  let eb := if closes d e then e.stop + gapLen ((d.drop e.stop).take (lim - e.stop)) else e.stop
   d.take e.start ++ e.repl.toList ++ d.drop eb
 
-/-- The Go `Commit` loop for one file: sort descending, validate, splice
-each in turn. -/
+/-- The Go loop over edits sorted descending: each edit's gap stops at the
+start of the edit spliced before it (`lim`; the file's length for the
+first). -/
+def loopRef : Nat → List UInt8 → List Edit → List UInt8
+  | _, d, [] => d
+  | lim, d, e :: es => loopRef e.start (stepRef lim d e) es
+
+/-- The Go `Commit` loop for one file: reverse the edits, sort them
+descending (stably, so at one offset the edit added last comes first and
+the edits land in the order they were added), validate, splice each in
+turn. -/
 def spliceRef (d : List UInt8) (es : List Edit) : Except SpliceError (List UInt8) :=
-  let s := sortDesc es
+  let s := sortDesc es.reverse
   match validate d.length none s with
   | some err => .error err
-  | none => .ok (s.foldl stepRef d)
+  | none => .ok (loopRef d.length d s)
 
 /-! ## The implementation: one forward pass -/
 
-/-- Where the forward pass stands on blank lines. -/
-@[leanto] inductive Gap where
-  /-- copying bytes -/
-  | copy
-  /-- after a closing deletion: dropping blank lines -/
-  | skip
-  /-- dropping blank lines, with a `"\r"` held back: dropped if a `"\n"`
-  comes next, kept otherwise -/
-  | held
-  deriving Inhabited, DecidableEq
-
 /-- From `lo`, past the blank lines (`"\n"` or `"\r\n"`) below `hi`: the
 first index that starts none (or `hi`). A `"\r"` at `hi - 1` is not passed:
-its `"\n"` may come after `hi`. -/
+its `"\n"` would be at or past `hi`. -/
 def skipGap (src : Array UInt8) (lo hi : Nat) : Nat :=
   if lo < hi then
     if src.getD lo 0 == nl then skipGap src (lo + 1) hi
@@ -131,36 +131,6 @@ def skipGap (src : Array UInt8) (lo hi : Nat) : Nat :=
   else lo
 termination_by hi - lo
 
-/-- What the forward pass keeps of a segment `[lo, hi)`: a held `"\r"`
-first (`crFirst`), then the bytes from `start` to `hi`; `next` is the state
-after it. -/
-@[leanto] structure Cut where
-  crFirst : Bool
-  start : Nat
-  next : Gap
-  deriving Inhabited
-
-/-- `src[lo, hi)` in state `skip`: the bytes from the first that is no blank
-line, or nothing (still `skip`), or nothing with a lone `"\r"` at the end
-held back (`held`). -/
-def cutSkip (src : Array UInt8) (lo hi : Nat) : Cut :=
-  let p := skipGap src lo hi
-  if p < hi then
-    if p + 1 == hi && src.getD p 0 == cr then ⟨false, hi, .held⟩
-    else ⟨false, p, .copy⟩
-  else ⟨false, hi, .skip⟩
-
-/-- What is kept of `src[lo, hi)` in state `g`. -/
-def cut (src : Array UInt8) (g : Gap) (lo hi : Nat) : Cut :=
-  match g with
-  | .copy => ⟨false, lo, .copy⟩
-  | .skip => cutSkip src lo hi
-  | .held =>
-    if lo < hi then
-      if src.getD lo 0 == nl then cutSkip src (lo + 1) hi
-      else ⟨true, lo, .copy⟩
-    else ⟨false, hi, .held⟩
-
 /-- Whether `e` is a whole-line deletion that closes the gap after it,
 judged on the original bytes. -/
 def closesAt (data : Array UInt8) (e : Edit) : Bool :=
@@ -168,29 +138,28 @@ def closesAt (data : Array UInt8) (e : Edit) : Bool :=
     ((e.start == 0 || data.getD (e.start - 1) 0 == nl) && decide (e.stop > e.start) &&
       data.getD (e.stop - 1) 0 == nl)
 
-/-- The forward pass over edits in ascending order: copy the gap before each
-edit, then its replacement. After a closing deletion, blank lines are
-dropped (`Gap`) until a byte is kept. A held `"\r"` before another closing
-deletion is kept: what follows that deletion never starts with `"\n"`. -/
-def fwd (data : Array UInt8) (out : Array UInt8) (g : Gap) (pos : Nat) : List Edit → Array UInt8
-  | [] =>
-    let c := cut data g pos data.size
-    let o := (if c.crFirst then out.push cr else out) ++ data.extract c.start data.size
-    if c.next == .held then o.push cr else o
-  | e :: es =>
-    let c1 := cut data g pos e.start
-    let o1 := (if c1.crFirst then out.push cr else out) ++ data.extract c1.start e.start
-    let c2 := cut e.repl c1.next 0 e.repl.size
-    let o2 := (if c2.crFirst then o1.push cr else o1) ++ e.repl.extract c2.start e.repl.size
-    if closesAt data e then
-      fwd data (if c2.next == .held then o2.push cr else o2) .skip e.stop es
-    else fwd data o2 c2.next e.stop es
+/-- Where the gap after an edit must stop: the start of the next edit
+(ascending), or `len`, the end of the file. -/
+def nextStart (len : Nat) : List Edit → Nat
+  | [] => len
+  | n :: _ => n.start
 
-/-- Splice a file's edits into its bytes, or say why they are refused. -/
+/-- The forward pass over edits in ascending order: copy the bytes before
+each edit, then its replacement; after a closing deletion, continue past
+the blank lines of the original bytes up to the next edit. -/
+def fwd (data : Array UInt8) (out : Array UInt8) (pos : Nat) : List Edit → Array UInt8
+  | [] => out ++ data.extract pos data.size
+  | e :: es =>
+    let o := out ++ data.extract pos e.start ++ e.repl
+    let p := if closesAt data e then skipGap data e.stop (nextStart data.size es) else e.stop
+    fwd data o p es
+
+/-- Splice a file's edits (in the order they were added) into its bytes, or
+say why they are refused. -/
 @[leanto] def splice (data : Array UInt8) (es : Array Edit) : Except SpliceError (Array UInt8) :=
-  let s := sortDesc es.toList
+  let s := sortDesc es.toList.reverse
   match validate data.size none s with
   | some err => .error err
-  | none => .ok (fwd data (Array.emptyWithCapacity data.size) .copy 0 s.reverse)
+  | none => .ok (fwd data (Array.emptyWithCapacity data.size) 0 s.reverse)
 
 end RnavCore.Splice

@@ -4,19 +4,23 @@ import (
 	"bytes"
 	"fmt"
 	"math/rand"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 )
 
 // spliceLegacy is the in-memory loop Transaction.Commit ran before the
-// generated splice (spliceFile) replaced it (with CRLF blank lines closing
-// the gap), kept to check the two against each other and to benchmark them.
-// One change: sort.SliceStable where the loop had sort.Slice. sort.Slice is stable only up to 12 edits (insertion
-// sort), so past that the order of two insertions at one offset was
-// unspecified; the stable sort is the order the Lean model fixes.
+// generated splice (spliceFile) replaced it, kept to check the two against
+// each other and to benchmark them. It is the loop's last form, the
+// semantics the Lean model (spliceRef) fixes: the edits are reversed and then
+// stable-sorted by descending start, so edits at one offset land in the
+// order they were added (sort.Slice is stable only up to 12 edits, so it once
+// made that order arbitrary); a whole-line deletion consumes the blank lines
+// after it, "\n" or "\r\n", but only up to the next edit's start.
 func spliceLegacy(file string, data []byte, edits []pendingEdit) ([]byte, error) {
 	edits = append([]pendingEdit(nil), edits...)
+	slices.Reverse(edits)
 	sort.SliceStable(edits, func(i, j int) bool {
 		return edits[i].StartByte > edits[j].StartByte
 	})
@@ -35,14 +39,21 @@ func spliceLegacy(file string, data []byte, edits []pendingEdit) ([]byte, error)
 		}
 	}
 	data = append([]byte(nil), data...)
-	for _, e := range edits {
+	for i, e := range edits {
 		sb, eb := e.StartByte, e.EndByte
+		// The gap stops at the next edit's start: past it the bytes are that
+		// edit's (already spliced) text, and a blank line inserted there must
+		// survive.
+		limit := len(data)
+		if i > 0 {
+			limit = int(edits[i-1].StartByte)
+		}
 		wholeLines := (sb == 0 || data[sb-1] == '\n') && eb > sb && data[eb-1] == '\n'
 		if e.CloseGap && e.Replacement == "" && wholeLines {
 			for {
-				if int(eb) < len(data) && data[eb] == '\n' {
+				if int(eb) < limit && data[eb] == '\n' {
 					eb++
-				} else if int(eb)+1 < len(data) && data[eb] == '\r' && data[eb+1] == '\n' {
+				} else if int(eb)+1 < limit && data[eb] == '\r' && data[eb+1] == '\n' {
 					eb += 2 // a blank CRLF line
 				} else {
 					break
@@ -55,9 +66,9 @@ func spliceLegacy(file string, data []byte, edits []pendingEdit) ([]byte, error)
 }
 
 // randomCase builds newline-heavy contents, LF and CRLF, and edits that hit
-// the corners: whole-line and mid-line deletions, gap closing into a
-// neighbour's replacement (a "\r" and its "\n" on either side of an edit),
-// insertions at one offset, overlaps and spans out of range.
+// the corners: whole-line and mid-line deletions, gap closing up to a
+// neighbour (blank lines, or a "\r" and its "\n", on either side of its
+// start), insertions at one offset, overlaps and spans out of range.
 func randomCase(r *rand.Rand) ([]byte, []pendingEdit) {
 	alpha := []byte("ab\n\n\n")
 	if r.Intn(2) == 0 {
@@ -74,21 +85,42 @@ func randomCase(r *rand.Rand) ([]byte, []pendingEdit) {
 	edits := make([]pendingEdit, n)
 	for i := range edits {
 		a := r.Intn(len(data) + 2)
+		if i > 0 && r.Intn(3) == 0 {
+			// just after the one before, inside the blank lines after it
+			a = int(edits[i-1].EndByte)
+			for k := r.Intn(4); k > 0 && a < len(data) && (data[a] == '\n' || data[a] == '\r'); k-- {
+				a++
+			}
+		}
 		b := a + r.Intn(6)
+		lineDrop := false
 		if r.Intn(3) == 0 {
 			b = a
+		} else if r.Intn(3) == 0 && a <= len(data) {
+			lineDrop = r.Intn(4) != 0
+			// whole lines: from a line start through a newline
+			for a > 0 && data[a-1] != '\n' {
+				a--
+			}
+			b = a + 1 + r.Intn(4)
+			for b < len(data) && data[b-1] != '\n' {
+				b++
+			}
 		}
 		repl := []string{"", "", "", "x", "\n", "\n\ny", "z\n", "\r", "\r\n", "\n\r", "\r\n\r", "y\r", "\r\n\r\ny"}[r.Intn(13)]
 		edits[i] = pendingEdit{StartByte: uint32(a), EndByte: uint32(b), Replacement: repl, CloseGap: r.Intn(2) == 0}
+		if lineDrop { // what AddDelete queues
+			edits[i].Replacement, edits[i].CloseGap = "", true
+		}
 	}
 	return data, edits
 }
 
-// TestSplice_MatchesLegacyLoop checks the generated splice against the old
+// TestSplice_MatchesLegacyLoop checks the generated splice against the Go
 // loop on random inputs: the same bytes, or the same error.
 func TestSplice_MatchesLegacyLoop(t *testing.T) {
 	r := rand.New(rand.NewSource(1))
-	ok, refused := 0, 0
+	ok, refused, stopped, ordered := 0, 0, 0, 0
 	for i := 0; i < 200000; i++ {
 		data, edits := randomCase(r)
 		want, werr := spliceLegacy("f", data, edits)
@@ -98,6 +130,9 @@ func TestSplice_MatchesLegacyLoop(t *testing.T) {
 		}
 		if werr == nil {
 			ok++
+			s, o := corners(data, edits)
+			stopped += s
+			ordered += o
 		} else {
 			refused++
 		}
@@ -105,6 +140,33 @@ func TestSplice_MatchesLegacyLoop(t *testing.T) {
 	if ok < 20000 || refused < 20000 {
 		t.Fatalf("unbalanced cases: %d applied, %d refused", ok, refused)
 	}
+	if stopped < 2000 || ordered < 2000 {
+		t.Fatalf("too few corners: %d gaps stopped by the next edit, %d with insertions at one offset", stopped, ordered)
+	}
+}
+
+// corners says whether an applied case hits the two rules the loop's last
+// form fixed: a closing deletion whose blank lines run into the next edit's
+// start (the gap must stop there), and two different insertions at one
+// offset (they must land in the order added).
+func corners(data []byte, edits []pendingEdit) (stopped, ordered int) {
+	for i, e := range edits {
+		for j, f := range edits {
+			if i == j {
+				continue
+			}
+			if e.StartByte == f.StartByte && i < j && e.Replacement != f.Replacement {
+				ordered = 1
+			}
+			sb, eb := int(e.StartByte), int(e.EndByte)
+			if e.CloseGap && e.Replacement == "" && eb > sb && (sb == 0 || data[sb-1] == '\n') && data[eb-1] == '\n' &&
+				int(f.StartByte) >= eb && int(f.StartByte) < len(data) && data[f.StartByte] == '\n' &&
+				!bytes.ContainsFunc(data[eb:f.StartByte], func(r rune) bool { return r != '\n' && r != '\r' }) {
+				stopped = 1
+			}
+		}
+	}
+	return stopped, ordered
 }
 
 // benchCase is a large file (n lines) with one edit on every step-th line:

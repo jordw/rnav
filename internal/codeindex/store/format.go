@@ -66,6 +66,10 @@ func ReadHeader(rnavDir string) (*Header, error) {
 		return nil, err
 	}
 	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
 	buf := make([]byte, headerSize)
 	n, err := io.ReadAtLeast(f, buf, v2HeaderSize)
 	if err != nil {
@@ -92,6 +96,12 @@ func ReadHeader(rnavDir string) (*Header, error) {
 		h.SymbolOff = binary.LittleEndian.Uint64(buf[48:56])
 		h.NamePostOff = binary.LittleEndian.Uint64(buf[56:64])
 		h.NumNameKeys = binary.LittleEndian.Uint32(buf[64:68])
+	}
+	// A header whose offsets don't fit the file (a truncated or scribbled
+	// index) is no index: HasSymbolIndex then reports false and the next
+	// command rebuilds it, instead of every reader failing on it forever.
+	if err := validateHeaderLayout(h, uint64(fi.Size())); err != nil {
+		return nil, err
 	}
 	return h, nil
 }
@@ -780,7 +790,8 @@ func DecodePosting(data []byte, offset uint64, count uint32) []uint32 {
 	if offset >= uint64(len(data)) {
 		return nil
 	}
-	out := make([]uint32, 0, count)
+	// Every varint is at least one byte: a corrupt count can't ask for more.
+	out := make([]uint32, 0, min(uint64(count), uint64(len(data))-offset))
 	pos := offset
 	prev := uint32(0)
 	for i := uint32(0); i < count; i++ {

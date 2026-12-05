@@ -3,15 +3,15 @@ import Specs.Splice
 /-!
 # Proofs: splicing one file
 
-The Go loop splices edits from the last to the first. Under validation
-the edits sit in ascending order without overlap (`Fits`), and the loop's
-result has a closed form, `take pos d ++ tailRef d pos L` (`foldr_stepRef`):
-the bytes up to each edit, its replacement, and — after a closing deletion —
-the rest with its leading blank lines (`"\n"` or `"\r\n"`) dropped
-(`dropGap`). `fwd` computes the same closed form front to back, in a state
-`Gap` that says whether it is dropping blank lines and whether it holds back
-a `"\r"` whose `"\n"` may come in the next segment (`cut_spec`,
-`fwd_toList`). The other specs follow from the closed form.
+The Go loop splices edits from the last to the first, each closing
+deletion's gap stopping at the edit spliced before it. Under validation the
+edits sit in ascending order without overlap (`Fits`), and the loop's
+result has a closed form, `take pos d ++ tailRef d pos L` (`foldR_closed`,
+`loopRef_reverse`): the bytes up to each edit, its replacement, and — after
+a closing deletion — the rest from past the blank lines (`"\n"` or
+`"\r\n"`) of the original bytes up to the next edit (`gapK`). `fwd`
+computes the same closed form front to back (`fwd_toList`). The other specs
+follow from the closed form.
 -/
 
 namespace RnavCore.Splice
@@ -21,19 +21,6 @@ open Spec
 
 /-- Bytes `[lo, hi)`. -/
 abbrev seg (d : List UInt8) (lo hi : Nat) : List UInt8 := (d.drop lo).take (hi - lo)
-
-/-- The bytes after the leading blank lines: what the Go loop keeps after a
-closing deletion. -/
-def dropGap (l : List UInt8) : List UInt8 := l.drop (gapLen l)
-
-/-- Drop leading blank lines when `c`. -/
-def dropC (c : Bool) (l : List UInt8) : List UInt8 := if c then dropGap l else l
-
-/-- What the forward pass keeps of the bytes still to come, in state `g`. -/
-def dropG : Gap → List UInt8 → List UInt8
-  | .copy, l => l
-  | .skip, l => dropGap l
-  | .held, l => dropGap (cr :: l)
 
 theorem cr_ne_nl : cr ≠ nl := by decide
 
@@ -54,21 +41,6 @@ theorem gapLen_stop (x : UInt8) (l : List UInt8) (h1 : x ≠ nl) (h2 : x = cr �
       · have := h2 hc; simp_all
       · simp [hc]
     simp [gapLen, hx, this]
-
-theorem dropGap_nl (l : List UInt8) : dropGap (nl :: l) = dropGap l := by
-  simp [dropGap, gapLen_nl]
-
-theorem dropGap_crnl (l : List UInt8) : dropGap (cr :: nl :: l) = dropGap l := by
-  simp [dropGap, gapLen_crnl]
-
-theorem dropGap_nil : dropGap [] = [] := rfl
-
-theorem dropGap_cr_nil : dropGap [cr] = [cr] := by
-  simp [dropGap, gapLen, show (cr == nl) = false by decide]
-
-theorem dropGap_stop (x : UInt8) (l : List UInt8) (h1 : x ≠ nl) (h2 : x = cr → l.head? ≠ some nl) :
-    dropGap (x :: l) = x :: l := by
-  simp [dropGap, gapLen_stop x l h1 h2]
 
 /-- Blank lines at the front, as the Go loop counts them: they are whole
 blank lines, within the list, and the last of them ends with a newline. -/
@@ -109,40 +81,29 @@ theorem gapLen_facts : ∀ l : List UInt8,
           rw [gapLen_stop b _ hb h2]; simpa using Spec.BlankLines.nil
 termination_by l => l.length
 
-/-- `dropGap` leaves nothing that starts a blank line. -/
-theorem dropGap_cases : ∀ l : List UInt8,
-    dropGap l = [] ∨ ∃ x r, dropGap l = x :: r ∧ x ≠ nl ∧ (x = cr → r.head? ≠ some nl)
-  | [] => Or.inl rfl
-  | b :: r => by
-    by_cases hb : b = nl
-    · subst hb; rw [dropGap_nl]; exact dropGap_cases r
-    · cases r with
-      | nil => exact Or.inr ⟨b, [], dropGap_stop b [] hb (by simp), hb, by simp⟩
-      | cons c r' =>
-        by_cases hc : b = cr ∧ c = nl
-        · obtain ⟨rfl, rfl⟩ := hc; rw [dropGap_crnl]; exact dropGap_cases r'
-        · have h2 : b = cr → (c :: r').head? ≠ some nl := by
-            intro h; simp only [List.head?_cons, ne_eq, Option.some.injEq]; intro h'; exact hc ⟨h, h'⟩
-          exact Or.inr ⟨b, c :: r', dropGap_stop b _ hb h2, hb, h2⟩
-termination_by l => l.length
-
-theorem dropGap_dropGap (l : List UInt8) : dropGap (dropGap l) = dropGap l := by
-  rcases dropGap_cases l with h | ⟨x, r, h, h1, h2⟩
-  · rw [h]; rfl
-  · rw [h]; exact dropGap_stop x r h1 h2
-
-theorem dropGap_cr_dropGap (l : List UInt8) : dropGap (cr :: dropGap l) = cr :: dropGap l := by
-  apply dropGap_stop cr _ cr_ne_nl
-  intro _
-  rcases dropGap_cases l with h | ⟨x, r, h, h1, _⟩
-  · simp [h]
-  · simp [h, h1]
-
 theorem getD_take_append (d X : List UInt8) (n i : Nat) (hn : n ≤ d.length) (hi : i < n) :
     (d.take n ++ X).getD i 0 = d.getD i 0 := by
   simp only [List.getD_eq_getElem?_getD]
   rw [List.getElem?_append_left (by simp; omega), List.getElem?_take]
   simp [hi]
+
+theorem seg_cons (d : List UInt8) (lo hi : Nat) (h1 : lo < hi) (h2 : hi ≤ d.length) :
+    seg d lo hi = d[lo] :: seg d (lo + 1) hi := by
+  simp only [seg]
+  rw [List.drop_eq_getElem_cons (by omega)]
+  have : hi - lo = (hi - (lo + 1)) + 1 := by omega
+  rw [this, List.take_succ_cons]
+
+theorem seg_nil (d : List UInt8) (lo hi : Nat) (h : hi ≤ lo) : seg d lo hi = [] := by
+  simp [seg, Nat.sub_eq_zero_of_le h]
+
+theorem length_seg (d : List UInt8) (lo hi : Nat) (h : hi ≤ d.length) :
+    (seg d lo hi).length = hi - lo := by
+  simp [seg]; omega
+
+theorem seg_drop (d : List UInt8) (lo hi k : Nat) : (seg d lo hi).drop k = seg d (lo + k) hi := by
+  simp only [seg, List.drop_take, List.drop_drop]
+  congr 1; omega
 
 /-! ## The closed form of the Go loop -/
 
@@ -155,10 +116,38 @@ theorem Fits.le_len : ∀ {len pos L}, Fits len pos L → pos ≤ len
   | _, _, [], h => h
   | _, _, _ :: _, ⟨h1, h2, h3⟩ => Nat.le_trans h1 (Nat.le_trans h2 h3.le_len)
 
+theorem Fits.le_next : ∀ {len pos L}, Fits len pos L → pos ≤ nextStart len L
+  | _, _, [], h => h
+  | _, _, _ :: _, ⟨h1, _, _⟩ => h1
+
+theorem Fits.next_le_len : ∀ {len pos L}, Fits len pos L → nextStart len L ≤ len
+  | _, _, [], _ => Nat.le_refl _
+  | _, _, _ :: _, ⟨_, h2, h3⟩ => Nat.le_trans h2 h3.le_len
+
+theorem Fits.mono : ∀ {len p q L}, Fits len p L → q ≤ nextStart len L → Fits len q L
+  | _, _, _, [], _, hq => hq
+  | _, _, _, _ :: _, ⟨_, h2, h3⟩, hq => ⟨hq, h2, h3⟩
+
+/-- How many bytes after `e` the gap takes: after a closing deletion, the
+blank lines of `d` from its end up to the next edit. -/
+def gapK (d : List UInt8) (e : Edit) (es : List Edit) : Nat :=
+  if closes d e then gapLen (seg d e.stop (nextStart d.length es)) else 0
+
 /-- The result from `pos` on of splicing `L` (ascending) into `d`. -/
 def tailRef (d : List UInt8) : Nat → List Edit → List UInt8
   | pos, [] => d.drop pos
-  | pos, e :: es => seg d pos e.start ++ e.repl.toList ++ dropC (closes d e) (tailRef d e.stop es)
+  | pos, e :: es => seg d pos e.start ++ e.repl.toList ++ tailRef d (e.stop + gapK d e es) es
+
+theorem gapK_le (d : List UInt8) (e : Edit) (es : List Edit) (h : Fits d.length e.stop es) :
+    e.stop + gapK d e es ≤ nextStart d.length es := by
+  have h1 := h.le_next
+  have h2 := h.next_le_len
+  unfold gapK
+  split
+  · have := (gapLen_facts (seg d e.stop (nextStart d.length es))).2.1
+    rw [length_seg d _ _ h2] at this
+    omega
+  · omega
 
 theorem closes_take_append (d X : List UInt8) (e : Edit) (h : e.stop ≤ d.length) :
     closes (d.take e.stop ++ X) e = closes d e := by
@@ -176,8 +165,11 @@ theorem closes_take_append (d X : List UInt8) (e : Edit) (h : e.stop ≤ d.lengt
 
 /-- One step of the Go loop on a file whose bytes from `e.stop` on are
 already spliced (`X`). -/
-theorem stepRef_take_append (d X : List UInt8) (e : Edit) (h1 : e.start ≤ e.stop) (h2 : e.stop ≤ d.length) :
-    stepRef (d.take e.stop ++ X) e = d.take e.start ++ e.repl.toList ++ dropC (closes d e) X := by
+theorem stepRef_take_append (lim : Nat) (d X : List UInt8) (e : Edit) (h1 : e.start ≤ e.stop)
+    (h2 : e.stop ≤ d.length) :
+    stepRef lim (d.take e.stop ++ X) e =
+      d.take e.start ++ e.repl.toList ++
+        X.drop (if closes d e then gapLen (X.take (lim - e.stop)) else 0) := by
   have hlen : (d.take e.stop).length = e.stop := by simp; omega
   have htake : (d.take e.stop ++ X).take e.start = d.take e.start := by
     rw [List.take_append_of_le_length (by omega), List.take_take]; simp; omega
@@ -188,35 +180,80 @@ theorem stepRef_take_append (d X : List UInt8) (e : Edit) (h1 : e.start ≤ e.st
   unfold stepRef
   rw [closes_take_append d X e h2]
   by_cases hc : closes d e
-  · simp only [hc, ↓reduceIte, htake, hdropk, hdrop, dropC, dropGap]
-  · simp only [hc, Bool.false_eq_true, ↓reduceIte, htake, hdrop, dropC]
+  · simp only [hc, ↓reduceIte, htake, hdropk, hdrop]
+  · simp only [hc, Bool.false_eq_true, ↓reduceIte, htake, hdrop, List.drop_zero]
 
-theorem foldr_stepRef (d : List UInt8) :
-    ∀ (pos : Nat) (L : List Edit), Fits d.length pos L →
-      L.foldr (fun e acc => stepRef acc e) d = d.take pos ++ tailRef d pos L
-  | pos, [], _ => by simp [tailRef]
+/-- The next `nextStart - q` bytes of the spliced rest are the file's own. -/
+theorem tailRef_take (d : List UInt8) (q : Nat) (es : List Edit) (h : Fits d.length q es) :
+    (tailRef d q es).take (nextStart d.length es - q) = seg d q (nextStart d.length es) := by
+  cases es with
+  | nil => rfl
+  | cons n r =>
+    obtain ⟨h0, h1, h2⟩ := h
+    simp only [tailRef, nextStart, List.append_assoc]
+    exact List.take_left' (length_seg d q n.start (Nat.le_trans h1 h2.le_len))
+
+/-- Dropping bytes of the file before the next edit from the spliced rest. -/
+theorem tailRef_drop (d : List UInt8) (q k : Nat) (es : List Edit) (h : Fits d.length q es)
+    (hk : k ≤ nextStart d.length es - q) :
+    (tailRef d q es).drop k = tailRef d (q + k) es := by
+  cases es with
+  | nil => simp [tailRef]
+  | cons n r =>
+    obtain ⟨h0, h1, h2⟩ := h
+    have hl := length_seg d q n.start (Nat.le_trans h1 h2.le_len)
+    simp only [nextStart] at hk
+    simp only [tailRef, List.append_assoc]
+    rw [List.drop_append_of_le_length (by omega), seg_drop]
+
+/-- The Go loop's splicing, written over the ascending list: each edit's
+gap stops at the start of the next. -/
+def foldR (d : List UInt8) : List Edit → List UInt8
+  | [] => d
+  | e :: es => stepRef (nextStart d.length es) (foldR d es) e
+
+theorem foldR_closed (d : List UInt8) :
+    ∀ (pos : Nat) (L : List Edit), Fits d.length pos L → foldR d L = d.take pos ++ tailRef d pos L
+  | pos, [], _ => by simp [foldR, tailRef]
   | pos, e :: es, ⟨h0, h1, h2⟩ => by
-    simp only [List.foldr_cons]
-    rw [foldr_stepRef d e.stop es h2, stepRef_take_append d _ e h1 h2.le_len, tailRef]
+    simp only [foldR]
+    rw [foldR_closed d e.stop es h2, stepRef_take_append _ d _ e h1 h2.le_len, tailRef_take d e.stop es h2]
+    have hk : gapK d e es ≤ nextStart d.length es - e.stop := by
+      have := gapK_le d e es h2; omega
+    have hg : (if closes d e then gapLen (seg d e.stop (nextStart d.length es)) else 0) = gapK d e es := rfl
+    rw [hg, tailRef_drop d e.stop _ es h2 hk, tailRef]
     have : d.take e.start = d.take pos ++ seg d pos e.start := by
       rw [← List.take_add]; congr 1; omega
     rw [this]; simp
 
+/-- Where the loop's last splice stood: the start of the last edit. -/
+def lastStart : Nat → List Edit → Nat
+  | lim, [] => lim
+  | _, e :: es => lastStart e.start es
+
+theorem loopRef_append_single :
+    ∀ (lim : Nat) (d : List UInt8) (A : List Edit) (e : Edit),
+      loopRef lim d (A ++ [e]) = stepRef (lastStart lim A) (loopRef lim d A) e
+  | lim, d, [], e => by simp [loopRef, lastStart]
+  | lim, d, a :: A, e => by
+    simp only [List.cons_append, loopRef, lastStart]
+    exact loopRef_append_single a.start _ A e
+
+theorem lastStart_append_single : ∀ (lim : Nat) (A : List Edit) (n : Edit), lastStart lim (A ++ [n]) = n.start
+  | _, [], _ => rfl
+  | _, a :: A, n => lastStart_append_single a.start A n
+
+theorem lastStart_reverse (len : Nat) : ∀ es : List Edit, lastStart len es.reverse = nextStart len es
+  | [] => rfl
+  | n :: r => by rw [List.reverse_cons, lastStart_append_single]; rfl
+
+/-- The Go loop over the descending list is `foldR` over the ascending one. -/
+theorem loopRef_reverse (d : List UInt8) : ∀ L : List Edit, loopRef d.length d L.reverse = foldR d L
+  | [] => rfl
+  | e :: es => by
+    rw [List.reverse_cons, loopRef_append_single, loopRef_reverse d es, lastStart_reverse]; rfl
+
 /-! ## The forward pass -/
-
-theorem seg_cons (d : List UInt8) (lo hi : Nat) (h1 : lo < hi) (h2 : hi ≤ d.length) :
-    seg d lo hi = d[lo] :: seg d (lo + 1) hi := by
-  simp only [seg]
-  rw [List.drop_eq_getElem_cons (by omega)]
-  have : hi - lo = (hi - (lo + 1)) + 1 := by omega
-  rw [this, List.take_succ_cons]
-
-theorem seg_nil (d : List UInt8) (lo hi : Nat) (h : hi ≤ lo) : seg d lo hi = [] := by
-  simp [seg, Nat.sub_eq_zero_of_le h]
-
-theorem length_seg (d : List UInt8) (lo hi : Nat) (h : hi ≤ d.length) :
-    (seg d lo hi).length = hi - lo := by
-  simp [seg]; omega
 
 theorem toList_extract (a : Array UInt8) (lo hi : Nat) : (a.extract lo hi).toList = seg a.toList lo hi := by
   simp [Array.toList_extract, List.extract_eq_take_drop]
@@ -228,147 +265,63 @@ theorem getD_eq_getElem (a : Array UInt8) (i : Nat) (h : i < a.size) :
     a.getD i 0 = a.toList[i]'(by simpa using h) := by
   rw [getD_toList, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h)]; rfl
 
-/-- `skipGap` passes blank lines only, and stops where none starts within
-the segment. -/
-theorem skipGap_spec (src : Array UInt8) (lo hi : Nat) (hhi : hi ≤ src.size) (hle : lo ≤ hi) :
-    lo ≤ skipGap src lo hi ∧ skipGap src lo hi ≤ hi ∧
-      (∀ B, dropGap (seg src.toList lo hi ++ B) = dropGap (seg src.toList (skipGap src lo hi) hi ++ B)) ∧
-      (skipGap src lo hi < hi → src.getD (skipGap src lo hi) 0 ≠ nl ∧
-        (src.getD (skipGap src lo hi) 0 = cr → skipGap src lo hi + 1 < hi →
-          src.getD (skipGap src lo hi + 1) 0 ≠ nl)) := by
+/-- `skipGap` passes exactly the blank lines the Go loop's scan counts. -/
+theorem skipGap_eq (src : Array UInt8) (lo hi : Nat) (hhi : hi ≤ src.size) (hle : lo ≤ hi) :
+    skipGap src lo hi = lo + gapLen (seg src.toList lo hi) := by
   unfold skipGap
   by_cases hlt : lo < hi
   · have hc := seg_cons src.toList lo hi hlt (by simpa using hhi)
     rw [← getD_eq_getElem src lo (by omega)] at hc
     by_cases hn : src.getD lo 0 == nl
     · simp only [hlt, ↓reduceIte, hn]
-      obtain ⟨i1, i2, i3, i4⟩ := skipGap_spec src (lo + 1) hi hhi (by omega)
-      refine ⟨by omega, i2, fun B => ?_, i4⟩
-      rw [← i3, hc, beq_iff_eq.mp hn, List.cons_append, dropGap_nl]
+      rw [skipGap_eq src (lo + 1) hi hhi (by omega), hc, beq_iff_eq.mp hn, gapLen_nl]; omega
     · by_cases hm : src.getD lo 0 == cr && decide (lo + 1 < hi) && src.getD (lo + 1) 0 == nl
       · simp only [hlt, ↓reduceIte, hn, hm, Bool.false_eq_true]
         simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hm
         obtain ⟨⟨hcr, hlt2⟩, hnl⟩ := hm
-        obtain ⟨i1, i2, i3, i4⟩ := skipGap_spec src (lo + 2) hi hhi (by omega)
-        refine ⟨by omega, i2, fun B => ?_, i4⟩
         have hc2 := seg_cons src.toList (lo + 1) hi hlt2 (by simpa using hhi)
         rw [← getD_eq_getElem src (lo + 1) (by omega)] at hc2
-        rw [← i3, hc, hc2, hcr, hnl]; simp only [List.cons_append]; rw [dropGap_crnl]
+        rw [skipGap_eq src (lo + 2) hi hhi (by omega), hc, hc2, hcr, hnl, gapLen_crnl,
+          show lo + 1 + 1 = lo + 2 by omega]; omega
       · simp only [hlt, ↓reduceIte, hn, hm, Bool.false_eq_true]
         simp only [beq_iff_eq] at hn
         simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, not_and] at hm
-        exact ⟨Nat.le_refl _, hle, fun _ => trivial, fun _ => ⟨hn, fun h1 h2 => hm ⟨h1, h2⟩⟩⟩
+        rw [hc, gapLen_stop _ _ hn]
+        · simp
+        · intro hcr
+          by_cases hlt2 : lo + 1 < hi
+          · have hc2 := seg_cons src.toList (lo + 1) hi hlt2 (by simpa using hhi)
+            rw [← getD_eq_getElem src (lo + 1) (by omega)] at hc2
+            rw [hc2]; simpa using hm ⟨hcr, hlt2⟩
+          · rw [seg_nil _ _ _ (by omega)]; simp
   · simp only [hlt, ↓reduceIte]
-    exact ⟨Nat.le_refl _, hle, fun _ => trivial, fun h => by simp_all⟩
+    rw [seg_nil _ _ _ (by omega)]; simp [gapLen]
 termination_by hi - lo
-
-/-- The bytes a `Cut` keeps of a segment ending at `hi`. -/
-def kept (src : Array UInt8) (c : Cut) (hi : Nat) : List UInt8 :=
-  (if c.crFirst then [cr] else []) ++ seg src.toList c.start hi
-
-theorem cutSkip_spec (src : Array UInt8) (lo hi : Nat) (hhi : hi ≤ src.size) (hle : lo ≤ hi) (B : List UInt8) :
-    dropGap (seg src.toList lo hi ++ B) =
-      kept src (cutSkip src lo hi) hi ++ dropG (cutSkip src lo hi).next B := by
-  obtain ⟨i1, i2, i3, i4⟩ := skipGap_spec src lo hi hhi hle
-  rw [i3]
-  unfold cutSkip
-  generalize hp : skipGap src lo hi = p at i1 i2 i4
-  by_cases hlt : p < hi
-  · have hc := seg_cons src.toList p hi hlt (by simpa using hhi)
-    rw [← getD_eq_getElem src p (by omega)] at hc
-    obtain ⟨n1, n2⟩ := i4 hlt
-    by_cases hh : p + 1 == hi && src.getD p 0 == cr
-    · simp only [hlt, ↓reduceIte, hh, kept, Bool.false_eq_true, List.nil_append, dropG]
-      simp only [Bool.and_eq_true, beq_iff_eq] at hh
-      rw [seg_nil _ _ _ (Nat.le_refl _), hc, seg_nil _ _ _ (by omega), hh.2]; rfl
-    · simp only [hlt, ↓reduceIte, hh, kept, Bool.false_eq_true, List.nil_append, dropG]
-      rw [hc, List.cons_append]
-      apply dropGap_stop _ _ n1
-      intro hcr
-      simp only [Bool.and_eq_true, beq_iff_eq, not_and] at hh
-      have hlt2 : p + 1 < hi := by
-        by_cases h : p + 1 = hi
-        · exact absurd hcr (hh h)
-        · omega
-      have hc2 := seg_cons src.toList (p + 1) hi hlt2 (by simpa using hhi)
-      rw [← getD_eq_getElem src (p + 1) (by omega)] at hc2
-      rw [hc2]; simpa using n2 hcr hlt2
-  · have : p = hi := by omega
-    subst this
-    simp only [hlt, ↓reduceIte, kept, Bool.false_eq_true, List.nil_append, dropG,
-      seg_nil _ _ _ (Nat.le_refl _)]
-
-/-- What `cut` keeps of a segment, followed by what the state it ends in
-keeps of the rest, is what the state it started in keeps of both. -/
-theorem cut_spec (src : Array UInt8) (g : Gap) (lo hi : Nat) (hle : lo ≤ hi) (hhi : hi ≤ src.size)
-    (B : List UInt8) :
-    dropG g (seg src.toList lo hi ++ B) = kept src (cut src g lo hi) hi ++ dropG (cut src g lo hi).next B := by
-  cases g with
-  | copy => simp [cut, kept, dropG]
-  | skip => exact cutSkip_spec src lo hi hhi hle B
-  | held =>
-    unfold cut
-    by_cases hlt : lo < hi
-    · have hc := seg_cons src.toList lo hi hlt (by simpa using hhi)
-      rw [← getD_eq_getElem src lo (by omega)] at hc
-      by_cases hn : src.getD lo 0 == nl
-      · simp only [hlt, ↓reduceIte, hn]
-        show dropGap (cr :: _) = _
-        rw [← cutSkip_spec src (lo + 1) hi hhi (by omega) B, hc, beq_iff_eq.mp hn, List.cons_append,
-          dropGap_crnl]
-      · simp only [hlt, ↓reduceIte, hn, Bool.false_eq_true, dropG, kept]
-        rw [hc, List.cons_append, dropGap_stop cr _ cr_ne_nl (by simpa using hn)]
-        simp
-    · have : lo = hi := by omega
-      subst this
-      simp [hlt, kept, dropG]
 
 theorem closesAt_eq (data : Array UInt8) (e : Edit) : closesAt data e = closes data.toList e := by
   simp only [closesAt, closes, wholeLines, getD_toList]
 
-/-- A closing deletion after state `g`: what `g` keeps of the rest with its
-blank lines dropped. A held `"\r"` is kept: the rest no longer starts with
-`"\n"`. -/
-theorem dropG_dropGap (g : Gap) (T : List UInt8) :
-    dropG g (dropGap T) = (if g == .held then [cr] else []) ++ dropGap T := by
-  cases g
-  · rfl
-  · simp [dropG, dropGap_dropGap]
-  · simp [dropG, dropGap_cr_dropGap]
-
 theorem fwd_toList (data : Array UInt8) :
-    ∀ (out : Array UInt8) (g : Gap) (pos : Nat) (L : List Edit), Fits data.size pos L →
-      (fwd data out g pos L).toList = out.toList ++ dropG g (tailRef data.toList pos L)
-  | out, g, pos, [], h => by
-    have hspec := cut_spec data g pos data.size h (Nat.le_refl _) []
-    rw [List.append_nil] at hspec
+    ∀ (out : Array UInt8) (pos : Nat) (L : List Edit), Fits data.size pos L →
+      (fwd data out pos L).toList = out.toList ++ tailRef data.toList pos L
+  | out, pos, [], h => by
     have hd : data.toList.drop pos = seg data.toList pos data.size :=
       (List.take_of_length_le (by simp)).symm
-    simp only [fwd, tailRef, hd, hspec]
-    generalize cut data g pos data.size = c
-    obtain ⟨b, st, n⟩ := c
-    cases b <;> cases n <;>
-      simp [kept, dropG, List.append_assoc, dropGap_nil, dropGap_cr_nil]
-  | out, g, pos, e :: es, ⟨h0, h1, h2⟩ => by
-    have hs : e.start ≤ data.size := Nat.le_trans h1 h2.le_len
-    have hr : seg e.repl.toList 0 e.repl.size = e.repl.toList := List.take_of_length_le (by simp)
     simp only [fwd, tailRef]
-    rw [List.append_assoc, cut_spec data g pos e.start h0 hs]
-    have hspec2 := cut_spec e.repl (cut data g pos e.start).next 0 e.repl.size (Nat.zero_le _) (Nat.le_refl _)
-    rw [hr] at hspec2
-    rw [hspec2]
-    generalize cut data g pos e.start = c1
-    generalize cut e.repl c1.next 0 e.repl.size = c2
-    obtain ⟨b1, st1, n1⟩ := c1
-    obtain ⟨b2, st2, n2⟩ := c2
-    rw [closesAt_eq]
-    cases hc : closes data.toList e
-    · simp only [Bool.false_eq_true, ↓reduceIte, dropC]
-      rw [fwd_toList data _ _ e.stop es h2]
-      cases b1 <;> cases b2 <;> simp [kept, List.append_assoc]
-    · simp only [↓reduceIte, dropC]
-      rw [fwd_toList data _ _ e.stop es h2, dropG_dropGap]
-      cases b1 <;> cases b2 <;> cases n2 <;> simp [kept, dropG, List.append_assoc]
+    rw [Array.toList_append, toList_extract, hd]
+  | out, pos, e :: es, ⟨h0, h1, h2⟩ => by
+    have h2' : Fits data.toList.length e.stop es := by simpa using h2
+    have hp : (if closesAt data e then skipGap data e.stop (nextStart data.size es) else e.stop) =
+        e.stop + gapK data.toList e es := by
+      rw [closesAt_eq]; unfold gapK; simp only [Array.length_toList]
+      split
+      · exact skipGap_eq data _ _ h2.next_le_len h2.le_next
+      · simp
+    have hf : Fits data.size (e.stop + gapK data.toList e es) es :=
+      h2.mono (by have := gapK_le data.toList e es h2'; simpa using this)
+    simp only [fwd]
+    rw [hp, fwd_toList data _ _ es hf]
+    simp [tailRef]
 
 /-! ## Validation -/
 
@@ -416,70 +369,89 @@ theorem validate_fits (len : Nat) (s : List Edit) (h : validate len none s = non
   fitsDesc_reverse len s (validate_fitsDesc len none s h)
 
 /-- The Go loop's result, in closed form. -/
-theorem foldl_stepRef (d : List UInt8) (s : List Edit) (h : validate d.length none s = none) :
-    s.foldl stepRef d = tailRef d 0 s.reverse := by
-  have := foldr_stepRef d 0 s.reverse (validate_fits _ s h)
-  rw [← List.reverse_reverse s, List.foldl_reverse, List.reverse_reverse]
+theorem loopRef_closed (d : List UInt8) (s : List Edit) (h : validate d.length none s = none) :
+    loopRef d.length d s = tailRef d 0 s.reverse := by
+  have := foldR_closed d 0 s.reverse (validate_fits _ s h)
+  rw [← loopRef_reverse, List.reverse_reverse] at this
   simpa using this
 
 /-- The generated splice's result, in closed form. -/
 theorem splice_ok (data : Array UInt8) (es : Array Edit)
-    (h : validate data.size none (sortDesc es.toList) = none) :
-    splice data es = .ok (fwd data (Array.emptyWithCapacity data.size) .copy 0 (sortDesc es.toList).reverse) := by
+    (h : validate data.size none (sortDesc es.toList.reverse) = none) :
+    splice data es = .ok (fwd data (Array.emptyWithCapacity data.size) 0 (sortDesc es.toList.reverse).reverse) := by
   simp only [splice, h]
 
 theorem sameAsGoLoop : Spec.sameAsGoLoop := by
   intro data es
   unfold splice spliceRef
   simp only [Array.length_toList]
-  cases h : validate data.size none (sortDesc es.toList) with
+  cases h : validate data.size none (sortDesc es.toList.reverse) with
   | some err => rfl
   | none =>
     simp only [Except.map]
-    rw [fwd_toList data _ .copy 0 _ (validate_fits _ _ h)]
-    rw [foldl_stepRef data.toList _ (by simpa using h)]
-    simp [dropG]
+    rw [fwd_toList data _ 0 _ (validate_fits _ _ h)]
+    have hl := loopRef_closed data.toList _ (by simpa using h)
+    simp only [Array.length_toList] at hl
+    rw [hl]
+    simp
 
 /-! ## Closing the gap -/
 
 theorem noCloseExactSpan : Spec.noCloseExactSpan := by
-  intro d e h
+  intro lim d e h
   simp [stepRef, h]
 
-theorem closeGapJoinsNoLines : Spec.closeGapJoinsNoLines := by
-  intro d e hstop hc
+/-- What the gap after a closing deletion takes, `gapLen (seg d e.stop lim)`
+bytes: whole blank lines that end by `lim`, cut right after a newline. -/
+theorem gap_facts (lim : Nat) (d : List UInt8) (e : Edit) (hlim : e.stop ≤ lim) (hlen : lim ≤ d.length)
+    (hc : closes d e = true) :
+    BlankLines ((d.drop e.stop).take (gapLen (seg d e.stop lim))) ∧
+      e.stop + gapLen (seg d e.stop lim) ≤ lim ∧
+      d[e.stop + gapLen (seg d e.stop lim) - 1]? = some nl ∧
+      e.closeGap = true ∧ e.repl.size = 0 ∧ e.start < e.stop ∧
+      (e.start = 0 ∨ d[e.start - 1]? = some nl) ∧ d[e.stop - 1]? = some nl := by
   have hc' := hc
   simp only [closes, wholeLines, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq,
     decide_eq_true_eq, and_assoc] at hc'
-  obtain ⟨_, hrepl, hstart, hlt, hend⟩ := hc'
-  have hrepl : e.repl.toList = [] := by
-    simpa [Array.isEmpty, List.isEmpty_iff] using hrepl
-  obtain ⟨b1, b2, b3⟩ := gapLen_facts (d.drop e.stop)
-  refine ⟨gapLen (d.drop e.stop), ?_, b1, ?_, ?_, ?_⟩
-  · simp [stepRef, hc, hrepl]
-  · simp at b2; omega
+  obtain ⟨hcg, hrepl, hstart, hlt, hend⟩ := hc'
+  have hrepl : e.repl.size = 0 := by simpa [Array.isEmpty] using hrepl
+  have hend' : d[e.stop - 1]? = some nl := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)] at hend
+    rw [List.getElem?_eq_getElem (by omega)]; simpa using hend
+  obtain ⟨b1, b2, b3⟩ := gapLen_facts (seg d e.stop lim)
+  generalize hk : gapLen (seg d e.stop lim) = k at b1 b2 b3
+  have hl := length_seg d e.stop lim hlen
+  refine ⟨?_, by omega, ?_, hcg, hrepl, hlt, ?_, hend'⟩
+  · have : (d.drop e.stop).take k = (seg d e.stop lim).take k := by
+      simp only [seg, List.take_take]; congr 1; omega
+    rw [this]; exact b1
+  · by_cases hk0 : k = 0
+    · rw [hk0, Nat.add_zero]; exact hend'
+    · have hb := b3 (by omega)
+      simp only [seg, List.getElem?_take, List.getElem?_drop] at hb
+      have e1 : e.stop + k - 1 = e.stop + (k - 1) := by omega
+      rw [e1]
+      have hk1 : k - 1 < lim - e.stop := by omega
+      simpa [hk1] using hb
   · rcases hstart with h0 | h1
     · exact Or.inl h0
     · right
       rw [List.getD_eq_getElem?_getD] at h1
       rw [List.getElem?_eq_getElem (by omega)] at h1 ⊢
       simpa using h1
-  · by_cases hk0 : gapLen (d.drop e.stop) = 0
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)] at hend
-      rw [hk0, Nat.add_zero, List.getElem?_eq_getElem (by omega)]
-      simpa using hend
-    · have := b3 (by omega)
-      rw [List.getElem?_drop] at this
-      have e1 : e.stop + gapLen (d.drop e.stop) - 1 = e.stop + (gapLen (d.drop e.stop) - 1) := by omega
-      rw [e1]; exact this
 
-theorem sortDesc_single (e : Edit) : sortDesc [e] = [e] := by
-  simp [sortDesc]
+theorem closeGapJoinsNoLines : Spec.closeGapJoinsNoLines := by
+  intro lim d e hlim hlen hc
+  obtain ⟨b1, b2, b3, _, hrepl, _, hstart, _⟩ := gap_facts lim d e hlim hlen hc
+  have hrepl : e.repl.toList = [] := by simpa using hrepl
+  refine ⟨gapLen (seg d e.stop lim), ?_, b1, b2, hstart, b3⟩
+  simp [stepRef, hc, hrepl]
 
 theorem deleteLinesNeverJoins : Spec.deleteLinesNeverJoins := by
   intro data e hcg hrepl hlt hstop hstart hend
-  have hval : validate data.size none (sortDesc #[e].toList) = none := by
-    simp [sortDesc_single, validate, inRange]; omega
+  have hs : sortDesc (#[e].toList.reverse) = [e] := by simp [sortDesc]
+  have hval : validate data.size none (sortDesc #[e].toList.reverse) = none := by
+    rw [hs]; simp [validate, inRange]; omega
   have hcl : closes data.toList e = true := by
     have h1 : (e.start == 0 || data.toList.getD (e.start - 1) 0 == nl) = true := by
       rcases hstart with h0 | h1
@@ -490,15 +462,44 @@ theorem deleteLinesNeverJoins : Spec.deleteLinesNeverJoins := by
     have h3 : e.repl.isEmpty = true := by simp [Array.isEmpty, hrepl]
     simp only [closes, wholeLines, hcg, h1, h2, h3, Bool.true_and, Bool.and_true, decide_eq_true_eq]
     omega
-  obtain ⟨k, k1, k2, k3, _, k5⟩ := closeGapJoinsNoLines data.toList e (by simpa using hstop) hcl
+  obtain ⟨k, k1, k2, k3, _, k5⟩ :=
+    closeGapJoinsNoLines data.toList.length data.toList e (by simpa using hstop) (Nat.le_refl _) hcl
   have hsame := sameAsGoLoop data #[e]
   rw [splice_ok data #[e] hval] at hsame ⊢
   refine ⟨k, _, rfl, ?_, k2, by simpa using k3, by simpa using k5⟩
-  simp only [Except.map, spliceRef, sortDesc_single, Array.length_toList] at hsame
-  simp only [sortDesc_single, List.reverse_singleton] at hval hsame ⊢
-  have hv : validate data.size none [e] = none := by simpa [sortDesc_single] using hval
-  rw [hv] at hsame
-  simpa [k1] using hsame
+  have hv : validate data.toList.length none [e] = none := by
+    rw [← hs]; simpa using hval
+  simp only [Except.map, spliceRef, hs, hv, loopRef, Except.ok.injEq] at hsame
+  simp only [hs] at hsame ⊢
+  rw [hsame, k1]
+
+/-! ## Whole-line deletions: the gaps stay before the next edit -/
+
+/-- The gap counts of the closed form, one per edit. -/
+def ksOf (d : List UInt8) : List Edit → List Nat
+  | [] => []
+  | e :: es => gapK d e es :: ksOf d es
+
+theorem tailRef_gaps (d : List UInt8) :
+    ∀ (pos : Nat) (L : List Edit), tailRef d pos L = interleaveGaps d pos L (ksOf d L)
+  | _, [] => rfl
+  | pos, e :: es => by
+    simp only [tailRef, interleaveGaps, ksOf, List.headD_cons, List.tail_cons, tailRef_gaps d _ es]
+
+theorem gapOK_of (d : List UInt8) (e : Edit) (es : List Edit) (h : Fits d.length e.stop es) :
+    GapOK d e (nextStart d.length es) (gapK d e es) := by
+  unfold gapK
+  split
+  · rename_i hc
+    obtain ⟨b1, b2, _, hcg, hrepl, hlt, hstart, hend⟩ :=
+      gap_facts (nextStart d.length es) d e h.le_next h.next_le_len hc
+    exact Or.inr ⟨hcg, hrepl, hlt, hstart, hend, b2, b1⟩
+  · exact Or.inl rfl
+
+theorem gapsOK_ksOf (d : List UInt8) : ∀ (pos : Nat) (L : List Edit), Fits d.length pos L → GapsOK d L (ksOf d L)
+  | _, [], _ => trivial
+  | _, [e], ⟨_, _, h2⟩ => gapOK_of d e [] h2
+  | _, e :: n :: es, ⟨_, _, h2⟩ => ⟨gapOK_of d e (n :: es) h2, gapsOK_ksOf d e.stop (n :: es) h2⟩
 
 /-! ## Literal edits: the interleaving, front to back -/
 
@@ -506,8 +507,8 @@ theorem tailRef_literal (d : List UInt8) :
     ∀ (pos : Nat) (L : List Edit), (∀ e ∈ L, e.closeGap = false) → tailRef d pos L = interleave d pos L
   | pos, [], _ => rfl
   | pos, e :: es, h => by
-    have hc : closes d e = false := by simp [closes, h e (by simp)]
-    simp only [tailRef, interleave, hc, dropC, Bool.false_eq_true, ↓reduceIte,
+    have hc : gapK d e es = 0 := by simp [gapK, closes, h e (by simp)]
+    simp only [tailRef, interleave, hc, Nat.add_zero,
       tailRef_literal d e.stop es (fun x hx => h x (by simp [hx]))]
 
 theorem ascending_fits (len : Nat) : ∀ (pos : Nat) (L : List Edit), Ascending len pos L → Fits len pos L
@@ -533,7 +534,7 @@ theorem sequential_gen (d : List UInt8) :
       simp only [shift]; omega
     have hcl : closes (P ++ d.drop pos) (shift e delta) = false := by
       simp [closes, shift, hcg e (by simp)]
-    have hstep : stepRef (P ++ d.drop pos) (shift e delta) =
+    have hstep : stepRef (P ++ d.drop pos).length (P ++ d.drop pos) (shift e delta) =
         (P ++ seg d pos e.start ++ e.repl.toList) ++ d.drop e.stop := by
       simp only [stepRef, hcl, Bool.false_eq_true, ↓reduceIte, hs, ht, take_len_add, drop_len_add,
         List.drop_drop]
@@ -551,7 +552,7 @@ theorem sequential_gen (d : List UInt8) :
 theorem reverseIsSequential : Spec.reverseIsSequential := by
   intro d L hasc hcg
   have hf := ascending_fits _ _ _ hasc
-  rw [List.foldl_reverse, foldr_stepRef d 0 L hf, tailRef_literal d 0 L hcg]
+  rw [loopRef_reverse, foldR_closed d 0 L hf, tailRef_literal d 0 L hcg]
   have := sequential_gen d 0 L [] 0 hf hcg (by simp)
   simpa using this.symm
 
@@ -564,20 +565,57 @@ theorem sortDesc_pairwise (es : List Edit) : (sortDesc es).Pairwise (fun a b => 
     (by intro a b; simp only [Bool.or_eq_true, decide_eq_true_eq]; omega) es
   simpa [sortDesc] using this
 
+/-- The splice's order: sorted by start, edits at one offset in the order
+given (the sort is stable, and runs on the reversed list in descending
+order). -/
+theorem inOrder_sortDesc (es : List Edit) : InOrder (sortDesc es.reverse).reverse es := by
+  refine ⟨(sortDesc_perm es.reverse).trans (List.reverse_perm es),
+    List.pairwise_reverse.mpr (sortDesc_pairwise _), fun n => ?_⟩
+  let p := fun e : Edit => e.start == n
+  have hpw : (es.reverse.filter p).Pairwise (fun a b => decide (b.start ≤ a.start)) := by
+    apply List.pairwise_of_forall_mem_list
+    intro a ha b hb
+    simp only [List.mem_filter, p, beq_iff_eq] at ha hb
+    simp [ha.2, hb.2]
+  have hsub : List.Sublist (es.reverse.filter p) (sortDesc es.reverse) :=
+    List.sublist_mergeSort
+      (by intro a b c h1 h2; simp only [decide_eq_true_eq] at *; omega)
+      (by intro a b; simp only [Bool.or_eq_true, decide_eq_true_eq]; omega) hpw (List.filter_sublist)
+  have hsub2 : List.Sublist (es.reverse.filter p) ((sortDesc es.reverse).filter p) := by
+    have := hsub.filter p
+    simpa [List.filter_filter, Bool.and_self] using this
+  have hperm : ((sortDesc es.reverse).filter p).Perm (es.reverse.filter p) :=
+    (List.mergeSort_perm _ _).filter p
+  have heq := hsub2.eq_of_length hperm.length_eq.symm
+  show (sortDesc es.reverse).reverse.filter p = es.filter p
+  rw [List.filter_reverse, ← heq, List.filter_reverse, List.reverse_reverse]
+
 theorem changesOnlyEdits : Spec.changesOnlyEdits := by
   intro data es out hcg hok
-  cases h : validate data.size none (sortDesc es.toList) with
+  cases h : validate data.size none (sortDesc es.toList.reverse) with
   | some err => simp [splice, h] at hok
   | none =>
     rw [splice_ok data es h] at hok
     cases hok
-    refine ⟨(sortDesc es.toList).reverse, sortDesc_perm _, ?_, ?_⟩
-    · exact List.pairwise_reverse.mpr (sortDesc_pairwise _)
-    · rw [fwd_toList data _ .copy 0 _ (validate_fits _ _ h)]
-      have hcg' : ∀ e ∈ (sortDesc es.toList).reverse, e.closeGap = false := by
-        intro e he
-        exact hcg e (by simpa [sortDesc] using he)
-      simp [dropG, tailRef_literal _ 0 _ hcg']
+    refine ⟨(sortDesc es.toList.reverse).reverse, inOrder_sortDesc _, ?_⟩
+    rw [fwd_toList data _ 0 _ (validate_fits _ _ h)]
+    have hcg' : ∀ e ∈ (sortDesc es.toList.reverse).reverse, e.closeGap = false := by
+      intro e he
+      exact hcg e (by simpa [sortDesc] using he)
+    simp [tailRef_literal _ 0 _ hcg']
+
+theorem changesOnlyEditsAndGaps : Spec.changesOnlyEditsAndGaps := by
+  intro data es out hok
+  cases h : validate data.size none (sortDesc es.toList.reverse) with
+  | some err => simp [splice, h] at hok
+  | none =>
+    rw [splice_ok data es h] at hok
+    cases hok
+    have hf := validate_fits _ _ h
+    refine ⟨_, ksOf data.toList (sortDesc es.toList.reverse).reverse, inOrder_sortDesc _,
+      gapsOK_ksOf _ 0 _ (by simpa using hf), ?_⟩
+    rw [fwd_toList data _ 0 _ hf, ← tailRef_gaps]
+    simp
 
 /-! ## What is refused -/
 
@@ -678,16 +716,17 @@ theorem validate_of (len : Nat) :
       simp only [hc, Bool.false_eq_true, ↓reduceIte, rest]
 
 theorem splice_ok_iff (data : Array UInt8) (es : Array Edit) :
-    (∃ out, splice data es = .ok out) ↔ validate data.size none (sortDesc es.toList) = none := by
-  cases h : validate data.size none (sortDesc es.toList) with
+    (∃ out, splice data es = .ok out) ↔ validate data.size none (sortDesc es.toList.reverse) = none := by
+  cases h : validate data.size none (sortDesc es.toList.reverse) with
   | some err => simp [splice, h]
   | none => simp [splice, h]
 
 theorem appliedIffValid : Spec.appliedIffValid := by
   intro data es
   rw [splice_ok_iff]
-  have hperm := (List.mergeSort_perm es.toList (fun a b : Edit => decide (b.start ≤ a.start)))
-  have hmem : ∀ e, e ∈ sortDesc es.toList ↔ e ∈ es := by
+  have hperm : (sortDesc es.toList.reverse).Perm es.toList :=
+    (List.mergeSort_perm _ _).trans (List.reverse_perm _)
+  have hmem : ∀ e, e ∈ sortDesc es.toList.reverse ↔ e ∈ es := by
     intro e; simp [sortDesc]
   have hsymm : ∀ {x y : Edit}, ¬ Overlap x y → ¬ Overlap y x := fun h h' => h (overlap_symm h')
   constructor
@@ -697,7 +736,7 @@ theorem appliedIffValid : Spec.appliedIffValid := by
     · have := hr e ((hmem e).mpr he)
       simpa [inRange] using this
     · have hp := validate_pairwise _ _ _ h
-      have hno : (sortDesc es.toList).Pairwise (fun a b => ¬ Overlap a b) := by
+      have hno : (sortDesc es.toList.reverse).Pairwise (fun a b => ¬ Overlap a b) := by
         refine hp.imp_of_mem ?_
         intro a b ha hb hab
         have hbr := hr b hb

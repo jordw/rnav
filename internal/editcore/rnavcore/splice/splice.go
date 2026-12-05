@@ -40,22 +40,6 @@ type SpliceErrorOverlap struct {
 
 func (SpliceErrorOverlap) isSpliceError() {}
 
-// Gap is Lean's `RnavCore.Splice.Gap`.
-type Gap string
-
-const (
-	GapCopy Gap = "copy"
-	GapSkip Gap = "skip"
-	GapHeld Gap = "held"
-)
-
-// Cut is Lean's `RnavCore.Splice.Cut`.
-type Cut struct {
-	CrFirst bool
-	Start   rt.Nat
-	Next    Gap
-}
-
 // nl is Lean's `RnavCore.Splice.nl` (RnavCore/Splice.lean:40).
 func nl() uint8 {
 	return 10
@@ -150,50 +134,7 @@ func skipGap(src []uint8, lo rt.Nat, hi rt.Nat) rt.Nat {
 	}
 }
 
-// cutSkip is Lean's `RnavCore.Splice.cutSkip` (RnavCore/Splice.lean:143).
-func cutSkip(src []uint8, lo rt.Nat, hi rt.Nat) Cut {
-	p := skipGap(src, lo, hi)
-	x := p.Lt(hi)
-	var y bool
-	if x {
-		x4 := p.Add(rt.NatOf(1)) == hi
-		if x4 {
-			y = rt.GetD(src, p, uint8(0)) == cr()
-		} else {
-			y = x4
-		}
-	} else {
-		return Cut{CrFirst: x, Start: hi, Next: GapSkip}
-	}
-	x11 := y == x
-	if x11 {
-		return Cut{CrFirst: false, Start: hi, Next: GapHeld}
-	}
-	return Cut{CrFirst: x11, Start: p, Next: GapCopy}
-}
-
-// cut is Lean's `RnavCore.Splice.cut` (RnavCore/Splice.lean:153).
-func cut(src []uint8, g Gap, lo rt.Nat, hi rt.Nat) Cut {
-	switch g {
-	case GapCopy:
-		return Cut{CrFirst: false, Start: lo, Next: g}
-	case GapSkip:
-		return cutSkip(src, lo, hi)
-	case GapHeld:
-		x4 := lo.Lt(hi)
-		if x4 {
-			if rt.GetD(src, lo, uint8(0)) == nl() == x4 {
-				return cutSkip(src, lo.Add(rt.NatOf(1)), hi)
-			}
-			return Cut{CrFirst: x4, Start: lo, Next: GapCopy}
-		}
-		return Cut{CrFirst: x4, Start: hi, Next: g}
-	default:
-		panic(rt.ErrUnreachable)
-	}
-}
-
-// closesAt is Lean's `RnavCore.Splice.closesAt` (RnavCore/Splice.lean:164).
+// closesAt is Lean's `RnavCore.Splice.closesAt` (RnavCore/Splice.lean:134).
 func closesAt(data []uint8, e Edit) bool {
 	x := e.CloseGap
 	if x {
@@ -214,69 +155,39 @@ func closesAt(data []uint8, e Edit) bool {
 	return e.Start.Lt(e.Stop) && rt.GetD(data, e.Stop.Sub(rt.NatOf(1)), uint8(0)) == nl()
 }
 
-// fwd is Lean's `RnavCore.Splice.fwd` (RnavCore/Splice.lean:171).
-func fwd(data []uint8, out []uint8, g Gap, pos rt.Nat, x []Edit) []uint8 {
+// nextStart is Lean's `RnavCore.Splice.nextStart` (RnavCore/Splice.lean:141).
+func nextStart(len_ rt.Nat, x []Edit) rt.Nat {
+	if len(x) == 0 {
+		return len_
+	}
+	head := x[0]
+	return head.Start
+}
+
+// fwd is Lean's `RnavCore.Splice.fwd` (RnavCore/Splice.lean:147).
+func fwd(data []uint8, out []uint8, pos rt.Nat, x []Edit) []uint8 {
 	i := 0
 	for {
 		if i >= len(x) {
-			x2 := rt.Len(data)
-			c := cut(data, g, pos, x2)
-			var y []uint8
-			if c.CrFirst {
-				y = rt.PushOwned(out, cr())
-			} else {
-				y = out
-			}
-			o := rt.AppendOwned(y, rt.Extract(data, c.Start, x2))
-			x10 := c.Next
-			if x10 == GapHeld {
-				return rt.PushOwned(o, cr())
-			}
-			return o
+			return rt.AppendOwned(out, rt.Extract(data, pos, rt.Len(data)))
 		}
 		head := x[i]
-		var y2 []uint8
-		x17 := head.Start
-		c1 := cut(data, g, pos, x17)
-		var y3 []uint8
-		if c1.CrFirst {
-			y3 = rt.PushOwned(out, cr())
-		} else {
-			y3 = out
-		}
-		o1 := rt.AppendOwned(y3, rt.Extract(data, c1.Start, x17))
-		x25 := head.Repl
-		x28 := rt.Len(x25)
-		c2 := cut(x25, c1.Next, rt.NatOf(0), x28)
-		var y4 []uint8
-		if c2.CrFirst {
-			y4 = rt.PushOwned(o1, cr())
-		} else {
-			y4 = o1
-		}
-		o2 := rt.AppendOwned(y4, rt.Extract(x25, c2.Start, x28))
+		o := rt.AppendOwned(rt.AppendOwned(out, rt.Extract(data, pos, head.Start)), head.Repl)
 		if closesAt(data, head) {
-			x37 := c2.Next
-			if x37 == GapHeld {
-				y2 = rt.PushOwned(o2, cr())
-			} else {
-				y2 = o2
-			}
-		} else {
-			out, g, pos, i = o2, c2.Next, head.Stop, i+1
+			out, pos, i = o, skipGap(data, head.Stop, nextStart(rt.Len(data), x[i+1:])), i+1
 			continue
 		}
-		out, g, pos, i = y2, GapSkip, head.Stop, i+1
+		out, pos, i = o, head.Stop, i+1
 	}
 }
 
-// Splice is Lean's `RnavCore.Splice.splice` (RnavCore/Splice.lean:189).
+// Splice is Lean's `RnavCore.Splice.splice` (RnavCore/Splice.lean:157).
 func Splice(data []uint8, es []Edit) rt.Except[SpliceError, []uint8] {
-	s := sortDesc(es)
-	x4 := validate(rt.Len(data), rt.None[Edit](), s)
-	if x4.IsNone() {
-		return rt.Ok[SpliceError](fwd(data, []uint8{}, GapCopy, rt.NatOf(0), rt.Reverse(s)))
+	s := sortDesc(rt.Reverse(es))
+	x5 := validate(rt.Len(data), rt.None[Edit](), s)
+	if x5.IsNone() {
+		return rt.Ok[SpliceError](fwd(data, []uint8{}, rt.NatOf(0), rt.Reverse(s)))
 	}
-	val := x4.Value()
+	val := x5.Value()
 	return rt.Err[[]uint8](val)
 }

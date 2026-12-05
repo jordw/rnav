@@ -16,7 +16,7 @@ messages stay hand-written Go, around the generated calls.
 `Specs/` states the properties in plain terms: one `Spec.*` definition
 each, with a docstring. `Proofs/` proves them. `lake exe leanto check Specs
 Proofs` confirms that every spec is proved, with no `sorry` and no
-non-standard axiom (18 of 18).
+non-standard axiom (19 of 19).
 
 - **Mask** (`Specs/Mask.lean`): the empty mask applies everything; otherwise
   only a `1` applies, so `0`, `?` and positions past the end never do.
@@ -24,17 +24,21 @@ non-standard axiom (18 of 18).
   than the ballot and cover its code candidates. A refused byte is reported at
   its first position. On a code-first ballot, an accepted mask votes every code
   candidate explicitly.
-- **Splice** (`Specs/Splice.lean`): `splice` equals rnav's old Go loop
-  (`spliceRef`: sort by descending start, validate, splice from the end; a
-  closing whole-line deletion also takes the blank lines after it, each
-  `"\n"` or `"\r\n"`) on every input. It applies a file's edits exactly when all spans are in range
-  and no two overlap. With no whole-line deletions, the result is the file's
-  bytes outside the edits, in order, with each replacement in its place.
+- **Splice** (`Specs/Splice.lean`): `splice` equals rnav's Go loop
+  (`spliceRef`: reverse the edits, stable-sort by descending start,
+  validate, splice from the end; a closing whole-line deletion also takes
+  the blank lines after it, each `"\n"` or `"\r\n"`, up to the start of the
+  next edit) on every input. It applies a file's edits exactly when all
+  spans are in range and no two overlap. The result is the file's bytes
+  outside the edits, in order, with each replacement in its place and
+  whole, edits at one offset in the order they were given; a whole-line
+  deletion may also drop blank lines of the file, only before the next edit
+  (`changesOnlyEditsAndGaps`; `changesOnlyEdits` for literal edits).
   Splicing from the end equals splicing from the front with shifted offsets.
   Closing the gap after a deleted line removes only whole blank lines (never
-  the `"\r"` of a CRLF without its `"\n"`) and never joins two lines: for
-  the loop's step (`closeGapJoinsNoLines`) and, for one deletion, for the
-  generated splice itself, stated without the model
+  the `"\r"` of a CRLF without its `"\n"`), stops at the next edit and never
+  joins two lines: for the loop's step (`closeGapJoinsNoLines`) and, for one
+  deletion, for the generated splice itself, stated without the model
   (`deleteLinesNeverJoins`).
 - **Fingerprint** (`Specs/Fingerprint.lean`): the bytes the fingerprint
   digests are injective in the ballot (files, offsets, lengths, replacements,
@@ -44,7 +48,9 @@ non-standard axiom (18 of 18).
 The generated splice also replaces a quadratic loop (it copied the rest of
 the file for every hunk) with one forward pass: `go test ./internal/edit
 -bench Splice` compares the two, and `TestSplice_MatchesLegacyLoop` checks
-them against each other on 200,000 random cases, LF and CRLF. Replacements
+them against each other on 200,000 random cases, LF and CRLF (with enough
+gaps cut short by a following edit, and insertions at one offset, to
+count). `FuzzTransactionSplice` checks whole commits against a model. Replacements
 are converted to the file's line ending in Go before the splice.
 
 ## Working on it
