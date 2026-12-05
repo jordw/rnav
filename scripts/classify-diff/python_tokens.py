@@ -66,6 +66,7 @@ def main():
     per_kind = Counter()
     samples = defaultdict(list)
     files = skipped = bad_files = 0
+    bad_paths = []
     with open(dump) as f:
         rows = [json.loads(l) for l in f if l.strip()]
     for row in rows:
@@ -99,11 +100,18 @@ def main():
                 if s < e and not all(cls[s:e]):
                     miss(f"{tokenize.tok_name[typ]} byte read as code", s, text)
         bad_files += found
+        if found:
+            bad_paths.append(path)
     print(f"python: {files} files compared, {skipped} skipped (tokenize rejected them), {bad_files} with mismatches")
     for kind, n in per_kind.most_common():
         print(f"\n{n:6d}  {kind}")
         for s in samples[kind]:
             print(f"        {s}")
+    if bad_paths:
+        more = " (first 100)" if len(bad_paths) > 100 else ""
+        print(f"\nfiles with mismatches{more}:")
+        for p in bad_paths[:100]:
+            print(f"        {p}")
     sys.exit(1 if per_kind else 0)
 
 
