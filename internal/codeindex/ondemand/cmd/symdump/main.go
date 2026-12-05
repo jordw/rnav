@@ -56,8 +56,23 @@ func lang(path string) string {
 		return "ts"
 	case ".tsx", ".js", ".jsx", ".mjs", ".cjs":
 		return "tsx"
+	case ".cs":
+		return "cs"
+	case ".swift":
+		return "swift"
+	case ".php":
+		return "php"
 	}
 	return ""
+}
+
+// pathLine renders one `[path,line]` import (the shape every non-Go language uses).
+func pathLine(path string, line int) string {
+	var sb strings.Builder
+	sb.WriteByte('[')
+	esc(&sb, path)
+	sb.WriteString("," + strconv.Itoa(line) + "]")
+	return sb.String()
 }
 
 // imports runs the raw parser for its imports; panicked reports a recovered panic.
@@ -98,6 +113,18 @@ func imports(b *strings.Builder, l string, src []byte) (panicked bool) {
 			esc(&sb, im.Path)
 			sb.WriteString("," + strconv.Itoa(im.Line) + "]")
 			parts = append(parts, sb.String())
+		}
+	case "cs":
+		for _, im := range ondemand.ParseCSharp(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "swift":
+		for _, im := range ondemand.ParseSwift(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "php":
+		for _, im := range ondemand.ParsePHP(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
 		}
 	}
 	b.WriteString(strings.Join(parts, ","))

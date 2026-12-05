@@ -1,6 +1,7 @@
 //! Rust side of the differential oracle: same input (paths on stdin) and
 //! byte-identical output format as internal/codeindex/ondemand/cmd/symdump.
 use parsers::types::{lang_for_path, parse_bytes, parse_lang, Lang};
+use parsers::{csharp, php, swift};
 use parsers::{go, python, ts};
 use std::io::{BufRead, Write};
 use std::time::Instant;
@@ -16,6 +17,16 @@ fn esc(out: &mut Vec<u8>, s: &[u8]) {
         }
     }
     out.push(b'"');
+}
+
+/// One `[path,line]` part per import (the shape every non-Go language uses).
+fn path_line<'a>(parts: &mut Vec<Vec<u8>>, ims: impl Iterator<Item = (&'a [u8], i64)>) {
+    for (path, line) in ims {
+        let mut b = vec![b'['];
+        esc(&mut b, path);
+        b.extend_from_slice(format!(",{}]", line).as_bytes());
+        parts.push(b);
+    }
 }
 
 fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
@@ -49,6 +60,11 @@ fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
                     parts.push(b);
                 }
             }
+            Lang::CSharp => {
+                path_line(&mut parts, csharp::parse_csharp(src).imports.iter().map(|i| (&i.path[..], i.line)))
+            }
+            Lang::Swift => path_line(&mut parts, swift::parse_swift(src).imports.iter().map(|i| (&i.path[..], i.line))),
+            Lang::Php => path_line(&mut parts, php::parse_php(src).imports.iter().map(|i| (&i.path[..], i.line))),
         }
         parts.join(&b","[..])
     })
@@ -137,6 +153,9 @@ fn run_bench(w: &mut impl Write, paths: &[String], n: usize) {
                 Lang::Go => "go",
                 Lang::Python => "py",
                 Lang::TS | Lang::TSX => "ts",
+                Lang::CSharp => "cs",
+                Lang::Swift => "swift",
+                Lang::Php => "php",
             };
             by_lang.entry(key).or_default().push((l, src));
         }
