@@ -156,6 +156,27 @@ func TestTransaction_AddDeleteClosesGap(t *testing.T) {
 
 // An edit addressed through a symlink lands in the target and leaves the link
 // a link (temp+rename onto the link path used to replace it with a copy).
+// A line deletion's gap-closing stops at the next edit: a blank line
+// inserted right after the deleted line is that edit's text, not a gap.
+func TestTransaction_CloseGapKeepsNextEdit(t *testing.T) {
+	for _, tc := range []struct{ src, ins, want string }{
+		{"a\n\nb\n", "\n", "\n\nb\n"},
+		{"a\r\n\r\nb\r\n", "\r\n", "\r\n\r\nb\r\n"},
+		{"a\n\nb\n", "new\n", "new\n\nb\n"},
+	} {
+		path := tmpFile(t, tc.src)
+		tx := NewTransaction()
+		tx.AddDelete(path, 0, uint32(strings.Index(tc.src, "\n")+1), "")
+		tx.Add(path, uint32(strings.Index(tc.src, "\n")+1), uint32(strings.Index(tc.src, "\n")+1), tc.ins, "")
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if got := readFile(t, path); got != tc.want {
+			t.Errorf("%q: got %q, want %q", tc.src, got, tc.want)
+		}
+	}
+}
+
 func TestTransaction_SymlinkEditsTarget(t *testing.T) {
 	target := tmpFile(t, "hello")
 	link := filepath.Join(filepath.Dir(target), "link")

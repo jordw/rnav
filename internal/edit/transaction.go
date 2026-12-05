@@ -131,18 +131,24 @@ func (t *Transaction) Commit() error {
 		}
 
 		// Apply all edits in-memory in reverse byte order.
-		for _, e := range edits {
+		for i, e := range edits {
 			sb, eb := e.StartByte, e.EndByte
 			// A line deletion (AddDelete) consumes the blank lines after it so
 			// the separator before the region is preserved but the gap after it
 			// collapses. Only when the span is whole lines: a mid-line deletion
-			// must keep its line break, or it would join two lines.
+			// must keep its line break, or it would join two lines. It stops at
+			// the next edit's start: past it the bytes are that edit's (already
+			// spliced) text, and a blank line inserted there must survive.
+			limit := len(data)
+			if i > 0 {
+				limit = int(edits[i-1].StartByte)
+			}
 			wholeLines := (sb == 0 || data[sb-1] == '\n') && eb > sb && data[eb-1] == '\n'
 			if e.CloseGap && e.Replacement == "" && wholeLines {
 				for {
-					if int(eb) < len(data) && data[eb] == '\n' {
+					if int(eb) < limit && data[eb] == '\n' {
 						eb++
-					} else if int(eb)+1 < len(data) && data[eb] == '\r' && data[eb+1] == '\n' {
+					} else if int(eb)+1 < limit && data[eb] == '\r' && data[eb+1] == '\n' {
 						eb += 2 // a blank CRLF line
 					} else {
 						break
