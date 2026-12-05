@@ -56,8 +56,23 @@ func lang(path string) string {
 		return "ts"
 	case ".tsx", ".js", ".jsx", ".mjs", ".cjs":
 		return "tsx"
+	case ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx", ".hh":
+		return "cpp"
+	case ".zig":
+		return "zig"
+	case ".rs":
+		return "rs"
 	}
 	return ""
+}
+
+// pathLine is `[path,line]`, the import shape of every parser but Go's.
+func pathLine(path string, line int) string {
+	var sb strings.Builder
+	sb.WriteByte('[')
+	esc(&sb, path)
+	sb.WriteString("," + strconv.Itoa(line) + "]")
+	return sb.String()
 }
 
 // imports runs the raw parser for its imports; panicked reports a recovered panic.
@@ -98,6 +113,18 @@ func imports(b *strings.Builder, l string, src []byte) (panicked bool) {
 			esc(&sb, im.Path)
 			sb.WriteString("," + strconv.Itoa(im.Line) + "]")
 			parts = append(parts, sb.String())
+		}
+	case "cpp":
+		for _, im := range ondemand.ParseCpp(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "zig":
+		for _, im := range ondemand.ParseZig(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "rs":
+		for _, im := range ondemand.ParseRust(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
 		}
 	}
 	b.WriteString(strings.Join(parts, ","))

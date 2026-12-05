@@ -1,6 +1,7 @@
 //! SymbolInfo and the handwritten_adapt.go adapters, plus Parse/ParseBytes
 //! dispatch (langs.go) for the ported languages.
 
+use crate::{cpp, rust, zig};
 use crate::{go, python, ts};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,6 +104,9 @@ pub enum Lang {
     Python,
     TS,
     TSX,
+    Cpp,
+    Zig,
+    Rust,
 }
 
 pub fn lang_for_path(path: &str) -> Option<Lang> {
@@ -116,6 +120,9 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
         ".py" | ".pyi" => Some(Lang::Python),
         ".ts" | ".mts" | ".cts" => Some(Lang::TS),
         ".tsx" | ".js" | ".jsx" | ".mjs" | ".cjs" => Some(Lang::TSX),
+        ".c" | ".h" | ".cc" | ".cpp" | ".cxx" | ".hpp" | ".hxx" | ".hh" => Some(Lang::Cpp),
+        ".zig" => Some(Lang::Zig),
+        ".rs" => Some(Lang::Rust),
         _ => None,
     }
 }
@@ -127,6 +134,9 @@ pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
         Lang::Python => to_symbol_info(src, python::parse_python(src).symbols),
         Lang::TS => to_symbol_info(src, ts::parse_ts(src).symbols),
         Lang::TSX => to_symbol_info(src, ts::parse_tsx(src).symbols),
+        Lang::Cpp => to_symbol_info(src, cpp::parse_cpp(src).symbols),
+        Lang::Zig => to_symbol_info(src, zig::parse_zig(src).symbols),
+        Lang::Rust => to_symbol_info(src, rust::parse_rust(src).symbols),
     });
     r.unwrap_or_default()
 }

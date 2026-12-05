@@ -178,3 +178,102 @@ cold-index CPU, so this speedup is worth about 2–5% end to end.
 - No `perf` profile of the Rust side, and no attempt to tune it.
 - The Rust library has no `cargo test`; `diff.sh` is the test and needs Go.
 - Corpora were shallow clones in /tmp/spikeB, deleted at the end.
+
+# Step 1a: C/C++, Zig and Rust parsers
+
+Agent: rw sub-agent, 2026-12-05, same VM class (shared 2-vCPU arm64), Go 1.24.4.
+Clock: `date -u` in the session. Start 19:27:13, all three parsers written
+and wired, first fixtures run at zero diffs 19:31:52 (about **4.5 minutes for
+all three**, reading included; per-parser stamps were not taken). Real corpora
+19:32:29, mutants 19:40, coverage, targeted inputs and seeded bugs to 19:52,
+benchmarks 19:54, final sweep 20:01. About 35 minutes end to end.
+
+Shared pieces (each a few additive lines): `Lang::{Cpp,Zig,Rust}` in
+`types.rs` with Go's extensions (`.c .h .cc .cpp .cxx .hpp .hxx .hh`, `.zig`,
+`.rs`), the three modules in `lib.rs`, imports in both symdumps (`[path,line]`,
+`pathLine` on the Go side), `cpp|zig|rs` in `diff.sh` (and in `all`), and
+`.cpp .zig .rs` appended to `fixturecorpus`'s extensions, so `rs-ci-diff` now
+diffs them on the fixtures (115,906 inputs in CI), the targeted inputs and this
+repo's `rust/`. No lexkit change: Zig's `ScopeStack.Any` is an iterator over
+`entries`. All three parsers are iterative (no recursion that grows with the
+input), so the deep-nesting stack issue does not apply.
+
+Every corpus run diffed each language's files only. The mutant corpora
+(`fixturecorpus -from`, 12 mutants of ~1,800 sampled real files per language)
+are written in all 7 extensions, and each language's parser read all three
+mutant sets, so C++ source also went through the Rust and Zig parsers as
+adversarial input.
+
+## C/C++ (`parse_cpp.go` → `cpp.rs`)
+
+- Lines (code/all): Go 908/1,033, Rust 893/925.
+- **Zero diffs** on 93,140 inputs: git (990 files), redis (856), abseil-cpp
+  (884), fmt (75), llvm-project `llvm/lib` + `llvm/include/llvm/ADT` (4,376),
+  zig's `src/` C, the fixtures and mutants. First compile was already at zero.
+- Coverage of parse_cpp.go: 95.4% from the corpora, **98.9%** with the
+  targeted inputs (`cpp_crlf.cpp`: `\`+CRLF macro continuation;
+  `cpp_final.cpp`: a class named `final`; `cpp_enumattr.cpp`: `[[attr]]` in
+  enum bodies). Unreachable: the five `kind == cppFunction` returns in
+  `handleIdent` (function bodies are skipped in `handleOpenBrace` and never
+  pushed, so `currentKind()` is never `cppFunction`) and the `'\n'` case of
+  `tryParseDeclaration` (it runs right after `skipWSAndComments`).
+- Go bug, matched and pinned by `cpp_enuminit.cpp`: an enum whose last
+  enumerator has an initializer and no trailing comma (`enum E { A = 1 };`)
+  returns from `parseEnumBody` without consuming the `}`. The main loop then
+  pops the *enclosing* scope: in `namespace n { enum E { A = 1 }; int x; }`
+  the namespace ends on the enum's line and `x` gets parent -1.
+- Seeded bugs: `class` reported as `struct` → 467 differing fixture files.
+  Dropping `final` from the declarator skip list survived the fixtures, was
+  killed by the real corpora (237 files).
+
+## Zig (`parse_zig.go` → `zig.rs`)
+
+- Lines: Go 506/593, Rust 464/491.
+- **Zero diffs** on 87,801 inputs: ziglang/zig `lib/std` + `src` (723 files),
+  tigerbeetle + ghostty (1,128), the fixtures and mutants.
+- Coverage of parse_zig.go: 97.4%, **98.1%** with `zig_structparen.zig`
+  (`struct (…) {`). Unreachable: `currentKind` (never called), the `'\n'`
+  case in `parseFn`'s loop (after `skipWSAndComments`), and `skipBraceBlock`'s
+  guard (its only caller checks for `{`). Go quirk kept: `memberStart` and
+  `isPub` are written and never read (kept as `#[allow(dead_code)]` fields).
+- Seeded bugs: `error` mapped to `enum` → 10 fixture files. Letting
+  `error (…) {` skip the parens survived the fixtures and was killed by one
+  file of the full set.
+
+## Rust (`parse_rust.go` → `rust.rs`)
+
+- Lines: Go 667/752, Rust 658/689.
+- **Zero diffs** on 91,169 inputs: rust-lang/rust `library/` + `compiler/`
+  (4,360 files), tokio (816), rnav's own `rust/`, the fixtures and mutants.
+- Coverage of parse_rust.go: 99.0%, **100%** with `rs_macro_bracket.rs`
+  (`macro_rules! m [ … ];`).
+- Equivalent mutant, so a Go no-op rather than a bug: `isCfgMacro` +
+  `tryCfgMacroBrace` leave the parser exactly where the main loop would (it
+  skips `!` and opens a plain block for `{`), so changing the `cfg_` length
+  test survives everything and cannot be observed. Quirk kept: `b` followed
+  by `r` starts a raw-string scan, so identifiers such as `break` lose their
+  first two bytes to it (harmless: the rest is not a keyword the parser
+  reacts to).
+- Seeded bug: impl start line +1 → 53 fixture files.
+
+## Benchmarks
+
+`symdump -bench 7` on each side (median of 7 in-process `Parse` passes over
+files preloaded in memory), 3 rounds, alternating Go and Rust; release build
+with LTO. Symbol counts agreed in every run.
+
+| corpus | files | bytes | Go MB/s | Rust MB/s | Rust/Go |
+|---|---:|---:|---|---|---:|
+| C/C++: llvm-project (sparse) | 4,376 | 115.0 MB | 199.2 / 199.9 / 199.2 | 224.0 / 224.0 / 223.5 | 1.12 |
+| Zig: zig + tigerbeetle + ghostty | 1,851 | 62.0 MB | 233.9 / 236.2 / 227.7 | 288.6 / 288.4 / 287.1 | 1.23 |
+| Rust: rust-lang/rust (sparse) | 4,360 | 78.2 MB | 204.1 / 203.5 / 203.8 | 245.4 / 244.9 / 244.2 | 1.20 |
+
+As with the first three parsers, a literal port with no tuning: 1.1 to 1.25×.
+
+## Merge notes for the other step-1 agents
+
+The shared-file edits are the lines named above. Expect textual conflicts
+only where two agents append at the same spot (the `Lang` enum and its
+matches, symdump's `lang()`/`imports` switches, `diff.sh`'s `all` regex,
+`fixturecorpus`'s `exts = append(…)` line). Keep both sides. If another agent
+also adds a `pathLine` helper to the Go symdump, keep one.

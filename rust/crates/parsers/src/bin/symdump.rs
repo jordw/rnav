@@ -1,6 +1,7 @@
 //! Rust side of the differential oracle: same input (paths on stdin) and
 //! byte-identical output format as internal/codeindex/ondemand/cmd/symdump.
 use parsers::types::{lang_for_path, parse_bytes, parse_lang, Lang};
+use parsers::{cpp, rust, zig};
 use parsers::{go, python, ts};
 use std::io::{BufRead, Write};
 use std::time::Instant;
@@ -16,6 +17,14 @@ fn esc(out: &mut Vec<u8>, s: &[u8]) {
         }
     }
     out.push(b'"');
+}
+
+/// `[path,line]`, the import shape of every parser but Go's.
+fn path_line(path: &[u8], line: i64) -> Vec<u8> {
+    let mut b = vec![b'['];
+    esc(&mut b, path);
+    b.extend_from_slice(format!(",{}]", line).as_bytes());
+    b
 }
 
 fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
@@ -49,6 +58,9 @@ fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
                     parts.push(b);
                 }
             }
+            Lang::Cpp => parts.extend(cpp::parse_cpp(src).imports.iter().map(|im| path_line(&im.path, im.line))),
+            Lang::Zig => parts.extend(zig::parse_zig(src).imports.iter().map(|im| path_line(&im.path, im.line))),
+            Lang::Rust => parts.extend(rust::parse_rust(src).imports.iter().map(|im| path_line(&im.path, im.line))),
         }
         parts.join(&b","[..])
     })
@@ -137,6 +149,9 @@ fn run_bench(w: &mut impl Write, paths: &[String], n: usize) {
                 Lang::Go => "go",
                 Lang::Python => "py",
                 Lang::TS | Lang::TSX => "ts",
+                Lang::Cpp => "cpp",
+                Lang::Zig => "zig",
+                Lang::Rust => "rs",
             };
             by_lang.entry(key).or_default().push((l, src));
         }
