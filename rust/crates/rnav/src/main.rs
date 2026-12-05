@@ -13,14 +13,17 @@ mod walk;
 use std::io::Write;
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    use std::os::unix::ffi::OsStringExt;
+    // Go's os.Args are raw bytes; std::env::args() would panic on non-UTF-8.
+    let raw: Vec<Vec<u8>> = std::env::args_os().skip(1).map(|a| a.into_vec()).collect();
+    let args: Vec<String> = raw.iter().map(|a| String::from_utf8_lossy(a).into_owned()).collect();
     if args.is_empty() {
         eprintln!("rnav-rs: usage: rnav-rs files <pattern> … (only `files` is ported)");
         std::process::exit(2);
     }
     let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
     let code = match args[0].as_str() {
-        "files" => match files::run_files(args[1..].to_vec(), &mut o) {
+        "files" => match files::run_files(raw[1..].to_vec(), &mut o) {
             Ok(()) => 0,
             Err(files::Exit(c)) => c,
         },

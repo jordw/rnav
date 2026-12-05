@@ -38,12 +38,14 @@ pub struct LineMatch {
 
 // ------------------------------------------------------------ arg helpers
 
-fn take_flag(args: Vec<String>, flag: &str) -> (Vec<String>, bool) {
+type Arg = Vec<u8>;
+
+fn take_flag(args: Vec<Arg>, flag: &str) -> (Vec<Arg>, bool) {
     let mut present = false;
     let rest = args
         .into_iter()
         .filter(|a| {
-            if a == flag {
+            if a == flag.as_bytes() {
                 present = true;
                 false
             } else {
@@ -54,12 +56,12 @@ fn take_flag(args: Vec<String>, flag: &str) -> (Vec<String>, bool) {
     (rest, present)
 }
 
-fn take_flag_values(args: Vec<String>, flag: &str) -> (Vec<String>, Vec<String>) {
+fn take_flag_values(args: Vec<Arg>, flag: &str) -> (Vec<Arg>, Vec<Arg>) {
     let mut rest = Vec::new();
     let mut vals = Vec::new();
     let mut i = 0;
     while i < args.len() {
-        if args[i] == flag && i + 1 < args.len() {
+        if args[i] == flag.as_bytes() && i + 1 < args.len() {
             vals.push(args[i + 1].clone());
             i += 2;
             continue;
@@ -70,30 +72,32 @@ fn take_flag_values(args: Vec<String>, flag: &str) -> (Vec<String>, Vec<String>)
     (rest, vals)
 }
 
-fn take_flag_value(args: Vec<String>, flag: &str) -> (Vec<String>, String) {
+fn take_flag_value(args: Vec<Arg>, flag: &str) -> (Vec<Arg>, Arg) {
     let (rest, vals) = take_flag_values(args, flag);
     (rest, vals.last().cloned().unwrap_or_default())
 }
 
 /// checkCmdFlags("files", args).
-fn check_flags(args: &[String], o: &mut Out) -> Result<(), Exit> {
-    let values = ["--context", "--in"];
-    let bools = ["--ballot", "--word", "--regex", "--json", "--in-loop"];
+fn check_flags(args: &[Arg], o: &mut Out) -> Result<(), Exit> {
+    let values: [&[u8]; 2] = [b"--context", b"--in"];
+    let bools: [&[u8]; 5] = [b"--ballot", b"--word", b"--regex", b"--json", b"--in-loop"];
     let mut i = 0;
     while i < args.len() {
-        let a = args[i].as_str();
-        if a == "--" {
+        let a = args[i].as_slice();
+        if a == b"--" {
             return Ok(());
         } else if values.contains(&a) {
             i += 1;
         } else if bools.contains(&a) {
-        } else if a.len() > 1 && a.as_bytes()[0] == b'-' {
+        } else if a.len() > 1 && a[0] == b'-' {
             let msg = format!(
-                "rnav files: unknown flag {} (accepts --context, --in, --ballot, --word, --regex, --json, --in-loop); to search for text that starts with '-', put it after --: rnav files -- {}\n",
-                quote(a.as_bytes()),
-                a
+                "rnav files: unknown flag {} (accepts --context, --in, --ballot, --word, --regex, --json, --in-loop); to search for text that starts with '-', put it after --: rnav files -- ",
+                quote(a),
             );
-            return Err(die(o, &msg, 2));
+            o.stderr.extend_from_slice(msg.as_bytes());
+            o.stderr.extend_from_slice(a);
+            o.stderr.push(b'\n');
+            return Err(Exit(2));
         }
         i += 1;
     }
@@ -217,22 +221,24 @@ fn rebase_arg(root: &str, cwd: &str, arg: &str) -> String {
     arg.to_string()
 }
 
-fn take_scope(root: &str, args: Vec<String>) -> (Vec<String>, String) {
+fn take_scope(root: &str, args: Vec<Arg>) -> (Vec<Arg>, Arg) {
     let (rest, vals) = take_flag_values(args, "--in");
     let cwd = getwd().map(|p| p.to_string_lossy().into_owned());
-    let mut scopes = Vec::new();
+    let mut scopes: Vec<Arg> = Vec::new();
     for v in vals {
-        for s in v.split(',') {
-            let s = s.trim();
+        for s in v.split(|&b| b == b',') {
+            let s = trim_space(s);
             if !s.is_empty() {
-                scopes.push(match &cwd {
-                    Ok(c) => rebase_arg(root, c, s),
-                    Err(_) => s.to_string(),
+                // TODO(spike): a non-UTF-8 scope is never rebased (Go would
+                // rebase it if such a path existed).
+                scopes.push(match (&cwd, std::str::from_utf8(s)) {
+                    (Ok(c), Ok(st)) => rebase_arg(root, c, st).into_bytes(),
+                    _ => s.to_vec(),
                 });
             }
         }
     }
-    (rest, scopes.join(","))
+    (rest, scopes.join(&b',')) 
 }
 
 /// plan.normScope (without the cache).
@@ -348,22 +354,21 @@ fn writable_dir(dir: &Path) -> bool {
 
 // ----------------------------------------------------------------- search
 
-fn is_glob(p: &str) -> bool {
-    p.contains("**") || p.contains("*/")
+fn is_glob(p: &[u8]) -> bool {
+    p.windows(2).any(|w| w == b"**" || w == b"*/")
 }
 
-fn gmatch(p: &str, n: &str) -> bool {
-    crate::gomatch::matches(p, n).unwrap_or(false)
-}
 
 /// search.MatchGlob.
-fn match_glob(pattern: &str, rel: &str) -> bool {
-    let base = path_base(rel);
-    if let Some(i) = pattern.rfind("**/") {
+fn match_glob(pattern: &[u8], rel: &str) -> bool {
+    let base = path_base(rel).as_bytes();
+    let rel = rel.as_bytes();
+    let g = |p: &[u8], n: &[u8]| crate::gomatch::match_bytes(p, n).unwrap_or(false);
+    if let Some(i) = pattern.windows(3).rposition(|w| w == b"**/") {
         let tail = &pattern[i + 3..];
-        return gmatch(tail, base) || gmatch(tail, rel);
+        return g(tail, base) || g(tail, rel);
     }
-    gmatch(pattern, rel) || gmatch(pattern, base)
+    g(pattern, rel) || g(pattern, base)
 }
 
 /// bytes.Split(data, "\n") line iterator with 1-based numbers.
@@ -465,7 +470,7 @@ fn regex_search(root: &Path, re: &regex::bytes::Regex, go_src: &str) -> Vec<Line
     Walker::new(root).each(|rel| {
         let Ok(data) = std::fs::read(root.join(&rel)) else { return };
         if let Some(w) = &whole {
-            if !w.is_match(&data) {
+            if !w.is_match(&goregex::go_lossy(&data)) {
                 return;
             }
         }
@@ -474,7 +479,7 @@ fn regex_search(root: &Path, re: &regex::bytes::Regex, go_src: &str) -> Vec<Line
         }
         for (n, line) in lines_of(&data) {
             let line = trim_right_cr(line);
-            if re.is_match(line) {
+            if re.is_match(&goregex::go_lossy(line)) {
                 out.push(LineMatch { path: rel.clone(), line: n, text: line.to_vec() });
             }
         }
@@ -515,24 +520,30 @@ fn word_only(lines: Vec<LineMatch>, pattern: &[u8]) -> Vec<LineMatch> {
 }
 
 /// searchLines.
-fn search_lines(root: &Path, rnav_dir: &Path, patterns: &[String], regex: bool, word: bool, o: &mut Out) -> Result<(Vec<LineMatch>, String), Exit> {
+fn search_lines(root: &Path, rnav_dir: &Path, patterns: &[Arg], regex: bool, word: bool, o: &mut Out) -> Result<(Vec<LineMatch>, String), Exit> {
     let mut mode = String::from("fulltext");
     let mut all = Vec::new();
     if regex {
         mode = "regex".into();
         for p in patterns {
-            let p = if word { format!("\\b(?:{})\\b", p) } else { p.clone() };
-            let re = match goregex::compile(&p) {
+            let p = if word { [&b"\\b(?:"[..], p, b")\\b"].concat() } else { p.clone() };
+            let re = match goregex::compile_bytes(&p) {
                 Ok(r) => r,
-                Err(e) => return Err(die(o, &format!("rnav files: --regex: {}\n", e), 2)),
+                Err(e) => {
+                    o.stderr.extend_from_slice(b"rnav files: --regex: ");
+                    o.stderr.extend_from_slice(&e);
+                    o.stderr.push(b'\n');
+                    return Err(Exit(2));
+                }
             };
+            let p = String::from_utf8(p).unwrap(); // compile_bytes accepted it
             all.extend(regex_search(root, &re, &p));
         }
     } else {
         for p in patterns {
-            let mut lines = fulltext(root, rnav_dir, p.as_bytes());
+            let mut lines = fulltext(root, rnav_dir, p);
             if word {
-                lines = word_only(lines, p.as_bytes());
+                lines = word_only(lines, p);
             }
             all.extend(lines);
         }
@@ -571,10 +582,12 @@ impl LoopHit {
     }
 }
 
-fn match_columns(patterns: &[String], regex: bool, word: bool) -> Vec<regex::bytes::Regex> {
+fn match_columns(patterns: &[Arg], regex: bool, word: bool) -> Vec<regex::bytes::Regex> {
     let mut res = Vec::new();
     for p in patterns {
-        let mut e = if regex { p.clone() } else { goregex::quote_meta(p) };
+        // Go: regexp.Compile rejects invalid UTF-8, so such a pattern has no columns.
+        let Ok(p) = std::str::from_utf8(p) else { continue };
+        let mut e = if regex { p.to_string() } else { goregex::quote_meta(p) };
         if word {
             e = format!("\\b(?:{})\\b", e);
         }
@@ -591,9 +604,11 @@ fn loop_at(or: &Oracle, rel: &str, line: i64, text: &[u8], cols: &[regex::bytes:
         return None;
     }
     let mut cs = Vec::new();
+    let hay = goregex::go_lossy(text);
     for re in cols {
-        for m in re.find_iter(text) {
-            cs.push(m.start() as i64 + 1);
+        for m in re.find_iter(&hay) {
+            let start = if hay.len() == text.len() { m.start() } else { goregex::lossy_offset_to_orig(text, m.start()) };
+            cs.push(start as i64 + 1);
         }
     }
     fi.loop_at(line, &cs).map(|(l, d): (&Loop, i64)| LoopHit { kind: l.kind.clone(), line: l.line, depth: d })
@@ -603,31 +618,31 @@ fn loop_at(or: &Oracle, rel: &str, line: i64, text: &[u8], cols: &[regex::bytes:
 
 static REGEX_SYNTAX: &str = r"\\[|()bswd]|\.\*|\.\+|^\^|\$$|\[[^\]]+\]|\([^)]*\|[^)]*\)";
 
-fn regex_hint(root: &Path, patterns: &[String]) -> Vec<u8> {
-    let rs = regex::Regex::new(REGEX_SYNTAX).unwrap();
+fn regex_hint(root: &Path, patterns: &[Arg]) -> Vec<u8> {
+    let rs = regex::bytes::Regex::new(REGEX_SYNTAX).unwrap();
     let mut b = Vec::new();
     for p in patterns {
-        if !rs.is_match(p) {
+        if !rs.is_match(&goregex::go_lossy(p)) {
             continue;
         }
         let re = go_replacer(p);
-        let n: i64 = match goregex::compile(&re) {
-            Ok(rx) => regex_search(root, &rx, &re).len() as i64,
+        let n: i64 = match goregex::compile_bytes(&re) {
+            Ok(rx) => regex_search(root, &rx, std::str::from_utf8(&re).unwrap()).len() as i64,
             Err(_) => -1,
         };
-        b.extend_from_slice(format!("  note: files matches literally, and {} looks like a regex.", quote(p.as_bytes())).as_bytes());
+        b.extend_from_slice(format!("  note: files matches literally, and {} looks like a regex.", quote(p)).as_bytes());
         if n > 0 {
             b.extend_from_slice(format!(" As a regex it matches {} line(s): rnav files --regex ", n).as_bytes());
-            b.extend_from_slice(&shell_quote(re.as_bytes()));
+            b.extend_from_slice(&shell_quote(&re));
             b.push(b'\n');
         } else if n == 0 {
             b.extend_from_slice(b" As a regex it matches nothing either.\n");
         } else {
             b.extend_from_slice(b" Use --regex for a pattern.\n");
         }
-        if p.contains("\\|") {
+        if p.windows(2).any(|w| w == b"\\|") {
             b.extend_from_slice(b"  for alternatives, pass each as its own pattern: rnav files ");
-            let parts: Vec<Vec<u8>> = p.split("\\|").map(|s| shell_quote(s.as_bytes())).collect();
+            let parts: Vec<Vec<u8>> = split_bytes(p, b"\\|").into_iter().map(shell_quote).collect();
             b.extend_from_slice(&parts.join(&b' '));
             b.push(b'\n');
         }
@@ -637,8 +652,24 @@ fn regex_hint(root: &Path, patterns: &[String]) -> Vec<u8> {
 
 /// strings.NewReplacer(`\|`, `|`, `\(`, `(`, `\)`, `)`).Replace: one
 /// left-to-right pass, no rescanning of replaced text.
-fn go_replacer(p: &str) -> String {
-    let b = p.as_bytes();
+fn split_bytes<'a>(s: &'a [u8], sep: &[u8]) -> Vec<&'a [u8]> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut i = 0;
+    while i + sep.len() <= s.len() {
+        if &s[i..i + sep.len()] == sep {
+            out.push(&s[start..i]);
+            i += sep.len();
+            start = i;
+        } else {
+            i += 1;
+        }
+    }
+    out.push(&s[start..]);
+    out
+}
+
+fn go_replacer(b: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
@@ -650,10 +681,10 @@ fn go_replacer(p: &str) -> String {
             i += 1;
         }
     }
-    String::from_utf8(out).unwrap()
+    out
 }
 
-pub fn run_files(args: Vec<String>, o: &mut Out) -> Result<(), Exit> {
+pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
     check_flags(&args, o)?;
     let cwd = match getwd() {
         Ok(c) => c,
@@ -671,14 +702,14 @@ pub fn run_files(args: Vec<String>, o: &mut Out) -> Result<(), Exit> {
 
     let mut context_n: i64 = 0;
     if !context_str.is_empty() {
-        match atoi(&context_str) {
+        match std::str::from_utf8(&context_str).ok().and_then(atoi) {
             Some(n) if n >= 0 => context_n = n,
             _ => {
-                return Err(die(o, &format!("rnav files: --context wants a non-negative line count, got {}\n", quote(context_str.as_bytes())), 2));
+                return Err(die(o, &format!("rnav files: --context wants a non-negative line count, got {}\n", quote(&context_str)), 2));
             }
         }
     }
-    if args.first().is_some_and(|a| a == "--") {
+    if args.first().is_some_and(|a| a == b"--") {
         args.remove(0);
     }
     if args.is_empty() {
@@ -691,7 +722,7 @@ pub fn run_files(args: Vec<String>, o: &mut Out) -> Result<(), Exit> {
         let pattern = &patterns[0];
         let mut matches: Vec<String> = Walker::new(&root).collect().into_iter().filter(|r| match_glob(pattern, r)).collect();
         if !scope.is_empty() {
-            matches.retain(|m| in_scope(m, &root_s, &scope, &mut scope_cache));
+            matches.retain(|m| in_scope(m, &root_s, &String::from_utf8_lossy(&scope), &mut scope_cache));
         }
         matches.sort();
         if as_json {
@@ -704,7 +735,7 @@ pub fn run_files(args: Vec<String>, o: &mut Out) -> Result<(), Exit> {
                 json_string(&mut j, m.as_bytes());
             }
             j.extend_from_slice(b"],\"mode\":\"glob\",\"pattern\":");
-            json_string(&mut j, pattern.as_bytes());
+            json_string(&mut j, pattern);
             j.extend_from_slice(b",\"schema\":1}\n");
             o.stdout.extend_from_slice(&j);
             return Ok(());
@@ -718,20 +749,22 @@ pub fn run_files(args: Vec<String>, o: &mut Out) -> Result<(), Exit> {
             }
         }
         o.stdout.extend_from_slice(&tw.finish());
-        o.stderr.extend_from_slice(format!("\n{} files (glob: {})\n", matches.len(), quote(pattern.as_bytes())).as_bytes());
+        o.stderr.extend_from_slice(format!("\n{} files (glob: {})\n", matches.len(), quote(pattern)).as_bytes());
         return Ok(());
     }
 
     // Fulltext.
     let rnav_dir = home_rnav_dir(&normalize_root(&root));
     index::ensure_fresh(&root, &rnav_dir);
-    let (mut lines, mut mode) = search_lines(&root, &rnav_dir, &patterns, regex, word, o)?;
+    let (mut lines, mode) = search_lines(&root, &rnav_dir, &patterns, regex, word, o)?;
+    let mut mode = mode.into_bytes();
     if !scope.is_empty() {
-        lines.retain(|l| in_scope(&l.path, &root_s, &scope, &mut scope_cache));
-        mode.push_str(", in ");
-        mode.push_str(&scope);
+        let sc = String::from_utf8_lossy(&scope).into_owned();
+        lines.retain(|l| in_scope(&l.path, &root_s, &sc, &mut scope_cache));
+        mode.extend_from_slice(b", in ");
+        mode.extend_from_slice(&scope);
     }
-    let label: Vec<Vec<u8>> = patterns.iter().map(|p| shell_quote(p.as_bytes())).collect();
+    let label: Vec<Vec<u8>> = patterns.iter().map(|p| shell_quote(p)).collect();
     let label = label.join(&b" | "[..]);
 
     let oracle = Oracle::from_env();
@@ -756,7 +789,7 @@ pub fn run_files(args: Vec<String>, o: &mut Out) -> Result<(), Exit> {
         }
         lines = kl;
         loop_at_v = ka;
-        mode.push_str(", in loops");
+        mode.extend_from_slice(b", in loops");
     }
     if context_str.is_empty() && !as_json && !ballot && !lines.is_empty() && lines.len() <= AUTO_CONTEXT_MAX_HITS {
         context_n = AUTO_CONTEXT_LINES;
@@ -814,13 +847,13 @@ pub fn run_files(args: Vec<String>, o: &mut Out) -> Result<(), Exit> {
             j.push(b'}');
         }
         j.extend_from_slice(b"],\"mode\":");
-        json_string(&mut j, mode.as_bytes());
+        json_string(&mut j, &mode);
         j.extend_from_slice(b",\"patterns\":[");
         for (i, p) in patterns.iter().enumerate() {
             if i > 0 {
                 j.push(b',');
             }
-            json_string(&mut j, p.as_bytes());
+            json_string(&mut j, p);
         }
         j.extend_from_slice(b"],\"schema\":1}\n");
         o.stdout.extend_from_slice(&j);
@@ -856,7 +889,9 @@ pub fn run_files(args: Vec<String>, o: &mut Out) -> Result<(), Exit> {
     }
     o.stdout.extend_from_slice(&tw.finish());
     let more = if lines.len() > CAP { format!(" (showing first {} — narrow the pattern for the rest)", CAP) } else { String::new() };
-    o.stderr.extend_from_slice(format!("\n{} matches in {} files ({}: ", lines.len(), nfiles, mode).as_bytes());
+    o.stderr.extend_from_slice(format!("\n{} matches in {} files (", lines.len(), nfiles).as_bytes());
+    o.stderr.extend_from_slice(&mode);
+    o.stderr.extend_from_slice(b": ");
     o.stderr.extend_from_slice(&label);
     o.stderr.extend_from_slice(format!("){}\n", more).as_bytes());
     if in_loop && n_all > lines.len() {
@@ -874,7 +909,7 @@ fn split_lines_go(data: &[u8]) -> Vec<&[u8]> {
 }
 
 /// dispatch.filesContext.
-fn files_context(root: &Path, oracle: &Oracle, lines: &[LineMatch], n: i64, label: &[u8], mode: &str, o: &mut Out) -> Result<(), Exit> {
+fn files_context(root: &Path, oracle: &Oracle, lines: &[LineMatch], n: i64, label: &[u8], mode: &[u8], o: &mut Out) -> Result<(), Exit> {
     const REGION_CAP: usize = 20;
     let mut by_file: HashMap<&str, Vec<i64>> = HashMap::new();
     let mut order: Vec<&str> = Vec::new();
@@ -963,9 +998,9 @@ fn files_context(root: &Path, oracle: &Oracle, lines: &[LineMatch], n: i64, labe
         }
     }
     let more = if suppressed > 0 { format!(" — {} more region(s) suppressed, narrow the pattern", suppressed) } else { String::new() };
-    o.stderr.extend_from_slice(
-        format!("\n{} regions (±{} lines), {} matches in {} files ({}: {}){}\n", shown, n, lines.len(), order.len(), mode, quote(label), more).as_bytes(),
-    );
+    o.stderr.extend_from_slice(format!("\n{} regions (±{} lines), {} matches in {} files (", shown, n, lines.len(), order.len()).as_bytes());
+    o.stderr.extend_from_slice(mode);
+    o.stderr.extend_from_slice(format!(": {}){}\n", quote(label), more).as_bytes());
     Ok(())
 }
 

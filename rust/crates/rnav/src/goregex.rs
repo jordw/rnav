@@ -12,6 +12,86 @@
 
 use regex::bytes::{Regex, RegexBuilder};
 
+/// Go's \p{…} names: unicode.Categories + unicode.Scripts + "Any"
+/// (case-sensitive; Rust also accepts loose and binary-property names).
+const GO_UNICODE_NAMES: &[&str] = &[
+"Adlam", "Ahom", "Anatolian_Hieroglyphs", "Any", "Arabic", "Armenian", "Avestan", "Balinese", "Bamum", 
+"Bassa_Vah", "Batak", "Bengali", "Bhaiksuki", "Bopomofo", "Brahmi", "Braille", "Buginese", "Buhid", "C", 
+"Canadian_Aboriginal", "Carian", "Caucasian_Albanian", "Cc", "Cf", "Chakma", "Cham", "Cherokee", 
+"Chorasmian", "Co", "Common", "Coptic", "Cs", "Cuneiform", "Cypriot", "Cypro_Minoan", "Cyrillic", "Deseret", 
+"Devanagari", "Dives_Akuru", "Dogra", "Duployan", "Egyptian_Hieroglyphs", "Elbasan", "Elymaic", "Ethiopic", 
+"Georgian", "Glagolitic", "Gothic", "Grantha", "Greek", "Gujarati", "Gunjala_Gondi", "Gurmukhi", "Han", 
+"Hangul", "Hanifi_Rohingya", "Hanunoo", "Hatran", "Hebrew", "Hiragana", "Imperial_Aramaic", "Inherited", 
+"Inscriptional_Pahlavi", "Inscriptional_Parthian", "Javanese", "Kaithi", "Kannada", "Katakana", "Kawi", 
+"Kayah_Li", "Kharoshthi", "Khitan_Small_Script", "Khmer", "Khojki", "Khudawadi", "L", "Lao", "Latin", 
+"Lepcha", "Limbu", "Linear_A", "Linear_B", "Lisu", "Ll", "Lm", "Lo", "Lt", "Lu", "Lycian", "Lydian", "M", 
+"Mahajani", "Makasar", "Malayalam", "Mandaic", "Manichaean", "Marchen", "Masaram_Gondi", "Mc", "Me", 
+"Medefaidrin", "Meetei_Mayek", "Mende_Kikakui", "Meroitic_Cursive", "Meroitic_Hieroglyphs", "Miao", "Mn", 
+"Modi", "Mongolian", "Mro", "Multani", "Myanmar", "N", "Nabataean", "Nag_Mundari", "Nandinagari", "Nd", 
+"New_Tai_Lue", "Newa", "Nko", "Nl", "No", "Nushu", "Nyiakeng_Puachue_Hmong", "Ogham", "Ol_Chiki", 
+"Old_Hungarian", "Old_Italic", "Old_North_Arabian", "Old_Permic", "Old_Persian", "Old_Sogdian", 
+"Old_South_Arabian", "Old_Turkic", "Old_Uyghur", "Oriya", "Osage", "Osmanya", "P", "Pahawh_Hmong", 
+"Palmyrene", "Pau_Cin_Hau", "Pc", "Pd", "Pe", "Pf", "Phags_Pa", "Phoenician", "Pi", "Po", "Ps", 
+"Psalter_Pahlavi", "Rejang", "Runic", "S", "Samaritan", "Saurashtra", "Sc", "Sharada", "Shavian", "Siddham", 
+"SignWriting", "Sinhala", "Sk", "Sm", "So", "Sogdian", "Sora_Sompeng", "Soyombo", "Sundanese", 
+"Syloti_Nagri", "Syriac", "Tagalog", "Tagbanwa", "Tai_Le", "Tai_Tham", "Tai_Viet", "Takri", "Tamil", 
+"Tangsa", "Tangut", "Telugu", "Thaana", "Thai", "Tibetan", "Tifinagh", "Tirhuta", "Toto", "Ugaritic", "Vai", 
+"Vithkuqi", "Wancho", "Warang_Citi", "Yezidi", "Yi", "Z", "Zanabazar_Square", "Zl", "Zp", "Zs",
+];
+
+/// Rust spells Go's negated name `\p{^Greek}` as `\P{Greek}`.
+fn rust_unicode_class(frag: &str) -> String {
+    if let Some(rest) = frag.strip_prefix("\\p{^") {
+        return format!("\\P{{{}", rest);
+    }
+    if let Some(rest) = frag.strip_prefix("\\P{^") {
+        return format!("\\p{{{}", rest);
+    }
+    frag.to_string()
+}
+
+fn check_unicode_class(frag: &str) -> Result<(), String> {
+    // frag is \pX, \PX, \p{Name} or \p{^Name}
+    let name = if frag.as_bytes().get(2) == Some(&b'{') { &frag[3..frag.len() - 1] } else { &frag[2..] };
+    let name = name.strip_prefix('^').unwrap_or(name);
+    if GO_UNICODE_NAMES.contains(&name) {
+        Ok(())
+    } else {
+        Err(err("invalid character class range", frag))
+    }
+}
+
+/// Go's regexp sees an invalid UTF-8 byte as one U+FFFD rune. Matching the
+/// haystack with every such byte replaced by U+FFFD reproduces that exactly
+/// (std's from_utf8_lossy would merge some runs, so it is not used).
+pub fn go_lossy(b: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    if std::str::from_utf8(b).is_ok() {
+        return std::borrow::Cow::Borrowed(b);
+    }
+    let mut out = Vec::with_capacity(b.len() + 16);
+    let mut i = 0;
+    while i < b.len() {
+        let (r, w) = crate::gocompat::decode_rune(&b[i..]);
+        match r {
+            Some(_) => out.extend_from_slice(&b[i..i + w]),
+            None => out.extend_from_slice("\u{FFFD}".as_bytes()),
+        }
+        i += w;
+    }
+    std::borrow::Cow::Owned(out)
+}
+
+/// Map a byte offset in go_lossy(b) back to b.
+pub fn lossy_offset_to_orig(b: &[u8], lossy_off: usize) -> usize {
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < b.len() && j < lossy_off {
+        let (r, w) = crate::gocompat::decode_rune(&b[i..]);
+        j += if r.is_some() { w } else { 3 };
+        i += w;
+    }
+    i
+}
+
 pub fn quote_meta(s: &str) -> String {
     // regexp.QuoteMeta: backslash before each of \.+*?()|[]{}^$
     let mut out = String::with_capacity(s.len() * 2);
@@ -26,6 +106,20 @@ pub fn quote_meta(s: &str) -> String {
 
 fn err(code: &str, expr: &str) -> String {
     format!("error parsing regexp: {}: `{}`", code, expr)
+}
+
+/// Compile a Go regexp given as bytes (argv): Go rejects invalid UTF-8 with
+/// the rest of the pattern from the first bad byte.
+pub fn compile_bytes(pat: &[u8]) -> Result<Regex, Vec<u8>> {
+    match std::str::from_utf8(pat) {
+        Ok(s) => compile(s).map_err(|e| e.into_bytes()),
+        Err(e) => {
+            let mut m = b"error parsing regexp: invalid UTF-8: `".to_vec();
+            m.extend_from_slice(&pat[e.valid_up_to()..]);
+            m.push(b'`');
+            Err(m)
+        }
+    }
 }
 
 /// Compile a Go regexp. Err carries Go's error text.
@@ -69,6 +163,38 @@ fn go_check_translate(pat: &str) -> Result<String, String> {
                 let mut j = i + 1;
                 out.push('(');
                 if j < n && chars[j].1 == '?' {
+                    // Go's parsePerlFlags: named groups, or flags [imsU-] then : or ).
+                    let named = j + 1 < n && (chars[j + 1].1 == '<' || (chars[j + 1].1 == 'P' && j + 2 < n && chars[j + 2].1 == '<'));
+                    if !named {
+                        let mut k = j + 1;
+                        let mut sign_neg = false;
+                        let mut saw_flag = false;
+                        loop {
+                            if k >= n {
+                                return Err(err("invalid or unsupported Perl syntax", &pat[off..]));
+                            }
+                            match chars[k].1 {
+                                'i' | 'm' | 's' | 'U' => saw_flag = true,
+                                '-' if !sign_neg => {
+                                    sign_neg = true;
+                                    saw_flag = false;
+                                }
+                                ':' | ')' if !(sign_neg && !saw_flag) => break,
+                                _ => return Err(err("invalid or unsupported Perl syntax", &pat[off..at(k + 1)])),
+                            }
+                            k += 1;
+                        }
+                    }
+                    if named {
+                        let name_start = if chars[j + 1].1 == '<' { j + 2 } else { j + 3 };
+                        let Some(close) = (name_start..n).find(|&k| chars[k].1 == '>') else {
+                            return Err(err("invalid named capture", &pat[off..]));
+                        };
+                        let name = &pat[at(name_start)..at(close)];
+                        if name.is_empty() || !name.chars().all(is_word) {
+                            return Err(err("invalid named capture", &pat[off..at(close + 1)]));
+                        }
+                    }
                     // copy up to ':' or ')' or '>' (named)
                     let start = j;
                     while j < n && chars[j].1 != ':' && chars[j].1 != ')' && chars[j].1 != '>' {
@@ -154,7 +280,7 @@ fn go_check_translate(pat: &str) -> Result<String, String> {
                         return Err(err("invalid repeat count", &pat[off..at(j + 1)]));
                     }
                     out.push_str(&pat[off..at(j + 1)]);
-                    last_rep = Some(j);
+                    last_rep = Some(i);
                     i = j + 1;
                     continue;
                 }
@@ -219,7 +345,8 @@ fn go_check_translate(pat: &str) -> Result<String, String> {
                         } else {
                             next = i + 3;
                         }
-                        out.push_str(&pat[off..at(next)]);
+                        check_unicode_class(&pat[off..at(next)])?;
+                        out.push_str(&rust_unicode_class(&pat[off..at(next)]));
                     }
                     '0'..='7' if e == '0' || (i + 2 < n && chars[i + 2].1.is_ascii_digit()) => {
                         // Go: octal \0, \012 (backrefs \1.. are invalid)
@@ -346,7 +473,8 @@ fn class(pat: &str, chars: &[(usize, char)], i: usize) -> Result<(String, usize)
                         let Some(kk) = close else { return Err(err("invalid character class range", &pat[at(j)..])) };
                         k = kk + 1;
                     }
-                    out.push_str(&pat[at(j)..at(k)]);
+                    check_unicode_class(&pat[at(j)..at(k)])?;
+                    out.push_str(&rust_unicode_class(&pat[at(j)..at(k)]));
                     j = k;
                     continue;
                 }

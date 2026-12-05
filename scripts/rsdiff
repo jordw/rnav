@@ -10,6 +10,10 @@
 # the whole run, so the first fulltext command builds a cold index and the
 # rest use (and tick) it — the two never share or clobber an index.
 #
+# Two kinds of extra lines: `!<shell>` runs <shell> once in the corpus (a
+# mutation both binaries then see, e.g. `!sleep 3.2` to pass the index's walk
+# TTL), and `@<subdir> <args>` runs the command from <corpus>/<subdir>.
+#
 # Env: RNAV_GO   Go binary   (default: built from this repo into $RSDIFF_TMP)
 #      RNAV_RS   Rust binary (default: rust/target/release/rnav-rs)
 #      RSDIFF_ORACLE  symbol/loop sidecar for rnav-rs (default: generated with
@@ -40,11 +44,14 @@ declare -a bad
 for list in "$@"; do
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ''|'#'*) continue;; esac
+    if [ "${line:0:1}" = "!" ]; then (cd "$corpus" && eval "${line:1}"); continue; fi
+    dir=$corpus
+    if [ "${line:0:1}" = "@" ]; then sub=${line%% *}; dir=$corpus/${sub#@}; line=${line#* }; fi
     total=$((total+1))
     eval "set -- $line"
     o=$tmp/run; mkdir -p "$o"
-    (cd "$corpus" && RNAV_HOME=$gohome "$RNAV_GO" "$@" >"$o/go.out" 2>"$o/go.err"); gc=$?
-    (cd "$corpus" && RNAV_HOME=$rshome RNAV_RS_ORACLE=$oracle "$RNAV_RS" "$@" >"$o/rs.out" 2>"$o/rs.err"); rc=$?
+    (cd "$dir" && RNAV_HOME=$gohome "$RNAV_GO" "$@" >"$o/go.out" 2>"$o/go.err"); gc=$?
+    (cd "$dir" && RNAV_HOME=$rshome RNAV_RS_ORACLE=$oracle "$RNAV_RS" "$@" >"$o/rs.out" 2>"$o/rs.err"); rc=$?
     what=""
     cmp -s "$o/go.out" "$o/rs.out" || what="$what stdout"
     cmp -s "$o/go.err" "$o/rs.err" || what="$what stderr"

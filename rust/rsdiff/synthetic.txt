@@ -1,0 +1,166 @@
+# Adversarial cases on the corpus rust/rsdiff/mkcorpus.sh builds.
+files needle
+files needle --json
+files needle --ballot
+files needle --context 0
+files needle --context 1
+files needle --in-loop
+files needle --in-loop --json
+files NEEDLE
+files 'nEEdle'
+files 'ÉCOLE'
+files 'école'
+files 'İstanbul'
+files 'STRASSE'
+files '日本語'
+files --word needle
+files --word 'needle '
+files --word -- ' needle'
+files --regex 'needle$'
+files --regex '^needle'
+files --regex '\bneedle\b'
+files --regex 'caf.\s'
+files --regex 'escape . needle'
+files --regex '\x{e9}'
+files --regex '(?i)ÉCOLE'
+files --regex 'stra.e'
+files --regex '\pL+ needle'
+files --regex '[[:alpha:]]+ needle'
+files --regex '\Qneedle(\E'
+files --regex '\Qneedle\E one'
+files --regex '[^\d] needle'
+files --regex 'needle{1,}'
+files --regex 'a{,3}needle'
+files --regex '(?P<n>needle) two'
+files --regex '(?<n>needle) two'
+files --regex '^*needle'
+files --regex '\<needle'
+files --regex 'x\>'
+files --regex '\z'
+files --regex '\0'
+files --regex '\8'
+files --regex '[a-'
+files --regex '[z-a]'
+files --regex '(?z)x'
+files --regex '\C'
+files --regex '\p{Foo}'
+files --regex 'a{2}{3}'
+files --regex 'needle\'
+files --regex '[]a]'
+files --regex '[^]a]'
+files --regex '(needle'
+files --regex 'x|*'
+files --regex '()'
+files --regex '(|)needle'
+files --regex '.*'
+files --regex ''
+files 'needle\|nope'
+files 'nope\|zzz'
+files '\(zz\)'
+files 'zz.+qq'
+files '[ab]zz'
+files '$'
+files '^'
+files '**/*.txt'
+files '**/*.txt' --json
+files '**/[x].txt'
+files '**/\[x\].txt'
+files '**/naïve*'
+files '**/*.tmp'
+files '**/*.log'
+files '*/*.go'
+files 'src/**'
+files 'src/**/*.go'
+files '**/'
+files '**'
+files '**/*' --in src
+files needle --in src/deep
+files needle --in deep
+files needle --in deep.go
+files needle --in er/est
+files needle --in /nonexistent
+files needle --in ./src
+files needle --in src/
+files needle --in 'src,docs'
+files needle --in ''
+@src files needle
+@src files needle --in deep
+@src files needle --in ..
+@src/deep files '**/*.go'
+@src files needle --in ../docs
+@src files needle --in app.rb
+# --- staleness: edit, add, delete, past the walk TTL
+!echo 'needle added later' > added.txt
+files 'added later'
+!sleep 3.2
+files 'added later'
+files 'added later' --json
+!mkdir -p fresh/dir/deeper && echo 'needle in fresh deep dir' > fresh/dir/deeper/f.txt
+!sleep 3.2
+files 'fresh deep dir'
+files 'fresh deep dir'
+!echo 'needle appended' >> crlf.txt
+files appended
+!sleep 3.2
+files appended
+!rm added.txt
+!sleep 3.2
+files 'added later'
+files needle --json
+!git add -A && git -c user.email=t@t -c user.name=t commit -qm two
+files needle
+files 'commit after'
+!echo 'commit after' >> unicode.txt
+files 'commit after'
+!sleep 3.2
+files 'commit after'
+# --- regex flag / class-name errors (added after the first synthetic run)
+files --regex '(?i-)x'
+files --regex '(?-)x'
+files --regex '(?i'
+files --regex '(?is-U:needle)'
+files --regex '(?P<a-b>x)'
+files --regex '(?P=a)'
+files --regex '\p{greek}'
+files --regex '\p{Greek}needle'
+files --regex '\pLneedle'
+files --regex '\p{^Greek}'
+files --regex '[\p{Foo}]'
+files --regex '\PN'
+files --regex '..needle'
+files --regex 'e\x{301}'
+files --regex '[^a-z] needle' --json
+files --in-loop --regex '.needle'
+files --regex '(?P<ok_1>needle) two'
+files --regex '(?P<x'
+files --regex '[\P{^L}]needle'
+# --- odd bytes in arguments (%q quoting, shell quoting, non-UTF-8 argv)
+files $'tab\there'
+files $'ctl\x01x'
+files $'\xff'
+files $'needle \xff'
+files $'\xe9 needle'
+files $'\xc2\xa0'
+files $'​'
+files $'­'
+files $' '
+files $'zz\x7fqq'
+files "it's"
+files 'a"b'
+files --context $'\xff' x
+files --bogus$'\xff'
+files '**/*'$'\xff'
+files $'\xff' --json
+files needle --in $'\xff'
+# --- unreadable file
+!echo 'needle secret' > secret.txt && chmod 000 secret.txt
+files 'needle secret'
+!sleep 3.2
+files 'needle secret'
+files 'needle secret' --context 2
+files --regex 'needle secret'
+!chmod 644 secret.txt
+files --regex $'a\xffb'
+files $'zz\xff.*'
+files --word $'\xffneedle'
+files --in-loop $'\xff'

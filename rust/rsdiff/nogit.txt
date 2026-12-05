@@ -1,0 +1,5 @@
+# Not a git repository at all: root is the cwd.
+files needle
+@a files needle
+@a files needle --in ..
+files '**/*.txt'

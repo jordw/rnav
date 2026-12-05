@@ -1,0 +1,5 @@
+# No .gitignore (DefaultIgnore applies); src/.git is a worktree-style file.
+files needle
+files '**/*'
+files needle --json
+@src files needle
