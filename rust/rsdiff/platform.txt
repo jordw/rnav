@@ -1,0 +1,51 @@
+# Paths as each OS spells them (rust/SPIKE-step2-platforms.md). Run on the
+# synthetic corpus after synthetic.txt, on Linux, macOS and Windows (Git
+# Bash). Every line is compared on every OS; the ones that only mean
+# something on one OS (backslashes, case, drive letters) are no-ops elsewhere.
+#
+# Names that sort differently as `/` and as `\` paths: Go sorts its absolute
+# OS paths, so on Windows `ord\a\x` comes after `ord\a0.txt`.
+!mkdir -p ord/a ord/a.b ord/aB ord/a0 ord/a-b && for f in ord/a/x ord/a.b/x ord/aB/x ord/a0/x ord/a0.txt ord/aZ.txt ord/a_.txt ord/a-.txt ord/a-b/x ord/a@.txt ord/a[.txt; do echo 'ordkey here' > "$f"; done
+!sleep 3.2
+files ordkey
+files ordkey --json
+files ordkey --context 1
+files ordkey --ballot
+files 'ord/**'
+files 'ord/**' --json
+files '**/x'
+# Backslashes: a path separator on Windows (rpath.FromUser), a name byte
+# elsewhere.
+files 'ord\**'
+files 'ord\a\*'
+files ordkey --in 'ord\a'
+files ordkey --in 'ord\a,ord\aB'
+files needle --in 'src\deep'
+@src files needle --in 'deep\er'
+@src files needle --in '..\docs'
+# Absolute scopes (Git Bash hands /d/... to Windows programs as D:/...).
+files ordkey --in "$corpus/ord/a"
+files ordkey --in "$corpus/ord/a/"
+files ordkey --in "$corpus//ord/./a"
+files ordkey --in "$corpus/ord/../ord/aB"
+files needle --in "$corpus"
+files needle --in "$corpus/.."
+@src files needle --in "$corpus/src/deep"
+# Relative scopes that climb, dot segments, trailing separators.
+files ordkey --in ./ord//a/
+files ordkey --in ord/a/.
+@ord/a files ordkey --in ..
+@ord/a files ordkey --in ../aB
+@ord/a files ordkey --in .
+# The working directory spelled in another case: a no-op on Linux (no such
+# dir), the same dir on macOS and Windows, where the index key must still
+# be Go's.
+@ORD files ordkey
+@ORD/A files ordkey --in .
+@Src files needle --in deep
+@SRC/DEEP files '**/*.go'
+# The repo root itself spelled in another case: Go hashes EvalSymlinks of
+# it, which keeps the spelling on macOS and takes the on-disk case on
+# Windows (toNorm). Rust's key must be the same (rsdiff compares the dirs).
+@../$corpus_uc files ordkey
+@../$corpus_uc/src files needle --in deep

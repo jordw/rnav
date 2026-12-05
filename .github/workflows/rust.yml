@@ -54,6 +54,57 @@ jobs:
       - name: Differential checks (rsdiff, index bytes, parsers, editcore, shared index)
         run: scripts/rs-ci-diff "$RUNNER_TEMP/rs-ci-diff"
 
+  # The native read path and index writer on macOS and Windows: rsdiff on
+  # this repo, the synthetic and the platform corpus (rust/rsdiff/platform.txt:
+  # backslashes, drive letters, case-variant working dirs, path sort order),
+  # rsdiff-index, rs-writer-ticks and rs-shared-index, with the native
+  # commands switched on through RNAV_RS_NATIVE (scripts/rs-ci-diff --native).
+  # Linux runs the same, and more, in the rust job. Windows runs under Git Bash.
+  native:
+    name: native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Before checkout: LF scripts and corpora on Windows too.
+      - name: Configure git
+        run: |
+          git config --global core.autocrlf false
+          git config --global user.name "rnav CI"
+          git config --global user.email "ci@rnav.invalid"
+          git config --global init.defaultBranch main
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: python3 on PATH (Windows has only python)
+        run: |
+          if ! command -v python3 >/dev/null; then
+            mkdir -p "$HOME/shim"
+            printf '#!/bin/sh\nexec python "$@"\n' > "$HOME/shim/python3"
+            chmod +x "$HOME/shim/python3"
+            echo "$HOME/shim" >> "$GITHUB_PATH"
+          fi
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+      - name: cargo test (the rnav crate)
+        working-directory: rust
+        run: cargo test -p rnav --locked
+      - name: Differential checks (rsdiff incl. platform.txt, index bytes, writer ticks, shared index)
+        run: scripts/rs-ci-diff --native "$RUNNER_TEMP/rs-ci-diff"
+
   # The hand-off frame on every platform: unit tests, the probe tests
   # (argv/stdin/env/cwd/exit pass-through) and scripts/handoff-test against
   # the real Go binary. No native command is on, as in a release.

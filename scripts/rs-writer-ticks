@@ -28,13 +28,14 @@ ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--deep", action="store_true", help="first add 1 MiB adversarial-nesting files (committed)")
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ap.add_argument("--go", default=os.environ.get("RNAV_GO"))
-ap.add_argument("--rs", default=os.environ.get("RNAV_RS", os.path.join(here, "rust/target/release/rnav")))
+EXE = ".exe" if os.name == "nt" else ""
+ap.add_argument("--rs", default=os.environ.get("RNAV_RS", os.path.join(here, "rust/target/release/rnav" + EXE)))
 a = ap.parse_args()
 tree = os.path.abspath(a.tree)
 rnd = random.Random(a.seed)
 tmp = tempfile.mkdtemp(prefix="rs-writer-ticks.")
 if not a.go:
-    a.go = os.path.join(tmp, "rnav-go")
+    a.go = os.path.join(tmp, "rnav-go" + EXE)
     subprocess.run(["go", "build", "-o", a.go, "."], cwd=here, check=True)
 homes = {"go": os.path.join(tmp, "go-home"), "rs": os.path.join(tmp, "rs-home")}
 fails = 0

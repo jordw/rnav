@@ -70,7 +70,7 @@ def gen(goroot):
                  ('bytealg.CountString(base[b0:bl], Separator)', 'strings.Count(base[b0:bl], string(Separator))'),
                  ('filepathlite.VolumeNameLen', 'volumeNameLen'), ('os.IsPathSeparator', 'IsPathSeparator')]:
         body = body.replace(a, b)
-    sys.stdout.write(HEADER + body + '\n')
+    sys.stdout.buffer.write((HEADER + body + '\n').encode())  # LF on every OS
 
 
 def corpus():
@@ -114,7 +114,7 @@ def corpus():
         k = rnd.randint(1, 4)
         out.append('join | ' + ' | '.join(path() if rnd.random() < 0.8 else rnd.choice(atoms) for _ in range(k)))
     # " | " separates fields: no field may hold it (none of the atoms do).
-    sys.stdout.write('\n'.join(out) + '\n')
+    sys.stdout.buffer.write(('\n'.join(out) + '\n').encode())
 
 
 if __name__ == '__main__':

@@ -17,7 +17,8 @@ mode=full
 if [ "${1:-}" = --trigram-only ]; then mode=trigram; shift; fi
 corpus=$(cd "$1" && pwd)
 tmp=$(mktemp -d)
-RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav}
+exe=$(cd "$here" && go env GOEXE)
+RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav$exe}
 fail() { echo "rsdiff-index: $* ($tmp)"; exit 1; }
 
 if [ $mode = trigram ]; then
@@ -28,12 +29,12 @@ if [ $mode = trigram ]; then
   exit 0
 fi
 
-if [ -z "${RNAV_GO:-}" ]; then (cd "$here" && go build -o "$tmp/rnav-go" .) || exit 1; RNAV_GO=$tmp/rnav-go; fi
-t0=$(date +%s.%N)
+if [ -z "${RNAV_GO:-}" ]; then (cd "$here" && go build -o "$tmp/rnav-go$exe" .) || exit 1; RNAV_GO=$tmp/rnav-go$exe; fi
+t0=$(python3 -c "import time; print(time.time())")
 (cd "$corpus" && RNAV_HOME=$tmp/go-home RNAV_FROM_RS=1 "$RNAV_GO" __ensure-index) || fail "go __ensure-index failed"
-t1=$(date +%s.%N)
+t1=$(python3 -c "import time; print(time.time())")
 (cd "$corpus" && RNAV_HOME=$tmp/rs-home RNAV_RS_NATIVE=__ensure-index RNAV_GO=/nonexistent "$RNAV_RS" __ensure-index)
-rc=$?; t2=$(date +%s.%N)
+rc=$?; t2=$(python3 -c "import time; print(time.time())")
 [ $rc = 0 ] || fail "rust __ensure-index exit $rc (3: handed to Go)"
 gi=$(ls "$tmp"/go-home/repos/*/trigram.idx) || fail "no Go index"
 ri=$(ls "$tmp"/rs-home/repos/*/trigram.idx) || fail "no Rust index"
@@ -48,5 +49,5 @@ PY
 python3 -c 'import sys; a,b,c=map(float,sys.argv[1:]); print(f"build: go {b-a:.2f}s, rust {c-b:.2f}s")' "$t0" "$t1" "$t2"
 cmp "$gi" "$ri" || fail "trigram.idx DIFFER"
 cmp "$(dirname "$gi")/extractor-version" "$(dirname "$ri")/extractor-version" || fail "extractor-version DIFFER"
-echo "rsdiff-index: identical (full index, $(stat -c %s "$gi") bytes)"
+echo "rsdiff-index: identical (full index, $(wc -c < "$gi" | tr -d " ") bytes)"
 [ "${RSDIFF_INDEX_KEEP:-}" = 1 ] && echo "kept: $tmp" || rm -rf "$tmp"

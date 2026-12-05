@@ -13,9 +13,14 @@
 # rest use (and tick) it; RSDIFF_SHARED=1 gives both one RNAV_HOME instead, so
 # each reads and ticks the index the other wrote.
 #
+# A list line is eval'd, so it may use $corpus (the corpus's absolute path)
+# and $corpus_uc (its base name upper-cased); an `@` dir that does not exist
+# (a case variant on a case-sensitive FS) skips the line.
+# With separate homes, the index dirs each side made are compared too.
 # Two kinds of extra lines: `!<shell>` runs <shell> once in the corpus (a
 # mutation both binaries then see, e.g. `!sleep 3.2` to pass the index's walk
-# TTL), and `@<subdir> <args>` runs the command from <corpus>/<subdir>.
+# TTL), and `@<subdir> <args>` runs the command from <corpus>/<subdir> (<subdir> is
+# eval'd too: no spaces).
 #
 # Env: RNAV_GO   Go binary   (default: built from this repo into $RSDIFF_TMP)
 #      RNAV_RS   Rust binary (default: rust/target/release/rnav); it finds the
@@ -33,10 +38,10 @@ tmp=${RSDIFF_TMP:-$(mktemp -d)}
 mkdir -p "$tmp"
 show=${RSDIFF_SHOW:-6}
 if [ -z "${RNAV_GO:-}" ]; then
-  (cd "$here" && go build -o "$tmp/rnav-go" .) || exit 1
-  RNAV_GO=$tmp/rnav-go
+  (cd "$here" && go build -o "$tmp/rnav-go$(go env GOEXE)" .) || exit 1
+  RNAV_GO=$tmp/rnav-go$(go env GOEXE)
 fi
-RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav}
+RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav$(cd "$here" && go env GOEXE)}
 case $RNAV_GO in /*) ;; *) RNAV_GO=$(cd "$(dirname "$RNAV_GO")" && pwd)/$(basename "$RNAV_GO");; esac
 export RNAV_GO
 name=$(basename "$corpus")
@@ -50,14 +55,18 @@ fi
 gohome=$tmp/home-go-$name; rshome=$tmp/home-rs-$name
 [ "${RSDIFF_SHARED:-}" = 1 ] && { gohome=$tmp/home-shared-$name; rshome=$gohome; }
 mkdir -p "$gohome" "$rshome"
-total=0; same=0; differ=0
+total=0; same=0; differ=0; skipped=0
+# For lines that name the corpus dir in another case (platform.txt).
+corpus_uc=$(basename "$corpus" | tr '[:lower:]' '[:upper:]')
 declare -a bad
 for list in "$@"; do
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ''|'#'*) continue;; esac
     if [ "${line:0:1}" = "!" ]; then (cd "$corpus" && eval "${line:1}"); continue; fi
     dir=$corpus
-    if [ "${line:0:1}" = "@" ]; then sub=${line%% *}; dir=$corpus/${sub#@}; line=${line#* }; fi
+    if [ "${line:0:1}" = "@" ]; then sub=${line%% *}; eval "sub=${sub#@}"; dir=$corpus/$sub; line=${line#* }; fi
+    # A dir spelled in another case exists only on a case-insensitive FS.
+    [ -d "$dir" ] || { skipped=$((skipped+1)); continue; }
     total=$((total+1))
     eval "set -- $line"
     o=$tmp/run; mkdir -p "$o"
@@ -81,5 +90,18 @@ for list in "$@"; do
     fi
   done < "$list"
 done
-echo "rsdiff [$name]: $total commands, $same identical, $differ differ"
+# One index per repo, keyed alike: with separate homes, Go and Rust must have
+# made the same index dirs (sha256 of the root as each resolved it, plus its
+# base name) with the same root.txt. A mismatch is a path-resolution diff
+# (symlinks, case, drive letters) that the outputs alone would not show.
+if [ "$gohome" != "$rshome" ]; then
+  keys() { (cd "$1/repos" 2>/dev/null && for k in *; do [ -d "$k" ] && printf '%s %s\n' "$k" "$(cat "$k/root.txt" 2>/dev/null)"; done); }
+  if ! diff <(keys "$gohome") <(keys "$rshome") >"$tmp/keys.diff"; then
+    differ=$((differ+1)); total=$((total+1))
+    echo "DIFF [$name] index dirs (RNAV_HOME/repos) differ:"; sed 's/^/    /' "$tmp/keys.diff"
+  else
+    total=$((total+1)); same=$((same+1))
+  fi
+fi
+echo "rsdiff [$name]: $total commands, $same identical, $differ differ$([ "$skipped" = 0 ] || echo ", $skipped skipped (no such dir on this OS)")"
 [ "$differ" = 0 ]

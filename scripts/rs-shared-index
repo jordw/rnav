@@ -31,7 +31,7 @@ RNAV_GO). --go-writer sets RNAV_RS_GO_WRITER=1, Rust's switch that hands
 every write to `rnav-go __ensure-index` instead (the step-0 shape), and then
 only checks that Rust needs no Go while nothing changed.
 
-Unix only (native `files` is). Exit 0 when everything matched.
+Runs on Linux, macOS and Windows. Exit 0 when everything matched.
 """
 import argparse, os, random, re, shutil, subprocess, sys, tempfile, threading, time
 
@@ -47,6 +47,48 @@ GO_WRITER = False  # --go-writer
 
 def sh(args, **kw):
     return subprocess.run(args, check=True, capture_output=True, **kw)
+
+
+EXE = ".exe" if os.name == "nt" else ""
+
+WRAPPER_GO = r'''package main
+
+// Appends its argv to $RS_SHARED_GO_LOG, then runs $RS_SHARED_GO_REAL with
+// the same args, stdio and env, and exits with its code.
+import (
+	"os"
+	"os/exec"
+	"strings"
+)
+
+func main() {
+	if f, err := os.OpenFile(os.Getenv("RS_SHARED_GO_LOG"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+		f.WriteString(strings.Join(os.Args[1:], " ") + "\n")
+		f.Close()
+	}
+	c := exec.Command(os.Getenv("RS_SHARED_GO_REAL"), os.Args[1:]...)
+	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := c.Run(); err != nil {
+		if e, ok := err.(*exec.ExitError); ok {
+			os.Exit(e.ExitCode())
+		}
+		os.Exit(2)
+	}
+}
+'''
+
+
+def counting_wrapper(tmp):
+    exe = os.path.join(tmp, "rnav-go-counting" + EXE)
+    if not os.path.exists(exe):
+        src = os.path.join(tmp, "wrapsrc")
+        os.makedirs(src, exist_ok=True)
+        with open(os.path.join(src, "main.go"), "w") as f:
+            f.write(WRAPPER_GO)
+        with open(os.path.join(src, "go.mod"), "w") as f:
+            f.write("module wrap\n\ngo 1.21\n")
+        sh(["go", "build", "-o", exe, "."], cwd=src)
+    return exe
 
 
 class Repo:
@@ -67,11 +109,9 @@ class Repo:
         self.home = os.path.join(tmp, "home-" + name)
         self.oracle = os.path.join(tmp, "oracle-" + name)
         self.go_log = os.path.join(tmp, "go-calls-" + name)
-        # RNAV_GO for Rust: Go, counting every hand-off and __ensure-index.
-        self.go_wrap = os.path.join(tmp, "rnav-go-counting-" + name)
-        with open(self.go_wrap, "w") as f:
-            f.write('#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' % (self.go_log, go))
-        os.chmod(self.go_wrap, 0o755)
+        # RNAV_GO for Rust: Go, counting every hand-off and __ensure-index
+        # (a compiled wrapper: Windows cannot spawn a shell script).
+        self.go_wrap = counting_wrapper(tmp)
         self.refresh_oracle()
 
     def git(self, *a):
@@ -84,7 +124,8 @@ class Repo:
         sh([self.rsoracle, self.root, self.oracle])
 
     def run(self, which, args, home=None):
-        env = dict(os.environ, RNAV_HOME=home or self.home, RNAV_GO=self.go_wrap, RNAV_VERIFY_CMD="")
+        env = dict(os.environ, RNAV_HOME=home or self.home, RNAV_GO=self.go_wrap, RNAV_VERIFY_CMD="",
+                   RS_SHARED_GO_LOG=self.go_log, RS_SHARED_GO_REAL=self.go)
         if which == "rs":
             env.update(RNAV_RS_NATIVE="files", RNAV_RS_ORACLE=self.oracle)
             if GO_WRITER:
@@ -431,7 +472,7 @@ def racy_mix_problem(r, allowed):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--go")
-    ap.add_argument("--rs", default=os.path.join(HERE, "rust/target/release/rnav"))
+    ap.add_argument("--rs", default=os.path.join(HERE, "rust/target/release/rnav" + EXE))
     ap.add_argument("--races", type=int, default=3)
     ap.add_argument("--steps", type=int, default=18)
     ap.add_argument("--seed", type=int, default=1)
@@ -442,10 +483,10 @@ def main():
     tmp = tempfile.mkdtemp(prefix="rs-shared-index-")
     go = a.go
     if not go:
-        go = os.path.join(tmp, "rnav-go")
+        go = os.path.join(tmp, "rnav-go" + EXE)
         sh(["go", "build", "-o", go, "."], cwd=HERE)
     go = os.path.abspath(go)
-    rsoracle = os.path.join(tmp, "rsoracle")
+    rsoracle = os.path.join(tmp, "rsoracle" + EXE)
     sh(["go", "build", "-o", rsoracle, "./tools/rsoracle"], cwd=HERE)
     rng = random.Random(a.seed)
     repo = Repo(tmp, go, os.path.abspath(a.rs), rsoracle)
