@@ -104,6 +104,16 @@ pub fn index_extract(path: &str, data: &[u8]) -> Vec<Sym> {
         .collect()
 }
 
+/// Runs `f` (a parse of `path`, which catches its own panics) marked as
+/// parsing `path`, so the panic hook treats a parser panic as Go's
+/// `safeParse` does (ondemand.Parse, as `files` reaches it).
+pub fn parsing<T>(path: &str, f: impl FnOnce() -> T) -> T {
+    PARSING.with(|p| *p.borrow_mut() = Some(path.to_string()));
+    let r = f();
+    PARSING.with(|p| *p.borrow_mut() = None);
+    r
+}
+
 /// A panic while a parser runs is caught per file (above): print nothing,
 /// or with RNAV_DEBUG Go's `rnav: parser panic on <path>: <value>`. Any
 /// other panic goes to the default hook.

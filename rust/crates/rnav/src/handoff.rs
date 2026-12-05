@@ -34,7 +34,7 @@ pub const NATIVE_ENV: &str = "RNAV_RS_NATIVE";
 pub fn implemented() -> &'static [&'static str] {
     #[cfg(unix)]
     {
-        &["files", "__build-index", "__ensure-index"]
+        &["files", "__build-index", "__ensure-index", "__symdump"]
     }
     #[cfg(not(unix))]
     {

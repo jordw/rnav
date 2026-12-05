@@ -22,7 +22,9 @@ mod handoff;
 #[cfg(unix)]
 mod index;
 #[cfg(unix)]
-mod oracle;
+mod loops;
+#[cfg(unix)]
+mod symbols;
 #[cfg(unix)]
 mod tabwriter;
 #[cfg(unix)]
@@ -52,10 +54,35 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
     extract::install_panic_hook();
     let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
     let code = match raw[0].as_slice() {
-        b"files" => match files::run_files(raw[1..].to_vec(), &mut o) {
-            Ok(()) => 0,
-            Err(files::Exit(c)) => c,
-        },
+        b"files" => {
+            // On a big stack: hit files are parsed for their symbols, and
+            // the parsers recurse per nesting level (extract.rs).
+            let args = raw[1..].to_vec();
+            let run = move || {
+                let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
+                let c = match files::run_files(args, &mut o) {
+                    Ok(()) => 0,
+                    Err(files::Exit(c)) => c,
+                };
+                (o, c)
+            };
+            let (out, c) = match std::thread::Builder::new().stack_size(extract::PATCH_STACK).spawn(run) {
+                Ok(h) => h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)),
+                Err(_) => {
+                    eprintln!("rnav: cannot start the files thread");
+                    std::process::exit(2);
+                }
+            };
+            o = out;
+            c
+        }
+        // Test hook for the symbol/loop differential (`tools/rsoracle`'s
+        // format): every walked file's symbols and loops, from Rust.
+        b"__symdump" if raw.len() == 3 => {
+            use std::os::unix::ffi::OsStrExt;
+            let p = |b: &[u8]| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b));
+            symbols::dump(&p(&raw[1]), &p(&raw[2]))
+        }
         // Test hook for scripts/rsdiff-index: a full trigram-only build into a
         // scratch dir, as Go's tools/rsoracle -index (no symbols).
         b"__build-index" if raw.len() == 3 => {

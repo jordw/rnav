@@ -5,7 +5,7 @@
 use crate::gocompat::{atoi, json_string, quote, shell_quote, to_lower, trim_space};
 use crate::goregex;
 use crate::index;
-use crate::oracle::{Loop, Oracle};
+use crate::symbols::{self, Cache};
 use crate::tabwriter::TabWriter;
 use crate::walk::{self, Walker};
 use std::collections::{HashMap, HashSet};
@@ -609,9 +609,9 @@ fn match_columns(patterns: &[Arg], regex: bool, word: bool) -> Vec<regex::bytes:
     res
 }
 
-fn loop_at(or: &Oracle, rel: &str, line: i64, text: &[u8], cols: &[regex::bytes::Regex]) -> Option<LoopHit> {
-    let fi = or.get(rel);
-    if fi.loops.is_empty() {
+fn loop_at(cache: &Cache, rel: &str, line: i64, text: &[u8], cols: &[regex::bytes::Regex]) -> Option<LoopHit> {
+    let lps = cache.loops(rel);
+    if lps.is_empty() {
         return None;
     }
     let mut cs = Vec::new();
@@ -623,7 +623,7 @@ fn loop_at(or: &Oracle, rel: &str, line: i64, text: &[u8], cols: &[regex::bytes:
             cs.push(start as i64 + 1);
         }
     }
-    fi.loop_at(line, &cs).map(|(l, d): (&Loop, i64)| LoopHit { kind: l.kind.clone(), line: l.line, depth: d })
+    crate::loops::at(&lps, line, &cs).map(|(l, d)| LoopHit { kind: l.kind.clone(), line: l.line, depth: d })
 }
 
 // ------------------------------------------------------------- the command
@@ -786,12 +786,12 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
     let label: Vec<Vec<u8>> = patterns.iter().map(|p| shell_quote(p)).collect();
     let label = label.join(&b" | "[..]);
 
-    let oracle = Oracle::from_env();
+    let cache = Cache::new(&root);
     let cols = match_columns(&patterns, regex, word);
     let mut loop_at_v: Vec<Option<LoopHit>> = Vec::with_capacity(lines.len());
     for (i, l) in lines.iter().enumerate() {
         if in_loop || i < CAP || as_json {
-            loop_at_v.push(loop_at(&oracle, &l.path, l.line, &l.text, &cols));
+            loop_at_v.push(loop_at(&cache, &l.path, l.line, &l.text, &cols));
         } else {
             loop_at_v.push(None);
         }
@@ -814,7 +814,7 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         context_n = AUTO_CONTEXT_LINES;
     }
     if context_n > 0 && !as_json {
-        return files_context(&root, &oracle, &lines, context_n, &label, &mode, o);
+        return files_context(&root, &cache, &lines, context_n, &label, &mode, o);
     }
 
     let nfiles = {
@@ -831,8 +831,8 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
             j.extend_from_slice(b"{\"file\":");
             json_string(&mut j, l.path.as_bytes());
             j.extend_from_slice(format!(",\"line\":{}", l.line).as_bytes());
-            let fi = oracle.get(&l.path);
-            if let Some(s) = fi.enclosing(l.line as u32) {
+            let syms = cache.symbols(&l.path);
+            if let Some(s) = symbols::enclosing(&syms, l.line) {
                 if !s.name.is_empty() {
                     j.extend_from_slice(b",\"symbol\":");
                     json_string(&mut j, &s.name);
@@ -884,8 +884,8 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         if i >= CAP {
             break;
         }
-        let fi = oracle.get(&l.path);
-        let sym = match fi.enclosing(l.line as u32) {
+        let syms = cache.symbols(&l.path);
+        let sym = match symbols::enclosing(&syms, l.line) {
             Some(s) => {
                 let mut v = b" [".to_vec();
                 v.extend_from_slice(&s.name);
@@ -936,7 +936,7 @@ fn split_lines_go(data: &[u8]) -> Vec<&[u8]> {
 /// dispatch.filesContext.
 fn files_context(
     root: &Path,
-    oracle: &Oracle,
+    cache: &Cache,
     lines: &[LineMatch],
     n: i64,
     label: &[u8],
@@ -987,8 +987,8 @@ fn files_context(
                 hi = nl;
             }
             // spanSymbols
-            let fi = oracle.get(path);
-            let mut syms: Vec<&crate::oracle::Symbol> = fi.symbols.iter().collect();
+            let all = cache.symbols(path);
+            let mut syms: Vec<&symbols::Symbol> = all.iter().collect();
             syms.sort_by_key(|s| s.start);
             let mut names: Vec<&[u8]> = Vec::new();
             let mut seen: HashSet<&[u8]> = HashSet::new();

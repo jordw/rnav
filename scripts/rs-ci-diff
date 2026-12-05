@@ -15,7 +15,9 @@
 #      on a copy of this repo's HEAD
 #   3. parsers: Go cmd/symdump vs Rust symdump on the fixtures corpus (every
 #      string literal of the parser tests, plus mutants), the targeted
-#      inputs and this repo's own sources
+#      inputs and this repo's own sources; then `files`'s annotations
+#      (symbols and loops per file): tools/rsoracle vs `rnav __symdump` on
+#      this repo, the loops test literals and the fixtures corpus
 #   4. editcore: the generated core (core_diff.py) and `plan/commit replace`
 #      (oracle.py) at a CI-sized case count
 #   5. rs-shared-index: Go and Rust alternating and racing on one index
@@ -63,6 +65,17 @@ for dirs in "$fx/lits $fx/targeted" "internal rust tools scripts"; do
   res=$(OUT=$T/parsers rust/crates/parsers/diff.sh all $dirs) || { bad "parsers diff.sh"; continue; }
   echo "$res ($dirs)"
   case $res in *" differing=0 "*) ;; *) bad "parsers: $res";; esac
+done
+
+step "3. files annotations: symbols and loops, tools/rsoracle (Go) vs rnav __symdump (Rust)"
+go build -o "$T/rsoracle" ./tools/rsoracle || bad "build rsoracle"
+go run ./internal/codeindex/ondemand/cmd/fixturecorpus -out "$fx/loops" -mutants 10 internal/loops/*_test.go >/dev/null || bad "fixturecorpus (loops)"
+for c in . "$fx/loops" "$fx/lits"; do
+  rm -rf "$T/sym-go" "$T/sym-rs"
+  "$T/rsoracle" "$c" "$T/sym-go" 2>/dev/null && RNAV_RS_NATIVE=__symdump "$RNAV_RS" __symdump "$c" "$T/sym-rs" 2>/dev/null || { bad "symdump run ($c)"; continue; }
+  n=$(diff -rq "$T/sym-go" "$T/sym-rs" | wc -l)
+  echo "symdump $c: $(find "$T/sym-go" -name '*.o' | wc -l) annotated files, $n differ"
+  [ "$n" = 0 ] || bad "symdump differs on $c"
 done
 
 step "4. editcore: generated core and replace path"

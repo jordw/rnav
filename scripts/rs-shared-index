@@ -50,9 +50,9 @@ def sh(args, **kw):
 
 
 class Repo:
-    def __init__(self, tmp, go, rs, rsoracle, name="repo", files=None):
+    def __init__(self, tmp, go, rs, name="repo", files=None):
         """A copy of this repository's HEAD, or (files) a repo of just those."""
-        self.tmp, self.go, self.rs, self.rsoracle = tmp, go, rs, rsoracle
+        self.tmp, self.go, self.rs = tmp, go, rs
         self.root = os.path.join(tmp, name)
         os.makedirs(self.root)
         if files is None:
@@ -65,28 +65,20 @@ class Repo:
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "init")
         self.home = os.path.join(tmp, "home-" + name)
-        self.oracle = os.path.join(tmp, "oracle-" + name)
         self.go_log = os.path.join(tmp, "go-calls-" + name)
         # RNAV_GO for Rust: Go, counting every hand-off and __ensure-index.
         self.go_wrap = os.path.join(tmp, "rnav-go-counting-" + name)
         with open(self.go_wrap, "w") as f:
             f.write('#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' % (self.go_log, go))
         os.chmod(self.go_wrap, 0o755)
-        self.refresh_oracle()
 
     def git(self, *a):
         sh(["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "core.autocrlf=false", *a], cwd=self.root)
 
-    def refresh_oracle(self):
-        # Rust's `files` takes [Symbol] annotations from Go's parse of the
-        # tree as it is now (rust/SPIKE-files.md): regenerate after each edit.
-        shutil.rmtree(self.oracle, ignore_errors=True)
-        sh([self.rsoracle, self.root, self.oracle])
-
     def run(self, which, args, home=None):
         env = dict(os.environ, RNAV_HOME=home or self.home, RNAV_GO=self.go_wrap, RNAV_VERIFY_CMD="")
         if which == "rs":
-            env.update(RNAV_RS_NATIVE="files", RNAV_RS_ORACLE=self.oracle)
+            env.update(RNAV_RS_NATIVE="files")
             if GO_WRITER:
                 env["RNAV_RS_GO_WRITER"] = "1"
             exe = self.rs
@@ -215,7 +207,6 @@ def alternate(repo, rng, steps):
     for i in range(steps):
         if i > 0:
             edits[(i - 1) % len(edits)](i)
-            repo.refresh_oracle()
             repo.age_walk_stamp()
         first, second = ("go", "rs") if i % 2 == 0 else ("rs", "go")
         q = QUERIES[i % len(QUERIES)]
@@ -250,10 +241,10 @@ TEXT_FILES = {
 }
 
 
-def text_only(tmp, go, rs, rsoracle, steps):
+def text_only(tmp, go, rs, steps):
     """A repo with no symbols at all: one build, then trusted and reused."""
     print("== text-only: %d steps, Go and Rust on a symbol-less repo" % steps)
-    repo = Repo(tmp, go, rs, rsoracle, name="textrepo", files=TEXT_FILES)
+    repo = Repo(tmp, go, rs, name="textrepo", files=TEXT_FILES)
     queries = [["files", "zzmarker"], ["files", "--regex", "zz[a-z]+_[0-9]+"], ["files", "zzmarker", "--context", "1"]]
     edits = [
         lambda i: repo.write("docs/notes.txt", "echo foxtrot\nzzmarker golf zzstep_%d\n" % i),
@@ -267,7 +258,6 @@ def text_only(tmp, go, rs, rsoracle, steps):
         edited = i % 2 == 1
         if edited:
             edits[(i // 2) % len(edits)](i)
-            repo.refresh_oracle()
             repo.age_walk_stamp()
         first, second = ("go", "rs") if (i // 2) % 2 == 0 else ("rs", "go")
         q = queries[i % len(queries)]
@@ -307,7 +297,6 @@ def race_round(repo, rng, kind, nproc=8):
         states = ["package internal\n\n// zzmarker flip A\nfunc zzFlip_1() {}\n",
                   "package internal\n\n// zzmarker flip B\nfunc zzFlip_2() {}\nfunc zzFlip_3() {}\n"]
         repo.write(target, states[0])
-        repo.refresh_oracle()
 
         def writer():
             k = 0
@@ -320,7 +309,6 @@ def race_round(repo, rng, kind, nproc=8):
         i = rng.randrange(10**6)
         repo.write("internal/zz_stale_%d.go" % i, "package internal\n\n// zzmarker stale\nfunc zzStale_%d() {}\n" % i)
         repo.write("docs/zz_%d.md" % i, "zzmarker zzdoc_%d\n" % i)
-        repo.refresh_oracle()
         repo.age_walk_stamp()
 
     stamp_before = repo.stamp_id()
@@ -345,7 +333,6 @@ def race_round(repo, rng, kind, nproc=8):
     if kind == "writer":
         for s in states:
             repo.write(target, s)
-            repo.refresh_oracle()
             allowed.append(repo.reference(q))
     else:
         allowed.append(repo.reference(q))
@@ -364,7 +351,6 @@ def race_round(repo, rng, kind, nproc=8):
     if not repo.trusted():
         fail("race %s: index not trusted afterwards" % kind)
     # After the race: both binaries answer like a fresh index, symbols included.
-    repo.refresh_oracle()
     repo.age_walk_stamp()
     for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
         want = repo.reference(qq)
@@ -445,13 +431,11 @@ def main():
         go = os.path.join(tmp, "rnav-go")
         sh(["go", "build", "-o", go, "."], cwd=HERE)
     go = os.path.abspath(go)
-    rsoracle = os.path.join(tmp, "rsoracle")
-    sh(["go", "build", "-o", rsoracle, "./tools/rsoracle"], cwd=HERE)
     rng = random.Random(a.seed)
-    repo = Repo(tmp, go, os.path.abspath(a.rs), rsoracle)
+    repo = Repo(tmp, go, os.path.abspath(a.rs))
     t0 = time.time()
     alternate(repo, rng, a.steps)
-    text_only(tmp, go, os.path.abspath(a.rs), rsoracle, a.steps)
+    text_only(tmp, go, os.path.abspath(a.rs), a.steps)
     for r in range(a.races):
         for kind in ("cold", "stale", "writer"):
             print("== race %d: %s, 4 Go + 4 Rust" % (r + 1, kind))
