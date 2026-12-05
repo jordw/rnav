@@ -41,22 +41,6 @@ func TestRegistry_StructuralSanity(t *testing.T) {
 			seenExt[ext] = c.ID
 		}
 
-		// Capability implication: rename without scope is a contradiction.
-		if c.SameFileRename && !c.Scope {
-			t.Errorf("%s: SameFileRename=true but Scope=false", c.ID)
-		}
-		if c.CrossFileRename && !c.Scope {
-			t.Errorf("%s: CrossFileRename=true but Scope=false", c.ID)
-		}
-		if c.CrossFileRename && !c.SameFileRename {
-			t.Errorf("%s: CrossFileRename=true but SameFileRename=false", c.ID)
-		}
-		// Imports without symbol parsing makes no sense — both are emitted
-		// by the same parse_<lang>.go.
-		if c.ParseImports && !c.ParseSymbols {
-			t.Errorf("%s: ParseImports=true but ParseSymbols=false", c.ID)
-		}
-
 		switch c.EvalTier {
 		case "primary", "verified", "experimental":
 		default:
@@ -109,17 +93,31 @@ func TestByPath(t *testing.T) {
 }
 
 func TestExtensionsWith(t *testing.T) {
-	scopeExts := ExtensionsWith(func(c *Capability) bool { return c.Scope })
-	for _, ext := range scopeExts {
-		c := ByExt(ext)
-		if c == nil || !c.Scope {
-			t.Errorf("ExtensionsWith(Scope) returned %q whose owner has Scope=false", ext)
+	primary := ExtensionsWith(func(c *Capability) bool { return c.EvalTier == "primary" })
+	if len(primary) == 0 {
+		t.Fatal("no primary-tier extensions")
+	}
+	for _, ext := range primary {
+		if c := ByExt(ext); c == nil || c.EvalTier != "primary" {
+			t.Errorf("ExtensionsWith(primary) returned %q whose owner isn't primary", ext)
 		}
 	}
-	// Scala must NOT appear — it's parser-only.
-	for _, ext := range scopeExts {
-		if ext == ".scala" || ext == ".sc" {
-			t.Errorf("ExtensionsWith(Scope) included scala ext %q; scala has Scope=false", ext)
-		}
+	if got := ExtensionsWith(func(*Capability) bool { return false }); len(got) != 0 {
+		t.Errorf("a false predicate matched %v", got)
+	}
+}
+
+func TestNoSymbolsReason(t *testing.T) {
+	if got := NoSymbolsReason("a.go"); got != "" {
+		t.Errorf("Go parses symbols; got %q", got)
+	}
+	if got := NoSymbolsReason("a.unknown"); got != "" {
+		t.Errorf("unregistered extension: got %q, want empty", got)
+	}
+	saved := Registry
+	t.Cleanup(func() { Registry = saved })
+	Registry = append([]Capability{{ID: "x", DisplayName: "Xlang", Extensions: []string{".x"}}}, saved...)
+	if got, want := NoSymbolsReason("a.x"), "Xlang has no symbol parser"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

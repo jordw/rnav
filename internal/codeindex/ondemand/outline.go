@@ -23,7 +23,7 @@ func OutlineFile(path string, depth int) (string, error) {
 // OutlineFileFromSource is like OutlineFile but takes pre-loaded source bytes.
 func OutlineFileFromSource(path string, src []byte, depth int) (string, error) {
 	if !Parseable(path) {
-		if reason := langspec.UnsupportedReason(path, "symbols"); reason != "" {
+		if reason := langspec.NoSymbolsReason(path); reason != "" {
 			return "", fmt.Errorf("outline: %s (%s)", reason, path)
 		}
 		return "", fmt.Errorf("unsupported language for %s", path)
