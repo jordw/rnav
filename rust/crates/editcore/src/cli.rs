@@ -686,7 +686,7 @@ fn replace_range(file: &str, lo: i64, hi: i64, new: &[u8]) -> Result<Plan, Strin
     if !repl.is_empty() && end > 0 && data[end - 1] == b'\n' && !repl.ends_with(b"\n") {
         repl.push(b'\n');
     }
-    let fh = crate::txn::file_hash(file)?;
+    let fh = crate::txn::hash_bytes(&data); // the bytes the span came from
     let text = {
         let s = start;
         let e = data[s..].iter().position(|&c| c == b'\n').map(|i| s + i).unwrap_or(data.len());

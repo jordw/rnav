@@ -323,7 +323,7 @@ pub fn replace_batch(root: &str, edits: &[Edit], scope: &str) -> Result<(Plan, V
             if !contains(&data, &old) {
                 continue;
             }
-            let Ok(fh) = txn::file_hash(&path) else { break };
+            let fh = txn::hash_bytes(&data); // the bytes the plan is built from
             order.push(path.clone());
             files.insert(path.clone(), FileState { cur: data.clone(), orig: data, hash: fh });
             break;
@@ -395,7 +395,7 @@ pub fn replace(root: &str, old: &[u8], new: &[u8], scope: &str) -> Result<Plan, 
         if !contains(&data, &ob) {
             continue;
         }
-        let Ok(fh) = txn::file_hash(&path) else { continue };
+        let fh = txn::hash_bytes(&data); // the bytes the plan is built from
         let mut off = 0;
         while off + ob.len() <= data.len() {
             let Some(i) = index(&data[off..], &ob) else { break };

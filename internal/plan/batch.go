@@ -3,7 +3,6 @@ package plan
 import (
 	"bytes"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
@@ -156,7 +155,7 @@ func ReplaceBatch(root string, edits []Edit, scope string) (*Plan, []EditResult,
 	// holding only text that an earlier edit *wrote* necessarily contained that
 	// earlier edit's old text, so it is already a candidate.
 	err := codeindex.RepoFiles(root, func(path string) error {
-		data, rerr := os.ReadFile(path)
+		data, rerr := readSource(path)
 		if rerr != nil || codeindex.IsBinary(data) {
 			return nil
 		}
@@ -167,11 +166,7 @@ func ReplaceBatch(root string, edits []Edit, scope string) (*Plan, []EditResult,
 			if old, _ := AdaptEOL(data, []byte(e.Old), nil); !bytes.Contains(data, old) {
 				continue
 			}
-			fh, herr := edit.FileHash(path)
-			if herr != nil {
-				return nil
-			}
-			files[path] = &fileState{orig: data, cur: data, hash: fh}
+			files[path] = &fileState{orig: data, cur: data, hash: edit.HashBytes(data)}
 			order = append(order, path)
 			break
 		}

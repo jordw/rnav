@@ -155,19 +155,26 @@ func TestCheck_PermissionOnlyChange_IsClean(t *testing.T) {
 	}
 }
 
-// Symlink retargeting: os.Lstat sees the symlink itself — mtime of the
-// link is updated on retarget. We rely on that: a retarget counts as
-// Modified.
+// Symlink retargeting, for a walker that emits links (rnav's own walk never
+// does: walk.RepoFiles skips them). Capture and Check stat through the link,
+// so a link carries its target's mtime and size, and a retarget is Modified
+// exactly when the new target's differ from the old one's. A retarget between
+// two targets of the same size and mtime goes unseen — the same blind spot as
+// a same-size rewrite within one mtime tick (see Entry).
+//
+// The targets get explicit, distinct mtimes: written back to back they share
+// one on kernels whose file timestamps come from a coarse clock tick (CI's
+// ubuntu runners), and both are 11 bytes, so the retarget was invisible there.
 func TestCheck_SymlinkRetargetIsModified(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		// Known 1.0 limitation: the walk stats through the link on Windows, so a
-		// retarget between same-size, same-mtime targets goes unseen. Symlinks in
-		// Windows checkouts need core.symlinks and Developer Mode, so this is rare.
-		t.Skip("symlink retarget detection is unix-only")
+		// Creating a symlink needs Developer Mode or admin rights there, and
+		// this has not been run on Windows.
+		t.Skip("symlink retarget test is unix-only")
 	}
 	root := t.TempDir()
-	write(t, root, "target1.go", "package t1\n")
-	write(t, root, "target2.go", "package t2\n")
+	base := time.Now().Add(1000 * time.Hour).Truncate(time.Second)
+	setMtime(t, write(t, root, "target1.go", "package t1\n"), base)
+	setMtime(t, write(t, root, "target2.go", "package t2\n"), base.Add(2*time.Second))
 	linkPath := filepath.Join(root, "link.go")
 	if err := os.Symlink("target1.go", linkPath); err != nil {
 		t.Skipf("symlinks unsupported: %v", err)
@@ -178,10 +185,7 @@ func TestCheck_SymlinkRetargetIsModified(t *testing.T) {
 		t.Fatalf("capture missed symlink")
 	}
 
-	// Remove and re-create pointing elsewhere; the new link's mtime
-	// will be later than the captured one (even on 1-second mtime
-	// filesystems, since we sleep across the boundary).
-	time.Sleep(1100 * time.Millisecond)
+	// Remove and re-create pointing elsewhere.
 	if err := os.Remove(linkPath); err != nil {
 		t.Fatalf("unlink: %v", err)
 	}

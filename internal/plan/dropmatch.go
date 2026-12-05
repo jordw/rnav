@@ -2,7 +2,6 @@ package plan
 
 import (
 	"fmt"
-	"os"
 	"sort"
 
 	"github.com/jordw/rnav/internal/edit"
@@ -47,7 +46,7 @@ func DropMatch(root, match, scope string) (*Plan, error) {
 		}
 		data, ok := contents[o.File]
 		if !ok {
-			d, rerr := os.ReadFile(o.File)
+			d, rerr := readSource(o.File)
 			if rerr != nil {
 				continue
 			}
@@ -55,8 +54,8 @@ func DropMatch(root, match, scope string) (*Plan, error) {
 		}
 		hi := extendStatement(data, o.Line)
 		start, end, ok := rangeSpan(data, o.Line, hi)
-		if !ok {
-			continue
+		if !ok || !holdsAt(data, o.Byte, match) {
+			continue // the occurrence came from an older reading of the file
 		}
 		byFile[o.File] = append(byFile[o.File], span{start, end, o.Line, hi, classLabel(o.Class), o.Text})
 	}
@@ -88,10 +87,7 @@ func DropMatch(root, match, scope string) (*Plan, error) {
 			}
 			merged = append(merged, sp)
 		}
-		fh, herr := edit.FileHash(path)
-		if herr != nil {
-			continue
-		}
+		fh := edit.HashBytes(contents[path]) // the bytes the spans were taken from
 		for _, sp := range merged {
 			text := sp.text
 			if sp.hi > sp.lo {

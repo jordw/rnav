@@ -90,7 +90,7 @@ func Rename(root, oldName, newName, scope, round string, substring bool) (*Plan,
 			continue
 		}
 		data, fh, ok := fc.load(o.File)
-		if !ok {
+		if !ok || !holdsAt(data, o.Byte, oldName) {
 			continue
 		}
 		hunks = append(hunks, Hunk{
@@ -213,7 +213,7 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 		if !inScope(path, root, scope) {
 			return nil
 		}
-		data, rerr := os.ReadFile(path)
+		data, rerr := readSource(path)
 		if rerr != nil || codeindex.IsBinary(data) {
 			return nil
 		}
@@ -221,10 +221,7 @@ func Replace(root, oldStr, newStr, scope string) (*Plan, error) {
 		if !bytes.Contains(data, ob) {
 			return nil
 		}
-		fh, herr := edit.FileHash(path)
-		if herr != nil {
-			return nil
-		}
+		fh := edit.HashBytes(data)
 		for off := 0; off+len(ob) <= len(data); {
 			i := bytes.Index(data[off:], ob)
 			if i < 0 {
@@ -317,7 +314,7 @@ func renameSubstring(root, oldName, newName, scope string) (*Plan, error) {
 			}
 			seen[loc{o.File, o.Byte}] = true
 			data, fh, ok := fc.load(o.File)
-			if !ok {
+			if !ok || !holdsAt(data, o.Byte, v.old) {
 				continue
 			}
 			hunks = append(hunks, Hunk{
@@ -380,17 +377,14 @@ func ReplaceRange(root, file string, lo, hi int, newText string) (*Plan, error) 
 // zero-length hunk), guarded by the file hash like every edit. The caller
 // picks the offset (a line boundary) and the surrounding newlines.
 func Insert(root, file string, off int, text string) (*Plan, error) {
-	data, err := os.ReadFile(file)
+	data, err := readSource(file)
 	if err != nil {
 		return nil, err
 	}
 	if off < 0 || off > len(data) {
 		return nil, fmt.Errorf("insert: offset %d is outside %s (%d bytes)", off, filepath.Base(file), len(data))
 	}
-	fh, err := edit.FileHash(file)
-	if err != nil {
-		return nil, err
-	}
+	fh := edit.HashBytes(data)
 	h := Hunk{File: file, Offset: off, Len: 0, Repl: text, FileHash: fh, Line: lineAt(data, off), Text: lineTextAt(data, off)}
 	return &Plan{Intent: "insert", Hunks: []Hunk{h}, Total: 1}, nil
 }
@@ -399,7 +393,7 @@ func rangeEdit(root, file string, lo, hi int, repl, intent string) (*Plan, error
 	if lo < 1 || hi < lo {
 		return nil, fmt.Errorf("%s: invalid line range %d-%d", intent, lo, hi)
 	}
-	data, err := os.ReadFile(file)
+	data, err := readSource(file)
 	if err != nil {
 		return nil, err
 	}
@@ -413,10 +407,7 @@ func rangeEdit(root, file string, lo, hi int, repl, intent string) (*Plan, error
 	if intent == "replace" && repl != "" && end > 0 && data[end-1] == '\n' && !strings.HasSuffix(repl, "\n") {
 		repl += "\n"
 	}
-	fh, err := edit.FileHash(file)
-	if err != nil {
-		return nil, err
-	}
+	fh := edit.HashBytes(data)
 	h := Hunk{
 		File: file, Offset: start, Len: end - start, Repl: repl,
 		FileHash: fh, ID: 0, Line: lo, Text: lineTextAt(data, start),
@@ -653,7 +644,7 @@ func (c fileCache) load(path string) ([]byte, string, bool) {
 	if e, ok := c[path]; ok {
 		return e.data, e.hash, e.data != nil
 	}
-	data, err := os.ReadFile(path)
+	data, err := readSource(path)
 	if err != nil {
 		c[path] = struct {
 			data []byte
@@ -667,6 +658,13 @@ func (c fileCache) load(path string) ([]byte, string, bool) {
 		hash string
 	}{data, h}
 	return data, h, true
+}
+
+// holdsAt reports whether data has s at byte off. The planners take offsets
+// from a scan's own reading of a file and hash fileCache's: if another process
+// changed the file between the two, the offset no longer names the text.
+func holdsAt(data []byte, off int, s string) bool {
+	return off >= 0 && off+len(s) <= len(data) && string(data[off:off+len(s)]) == s
 }
 
 // markedLine renders the source line holding [off, off+n) with the occurrence

@@ -24,6 +24,19 @@ covered and may change in any release.
 
 ### Fixed
 
+- Two rnav processes committing to one file at once could mis-apply an edit:
+  a plan took its offsets from one reading of the file and its hash guard from
+  a second, so a commit landing between the two reads passed the guard and the
+  edit was spliced at stale offsets (a mangled line, or with a batched
+  `replace` the other commit's change reverted). Every plan now hashes the
+  bytes it was built from, and rename and `drop --match` skip an occurrence
+  whose offset no longer holds the text; a commit planned against the old text
+  is refused as "splice failed" and can be retried.
+- On Windows, `commit replace` could report "no occurrences … nothing
+  changed" for text that is in the file, when another process (a concurrent
+  rnav commit) was renaming a new version over it at that moment: the failed
+  read was taken as an unreadable file. A plan now retries such a read under
+  the file's commit lock.
 - In a repo whose files have no symbols at all (only Markdown, text and the
   like), every command rebuilt the index from scratch. The index now records
   that its symbol table is complete even when it is empty, so such a repo is

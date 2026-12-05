@@ -1,8 +1,6 @@
 package plan
 
 import (
-	"os"
-
 	"github.com/jordw/rnav/internal/edit"
 	"github.com/jordw/rnav/internal/structedit"
 )
@@ -11,14 +9,11 @@ import (
 // splice covers only the value's bytes (or the inserted / deleted entry), so
 // the rest of the file is untouched. Diffs holds the unified-diff preview.
 func Set(root, file string, op structedit.Op) (*Plan, structedit.Result, error) {
-	fh, err := edit.FileHash(file)
+	data, err := readSource(file)
 	if err != nil {
 		return nil, structedit.Result{}, err
 	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return nil, structedit.Result{}, err
-	}
+	fh := edit.HashBytes(data)
 	r, err := structedit.Set(data, structedit.FormatFor(file, data), op)
 	if err != nil {
 		return nil, r, err

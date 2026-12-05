@@ -61,3 +61,14 @@ func lockFiles(files []string) (unlock func()) {
 		}
 	}
 }
+
+// ReadLocked reads path with read while holding the lock Commit takes on the
+// file, so the read cannot overlap another rnav process's commit to it.
+func ReadLocked(path string, read func(string) ([]byte, error)) ([]byte, error) {
+	real := path
+	if r, err := filepath.EvalSymlinks(path); err == nil {
+		real = r // Commit locks the real path
+	}
+	defer lockFiles([]string{real})()
+	return read(path)
+}
