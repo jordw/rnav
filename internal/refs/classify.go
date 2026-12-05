@@ -11,7 +11,7 @@ import (
 
 // lang describes one language's comment and string grammar, as far as the
 // classifier needs it: enough to tell code from comment and string text. It is
-// not a lexer — no numbers, operators or regex literals — but every construct
+// not a lexer — no numbers or operators — but every construct
 // below that can hide or reveal a name is handled.
 type lang struct {
 	name      string
@@ -35,6 +35,8 @@ type lang struct {
 	zig       bool     // \\ line strings; @"…" is a quoted identifier (code)
 	heredoc   heredocRule
 	yaml      bool // quotes open a string only where a YAML value starts
+	regex     bool // /…/ regex literals where an expression starts (JS/TS)
+	jsxProse  bool // a ' right after a name is prose (JSX text: don't), not a string
 }
 
 type hashRule uint8
@@ -83,7 +85,7 @@ var (
 	langSwift  = &lang{name: "swift", known: true, line: []string{"//"}, block: true, nestBlock: true, sq: sqChar, triple: true, tripleEsc: true, swiftRaw: true}
 	langScala  = &lang{name: "scala", known: true, line: []string{"//"}, block: true, nestBlock: true, sq: sqRust, triple: true}
 	langRust   = &lang{name: "rust", known: true, line: []string{"//"}, block: true, nestBlock: true, sq: sqRust, multiline: true, rustRaw: true}
-	langJS     = &lang{name: "js", known: true, line: []string{"//"}, block: true, sq: sqString, bt: btTemplate}
+	langJS     = &lang{name: "js", known: true, line: []string{"//"}, block: true, sq: sqString, bt: btTemplate, regex: true, jsxProse: true}
 	langPHP    = &lang{name: "php", known: true, line: []string{"//"}, hash: hashPHP, block: true, sq: sqString, bt: btString, multiline: true, heredoc: heredocPHP}
 	langZig    = &lang{name: "zig", known: true, line: []string{"//"}, sq: sqChar, zig: true}
 	langPython = &lang{name: "python", known: true, hash: hashAlways, sq: sqString, triple: true, tripleEsc: true, python: true}
@@ -261,6 +263,12 @@ func (c *classifier) token(i int) (int, bool) {
 		c.add(i, end, Comment, !closed)
 		return end, true
 	}
+	if lg.regex && b == '/' {
+		if end, ok := c.regexLiteral(i); ok {
+			c.add(i, end, String, false)
+			return end, true
+		}
+	}
 	if lg.luaLong && b == '[' {
 		if lvl, ok := luaLongOpen(src, i); ok {
 			end, closed := luaLongClose(src, i, lvl)
@@ -347,6 +355,9 @@ func (c *classifier) singleQuote(i int) (int, bool) {
 	src, n, lg := c.src, len(c.src), c.lg
 	if lg.yaml && !c.yamlValueStart(i) {
 		return 0, false
+	}
+	if lg.jsxProse && c.prevIdent(i) {
+		return i + 1, true // a name then a quote is never JS; in JSX text it is an apostrophe
 	}
 	if lg.python && hasPrefixAt(src, i, "'''") {
 		return c.tripleQuoted(i, i, "'''", true), true
@@ -499,6 +510,86 @@ func (c *classifier) prefixed(i int) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// regexLiteral recognises a JS regex literal at the '/' at i and returns the
+// index past its flags. A '/' is a regex only where an expression starts (after
+// an operator, an opening bracket, ',' ';' or a keyword like return), and only
+// if it closes on the same line; otherwise it is division. A '/' after '<' or
+// before '>' is JSX (</a>, <A />), never a regex.
+func (c *classifier) regexLiteral(i int) (int, bool) {
+	src, n := c.src, len(c.src)
+	if i+1 >= n || src[i+1] == '>' || !c.exprStart(i) {
+		return 0, false
+	}
+	inClass := false
+	for k := i + 1; k < n; k++ {
+		switch src[k] {
+		case '\\':
+			k++
+		case '\n', '\r':
+			return 0, false
+		case '[':
+			inClass = true
+		case ']':
+			inClass = false
+		case '/':
+			if !inClass {
+				k++
+				for k < n && lexkit.IsASCIIAlpha(src[k]) {
+					k++
+				}
+				return k, true
+			}
+		}
+	}
+	return 0, false
+}
+
+// exprStart reports whether an expression may start at i: what precedes it,
+// skipping blanks and comments, is an operator, an opening bracket, a
+// separator, a keyword that takes an operand, or nothing at all.
+func (c *classifier) exprStart(i int) bool {
+	src := c.src
+	j := i - 1
+	last := len(c.out) - 1
+	for j >= 0 {
+		switch src[j] {
+		case ' ', '\t', '\n', '\r':
+			j--
+			continue
+		}
+		for last >= 0 && c.out[last].start > j {
+			last--
+		}
+		if last >= 0 && j < c.out[last].end {
+			if c.out[last].class != Comment {
+				// a string: '…' / x is division; but `…${ opens an expression
+				return src[j] == '{' && c.out[last].end == j+1
+			}
+			j = c.out[last].start - 1
+			continue
+		}
+		break
+	}
+	if j < 0 {
+		return true
+	}
+	if strings.IndexByte("(,=:[!&|?{};+-*%>~^", src[j]) >= 0 {
+		return true
+	}
+	if !isIdentByte(src[j]) {
+		return false
+	}
+	k := j
+	for k > 0 && isIdentByte(src[k-1]) {
+		k--
+	}
+	switch string(src[k : j+1]) {
+	case "return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await", "instanceof":
+		return true
+	}
+	return false
 }
 
 // scanEscaped scans a quoted body from j (just past the opening quote) to just
