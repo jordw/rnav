@@ -108,10 +108,11 @@ func (ed *editor) set(root *node, segs []seg, op Op) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-		if n := len(ed.src); n > 0 && ed.src[n-1] != '\n' {
+		at := ed.yp.firstDocEnd()
+		if at > 0 && ed.src[at-1] != '\n' {
 			text = "\n" + text
 		}
-		return Result{Start: len(ed.src), End: len(ed.src), Text: text + "\n", Action: "insert"}, nil
+		return Result{Start: at, End: at, Text: text + "\n", Action: "insert"}, nil
 	}
 	cur := root
 	var owner *entry

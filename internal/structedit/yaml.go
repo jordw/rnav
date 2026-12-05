@@ -51,6 +51,27 @@ func (p *yamlParser) isMarker(li int) bool {
 		(len(t) == 3 || t[3] == ' ' || t[3] == '\t')
 }
 
+
+// firstDocEnd is where the first document ends: the start of the "..." or
+// next "---" line that closes it, else EOF. An insert into an empty document
+// goes there, not after a marker into the next document (or none).
+func (p *yamlParser) firstDocEnd() int {
+	started := false
+	for li := range p.lines {
+		if !p.isMarker(li) {
+			if p.isContent(li) && !strings.HasPrefix(p.text(li), "%") {
+				started = true
+			}
+			continue
+		}
+		if strings.HasPrefix(p.text(li), "...") || started {
+			return p.lines[li].start
+		}
+		started = true // the "---" that opens the first document
+	}
+	return len(p.src)
+}
+
 func (p *yamlParser) isContent(li int) bool {
 	l := p.lines[li]
 	body := p.src[l.start+l.indent : l.end]

@@ -140,7 +140,10 @@ func FuzzSet(f *testing.F) {
 		// Setting it again finds exactly what the first set wrote: the value
 		// reads back whole (x,y written plain into a flow list would be two
 		// items, and the second set would find only x).
-		if !op.Delete {
+		// (Not when it replaced a collection: a list item found by its name:
+		// or id: loses that name to the new value. Nor for multi-line values:
+		// those are YAML block text, written as given.)
+		if !op.Delete && !strings.ContainsAny(r.Old, ":[{\n") && !strings.ContainsAny(value, "\r\n") {
 			r2, err := Set(out, format, Op{Path: path, Value: value, String: op.String})
 			if err != nil {
 				t.Fatalf("set, then the same path no longer resolves: %v\nsrc: %q\nop: %+v\nout: %q", err, src, op, out)
