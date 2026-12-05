@@ -627,7 +627,7 @@ func printSymbol(s *ondemand.SymbolInfo, root string, pad int) {
 	if strings.TrimSpace(body) == "" {
 		body = readLineRange(s.File, int(s.StartLine), int(s.EndLine))
 	}
-	fmt.Println(body)
+	fmt.Println(strings.TrimSuffix(strings.ReplaceAll(body, "\r\n", "\n"), "\r")) // display only: CRLF files
 }
 
 // runPlan compiles a rename intent into a Plan and renders the candidate hunks
@@ -730,7 +730,7 @@ func renderExpanded(pl *plan.Plan, spec, root string) {
 		}
 		fmt.Printf("[%d] %s:%d  (in %s)\n", h.ID, relPath(h.File, root), h.Line, label)
 		for _, line := range strings.Split(readLineRange(h.File, lo, hi), "\n") {
-			fmt.Printf("    %s\n", line)
+			fmt.Printf("    %s\n", strings.TrimSuffix(line, "\r"))
 		}
 		fmt.Println()
 	}
@@ -1685,7 +1685,8 @@ func focusLines(file, rng string) {
 		hi = len(lines)
 	}
 	for i := lo; i <= hi; i++ {
-		fmt.Printf("%d\t%s\n", i, lines[i-1])
+		// A CRLF file's lines keep their \r in the file; the display drops it.
+		fmt.Printf("%d\t%s\n", i, strings.TrimSuffix(lines[i-1], "\r"))
 	}
 }
 
