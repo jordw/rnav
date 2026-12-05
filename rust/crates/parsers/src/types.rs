@@ -3,6 +3,7 @@
 
 use crate::{erb, ruby};
 use crate::{go, python, ts};
+use crate::{java, kotlin, scala};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SymbolInfo {
@@ -106,6 +107,9 @@ pub enum Lang {
     TSX,
     Ruby,
     ERB,
+    Java,
+    Kotlin,
+    Scala,
 }
 
 pub fn lang_for_path(path: &str) -> Option<Lang> {
@@ -121,6 +125,9 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
         ".tsx" | ".js" | ".jsx" | ".mjs" | ".cjs" => Some(Lang::TSX),
         ".rb" => Some(Lang::Ruby),
         ".erb" => Some(Lang::ERB),
+        ".java" => Some(Lang::Java),
+        ".kt" | ".kts" => Some(Lang::Kotlin),
+        ".scala" | ".sc" => Some(Lang::Scala),
         _ => None,
     }
 }
@@ -134,6 +141,9 @@ pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
         Lang::TSX => to_symbol_info(src, ts::parse_tsx(src).symbols),
         Lang::Ruby => to_symbol_info(src, ruby_raw(ruby::parse_ruby(src))),
         Lang::ERB => to_symbol_info(src, erb_raw(erb::parse_erb(src))),
+        Lang::Java => to_symbol_info(src, java::parse_java(src).symbols),
+        Lang::Kotlin => to_symbol_info(src, kotlin::parse_kotlin(src).symbols),
+        Lang::Scala => to_symbol_info(src, scala::parse_scala(src).symbols),
     });
     r.unwrap_or_default()
 }

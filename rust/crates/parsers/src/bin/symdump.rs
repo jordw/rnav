@@ -3,6 +3,7 @@
 use parsers::ruby;
 use parsers::types::{lang_for_path, parse_bytes, parse_lang, Lang};
 use parsers::{go, python, ts};
+use parsers::{java, kotlin, scala};
 use std::io::{BufRead, Write};
 use std::time::Instant;
 
@@ -17,6 +18,16 @@ fn esc(out: &mut Vec<u8>, s: &[u8]) {
         }
     }
     out.push(b'"');
+}
+
+/// `[path,line]` per import (the JVM parsers' shape).
+fn path_line_imports<'a>(parts: &mut Vec<Vec<u8>>, ims: impl Iterator<Item = (&'a Vec<u8>, i64)>) {
+    for (path, line) in ims {
+        let mut b = vec![b'['];
+        esc(&mut b, path);
+        b.extend_from_slice(format!(",{}]", line).as_bytes());
+        parts.push(b);
+    }
 }
 
 fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
@@ -60,6 +71,15 @@ fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
                     b.extend_from_slice(format!(",{}]", im.line).as_bytes());
                     parts.push(b);
                 }
+            }
+            Lang::Java => {
+                path_line_imports(&mut parts, java::parse_java(src).imports.iter().map(|i| (&i.path, i.line)))
+            }
+            Lang::Kotlin => {
+                path_line_imports(&mut parts, kotlin::parse_kotlin(src).imports.iter().map(|i| (&i.path, i.line)))
+            }
+            Lang::Scala => {
+                path_line_imports(&mut parts, scala::parse_scala(src).imports.iter().map(|i| (&i.path, i.line)))
             }
         }
         parts.join(&b","[..])
@@ -151,6 +171,9 @@ fn run_bench(w: &mut impl Write, paths: &[String], n: usize) {
                 Lang::TS | Lang::TSX => "ts",
                 Lang::Ruby => "rb",
                 Lang::ERB => "erb",
+                Lang::Java => "java",
+                Lang::Kotlin => "kotlin",
+                Lang::Scala => "scala",
             };
             by_lang.entry(key).or_default().push((l, src));
         }

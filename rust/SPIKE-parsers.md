@@ -275,3 +275,96 @@ search in Rust, against Go's assembly.
 writes them, and `diff.sh all` picks them up. 99,348 parser inputs, 0 diffs,
 all checks passed, in about 1 minute. Corpora were shallow clones in
 /tmp/rbcorp, deleted at the end.
+## Step 1b: Java, Kotlin and Scala
+
+Agent: rw sub-agent of rnav-misty-horse-mlv9b3, 2026-12-05, same kind of
+shared 2-vCPU arm64 VM, Go 1.24.4, Rust 1.100.1. VM clock (`date -u`).
+
+### Shared to the three
+
+- Timeline: brief and Go sources read 19:27:20 to 19:27:55; the three ports
+  written in one pass, Java, Kotlin, Scala, and first compiled at about 19:31
+  (**~3.5 min for all three**; one missing lifetime and one clippy
+  `collapsible_match` were the only fixes); fixtures 0 diffs at 19:31:37;
+  real repos and their mutants 0 diffs by 19:34; coverage, targeted inputs and
+  seeded bugs by 19:38; CI script, benchmarks and gates by 19:41.
+- Wiring: `Lang::{Java,Kotlin,Scala}` routed as langs.go does (`.java`,
+  `.kt`/`.kts`, `.scala`/`.sc`); Go `cmd/symdump` and Rust `symdump` dump
+  their `[path,line]` imports; `diff.sh java|kotlin|scala`, and `all` takes
+  them too. lexkit is unchanged: Kotlin's `ScanInterpolatedString` call
+  (fixed `"`, `${`, and a `SkipBalanced` callback) is a local
+  `scan_kotlin_string` in kotlin.rs, so no shared-file conflict;
+  `ScopeStack.Any` is `entries.iter().any`.
+- Corpora (shallow clones in /tmp, deleted at the end): spring-framework,
+  guava, pekko, scala/scala, ktor, JetBrains/kotlin sparse
+  (`compiler/frontend`, `compiler/fir/tree`, `core/compiler.common`,
+  `libraries/stdlib/src`). Fixtures: the 16,555 `cmd/fixturecorpus` inputs
+  (every ondemand/lexkit test literal plus 10 mutants each) as each extension.
+  Real-file mutants: `fixturecorpus -from <list> -sample 400 -mutants 20`
+  per language.
+- CI: `scripts/rs-ci-diff` hard-links each fixture to `.java`, `.kt` and
+  `.scala`, so its parser step now diffs 115,906 inputs (was ~66k); the 6 new
+  targeted inputs are picked up by the existing copy loop.
+- Coverage: Go `go build -cover` symdump run over every input below
+  (note: with `-coverpkg=./internal/codeindex/ondemand` this Go wrote no
+  counter files at all; plain `-cover` works).
+- Harness can fail: 6 seeded one-token bugs in the Rust; 3 were caught by the
+  corpora (1,679 / 131 / 83 differing files), 3 survived every corpus and are
+  now each caught by a targeted input (below).
+- Diff classes found: **none**. Every input was byte-identical from the first
+  compile. No Go bug needed matching for output; see the per-language notes
+  for dead code and quirks kept.
+- `panic = "abort"` is set in the workspace release profile, which
+  `diff.sh` builds with, so `parse_lang`'s `catch_unwind` (safeParse) cannot
+  catch anything there: a Rust parser panic would abort symdump rather than
+  degrade to no symbols. None happened on any input here. Worth settling
+  before the parsers go into `crates/rnav`.
+
+### Java
+
+- Rust `java.rs`: 543 code / 571 lines (Go parse_java.go 517 / 621).
+- Zero diffs: fixtures 16,555; real 13,886 files (spring-framework, guava,
+  pekko, scala, kotlin, ktor); 8,568 real-file mutants; targeted.
+- Coverage of parse_java.go: 98.0% from corpora, **98.3%** with targeted
+  (296/301). Uncovered, unreachable: the `'\n'` arms of
+  `parseRecordHeader` and `tryParseMethod` (both follow
+  `SkipWSAndCSlashComments`, which eats newlines); `atClassScope`'s
+  `javaFunction` arm and final `return false` (function scopes are never
+  pushed, and it is only called with a class scope on top).
+- Targeted: `recordeof.java` (record header ending in spaces at EOF),
+  `nonsealed.java` (kills the seeded "drop the `non` modifier" survivor).
+- Benchmark (spring-framework, 9,298 files, 49.7 MB, 3 rounds): Go
+  219 / 227 / 202 MB/s, Rust 306 / 302 / 306 MB/s, **1.35–1.51×**.
+
+### Kotlin
+
+- Rust `kotlin.rs`: 666 / 697 (Go 640 / 806).
+- Zero diffs: fixtures 16,555; real 3,986 files (kotlin sparse, ktor,
+  spring-framework's .kt); 9,324 mutants; targeted.
+- Coverage of parse_kotlin.go: 98.4%, **99.0%** with targeted (383/387).
+  Unreachable: `parsePrimaryCtorParams`' not-`(` guard (only called on `(`)
+  and its `//` and `/*` arms (`kotlinStringScanner` consumes comments first).
+- Targeted: `companionkw.kt` (keyword after `companion object` put back),
+  `typealiaseof.kt` (`typealias` with no name), `ctorangle.kt` (`<` nested
+  inside a default value; kills the seeded "drop the depth==1 guard"
+  survivor).
+- Quirks kept: `parseTopLevelProperty` steps over a newline inside brackets
+  with `Pos++`, so the scanner's line count misses it (later symbols on
+  lines after a multi-line top-level initializer are off by those lines).
+  The seeded `Next()` "fix" changed 1,679 files.
+- Benchmark (kotlin sparse + ktor, 3,590 files, 15.1 MB): Go 219 / 226 / 182,
+  Rust 303 / 303 / 301 MB/s, **1.34–1.66×**.
+
+### Scala
+
+- Rust `scala.rs`: 368 / 391 (Go 425 / 476). Shorter because Go's
+  `memberStart` is written but never read, and `currentKind` and
+  `scalaObject` are unused: the port drops all three.
+- Zero diffs: fixtures 16,555; real 12,318 files (scala/scala, pekko);
+  8,631 mutants; targeted.
+- Coverage of parse_scala.go: **98.8%** (245/248); the 3 uncovered
+  statements are the dead `currentKind`.
+- Targeted: `importtab.scala` (trailing tab trimmed from an import path;
+  kills the seeded "trim spaces only" survivor).
+- Benchmark (scala/scala, 9,465 files, 21.0 MB): Go 197 / 195 / 166,
+  Rust 248 / 254 / 253 MB/s, **1.26–1.52×**.

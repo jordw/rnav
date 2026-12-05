@@ -4,9 +4,12 @@
 //! ../../SPIKE-parsers.md.
 pub mod erb;
 pub mod go;
+pub mod java;
+pub mod kotlin;
 pub mod lexkit;
 pub mod python;
 pub mod ruby;
+pub mod scala;
 pub mod ts;
 pub mod types;
 
