@@ -172,7 +172,7 @@ pub fn adapt_eol(data: &[u8], old: &[u8], new: &[u8]) -> (Vec<u8>, Vec<u8>) {
 }
 
 pub fn line_at(data: &[u8], pos: usize) -> usize {
-    1 + data[..pos].iter().filter(|&&c| c == b'\n').count()
+    1 + memchr::memchr_iter(b'\n', &data[..pos]).count()
 }
 
 fn line_text_at(data: &[u8], pos: usize) -> Vec<u8> {

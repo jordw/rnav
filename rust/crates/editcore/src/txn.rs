@@ -58,7 +58,7 @@ fn go_errno_text(e: &std::io::Error) -> String {
 
 /// edit.LineEnding.
 pub fn line_ending(data: &[u8]) -> &'static [u8] {
-    let lf = data.iter().filter(|&&c| c == b'\n').count();
+    let lf = memchr::memchr_iter(b'\n', data).count();
     if lf == 0 {
         return b"";
     }
