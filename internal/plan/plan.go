@@ -18,6 +18,7 @@ import (
 
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/edit"
+	"github.com/jordw/rnav/internal/editcore/rnavcore/fingerprint"
 	votemask "github.com/jordw/rnav/internal/editcore/rnavcore/mask"
 	"github.com/jordw/rnav/internal/editcore/rt"
 	"github.com/jordw/rnav/internal/refs"
@@ -521,11 +522,27 @@ func (p *Plan) Fingerprint() string {
 	if len(p.Hunks) == 0 {
 		return ""
 	}
-	h := sha256.New()
-	for _, hunk := range p.Hunks {
-		fmt.Fprintf(h, "%s\x00%d\x00%d\x00%s\x00", hunk.File, hunk.Offset, hunk.Len, hunk.Repl)
+	sum := sha256.Sum256(fingerprint.Preimage(fpHunks(p.Hunks)))
+	return hex.EncodeToString(sum[:])[:12]
+}
+
+// fpHunks is what the fingerprint covers of each hunk: file, offset, length
+// and replacement. fingerprint.Preimage, generated from
+// spec/RnavCore/Fingerprint.lean, writes them as "%s\x00%d\x00%d\x00%s\x00"
+// per hunk; spec/Proofs/Fingerprint.lean proves two ballots give the same
+// bytes only if they are the same ballot (when no file name or replacement
+// holds a NUL byte).
+func fpHunks(hunks []Hunk) []fingerprint.FpHunk {
+	out := make([]fingerprint.FpHunk, len(hunks))
+	for i, h := range hunks {
+		out[i] = fingerprint.FpHunk{
+			File:   []byte(h.File),
+			Offset: rt.NatOf(uint64(h.Offset)),
+			Len:    rt.NatOf(uint64(h.Len)),
+			Repl:   []byte(h.Repl),
+		}
 	}
-	return hex.EncodeToString(h.Sum(nil))[:12]
+	return out
 }
 
 // inScope reports whether a file is within the --in scope. scope "" means

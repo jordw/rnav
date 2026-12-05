@@ -269,4 +269,275 @@ theorem sameAsGoLoop : Spec.sameAsGoLoop := by
     rw [foldl_stepRef data.toList _ (by simpa using h)]
     simp [dropNl]
 
+/-! ## Closing the gap -/
+
+theorem noCloseExactSpan : Spec.noCloseExactSpan := by
+  intro d e h
+  simp [stepRef, h]
+
+theorem closeGapJoinsNoLines : Spec.closeGapJoinsNoLines := by
+  intro d e hstop hc
+  have hc' := hc
+  simp only [closes, wholeLines, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq,
+    decide_eq_true_eq, and_assoc] at hc'
+  obtain ⟨_, hrepl, hstart, hlt, hend⟩ := hc'
+  have hrepl : e.repl.toList = [] := by
+    simpa [Array.isEmpty, List.isEmpty_iff] using hrepl
+  let k := ((d.drop e.stop).takeWhile isNl).length
+  have hk : e.stop + k ≤ d.length := by
+    have : k ≤ (d.drop e.stop).length := (List.takeWhile_prefix _).length_le
+    simp at this; omega
+  have hnl : ∀ j (hj : j < k), d[e.stop + j]'(by omega) = nl := by
+    intro j hj
+    have hmem : ((d.drop e.stop).takeWhile isNl)[j] ∈ (d.drop e.stop).takeWhile isNl :=
+      List.getElem_mem hj
+    have hp := List.all_eq_true.mp List.all_takeWhile _ hmem
+    rw [(List.takeWhile_prefix _).getElem hj] at hp
+    simpa [isNl] using hp
+  refine ⟨k, ?_, ?_, ?_, ?_⟩
+  · simp [stepRef, hc, hrepl, k]
+  · intro i hi h1 h2
+    have := hnl (i - e.stop) (by omega)
+    simp only [Nat.add_sub_cancel' h1] at this
+    exact this
+  · rcases hstart with h0 | h1
+    · exact Or.inl h0
+    · right
+      rw [List.getD_eq_getElem?_getD] at h1
+      rw [List.getElem?_eq_getElem (by omega)] at h1 ⊢
+      simpa using h1
+  · by_cases hk0 : k = 0
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)] at hend
+      rw [hk0, Nat.add_zero, List.getElem?_eq_getElem (by omega)]
+      simpa using hend
+    · have := hnl (k - 1) (by omega)
+      rw [List.getElem?_eq_getElem (by omega)]
+      have e1 : e.stop + k - 1 = e.stop + (k - 1) := by omega
+      simp only [e1, this]
+
+/-! ## Literal edits: the interleaving, front to back -/
+
+theorem tailRef_literal (d : List UInt8) :
+    ∀ (pos : Nat) (L : List Edit), (∀ e ∈ L, e.closeGap = false) → tailRef d pos L = interleave d pos L
+  | pos, [], _ => rfl
+  | pos, e :: es, h => by
+    have hc : closes d e = false := by simp [closes, h e (by simp)]
+    simp only [tailRef, interleave, hc, dropNl, Bool.false_eq_true, ↓reduceIte,
+      tailRef_literal d e.stop es (fun x hx => h x (by simp [hx]))]
+
+theorem ascending_fits (len : Nat) : ∀ (pos : Nat) (L : List Edit), Ascending len pos L → Fits len pos L
+  | _, [], h => h
+  | _, _ :: es, ⟨h1, h2, h3⟩ => ⟨h1, h2, ascending_fits len _ es h3⟩
+
+theorem take_len_add (P Q : List α) (i : Nat) : (P ++ Q).take (P.length + i) = P ++ Q.take i := by
+  simp [List.take_append, List.take_of_length_le]
+
+theorem drop_len_add (P Q : List α) (i : Nat) : (P ++ Q).drop (P.length + i) = Q.drop i := by
+  simp [List.drop_append]
+
+theorem sequential_gen (d : List UInt8) :
+    ∀ (pos : Nat) (L : List Edit) (P : List UInt8) (delta : Int),
+      Fits d.length pos L → (∀ e ∈ L, e.closeGap = false) → (P.length : Int) = pos + delta →
+        sequential (P ++ d.drop pos) delta L = P ++ interleave d pos L
+  | pos, [], P, delta, _, _, _ => by simp [sequential, interleave]
+  | pos, e :: es, P, delta, ⟨h0, h1, h2⟩, hcg, hlen => by
+    have hstop := h2.le_len
+    have hs : (shift e delta).start = P.length + (e.start - pos) := by
+      simp only [shift]; omega
+    have ht : (shift e delta).stop = P.length + (e.stop - pos) := by
+      simp only [shift]; omega
+    have hcl : closes (P ++ d.drop pos) (shift e delta) = false := by
+      simp [closes, shift, hcg e (by simp)]
+    have hstep : stepRef (P ++ d.drop pos) (shift e delta) =
+        (P ++ seg d pos e.start ++ e.repl.toList) ++ d.drop e.stop := by
+      simp only [stepRef, hcl, Bool.false_eq_true, ↓reduceIte, hs, ht, take_len_add, drop_len_add,
+        List.drop_drop]
+      have : pos + (e.stop - pos) = e.stop := by omega
+      simp [this, shift, List.append_assoc]
+    simp only [sequential]
+    rw [hstep, sequential_gen d e.stop es _ _ h2 (fun x hx => hcg x (by simp [hx]))]
+    · simp [interleave, List.append_assoc]
+    · have := length_seg d pos e.start (by omega)
+      simp only [List.length_append, this, Array.length_toList]
+      have s1 : ((e.stop - e.start : Nat) : Int) = (e.stop : Int) - e.start := by omega
+      have s2 : ((e.start - pos : Nat) : Int) = (e.start : Int) - pos := by omega
+      push_cast [s1, s2]; omega
+
+theorem reverseIsSequential : Spec.reverseIsSequential := by
+  intro d L hasc hcg
+  have hf := ascending_fits _ _ _ hasc
+  rw [List.foldl_reverse, foldr_stepRef d 0 L hf, tailRef_literal d 0 L hcg]
+  have := sequential_gen d 0 L [] 0 hf hcg (by simp)
+  simpa using this.symm
+
+theorem sortDesc_perm (es : List Edit) : (sortDesc es).reverse.Perm es :=
+  (List.reverse_perm _).trans (List.mergeSort_perm _ _)
+
+theorem sortDesc_pairwise (es : List Edit) : (sortDesc es).Pairwise (fun a b => b.start ≤ a.start) := by
+  have := List.pairwise_mergeSort (le := fun a b : Edit => decide (b.start ≤ a.start))
+    (by intro a b c h1 h2; simp only [decide_eq_true_eq] at *; omega)
+    (by intro a b; simp only [Bool.or_eq_true, decide_eq_true_eq]; omega) es
+  simpa [sortDesc] using this
+
+theorem changesOnlyEdits : Spec.changesOnlyEdits := by
+  intro data es out hcg hok
+  cases h : validate data.size none (sortDesc es.toList) with
+  | some err => simp [splice, h] at hok
+  | none =>
+    rw [splice_ok data es h] at hok
+    cases hok
+    refine ⟨(sortDesc es.toList).reverse, sortDesc_perm _, ?_, ?_⟩
+    · exact List.pairwise_reverse.mpr (sortDesc_pairwise _)
+    · rw [fwd_toList data _ false 0 _ (validate_fits _ _ h)]
+      have hcg' : ∀ e ∈ (sortDesc es.toList).reverse, e.closeGap = false := by
+        intro e he
+        exact hcg e (by simpa [sortDesc] using he)
+      simp [dropNl, tailRef_literal _ 0 _ hcg']
+
+/-! ## What is refused -/
+
+theorem overlap_symm {a b : Edit} : Overlap a b → Overlap b a := by
+  unfold Overlap; omega
+
+/-- `x` comes before `y` in the descending list without overlap. -/
+def Rel (x y : Edit) : Prop :=
+  y.stop ≤ x.start ∧ (y.start = x.start → y.stop = y.start ∧ x.stop = x.start)
+
+theorem validate_inRange (len : Nat) :
+    ∀ (prev : Option Edit) (s : List Edit), validate len prev s = none → ∀ y ∈ s, inRange y len = true
+  | _, [], _ => by simp
+  | prev, e :: es, h => by
+    unfold validate at h
+    by_cases hr : inRange e len
+    · simp only [hr, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+      have ih : validate len (some e) es = none → ∀ y ∈ es, inRange y len = true :=
+        validate_inRange len (some e) es
+      intro y hy
+      rcases List.mem_cons.mp hy with rfl | hy
+      · exact hr
+      · cases prev with
+        | none => exact ih h y hy
+        | some n =>
+          simp only at h
+          by_cases hc : conflicts e n
+          · simp [hc] at h
+          · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h; exact ih h y hy
+    · simp [hr] at h
+
+theorem validate_tail (len : Nat) (prev : Option Edit) (e : Edit) (es : List Edit)
+    (h : validate len prev (e :: es) = none) :
+    validate len (some e) es = none ∧ inRange e len = true ∧
+      ∀ n, prev = some n → conflicts e n = false := by
+  unfold validate at h
+  by_cases hr : inRange e len
+  · simp only [hr, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+    cases prev with
+    | none => exact ⟨h, hr, by simp⟩
+    | some n =>
+      simp only at h
+      by_cases hc : conflicts e n
+      · simp [hc] at h
+      · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h
+        exact ⟨h, hr, by simp_all⟩
+  · simp [hr] at h
+
+theorem validate_rel (len : Nat) :
+    ∀ (n : Edit) (s : List Edit), validate len (some n) s = none → n.start ≤ n.stop → ∀ y ∈ s, Rel n y
+  | _, [], _, _ => by simp
+  | n, e :: es, h, hn => by
+    obtain ⟨ht, hr, hc⟩ := validate_tail len _ e es h
+    have hc := hc n rfl
+    simp only [inRange, Bool.and_eq_true, decide_eq_true_eq] at hr
+    simp only [conflicts, Bool.or_eq_false_iff, decide_eq_false_iff_not, Bool.and_eq_false_iff,
+      beq_eq_false_iff_ne, ne_eq] at hc
+    have hne : Rel n e := by unfold Rel; omega
+    intro y hy
+    rcases List.mem_cons.mp hy with rfl | hy
+    · exact hne
+    · have hey := validate_rel len e es ht hr.1 y hy
+      have hyr := validate_inRange len _ es ht y hy
+      simp only [inRange, Bool.and_eq_true, decide_eq_true_eq] at hyr
+      unfold Rel at *; omega
+
+theorem validate_pairwise (len : Nat) :
+    ∀ (prev : Option Edit) (s : List Edit), validate len prev s = none → s.Pairwise Rel
+  | _, [], _ => List.Pairwise.nil
+  | prev, e :: es, h => by
+    obtain ⟨ht, hr, _⟩ := validate_tail len prev e es h
+    simp only [inRange, Bool.and_eq_true, decide_eq_true_eq] at hr
+    exact List.Pairwise.cons (validate_rel len e es ht hr.1) (validate_pairwise len _ es ht)
+
+theorem validate_of (len : Nat) :
+    ∀ (prev : Option Edit) (s : List Edit),
+      s.Pairwise (fun a b => b.start ≤ a.start) → s.Pairwise (fun a b => ¬ Overlap a b) →
+      (∀ y ∈ s, inRange y len = true) →
+      (∀ n, prev = some n → ∀ y ∈ s, ¬ Overlap n y ∧ y.start ≤ n.start) →
+      validate len prev s = none
+  | _, [], _, _, _, _ => rfl
+  | prev, e :: es, hs, ho, hr, hp => by
+    rw [List.pairwise_cons] at hs ho
+    have hre : inRange e len = true := hr e (by simp)
+    unfold validate
+    simp only [hre, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    have rest : validate len (some e) es = none :=
+      validate_of len (some e) es hs.2 ho.2 (fun y hy => hr y (by simp [hy]))
+        (fun n hn y hy => by cases hn; exact ⟨ho.1 y hy, hs.1 y hy⟩)
+    cases prev with
+    | none => exact rest
+    | some n =>
+      obtain ⟨hno, hle⟩ := hp n rfl e (by simp)
+      have hc : conflicts e n = false := by
+        simp only [conflicts, Bool.or_eq_false_iff, decide_eq_false_iff_not, Bool.and_eq_false_iff,
+          beq_eq_false_iff_ne, ne_eq]
+        unfold Overlap at hno; omega
+      simp only [hc, Bool.false_eq_true, ↓reduceIte, rest]
+
+theorem splice_ok_iff (data : Array UInt8) (es : Array Edit) :
+    (∃ out, splice data es = .ok out) ↔ validate data.size none (sortDesc es.toList) = none := by
+  cases h : validate data.size none (sortDesc es.toList) with
+  | some err => simp [splice, h]
+  | none => simp [splice, h]
+
+theorem appliedIffValid : Spec.appliedIffValid := by
+  intro data es
+  rw [splice_ok_iff]
+  have hperm := (List.mergeSort_perm es.toList (fun a b : Edit => decide (b.start ≤ a.start)))
+  have hmem : ∀ e, e ∈ sortDesc es.toList ↔ e ∈ es := by
+    intro e; simp [sortDesc]
+  have hsymm : ∀ {x y : Edit}, ¬ Overlap x y → ¬ Overlap y x := fun h h' => h (overlap_symm h')
+  constructor
+  · intro h
+    have hr := validate_inRange _ _ _ h
+    refine ⟨fun e he => ?_, ?_⟩
+    · have := hr e ((hmem e).mpr he)
+      simpa [inRange] using this
+    · have hp := validate_pairwise _ _ _ h
+      have hno : (sortDesc es.toList).Pairwise (fun a b => ¬ Overlap a b) := by
+        refine hp.imp_of_mem ?_
+        intro a b ha hb hab
+        have hbr := hr b hb
+        simp only [inRange, Bool.and_eq_true, decide_eq_true_eq] at hbr
+        unfold Rel at hab; unfold Overlap; omega
+      exact hno.perm hperm hsymm
+  · rintro ⟨hr, hp⟩
+    apply validate_of
+    · exact sortDesc_pairwise _
+    · exact hp.perm hperm.symm hsymm
+    · intro y hy
+      have := hr y ((hmem y).mp hy)
+      simpa [inRange] using this
+    · simp
+
+theorem overlapRefused : Spec.overlapRefused := by
+  intro data es i j hi hj hne hov
+  cases h : splice data es with
+  | error err => exact ⟨err, rfl⟩
+  | ok out =>
+    exfalso
+    obtain ⟨_, hp⟩ := (appliedIffValid data es).mp ⟨out, h⟩
+    rw [List.pairwise_iff_getElem] at hp
+    rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
+    · exact hp i j (by simpa) (by simpa) hlt (by simpa using hov)
+    · exact hp j i (by simpa) (by simpa) hlt (by simpa using overlap_symm hov)
+
 end RnavCore.Splice
