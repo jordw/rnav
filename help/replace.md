@@ -56,13 +56,19 @@ occur, the error says so.
 the current code to quote:
 
 ```
-rnav commit replace --in <file>:<Symbol> --new @- <<'EOF'      # rewrite the symbol (its doc comment stays)
+rnav commit replace --in <file>:<Symbol> --new @- <<'EOF'      # rewrite the symbol (see below for its doc comment)
 rnav commit replace --in <file>:<Symbol> --old 'x' --new 'y'   # the old text need only be unique inside it
 rnav commit insert --after  <file>:<Symbol> --content @-       # below it, a blank line between
 rnav commit insert --before <file>:<Symbol> --content @-       # above it and its doc comment/attributes
 rnav commit insert --after  <file>:<n> --content 'import "x"'  # below line n (--before: above it)
 rnav commit insert --after  <file> --content @-                # at the end of the file
 ```
+
+The doc comment, decorators and attributes directly above a symbol are its
+leading block. A whole-symbol rewrite keeps that block when `--new` is just
+the code; when `--new` itself starts with a comment, decorator or attribute
+line, it replaces the block too. So write the doc comment into `--new` to
+change it, leave it out to keep it — it is never duplicated.
 
 **By line range**, when you know the lines rather than the bytes:
 

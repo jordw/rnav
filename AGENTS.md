@@ -55,7 +55,8 @@ EOF
 - `plan replace` with the same input previews the diff. One-liner:
   `--old '<t>' --new '<t>'`.
 - By symbol, nothing to quote: `commit replace --in <file>:<Symbol> --new @-`
-  rewrites the whole symbol; add `--old` to match text only inside it.
+  rewrites the whole symbol (its doc comment stays unless `--new` starts with
+  one); add `--old` to match text only inside it.
   `commit insert --after|--before <file>:<Symbol> --content @-` adds code next
   to one (also `<file>:<n>`, or a bare `<file>` for its end).
 - By lines: `commit replace --in <file>:<a>-<b> --new @-`, or

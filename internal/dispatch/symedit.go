@@ -82,12 +82,25 @@ func symbolScope(root, scope string) (editAddr, bool) {
 }
 
 // commitSymbolReplace handles `commit replace --in file:Symbol`: with no
-// --old, the symbol's lines are replaced by --new (its doc comment, above the
-// symbol, stays); with --old, the literal must match exactly once inside the
-// symbol, so it only has to be unique there.
+// --old, the symbol's lines are replaced by --new; with --old, the literal
+// must match exactly once inside the symbol, so it only has to be unique there.
+//
+// The symbol's leading block — the doc comment, decorators and attributes
+// directly above it — stays, unless --new itself starts with such a line:
+// then --new brings its own and the old block is replaced too, so a rewrite
+// that includes the doc comment never duplicates it.
 func commitSymbolReplace(root string, a editAddr, oldS, newS, verify string, all bool) {
 	if oldS == "" {
-		pl, err := plan.ReplaceRange(root, a.file, int(a.sym.StartLine), int(a.sym.EndLine), newS)
+		start := int(a.sym.StartLine)
+		if startsWithLeadingLine(newS) {
+			data, err := os.ReadFile(a.file)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "rnav commit:", err)
+				os.Exit(1)
+			}
+			start = leadingStart(splitLines(data), start)
+		}
+		pl, err := plan.ReplaceRange(root, a.file, start, int(a.sym.EndLine), newS)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "rnav commit:", err)
 			os.Exit(1)
@@ -97,7 +110,7 @@ func commitSymbolReplace(root string, a editAddr, oldS, newS, verify string, all
 			fmt.Fprintln(os.Stderr, "rnav commit: splice failed (repo moved? re-plan):", err)
 			os.Exit(1)
 		}
-		fmt.Fprintf(os.Stderr, "replaced %s (was lines %d-%d)\n", a, a.sym.StartLine, a.sym.EndLine)
+		fmt.Fprintf(os.Stderr, "replaced %s (was lines %d-%d)\n", a, start, a.sym.EndLine)
 		afterCommit(root, before, verify, true)
 		return
 	}
@@ -196,10 +209,7 @@ func insertPoint(data []byte, a editAddr, after bool, content string) (int, stri
 	if !strings.HasSuffix(content, "\n") {
 		content += "\n"
 	}
-	lines := bytes.SplitAfter(data, []byte("\n"))
-	if n := len(lines); n > 0 && len(lines[n-1]) == 0 {
-		lines = lines[:n-1]
-	}
+	lines := splitLines(data)
 	lineStart := func(n int) int { // byte offset of 1-based line n (len(data) past the end)
 		off := 0
 		for i := 0; i < n-1 && i < len(lines); i++ {
@@ -246,6 +256,27 @@ var (
 	commentLine = regexp.MustCompile(`^\s*(//|/\*|\*|--|;|@|#\[|#!\[|#)`)
 	preproc     = regexp.MustCompile(`^\s*#\s*(include|define|undef|if|ifdef|ifndef|elif|else|endif|pragma|import|error|line)\b`)
 )
+
+// splitLines splits data into lines, each keeping its "\n" (none after the last).
+func splitLines(data []byte) [][]byte {
+	lines := bytes.SplitAfter(data, []byte("\n"))
+	if n := len(lines); n > 0 && len(lines[n-1]) == 0 {
+		lines = lines[:n-1]
+	}
+	return lines
+}
+
+// startsWithLeadingLine reports whether text's first non-blank line is a
+// comment, doc comment, decorator or attribute (what leadingStart walks over).
+func startsWithLeadingLine(text string) bool {
+	for _, l := range strings.Split(text, "\n") {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		return commentLine.MatchString(l) && !preproc.MatchString(l)
+	}
+	return false
+}
 
 // leadingStart walks up from a symbol's first line over its doc comment and
 // attributes and returns the line to insert above.
