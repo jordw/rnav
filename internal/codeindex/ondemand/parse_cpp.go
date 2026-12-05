@@ -287,6 +287,10 @@ func (p *cppParser) handlePreprocessor() {
 			p.s.Advance(2)
 			continue
 		}
+		if p.s.Peek() == '\\' && p.s.PeekAt(1) == '\r' && p.s.PeekAt(2) == '\n' { // CRLF continuation
+			p.s.Advance(3)
+			continue
+		}
 		if p.s.Peek() == '\n' {
 			return
 		}

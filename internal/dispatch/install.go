@@ -67,7 +67,7 @@ func runInstall(args []string) {
 		fmt.Fprintf(os.Stderr, "rnav install: read %s: %v\n", target, err)
 		os.Exit(1)
 	}
-	next, action := spliceBlock(string(cur), block, uninstall)
+	next, action := spliceBlockEOL(string(cur), block, uninstall)
 	switch action {
 	case "absent":
 		fmt.Printf("rnav install: no managed block in %s — nothing to remove\n", target)
@@ -85,6 +85,18 @@ func runInstall(args []string) {
 		os.Exit(1)
 	}
 	fmt.Printf("rnav install: %s the managed block in %s (hash %s)\n", action, target, hash)
+}
+
+// spliceBlockEOL is spliceBlock for a file that may use CRLF line endings
+// (a CLAUDE.md edited on Windows): a pure-CRLF file is spliced as LF and
+// written back as CRLF, so the block neither mixes line endings into it nor
+// reads as changed on every run. Any other file is spliced as is.
+func spliceBlockEOL(old, block string, uninstall bool) (string, string) {
+	if !strings.Contains(old, "\r\n") || strings.Count(old, "\n") != strings.Count(old, "\r\n") {
+		return spliceBlock(old, block, uninstall)
+	}
+	next, action := spliceBlock(strings.ReplaceAll(old, "\r\n", "\n"), block, uninstall)
+	return strings.ReplaceAll(next, "\n", "\r\n"), action
 }
 
 // spliceBlock returns the file body with the managed block added, updated, or

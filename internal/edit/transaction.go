@@ -99,6 +99,13 @@ func (t *Transaction) Commit() error {
 			}
 		}
 
+		// Inserted text takes the file's own line ending (the file's existing
+		// line endings are never converted).
+		eol := LineEnding(data)
+		for i := range edits {
+			edits[i].Replacement = WithLineEnding(edits[i].Replacement, eol)
+		}
+
 		// Validate and apply all edits in-memory in reverse byte order.
 		for _, e := range edits {
 			if int(e.StartByte) > len(data) || int(e.EndByte) > len(data) || e.StartByte > e.EndByte {
@@ -111,8 +118,14 @@ func (t *Transaction) Commit() error {
 			// must keep its line break, or it would join two lines.
 			wholeLines := (sb == 0 || data[sb-1] == '\n') && eb > sb && data[eb-1] == '\n'
 			if e.CloseGap && e.Replacement == "" && wholeLines {
-				for int(eb) < len(data) && data[eb] == '\n' {
-					eb++
+				for {
+					if int(eb) < len(data) && data[eb] == '\n' {
+						eb++
+					} else if int(eb)+1 < len(data) && data[eb] == '\r' && data[eb+1] == '\n' {
+						eb += 2 // a blank CRLF line
+					} else {
+						break
+					}
 				}
 			}
 			data = append(data[:sb], append([]byte(e.Replacement), data[eb:]...)...)

@@ -145,6 +145,10 @@ func (p *pyParser) handleLineStart() {
 		return
 	}
 	c := p.s.Peek()
+	if c == '\r' && p.s.PeekAt(1) == '\n' { // a blank CRLF line: no dedent
+		p.s.Pos++
+		c = '\n'
+	}
 	if c == '\n' {
 		p.s.Next()
 		return
