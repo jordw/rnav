@@ -226,6 +226,17 @@ std only otherwise: flock via `File::lock` (Rust ≥ 1.89), uid from
 `/proc/self`, temp names from `RandomState`, the stdin probe with a thread and
 `recv_timeout`.
 
+## Workspace leftovers
+
+`spec/.lake/` (gitignored) holds the Lean build and lake's checkout of leanto
+at `spec/.lake/packages/leanto`. That checkout is a plain clone of upstream
+leanto, detached at the pinned commit `e53db8e` (lake-manifest.json), with a
+clean tree, no branches, no stash and no local commits: its 277 commits are
+upstream history. The spike made no change to leanto. The two leanto
+problems above (forced bigint crates; quadratic close-gap splice) are
+described here only and were not attempted. Deleting `spec/.lake` loses
+nothing: `lake build` restores it in ~2.5 min.
+
 ## Reproduce
 
 ```sh
