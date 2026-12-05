@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -290,8 +291,8 @@ func relatedTests(root string, changed []string) []string {
 	}
 	for _, f := range changed {
 		f = filepath.ToSlash(f)
-		dir, base := filepath.Dir(f), filepath.Base(f)
-		ext := filepath.Ext(base)
+		dir, base := path.Dir(f), path.Base(f) // slash paths: path, not filepath
+		ext := path.Ext(base)
 		stem := strings.TrimSuffix(base, ext)
 		if isTestFile(f) {
 			add(f)
@@ -358,7 +359,7 @@ func goPackages(changed []string) []string {
 		if !strings.HasSuffix(f, ".go") {
 			continue
 		}
-		p := "./" + filepath.ToSlash(filepath.Dir(f))
+		p := "./" + path.Dir(filepath.ToSlash(f))
 		if p == "./." {
 			p = "."
 		}
@@ -403,12 +404,12 @@ func runVerifyCmd(args []string) {
 			"#   RNAV_RELATED_TESTS  with --verify=related: tests mapped from them\n" +
 			"#                       (empty otherwise, so the full suite runs)\n" +
 			"set -e\n" + cmd + "\n"
-		path := filepath.Join(root, ".rnav", "verify")
-		if err := atomic.WriteFile(path, []byte(script)); err != nil {
+		hookPath := filepath.Join(root, ".rnav", "verify")
+		if err := atomic.WriteFile(hookPath, []byte(script)); err != nil {
 			fmt.Fprintln(os.Stderr, "rnav verify:", err)
 			os.Exit(1)
 		}
-		if err := os.Chmod(path, 0o755); err != nil {
+		if err := os.Chmod(hookPath, 0o755); err != nil {
 			fmt.Fprintln(os.Stderr, "rnav verify:", err)
 			os.Exit(1)
 		}

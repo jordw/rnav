@@ -3,6 +3,7 @@ package plan
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -22,8 +23,17 @@ func TestParseRename(t *testing.T) {
 	}
 }
 
+// testRoot is an absolute repo root on this OS.
+func testRoot() string {
+	if runtime.GOOS == "windows" {
+		return `C:\repo`
+	}
+	return "/repo"
+}
+
 func TestInScope(t *testing.T) {
-	root, f := "/repo", "/repo/internal/plan/plan.go"
+	root := testRoot()
+	f := filepath.Join(root, "internal", "plan", "plan.go")
 	for _, c := range []struct {
 		scope string
 		want  bool
@@ -55,11 +65,11 @@ func TestFilterRound(t *testing.T) {
 		round string
 		want  int
 	}{
-		{"tight", 2},   // internal/plan (the modal dir)
-		{"wide", 3},    // internal/* (plan + refs)
-		{"widest", 4},  // everything
-		{"", 4},        // default = no narrowing
-		{"bogus", 4},   // unrecognized = no narrowing (not empty!)
+		{"tight", 2},  // internal/plan (the modal dir)
+		{"wide", 3},   // internal/* (plan + refs)
+		{"widest", 4}, // everything
+		{"", 4},       // default = no narrowing
+		{"bogus", 4},  // unrecognized = no narrowing (not empty!)
 	} {
 		if got := len(filterRound(hunks, root, c.round)); got != c.want {
 			t.Errorf("filterRound(%q) = %d, want %d", c.round, got, c.want)
@@ -351,12 +361,12 @@ func TestRangeSpan(t *testing.T) {
 		wantStart, wantEnd int
 		wantOK             bool
 	}{
-		{1, 1, 0, 3, true},    // "l1\n"
-		{2, 3, 3, 9, true},    // "l2\nl3\n"
-		{1, 4, 0, 12, true},   // whole file
-		{4, 4, 9, 12, true},   // last line, trailing nl
-		{3, 2, 0, 0, false},   // caught by rangeEdit, but span still valid order; here hi<lo not reached
-		{5, 5, 0, 0, false},   // beyond EOF
+		{1, 1, 0, 3, true},  // "l1\n"
+		{2, 3, 3, 9, true},  // "l2\nl3\n"
+		{1, 4, 0, 12, true}, // whole file
+		{4, 4, 9, 12, true}, // last line, trailing nl
+		{3, 2, 0, 0, false}, // caught by rangeEdit, but span still valid order; here hi<lo not reached
+		{5, 5, 0, 0, false}, // beyond EOF
 	} {
 		if c.lo > c.hi {
 			continue // rangeEdit guards this; rangeSpan isn't asked
@@ -503,7 +513,8 @@ func TestApply_HashGuardRejectsStaleFile(t *testing.T) {
 // Scopes are normalized before matching: "." is the whole repo, "./x/" is x,
 // and an absolute path inside the root is made repo-relative.
 func TestInScope_Normalizes(t *testing.T) {
-	root, f := "/repo", "/repo/internal/plan/plan.go"
+	root := testRoot()
+	f := filepath.Join(root, "internal", "plan", "plan.go")
 	for _, c := range []struct {
 		scope string
 		want  bool
@@ -511,9 +522,13 @@ func TestInScope_Normalizes(t *testing.T) {
 		{".", true},
 		{"./", true},
 		{"./internal/plan/", true},
-		{"/repo/internal/plan", true},
-		{"/repo/internal/refs", false},
+		{filepath.Join(root, "internal", "plan"), true},
+		{filepath.Join(root, "internal", "refs"), false},
 		{"./internal/refs", false},
+		// A Windows user types backslashes; elsewhere a backslash is a
+		// file-name byte, so the scope names nothing.
+		{`internal\plan`, runtime.GOOS == "windows"},
+		{`.\internal\plan\plan.go`, runtime.GOOS == "windows"},
 	} {
 		if got := inScope(f, root, c.scope); got != c.want {
 			t.Errorf("inScope(scope=%q) = %v, want %v", c.scope, got, c.want)

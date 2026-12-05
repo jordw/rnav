@@ -26,6 +26,7 @@ import (
 	"github.com/jordw/rnav/internal/langspec"
 	"github.com/jordw/rnav/internal/plan"
 	"github.com/jordw/rnav/internal/plancache"
+	"github.com/jordw/rnav/internal/rpath"
 	"github.com/jordw/rnav/internal/search"
 )
 
@@ -100,6 +101,7 @@ func runOrient(args []string) {
 		}
 		nameRe = re
 	}
+	glob = rpath.FromUser(glob) // matched against slash paths
 	filtered := nameRe != nil || kind != "" || lang != "" || glob != "" || len(scopeArgs) > 0
 
 	root := mustWd("orient")
@@ -302,8 +304,10 @@ func addressOf(s ondemand.SymbolInfo, root string, nameCount, qualCount map[stri
 	return relPath(s.File, root) + ":" + s.Name
 }
 
+// relPath is path relative to root in slash form (rpath), or path itself when
+// it can't be made relative.
 func relPath(path, root string) string {
-	if r, err := filepath.Rel(root, path); err == nil {
+	if r, err := rpath.Rel(root, path); err == nil {
 		return r
 	}
 	return path
@@ -1303,25 +1307,35 @@ func repoRoot(dir string) string {
 }
 
 // rebaseArg turns a path the caller typed relative to the working directory
-// into one relative to the repo root (mustWd). It accepts a bare path or an
-// address with a `:suffix` (file:Symbol, file:10-20). Anything that doesn't
-// name an existing path under the cwd — a symbol name, a root-relative path, a
-// glob — comes back unchanged, so the rebase is a no-op at the repo root.
+// into one relative to the repo root (mustWd), in slash form. It accepts a bare
+// path or an address with a `:suffix` (file:Symbol, file:10-20), relative or
+// absolute, and on Windows with backslashes (`internal\plan`, `C:\repo\x.go:Sym`
+// — the drive letter's colon is not the address separator). Anything that
+// doesn't name an existing path under the root — a symbol name, a glob, a path
+// outside the repo — comes back unchanged.
 func rebaseArg(root, arg string) string {
-	if arg == "" || filepath.IsAbs(arg) {
+	if arg == "" {
 		return arg
 	}
 	cwd, err := os.Getwd()
-	if err != nil || cwd == root {
+	if err != nil {
 		return arg
 	}
+	return rebaseArgFrom(root, cwd, arg)
+}
+
+func rebaseArgFrom(root, cwd, arg string) string {
 	rebase := func(p string) (string, bool) {
-		abs := filepath.Join(cwd, p)
+		p = rpath.FromUser(p)
+		abs := p
+		if !filepath.IsAbs(p) {
+			abs = filepath.Join(cwd, p)
+		}
 		if _, err := os.Lstat(abs); err != nil {
 			return "", false
 		}
-		rel, err := filepath.Rel(root, abs)
-		if err != nil || strings.HasPrefix(rel, "..") {
+		rel, err := rpath.Rel(root, abs)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
 			return "", false
 		}
 		return rel, true
@@ -1329,7 +1343,9 @@ func rebaseArg(root, arg string) string {
 	if r, ok := rebase(arg); ok {
 		return r
 	}
-	if i := strings.Index(arg, ":"); i > 0 {
+	vol := len(filepath.VolumeName(arg))
+	if i := strings.Index(arg[vol:], ":"); i > 0 {
+		i += vol
 		if r, ok := rebase(arg[:i]); ok {
 			return r + arg[i:]
 		}

@@ -7,9 +7,11 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 
 	"github.com/jordw/rnav/internal/codeindex"
+	"github.com/jordw/rnav/internal/rpath"
 	"regexp"
 	"runtime"
 	"sort"
@@ -39,7 +41,7 @@ type RepoMapOption func(*repoMapConfig)
 
 // WithDir filters repo-map to files under the given directory.
 func WithDir(dir string) RepoMapOption {
-	return func(c *repoMapConfig) { c.dir = strings.TrimRight(dir, "/") }
+	return func(c *repoMapConfig) { c.dir = strings.TrimRight(rpath.FromUser(dir), "/") }
 }
 
 // WithGlob filters repo-map to files matching the given glob pattern.
@@ -118,33 +120,33 @@ func MatchGlob(relPath, pattern string) bool {
 		return matchDoublestarPath(relPath, pattern)
 	}
 	if strings.Contains(pattern, "/") {
-		ok, _ := filepath.Match(pattern, relPath)
+		ok, _ := path.Match(pattern, relPath)
 		return ok
 	}
-	ok, _ := filepath.Match(pattern, filepath.Base(relPath))
+	ok, _ := path.Match(pattern, path.Base(relPath))
 	return ok
 }
 
-func matchDoublestarPath(path, pattern string) bool {
+func matchDoublestarPath(p, pattern string) bool {
 	parts := strings.SplitN(pattern, "**", 2)
 	if len(parts) == 1 {
-		ok, _ := filepath.Match(pattern, path)
+		ok, _ := path.Match(pattern, p)
 		return ok
 	}
 	prefix := strings.TrimSuffix(parts[0], "/")
 	suffix := strings.TrimPrefix(parts[1], "/")
-	if prefix != "" && !strings.HasPrefix(path, prefix+"/") && path != prefix {
+	if prefix != "" && !strings.HasPrefix(p, prefix+"/") && p != prefix {
 		return false
 	}
 	if suffix == "" {
 		return true
 	}
-	if ok, _ := filepath.Match(suffix, filepath.Base(path)); ok {
+	if ok, _ := path.Match(suffix, path.Base(p)); ok {
 		return true
 	}
-	for i := 0; i < len(path); i++ {
-		if path[i] == '/' {
-			if ok, _ := filepath.Match(suffix, path[i+1:]); ok {
+	for i := 0; i < len(p); i++ {
+		if p[i] == '/' {
+			if ok, _ := path.Match(suffix, p[i+1:]); ok {
 				return true
 			}
 		}
@@ -247,7 +249,7 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 		if !IsWithinRoot(root, s.File) {
 			continue
 		}
-		rel, _ := filepath.Rel(root, s.File)
+		rel, _ := rpath.Rel(root, s.File)
 		if rel == "" {
 			rel = s.File
 		}
@@ -258,9 +260,9 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 			if strings.Contains(cfg.glob, "**") {
 				matched = matchDoublestarPath(rel, cfg.glob)
 			} else if strings.Contains(cfg.glob, "/") {
-				matched, _ = filepath.Match(cfg.glob, rel)
+				matched, _ = path.Match(cfg.glob, rel)
 			} else {
-				matched, _ = filepath.Match(cfg.glob, filepath.Base(rel))
+				matched, _ = path.Match(cfg.glob, path.Base(rel))
 			}
 			if !matched {
 				continue
@@ -354,7 +356,7 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 					// Remove indexed files that the trigram index says can't match.
 					// Unindexed files stay — they'll be checked by body-search.
 					for f := range byFile {
-						rel, _ := filepath.Rel(root, f)
+						rel, _ := rpath.Rel(root, f)
 						if _, isIndexed := indexed[rel]; !isIndexed {
 							continue // not indexed, keep for body-search
 						}
@@ -482,8 +484,8 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 		symCount[f] = len(byFile[f])
 	}
 	sort.SliceStable(fileOrder, func(i, j int) bool {
-		ri, _ := filepath.Rel(root, fileOrder[i])
-		rj, _ := filepath.Rel(root, fileOrder[j])
+		ri, _ := rpath.Rel(root, fileOrder[i])
+		rj, _ := rpath.Rel(root, fileOrder[j])
 		// Code files before non-code (markdown, config, etc.)
 		ci := isCodeFile(ri)
 		cj := isCodeFile(rj)
@@ -495,8 +497,8 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 		if ti != tj {
 			return !ti
 		}
-		di := strings.Count(ri, string(filepath.Separator))
-		dj := strings.Count(rj, string(filepath.Separator))
+		di := strings.Count(ri, "/")
+		dj := strings.Count(rj, "/")
 		if di != dj {
 			return di < dj
 		}
@@ -559,7 +561,7 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 			truncated = true
 			break
 		}
-		rel, _ := filepath.Rel(root, file)
+		rel, _ := rpath.Rel(root, file)
 		if rel == "" {
 			rel = file
 		}
@@ -625,7 +627,7 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 			if len(syms) == 0 {
 				continue
 			}
-			rel, _ := filepath.Rel(root, file)
+			rel, _ := rpath.Rel(root, file)
 			if rel == "" {
 				continue
 			}
@@ -633,10 +635,10 @@ func RepoMap(ctx context.Context, db SymbolStore, opts ...RepoMapOption) (string
 			// not top-level repo dirs (which would all collapse to one entry).
 			relForDir := rel
 			if cfg.dir != "" {
-				relForDir = strings.TrimPrefix(rel, cfg.dir+string(filepath.Separator))
+				relForDir = strings.TrimPrefix(rel, cfg.dir+"/")
 			}
-			dir := strings.SplitN(relForDir, string(filepath.Separator), 2)[0]
-			if !strings.Contains(relForDir, string(filepath.Separator)) {
+			dir := strings.SplitN(relForDir, "/", 2)[0]
+			if !strings.Contains(relForDir, "/") {
 				dir = "." // files directly in this directory
 			}
 			if dirFiles[dir] == nil {
@@ -727,8 +729,8 @@ func repoMapLazy(ctx context.Context, db SymbolStore, root, rnavDir string, cfg 
 		if ti != tj {
 			return !ti
 		}
-		di := strings.Count(relPaths[i], string(filepath.Separator))
-		dj := strings.Count(relPaths[j], string(filepath.Separator))
+		di := strings.Count(relPaths[i], "/")
+		dj := strings.Count(relPaths[j], "/")
 		if di != dj {
 			return di < dj
 		}
@@ -829,16 +831,16 @@ func repoMapLazy(ctx context.Context, db SymbolStore, root, rnavDir string, cfg 
 			if !Supported(filepath.Join(root, rel)) {
 				continue
 			}
-			dir := strings.SplitN(rel, string(filepath.Separator), 2)[0]
-			if !strings.Contains(rel, string(filepath.Separator)) {
+			dir := strings.SplitN(rel, "/", 2)[0]
+			if !strings.Contains(rel, "/") {
 				dir = "."
 			}
 			dirFiles[dir]++
 		}
 		// Count symbols from files we actually rendered
 		for _, mf := range mapFiles {
-			dir := strings.SplitN(mf.File, string(filepath.Separator), 2)[0]
-			if !strings.Contains(mf.File, string(filepath.Separator)) {
+			dir := strings.SplitN(mf.File, "/", 2)[0]
+			if !strings.Contains(mf.File, "/") {
 				dir = "."
 			}
 			dirSyms[dir] += len(mf.Symbols)
@@ -932,7 +934,7 @@ func repoMapFromSymbolIndex(root, rnavDir string, cfg repoMapConfig, budgetChars
 			isCode:  isCodeFile(rel),
 			isTest:  isTestOrBenchFile(rel),
 			numSyms: len(byFile[id].syms),
-			depth:   strings.Count(rel, string(filepath.Separator)),
+			depth:   strings.Count(rel, "/"),
 			rel:     rel,
 		}
 	}
@@ -1038,8 +1040,8 @@ func repoMapFromSymbolIndex(root, rnavDir string, cfg repoMapConfig, budgetChars
 		dirFiles := map[string]int{}
 		dirSyms := map[string]int{}
 		for _, fs := range byFile {
-			dir := strings.SplitN(fs.rel, string(filepath.Separator), 2)[0]
-			if !strings.Contains(fs.rel, string(filepath.Separator)) {
+			dir := strings.SplitN(fs.rel, "/", 2)[0]
+			if !strings.Contains(fs.rel, "/") {
 				dir = "."
 			}
 			dirFiles[dir]++
@@ -1143,8 +1145,8 @@ func symbolTypeImportance(symType string, span int) int {
 }
 
 func isTestOrBenchFile(rel string) bool {
-	base := filepath.Base(rel)
-	dir := filepath.Dir(rel)
+	base := path.Base(rel)
+	dir := path.Dir(rel)
 	if strings.HasPrefix(dir, "bench") || strings.HasPrefix(dir, "test") ||
 		strings.HasPrefix(dir, "testdata") || strings.Contains(dir, "/testdata/") {
 		return true

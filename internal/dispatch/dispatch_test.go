@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -367,6 +368,41 @@ func TestLoadArg(t *testing.T) {
 	for _, tc := range cases {
 		if got := loadArg("plan", "--old", tc.in); got != tc.want {
 			t.Errorf("loadArg(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// rebaseArg makes a typed path root-relative and slash-form, from a
+// subdirectory, absolute, or (on Windows) with backslashes and a drive letter.
+func TestRebaseArgFrom(t *testing.T) {
+	root := t.TempDir()
+	touch(t, root, "internal/plan/plan.go", "README.md")
+	sub := filepath.Join(root, "internal")
+	abs := filepath.Join(root, "internal", "plan", "plan.go")
+	for _, c := range []struct {
+		cwd, arg, want string
+	}{
+		{root, "internal/plan/plan.go:Sym", "internal/plan/plan.go:Sym"},
+		{sub, "plan/plan.go:Sym", "internal/plan/plan.go:Sym"},
+		{sub, "plan", "internal/plan"},
+		{sub, "../README.md:3-9", "README.md:3-9"},
+		{root, abs + ":Sym", "internal/plan/plan.go:Sym"},
+		{root, abs, "internal/plan/plan.go"},
+		{sub, "Symbol", "Symbol"},
+		{root, "Class:method", "Class:method"},
+	} {
+		if got := rebaseArgFrom(root, c.cwd, c.arg); got != c.want {
+			t.Errorf("rebaseArgFrom(cwd=%s, %q) = %q, want %q", c.cwd, c.arg, got, c.want)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		for _, c := range []struct{ cwd, arg, want string }{
+			{sub, `plan\plan.go:Sym`, "internal/plan/plan.go:Sym"},
+			{root, `internal\plan`, "internal/plan"},
+		} {
+			if got := rebaseArgFrom(root, c.cwd, c.arg); got != c.want {
+				t.Errorf("rebaseArgFrom(cwd=%s, %q) = %q, want %q", c.cwd, c.arg, got, c.want)
+			}
 		}
 	}
 }

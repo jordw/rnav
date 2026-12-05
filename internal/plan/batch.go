@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/edit"
+	"github.com/jordw/rnav/internal/rpath"
 )
 
 // Edit is one old→new pair of a batched replace. Edits apply in order, each to
@@ -230,7 +230,7 @@ func editScope(e Edit, scope string) string {
 }
 
 func relTo(root, path string) string {
-	if r, err := filepath.Rel(root, path); err == nil {
+	if r, err := rpath.Rel(root, path); err == nil {
 		return r
 	}
 	return path

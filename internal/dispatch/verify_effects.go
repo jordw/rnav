@@ -63,7 +63,7 @@ func gitTopLevel(root string) string {
 	c := exec.Command("git", "rev-parse", "--show-toplevel")
 	c.Dir = root
 	if out, err := c.Output(); err == nil {
-		return strings.TrimSpace(string(out))
+		return filepath.Clean(strings.TrimSpace(string(out))) // C:/x on Windows → OS form
 	}
 	return root
 }

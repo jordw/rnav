@@ -52,7 +52,7 @@ func (t *Tracker) Mark(paths ...string) {
 	}
 	var sb strings.Builder
 	for _, p := range paths {
-		p = strings.TrimSpace(p)
+		p = filepath.ToSlash(strings.TrimSpace(p)) // index keys are slash paths
 		if p == "" {
 			continue
 		}

@@ -5,6 +5,7 @@
 package output
 
 import (
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 )
@@ -26,11 +27,13 @@ func Rel(abs string) string {
 	return RelFor(r, abs)
 }
 
-// RelFor converts an absolute path to a repo-relative path against an explicit
-// root.
+// RelFor converts an absolute path to a repo-relative slash path against an
+// explicit root. Either may use OS separators. A path outside root is returned
+// unchanged.
 func RelFor(root, abs string) string {
-	if root != "" && strings.HasPrefix(abs, root+"/") {
-		return abs[len(root)+1:]
+	r, a := filepath.ToSlash(root), filepath.ToSlash(abs)
+	if r != "" && strings.HasPrefix(a, r+"/") {
+		return a[len(r)+1:]
 	}
 	return abs
 }

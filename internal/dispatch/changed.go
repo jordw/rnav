@@ -13,6 +13,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
+	"github.com/jordw/rnav/internal/rpath"
 )
 
 // runChanged answers "what did that commit / that teammate / my own session
@@ -75,8 +76,8 @@ func runChanged(args []string) {
 			if p == "" {
 				return false
 			}
-			a := filepath.Join(top, p)
-			return a == abs || strings.HasPrefix(a, abs+string(filepath.Separator))
+			r, err := rpath.Rel(abs, filepath.Join(top, p))
+			return err == nil && r != ".." && !strings.HasPrefix(r, "../")
 		}
 		kept := files[:0]
 		for _, f := range files {
@@ -740,5 +741,6 @@ func gitTop(dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(out)), nil
+	// git prints C:/x/y on Windows; keep the OS form like every other path.
+	return filepath.Clean(strings.TrimSpace(string(out))), nil
 }

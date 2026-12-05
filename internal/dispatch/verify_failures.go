@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -29,13 +30,14 @@ type failure struct {
 
 var (
 	// path:line[:col] — compilers, go test, rspec, minitest, cargo, eslint, tsc -p.
-	reFileLine = regexp.MustCompile(`(?:^|[\s(\[\x60'"=])((?:\.{0,2}/)?[\w@+.-]+(?:/[\w@+.-]+)*\.[A-Za-z][\w]{0,5}):(\d+)`)
+	// Separators may be '/' or '\' (Windows tools), with a drive letter.
+	reFileLine = regexp.MustCompile(`(?:^|[\s(\[\x60'"=])((?:[A-Za-z]:[\\/])?(?:\.{0,2}[\\/])?[\w@+.-]+(?:[\\/][\w@+.-]+)*\.[A-Za-z][\w]{0,5}):(\d+)`)
 	// tsc: path(line,col)
-	reParenLine = regexp.MustCompile(`(?:^|\s)([\w@+./-]+\.[A-Za-z]{1,5})\((\d+),\d+\)`)
+	reParenLine = regexp.MustCompile(`(?:^|\s)((?:[A-Za-z]:)?[\w@+./\\-]+\.[A-Za-z]{1,5})\((\d+),\d+\)`)
 	// Python traceback: File "path", line N
 	rePyFrame = regexp.MustCompile(`File "([^"]+)", line (\d+)`)
 	// pytest node id: path.py::Class::test_name[param]
-	rePyNode = regexp.MustCompile(`([\w./-]+\.py)::([\w:]+)`)
+	rePyNode = regexp.MustCompile(`([\w./\\-]+\.py)::([\w:]+)`)
 )
 
 // parseFailures extracts first-party locations from verify output, in order of
@@ -45,7 +47,8 @@ func parseFailures(out []byte, resolve func(string) string) []failure {
 	var fs []failure
 	seen := map[string]bool{}
 	add := func(p string, line int, sym string) {
-		rel := resolve(p)
+		// Windows tools print backslashes; paths inside rnav are slash-form.
+		rel := resolve(strings.ReplaceAll(p, `\`, "/"))
 		if rel == "" {
 			return
 		}
@@ -130,7 +133,7 @@ func resolveFailurePath(root, p string, changed []string, tracked func() []strin
 		var near []string
 		for _, h := range hits {
 			for _, c := range changed {
-				if filepath.Dir(h) == filepath.Dir(c) {
+				if path.Dir(h) == path.Dir(c) {
 					near = append(near, h)
 					break
 				}

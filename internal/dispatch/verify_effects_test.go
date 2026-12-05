@@ -109,6 +109,8 @@ FAILED tests/test_api.py::TestApi::test_get[json] - AssertionError
     dispatch_test.go:88: got 1 want 2
 src/app.ts(5,3): error TS2322: Type 'string' is not assignable
 vendor/bundle/gems/x.rb:3: noise
+internal\dispatch\dispatch_test.go:90:2: undefined: x
+.\src\app.ts(6,3): error TS2322
 `)
 	got := parseFailures(out, resolve)
 	want := []failure{
@@ -120,6 +122,8 @@ vendor/bundle/gems/x.rb:3: noise
 		{"tests/test_api.py", 41, ""},
 		{"internal/dispatch/dispatch_test.go", 88, ""},
 		{"src/app.ts", 5, ""},
+		{"internal/dispatch/dispatch_test.go", 90, ""},
+		{"src/app.ts", 6, ""},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("parseFailures =\n  %v\nwant\n  %v", got, want)
