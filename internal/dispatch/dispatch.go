@@ -1897,15 +1897,31 @@ func langIs(file, id string) bool {
 // misread mid-line splits the line), or inside a string/comment that never
 // closed. --code refuses to decide those for the agent.
 func doubtfulTail(pl *plan.Plan) []plan.Hunk {
-	codeLines := map[string]bool{}
+	// lastCode is the offset of the last code occurrence on each file:line.
+	// A misread string or comment start hides the code *after* it, so a
+	// comment occurrence past every code occurrence on its line (the common
+	// `x := f() // f again`) cannot be hiding one; anything else on a line
+	// with code is in doubt.
+	lastCode := map[string]int{}
 	for _, h := range pl.Hunks {
 		if h.Class == "code" {
-			codeLines[fmt.Sprintf("%s:%d", h.File, h.Line)] = true
+			k := fmt.Sprintf("%s:%d", h.File, h.Line)
+			if off, ok := lastCode[k]; !ok || h.Offset > off {
+				lastCode[k] = h.Offset
+			}
 		}
 	}
 	var out []plan.Hunk
 	for _, h := range pl.Hunks {
-		if h.Class != "code" && (h.Suspect || codeLines[fmt.Sprintf("%s:%d", h.File, h.Line)]) {
+		if h.Class == "code" {
+			continue
+		}
+		if h.Suspect {
+			out = append(out, h)
+			continue
+		}
+		off, sameLine := lastCode[fmt.Sprintf("%s:%d", h.File, h.Line)]
+		if sameLine && !(h.Class == "comment" && h.Offset > off) {
 			out = append(out, h)
 		}
 	}

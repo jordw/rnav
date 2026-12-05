@@ -17,8 +17,9 @@ alone, with no `plan` step. It refuses, prints the ballot and applies nothing
 when the name has more than one definition (a header and its source count as
 one); then vote the ballot, or add `--force` if the definitions are one symbol
 (an interface and its implementations). It also refuses when the comment/string
-split itself is in doubt: a comment or string occurrence on the same line as a
-code one, or inside a string or comment that never closes. Vote that ballot
+split itself is in doubt: a string occurrence on the same line as a code one, a
+comment occurrence before a code one on its line, or one inside a string or
+comment that never closes. A trailing comment (`x := f() // f again`) is fine. Vote that ballot
 (`--force` doesn't skip this check).
 
 Use `rename Old --to New`, not `Old->New` (the `>` is a shell redirect).

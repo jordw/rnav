@@ -103,10 +103,10 @@ func TestCodeRename_ClassifierRepros(t *testing.T) {
 	}
 }
 
-// A comment/string occurrence on the same line as a code one makes --code
-// refuse: the split itself may be the classifier's mistake.
+// A string occurrence on the same line as a code one makes --code refuse:
+// the split itself may be the classifier's mistake.
 func TestCodeRename_RefusesDoubtfulSplit(t *testing.T) {
-	src := "package p\n\nfunc compute() int { return 1 }\n\nfunc f() int { return compute() } // compute again\n"
+	src := "package p\n\nfunc compute() int { return 1 }\n\nfunc g(string, int) int { return 0 }\n\nfunc f() int { return g(\"compute\", compute()) }\n"
 	root := codeRepo(t, map[string]string{"a.go": src})
 	code, stderr := runCodeRename(t, root, "rename", "compute", "--to", "calc", "--code")
 	if code != 1 {
@@ -129,9 +129,24 @@ func TestCodeRename_RefusesDoubtfulSplit(t *testing.T) {
 	if got := readFile(t, filepath.Join(root, "a.go")); got != want {
 		t.Errorf("after vote:\n%s\nwant:\n%s", got, want)
 	}
-	// The comment left on a renamed line is flagged, not passed off as done.
-	if !strings.Contains(stderr, "check: 1 of the comment/string occurrence(s) of compute") || !strings.Contains(stderr, "a.go:5") {
-		t.Errorf("summary should flag the comment on the renamed line:\n%s", stderr)
+	// The string left on a renamed line is flagged, not passed off as done.
+	if !strings.Contains(stderr, "check: 1 of the comment/string occurrence(s) of compute") || !strings.Contains(stderr, "a.go:7") {
+		t.Errorf("summary should flag the string on the renamed line:\n%s", stderr)
+	}
+}
+
+// A comment after every code occurrence on its line (`x := f() // f again`)
+// cannot be hiding code, so --code applies without a vote.
+func TestCodeRename_TrailingCommentNotDoubtful(t *testing.T) {
+	src := "package p\n\nfunc compute() int { return 1 }\n\nfunc f() int { return compute() } // compute again\n"
+	root := codeRepo(t, map[string]string{"a.go": src})
+	code, stderr := runCodeRename(t, root, "rename", "compute", "--to", "calc", "--code")
+	if code != 0 {
+		t.Fatalf("exit %d, want 0:\n%s", code, stderr)
+	}
+	want := strings.ReplaceAll(src, "compute()", "calc()")
+	if got := readFile(t, filepath.Join(root, "a.go")); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
 
