@@ -1,6 +1,7 @@
 package main
 
 import (
+	"runtime/debug"
 	"strings"
 	"testing"
 )
@@ -39,6 +40,33 @@ func TestHelpTopicsMatchCheatsheet(t *testing.T) {
 		name = strings.TrimSpace(name)
 		if !have[name] {
 			t.Errorf("AGENTS.md lists help topic %q, which doesn't exist", name)
+		}
+	}
+}
+
+func TestVersionString(t *testing.T) {
+	noInfo := func() (*debug.BuildInfo, bool) { return nil, false }
+	info := func(v string, settings ...string) func() (*debug.BuildInfo, bool) {
+		bi := &debug.BuildInfo{Main: debug.Module{Version: v}}
+		for i := 0; i+1 < len(settings); i += 2 {
+			bi.Settings = append(bi.Settings, debug.BuildSetting{Key: settings[i], Value: settings[i+1]})
+		}
+		return func() (*debug.BuildInfo, bool) { return bi, true }
+	}
+	for _, tc := range []struct {
+		name, ldflags string
+		info          func() (*debug.BuildInfo, bool)
+		want          string
+	}{
+		{"ldflags win", "v1.0.0-3-gabc", info("v0.9.0"), "rnav v1.0.0-3-gabc"},
+		{"module version", "", info("v1.0.0"), "rnav v1.0.0"},
+		{"vcs dirty", "", info("(devel)", "vcs.revision", "0123456789abcdef0123", "vcs.modified", "true"), "rnav devel 0123456789ab-dirty"},
+		{"vcs clean", "", info("(devel)", "vcs.revision", "abc", "vcs.modified", "false"), "rnav devel abc"},
+		{"bare devel", "", info("(devel)"), "rnav (devel, unknown revision)"},
+		{"no build info", "", noInfo, "rnav (unknown version)"},
+	} {
+		if got := versionString(tc.ldflags, tc.info); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
 	}
 }

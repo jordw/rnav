@@ -2,7 +2,7 @@ package cmdspec
 
 import "testing"
 
-// TestRegistrySurface pins the v2 8-verb surface (DESIGN.md §4A/§5). Changing
+// TestRegistrySurface pins the shipped command surface. Changing
 // this set is a deliberate design decision, not an incidental edit — update both
 // the registry and this test together. `anchor` folded into `orient --address`
 // and `emit` is deferred (DESIGN.md §5).
@@ -18,10 +18,9 @@ func TestRegistrySurface(t *testing.T) {
 		"plan":   CategoryEdit,
 		"commit": CategoryEdit,
 		// Meta.
-		"index":   CategoryMeta,
-		"status":  CategoryMeta,
 		"install": CategoryMeta,
 		"verify":  CategoryMeta,
+		"version": CategoryMeta,
 	}
 
 	if len(Registry) != len(want) {
@@ -48,5 +47,16 @@ func TestLookup(t *testing.T) {
 	}
 	if c := Lookup("nope"); c != nil {
 		t.Fatalf("Lookup(nope) = %v, want nil", c)
+	}
+}
+
+func TestLookupVersion(t *testing.T) {
+	if c := Lookup("version"); c == nil || c.Category != CategoryMeta {
+		t.Fatalf("Lookup(version) = %v, want the meta version command", c)
+	}
+	for _, gone := range []string{"index", "status"} {
+		if Lookup(gone) != nil {
+			t.Errorf("%s is unimplemented and must not be in the registry", gone)
+		}
 	}
 }

@@ -7,11 +7,13 @@
 # all. Override the install dir with BIN=... (default ~/.local/bin).
 
 BIN ?= $(HOME)/.local/bin
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
+LDFLAGS := -X main.version=$(VERSION)
 
 .PHONY: build install uninstall instructions test
 
 build:
-	go build -o rnav .
+	go build -ldflags "$(LDFLAGS)" -o rnav .
 
 install: build
 	mkdir -p "$(BIN)"

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"runtime/pprof"
 	"sort"
 	"strings"
@@ -31,6 +32,12 @@ var agentDoc string
 //go:embed help/*.md
 var helpDocs embed.FS
 
+// version is the release version, set at build time with
+// -ldflags "-X main.version=<v>" (the Makefile passes `git describe`). Empty
+// means a plain `go build`/`go install`: versionString then reads the module
+// version and VCS stamp from the binary's build info.
+var version = ""
+
 // helpAliases maps the names an agent reaches for onto the topic that covers them.
 var helpAliases = map[string]string{
 	"orient": "focus", "read": "focus", "address": "focus", "addresses": "focus",
@@ -51,6 +58,10 @@ func main() {
 	if args[0] == "help" {
 		os.Exit(runHelp(args[1:]))
 	}
+	if args[0] == "version" || args[0] == "--version" {
+		fmt.Println(versionString(version, readBuildInfo))
+		return
+	}
 
 	// RNAV_CPUPROFILE=<file> profiles one command (written when it returns
 	// normally; a handler that exits early leaves no profile).
@@ -67,13 +78,53 @@ func main() {
 		os.Exit(2)
 	}
 
-	if dispatch.Run(cmd.Name, args[1:]) {
-		return
+	if !dispatch.Run(cmd.Name, args[1:]) {
+		// A registry entry with no handler is a bug in rnav itself.
+		pprof.StopCPUProfile()
+		fmt.Fprintf(os.Stderr, "rnav %s: no handler for this command (an rnav bug)\n", cmd.Name)
+		os.Exit(2)
 	}
-	pprof.StopCPUProfile()
+}
 
-	fmt.Fprintf(os.Stderr, "rnav %s: not implemented yet (see PORTING.md)\n", cmd.Name)
-	os.Exit(2)
+func readBuildInfo() (*debug.BuildInfo, bool) { return debug.ReadBuildInfo() }
+
+// versionString renders `rnav version`: the -ldflags version if set, else the
+// module version (go install …@v1.2.3), else the VCS revision the binary was
+// built from, marked -dirty when the tree had uncommitted changes.
+func versionString(ldflags string, info func() (*debug.BuildInfo, bool)) string {
+	if ldflags != "" {
+		return "rnav " + ldflags
+	}
+	bi, ok := info()
+	if !ok {
+		return "rnav (unknown version)"
+	}
+	v := bi.Main.Version
+	if v == "(devel)" {
+		v = ""
+	}
+	var rev, dirty string
+	for _, s := range bi.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			rev = s.Value
+			if len(rev) > 12 {
+				rev = rev[:12]
+			}
+		case "vcs.modified":
+			if s.Value == "true" {
+				dirty = "-dirty"
+			}
+		}
+	}
+	switch {
+	case v != "":
+		return "rnav " + v
+	case rev != "":
+		return "rnav devel " + rev + dirty
+	default:
+		return "rnav (devel, unknown revision)"
+	}
 }
 
 // helpTopics lists the embedded topic names, sorted.

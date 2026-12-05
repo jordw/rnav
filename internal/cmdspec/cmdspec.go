@@ -6,7 +6,7 @@
 //
 //   - Enumerators (CategoryRead): orient, files, refs — produce candidates.
 //   - Acts: focus (read, CategoryRead); plan + commit (edit, CategoryEdit).
-//   - Meta: index, status.
+//   - Meta: install, verify, version.
 //
 // rnav is one-shot and stateless: a Plan is a value the agent hands back to
 // commit; there is no server-side staging buffer. Folded/deferred since v1
@@ -21,7 +21,7 @@ const (
 	CategoryRead Category = iota
 	// CategoryEdit commands form the one-shot plan -> commit pipeline.
 	CategoryEdit
-	// CategoryMeta commands manage the derived index.
+	// CategoryMeta commands set rnav up and report on it.
 	CategoryMeta
 )
 
@@ -171,18 +171,6 @@ var Registry = []Command{
 
 	// --- Meta ---
 	{
-		Name:     "index",
-		Category: CategoryMeta,
-		Args:     "",
-		Summary:  "Rebuild the derived index (full, or touched-file reparse).",
-	},
-	{
-		Name:     "status",
-		Category: CategoryMeta,
-		Args:     "",
-		Summary:  "Index freshness and external-change detection.",
-	},
-	{
 		Name:     "install",
 		Category: CategoryMeta,
 		Args:     "",
@@ -204,6 +192,12 @@ var Registry = []Command{
 			{"save", "", "write .rnav/verify from the given command, or the detected one"},
 			{"related", "", "set $RNAV_RELATED_TESTS from the given changed files"},
 		},
+	},
+	{
+		Name:     "version",
+		Category: CategoryMeta,
+		Args:     "",
+		Summary:  "Print rnav's version (also --version).",
 	},
 }
 

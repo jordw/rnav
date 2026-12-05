@@ -7,8 +7,10 @@
 > phases) is **historical** — it records the pre-build plan, not current state; the read and
 > edit halves it gates are both live. Specific drift to be aware of while reading:
 >
-> - **Surface is 9 verbs, not 8.** The shipped CLI adds `install` (writes the agent
->   cheatsheet into `~/.claude/CLAUDE.md`) to the eight in §5. `index`/`status` are live.
+> - **The surface differs from §5.** The shipped CLI is `orient`, `focus`, `files`, `refs`,
+>   `changed`, `plan`, `commit`, plus the meta commands `install` (writes the agent
+>   cheatsheet into `~/.claude/CLAUDE.md`), `verify` and `version`. §5's `index`/`status`
+>   were never shipped: the index is built on demand.
 > - **Rename syntax is `rename Old --to New`**, *not* the `Old->New` shown in §5 (the `>` is
 >   shell redirection). Shipped rename flags not described below: `--substring` (match inside
 >   larger identifiers, case-aware), `--expand` (full enclosing symbol for `?` hunks),
