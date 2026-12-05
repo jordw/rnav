@@ -14,3 +14,6 @@
 # in-repo index fallback, so ignore everything else that may land there.
 .rnav/*
 !.rnav/verify
+
+# the Lean model's build output (spec/README.md)
+/spec/.lake

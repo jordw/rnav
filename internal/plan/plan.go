@@ -18,6 +18,8 @@ import (
 
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/edit"
+	votemask "github.com/jordw/rnav/internal/editcore/rnavcore/mask"
+	"github.com/jordw/rnav/internal/editcore/rt"
 	"github.com/jordw/rnav/internal/refs"
 )
 
@@ -566,14 +568,9 @@ func inScope(file, root, scope string) bool {
 // accepted reports whether the hunk at id is accepted by the positional mask
 // (a '1'). '0', '?', and a too-short mask all reject (DESIGN.md §6.3: ? -> 0 at
 // commit). An empty mask accepts all (non-rename mechanical edits, §5).
+// Generated from spec/RnavCore/Mask.lean (proved in spec/Proofs/Mask.lean).
 func accepted(mask string, id int) bool {
-	if mask == "" {
-		return true
-	}
-	if id >= len(mask) {
-		return false
-	}
-	return mask[id] == '1'
+	return votemask.Accepted([]byte(mask), rt.NatOf(uint64(id)))
 }
 
 // ParseRename parses an "Old->New" intent argument.
