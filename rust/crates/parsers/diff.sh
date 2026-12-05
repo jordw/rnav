@@ -2,7 +2,7 @@
 # Differential oracle: Go parsers (cmd/symdump) vs the Rust port (bin symdump)
 # on every file of the given languages under the given dirs.
 #
-#   rust/crates/parsers/diff.sh <go|py|ts|rb|java|kotlin|scala|lua|yaml|cs|swift|php|all> <dir> [<dir> ...]
+#   rust/crates/parsers/diff.sh <go|py|ts|rb|java|kotlin|scala|lua|yaml|cs|swift|php|cpp|zig|rs|all> <dir> [<dir> ...]
 #
 # Prints the number of files compared and of differing files, and leaves
 # the two dumps and the per-file diff in $OUT (default: a temp dir).
@@ -23,7 +23,7 @@ case $lang in
   py) re='\.pyi?$' ;;
   ts) re='\.([cm]?[jt]s|[jt]sx)$' ;;
   rb) re='\.(rb|erb)$' ;;
-  all) re='\.(go|pyi?|[cm]?[jt]s|[jt]sx|rb|erb|lua|ya?ml|cs|swift|php)$' ;;
+  all) re='\.(go|pyi?|[cm]?[jt]s|[jt]sx|rb|erb|lua|ya?ml|cs|swift|php|c|h|cc|cpp|cxx|hpp|hxx|hh|zig|rs)$' ;;
   java) re='\.java$' ;;
   kotlin) re='\.kts?$' ;;
   scala) re='\.(scala|sc)$' ;;
@@ -32,6 +32,9 @@ case $lang in
   cs) re='\.cs$' ;;
   swift) re='\.swift$' ;;
   php) re='\.php$' ;;
+  cpp) re='\.(c|h|cc|cpp|cxx|hpp|hxx|hh)$' ;;
+  zig) re='\.zig$' ;;
+  rs) re='\.rs$' ;;
 esac
 [ "$lang" = all ] && re="$re|\.(java|kts?|scala|sc)\$"   # java, kotlin, scala
 : > "$OUT/files"

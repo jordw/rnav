@@ -3,6 +3,7 @@
 use parsers::lua;
 use parsers::ruby;
 use parsers::types::{lang_for_path, parse_bytes, parse_lang, Lang};
+use parsers::{cpp, rust, zig};
 use parsers::{csharp, php, swift};
 use parsers::{go, python, ts};
 use parsers::{java, kotlin, scala};
@@ -30,6 +31,14 @@ fn path_line_imports<'a>(parts: &mut Vec<Vec<u8>>, ims: impl Iterator<Item = (&'
         b.extend_from_slice(format!(",{}]", line).as_bytes());
         parts.push(b);
     }
+}
+
+/// `[path,line]`, the import shape of every parser but Go's.
+fn path_line(path: &[u8], line: i64) -> Vec<u8> {
+    let mut b = vec![b'['];
+    esc(&mut b, path);
+    b.extend_from_slice(format!(",{}]", line).as_bytes());
+    b
 }
 
 fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
@@ -99,6 +108,9 @@ fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
                 path_line_imports(&mut parts, swift::parse_swift(src).imports.iter().map(|i| (&i.path, i.line)))
             }
             Lang::Php => path_line_imports(&mut parts, php::parse_php(src).imports.iter().map(|i| (&i.path, i.line))),
+            Lang::Cpp => parts.extend(cpp::parse_cpp(src).imports.iter().map(|im| path_line(&im.path, im.line))),
+            Lang::Zig => parts.extend(zig::parse_zig(src).imports.iter().map(|im| path_line(&im.path, im.line))),
+            Lang::Rust => parts.extend(rust::parse_rust(src).imports.iter().map(|im| path_line(&im.path, im.line))),
         }
         parts.join(&b","[..])
     })
@@ -197,6 +209,9 @@ fn run_bench(w: &mut impl Write, paths: &[String], n: usize) {
                 Lang::CSharp => "cs",
                 Lang::Swift => "swift",
                 Lang::Php => "php",
+                Lang::Cpp => "cpp",
+                Lang::Zig => "zig",
+                Lang::Rust => "rs",
             };
             by_lang.entry(key).or_default().push((l, src));
         }

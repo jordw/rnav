@@ -76,6 +76,12 @@ func lang(path string) string {
 		return "swift"
 	case ".php":
 		return "php"
+	case ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hxx", ".hh":
+		return "cpp"
+	case ".zig":
+		return "zig"
+	case ".rs":
+		return "rs"
 	}
 	return ""
 }
@@ -168,6 +174,18 @@ func imports(b *strings.Builder, l string, src []byte) (panicked bool) {
 		}
 	case "php":
 		for _, im := range ondemand.ParsePHP(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "cpp":
+		for _, im := range ondemand.ParseCpp(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "zig":
+		for _, im := range ondemand.ParseZig(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "rs":
+		for _, im := range ondemand.ParseRust(src).Imports {
 			parts = append(parts, pathLine(im.Path, im.Line))
 		}
 	}

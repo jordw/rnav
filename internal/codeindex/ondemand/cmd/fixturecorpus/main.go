@@ -66,6 +66,7 @@ func main() {
 	exts = append(exts, ".rb", ".erb") // step 1d: Ruby, ERB
 	exts = append(exts, ".lua", ".yaml")
 	exts = append(exts, ".cs", ".swift", ".php")
+	exts = append(exts, ".cpp", ".zig", ".rs") // step 1a
 	rng := rand.New(rand.NewSource(1))
 	alphabet := []byte("{}()[]<>/*\"'`\\\n\r\t =;:,.@#$!?|&+-_aZ9\xc3\xa9\xff")
 	n := 0

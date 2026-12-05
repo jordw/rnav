@@ -1,6 +1,7 @@
 //! SymbolInfo and the handwritten_adapt.go adapters, plus Parse/ParseBytes
 //! dispatch (langs.go) for the ported languages.
 
+use crate::{cpp, rust, zig};
 use crate::{csharp, php, swift};
 use crate::{erb, ruby};
 use crate::{go, python, ts};
@@ -117,6 +118,9 @@ pub enum Lang {
     CSharp,
     Swift,
     Php,
+    Cpp,
+    Zig,
+    Rust,
 }
 
 pub fn lang_for_path(path: &str) -> Option<Lang> {
@@ -140,6 +144,9 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
         ".cs" => Some(Lang::CSharp),
         ".swift" => Some(Lang::Swift),
         ".php" => Some(Lang::Php),
+        ".c" | ".h" | ".cc" | ".cpp" | ".cxx" | ".hpp" | ".hxx" | ".hh" => Some(Lang::Cpp),
+        ".zig" => Some(Lang::Zig),
+        ".rs" => Some(Lang::Rust),
         _ => None,
     }
 }
@@ -161,6 +168,9 @@ pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
         Lang::CSharp => to_symbol_info(src, csharp::parse_csharp(src).symbols),
         Lang::Swift => to_symbol_info(src, swift::parse_swift(src).symbols),
         Lang::Php => to_symbol_info(src, php::parse_php(src).symbols),
+        Lang::Cpp => to_symbol_info(src, cpp::parse_cpp(src).symbols),
+        Lang::Zig => to_symbol_info(src, zig::parse_zig(src).symbols),
+        Lang::Rust => to_symbol_info(src, rust::parse_rust(src).symbols),
     });
     r.unwrap_or_default()
 }
