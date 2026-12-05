@@ -56,15 +56,14 @@ func TestNameOccurrences_WordBounded(t *testing.T) {
 	}
 }
 
-func TestStyleFor(t *testing.T) {
-	if styleFor("a.py").line[0] != "#" {
-		t.Error("python should use # line comments")
-	}
-	if styleFor("a.go").line[0] != "//" {
-		t.Error("go should use // line comments")
-	}
-	if styleFor("a.unknown").line[0] != "//" {
-		t.Error("unknown should default to C-like")
+func TestLangFor(t *testing.T) {
+	for path, want := range map[string]*lang{
+		"a.py": langPython, "a.go": langGo, "a.unknown": langGeneric, "x/Rakefile": langRuby,
+		"a.mjs": langJS, "a.cts": langJS, "a.kts": langKotlin, "a.HPP": langCpp, "a.rake": langRuby,
+	} {
+		if got := langFor(path); got != want {
+			t.Errorf("langFor(%s) = %s, want %s", path, got.name, want.name)
+		}
 	}
 }
 

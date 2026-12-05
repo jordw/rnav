@@ -42,11 +42,15 @@ func (c Class) String() string {
 // Occurrence is one word-bounded occurrence of the target name.
 type Occurrence struct {
 	File  string
-	Line  int   // 1-based
-	Col   int   // 1-based byte column
-	Byte  int   // byte offset of the occurrence start (for splicing)
+	Line  int // 1-based
+	Col   int // 1-based byte column
+	Byte  int // byte offset of the occurrence start (for splicing)
 	Class Class
 	Text  string // the trimmed source line
+	// Suspect marks a comment/string occurrence the classifier is unsure of:
+	// it sits in a string or comment that never closed, which in a known
+	// language usually means a misread (an apostrophe that wasn't a quote).
+	Suspect bool
 }
 
 // Find returns every word-bounded occurrence of name across the repo at root,
@@ -113,21 +117,7 @@ func scanFile(path string, data []byte, name string) []Occurrence {
 	if len(hits) == 0 {
 		return nil
 	}
-	ranges := classifiedRanges(data, styleFor(path))
-	lines := lineIndex(data)
-	out := make([]Occurrence, 0, len(hits))
-	for _, off := range hits {
-		ln, col := lines.locate(off)
-		out = append(out, Occurrence{
-			File:  path,
-			Line:  ln,
-			Col:   col,
-			Byte:  off,
-			Class: classOf(off, ranges),
-			Text:  strings.TrimSpace(lines.text(data, ln)),
-		})
-	}
-	return out
+	return classify(path, data, hits)
 }
 
 // scanFileSubstring finds raw (non-word-bounded) occurrences of pattern in one
@@ -137,18 +127,26 @@ func scanFileSubstring(path string, data []byte, pattern string) []Occurrence {
 	if len(hits) == 0 {
 		return nil
 	}
-	ranges := classifiedRanges(data, styleFor(path))
+	return classify(path, data, hits)
+}
+
+// classify turns hit offsets in one file into classified occurrences.
+func classify(path string, data []byte, hits []int) []Occurrence {
+	lg := langFor(path)
+	ranges := classifiedRanges(data, lg)
 	lines := lineIndex(data)
 	out := make([]Occurrence, 0, len(hits))
 	for _, off := range hits {
 		ln, col := lines.locate(off)
+		class, open := classOf(off, ranges)
 		out = append(out, Occurrence{
-			File:  path,
-			Line:  ln,
-			Col:   col,
-			Byte:  off,
-			Class: classOf(off, ranges),
-			Text:  strings.TrimSpace(lines.text(data, ln)),
+			File:    path,
+			Line:    ln,
+			Col:     col,
+			Byte:    off,
+			Class:   class,
+			Text:    strings.TrimSpace(lines.text(data, ln)),
+			Suspect: open && lg.known,
 		})
 	}
 	return out
@@ -204,129 +202,19 @@ func isIdentByte(c byte) bool {
 	return lexkit.IsASCIIAlnum(c) || c == '_'
 }
 
-// rng is a byte range [start,end) with a non-code class.
-type rng struct {
-	start, end int
-	class      Class
-}
-
 // classOf returns the class of the occurrence at off (Code unless inside a
-// comment or string range).
-func classOf(off int, ranges []rng) Class {
+// comment or string range) and whether that range never closed.
+func classOf(off int, ranges []rng) (Class, bool) {
 	// ranges are sorted by start; linear scan is fine for typical file sizes.
 	for _, r := range ranges {
 		if off >= r.start && off < r.end {
-			return r.class
+			return r.class, r.open
 		}
 		if r.start > off {
 			break
 		}
 	}
-	return Code
-}
-
-// commentStyle describes a language family's comment and string syntax.
-type commentStyle struct {
-	line       []string // line-comment markers
-	blockOpen  string   // "" if none
-	blockClose string
-	quotes     string // string-delimiter bytes
-}
-
-var cLike = commentStyle{line: []string{"//"}, blockOpen: "/*", blockClose: "*/", quotes: "\"'`"}
-var hashLike = commentStyle{line: []string{"#"}, quotes: "\"'"}
-var luaLike = commentStyle{line: []string{"--"}, blockOpen: "--[[", blockClose: "]]", quotes: "\"'"}
-
-var styleByExt = map[string]commentStyle{
-	".go": cLike, ".c": cLike, ".h": cLike, ".cpp": cLike, ".hpp": cLike, ".cc": cLike,
-	".java": cLike, ".cs": cLike, ".kt": cLike, ".swift": cLike, ".rs": cLike,
-	".ts": cLike, ".tsx": cLike, ".js": cLike, ".jsx": cLike, ".php": cLike,
-	".scala": cLike, ".zig": cLike,
-	".py": hashLike, ".rb": hashLike, ".sh": hashLike,
-	".lua": luaLike,
-}
-
-func styleFor(path string) commentStyle {
-	if i := strings.LastIndexByte(path, '.'); i >= 0 {
-		if st, ok := styleByExt[path[i:]]; ok {
-			return st
-		}
-	}
-	return cLike
-}
-
-// classifiedRanges scans src once and returns the comment and string byte ranges
-// (sorted by start). A generic pass over the family's markers — imperfect on
-// exotic syntax (raw strings, nested block comments, python triple-quotes) but
-// it removes the comment/string noise that dominates raw-grep candidates.
-func classifiedRanges(src []byte, st commentStyle) []rng {
-	var out []rng
-	i, n := 0, len(src)
-	for i < n {
-		if lc := matchLineComment(src, i, st.line); lc > 0 {
-			start := i + lc
-			j := start
-			for j < n && src[j] != '\n' {
-				j++
-			}
-			out = append(out, rng{i, j, Comment})
-			i = j
-			continue
-		}
-		if st.blockOpen != "" && hasPrefixAt(src, i, st.blockOpen) {
-			start := i
-			j := i + len(st.blockOpen)
-			for j < n && !hasPrefixAt(src, j, st.blockClose) {
-				j++
-			}
-			j += len(st.blockClose)
-			if j > n {
-				j = n
-			}
-			out = append(out, rng{start, j, Comment})
-			i = j
-			continue
-		}
-		if c := src[i]; strings.IndexByte(st.quotes, c) >= 0 {
-			start := i
-			j := i + 1
-			for j < n {
-				if src[j] == '\\' {
-					j += 2
-					continue
-				}
-				if src[j] == c {
-					j++
-					break
-				}
-				if src[j] == '\n' && c != '`' { // unterminated single-line string
-					break
-				}
-				j++
-			}
-			out = append(out, rng{start, j, String})
-			i = j
-			continue
-		}
-		i++
-	}
-	return out
-}
-
-func matchLineComment(src []byte, i int, markers []string) int {
-	for _, m := range markers {
-		if hasPrefixAt(src, i, m) {
-			return len(m)
-		}
-	}
-	return 0
-}
-
-func hasPrefixAt(src []byte, i int, p string) bool {
-	if i+len(p) > len(src) {
-		return false
-	}
-	return string(src[i:i+len(p)]) == p
+	return Code, false
 }
 
 // lineTable maps byte offsets to 1-based line/column.
