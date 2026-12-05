@@ -3,6 +3,7 @@ package ondemand
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -43,6 +44,9 @@ func TestHomeRnavDir_FallsBackWhenUnwritable(t *testing.T) {
 func TestHomeRnavDir_FallsBackWhenReadOnly(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores directory permissions")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("directory permission bits do not restrict writes on Windows (and UserHomeDir reads USERPROFILE); TestHomeRnavDir_FallsBackWhenUnwritable covers the fallback there")
 	}
 	home := t.TempDir()
 	if err := os.Chmod(home, 0o500); err != nil {
