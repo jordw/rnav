@@ -3,6 +3,7 @@ package walk
 import (
 	"bufio"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -121,26 +122,29 @@ func (m *GitIgnoreMatcher) IsIgnored(relPath string, isDir bool) bool {
 	return ignored
 }
 
-func matchPattern(path, pattern string, anchored bool) bool {
+// matchPattern matches a slash path against a .gitignore glob with
+// path.Match: '*' never crosses '/', on every OS (filepath.Match on Windows
+// would let it, since its separator is '\\').
+func matchPattern(p, pattern string, anchored bool) bool {
 	// Handle ** patterns
 	if strings.Contains(pattern, "**") {
 		parts := strings.SplitN(pattern, "**", 2)
 		prefix := strings.TrimSuffix(parts[0], "/")
 		suffix := strings.TrimPrefix(parts[1], "/")
 
-		if prefix != "" && !strings.HasPrefix(path, prefix+"/") && path != prefix {
+		if prefix != "" && !strings.HasPrefix(p, prefix+"/") && p != prefix {
 			return false
 		}
 		if suffix == "" {
 			return true
 		}
 		// Match suffix against basename and every subpath
-		if ok, _ := filepath.Match(suffix, filepath.Base(path)); ok {
+		if ok, _ := path.Match(suffix, path.Base(p)); ok {
 			return true
 		}
-		for i := 0; i < len(path); i++ {
-			if path[i] == '/' {
-				if ok, _ := filepath.Match(suffix, path[i+1:]); ok {
+		for i := 0; i < len(p); i++ {
+			if p[i] == '/' {
+				if ok, _ := path.Match(suffix, p[i+1:]); ok {
 					return true
 				}
 			}
@@ -149,15 +153,15 @@ func matchPattern(path, pattern string, anchored bool) bool {
 	}
 
 	if anchored {
-		ok, _ := filepath.Match(pattern, path)
+		ok, _ := path.Match(pattern, p)
 		return ok
 	}
 
 	// Unanchored: match against basename and full path
-	if ok, _ := filepath.Match(pattern, filepath.Base(path)); ok {
+	if ok, _ := path.Match(pattern, path.Base(p)); ok {
 		return true
 	}
-	if ok, _ := filepath.Match(pattern, path); ok {
+	if ok, _ := path.Match(pattern, p); ok {
 		return true
 	}
 	return false

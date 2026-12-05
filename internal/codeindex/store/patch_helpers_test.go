@@ -479,7 +479,7 @@ func TestStatChanges_IgnoresWhatTheWalkSkips(t *testing.T) {
 	write("debug.log", []byte("noise"))
 	write("huge.txt", make([]byte, 2<<20))
 	if err := os.Symlink("a.go", filepath.Join(root, "alias.go")); err != nil {
-		t.Fatal(err)
+		t.Skip("symlinks unsupported:", err)
 	}
 	if d := StatChanges(root, rnavDir); d != nil && len(d.Added) > 0 {
 		t.Fatalf("walk-skipped paths reported as added: %v", d.Added)

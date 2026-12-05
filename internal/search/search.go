@@ -15,11 +15,13 @@ package search
 import (
 	"bytes"
 	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"strings"
 
 	"github.com/jordw/rnav/internal/codeindex"
+
+	"github.com/jordw/rnav/internal/rpath"
 )
 
 // IsGlob reports whether pattern is a path glob rather than fulltext — auto-
@@ -92,7 +94,7 @@ func trigramPrefilter(rnavDir, root, pattern string) (func(path string) bool, bo
 func Glob(root, pattern string) ([]FileMatch, error) {
 	var out []FileMatch
 	err := codeindex.RepoFiles(root, func(path string) error {
-		rel, rerr := filepath.Rel(root, path)
+		rel, rerr := rpath.Rel(root, path)
 		if rerr != nil {
 			rel = path
 		}
@@ -106,23 +108,23 @@ func Glob(root, pattern string) ([]FileMatch, error) {
 
 // MatchGlob matches a glob pattern against a repo-relative path. Supports "**"
 // (any leading path segments) plus standard single-segment "*"/"?" via
-// filepath.Match. "**/" anchors the tail to the basename or a path suffix.
+// path.Match ('*' never crosses '/', on any OS). "**/" anchors the tail to the basename or a path suffix.
 func MatchGlob(pattern, rel string) bool {
-	base := filepath.Base(rel)
+	base := path.Base(rel)
 	if i := strings.LastIndex(pattern, "**/"); i >= 0 {
 		tail := pattern[i+3:]
-		if ok, _ := filepath.Match(tail, base); ok {
+		if ok, _ := path.Match(tail, base); ok {
 			return true
 		}
-		if ok, _ := filepath.Match(tail, rel); ok {
+		if ok, _ := path.Match(tail, rel); ok {
 			return true
 		}
 		return false
 	}
-	if ok, _ := filepath.Match(pattern, rel); ok {
+	if ok, _ := path.Match(pattern, rel); ok {
 		return true
 	}
-	if ok, _ := filepath.Match(pattern, base); ok {
+	if ok, _ := path.Match(pattern, base); ok {
 		return true
 	}
 	return false

@@ -13,6 +13,8 @@ import (
 	"sync"
 
 	"github.com/jordw/rnav/internal/codeindex"
+
+	"github.com/jordw/rnav/internal/rpath"
 )
 
 // OnDemand implements SymbolStore by parsing files with the hand-written
@@ -802,7 +804,7 @@ func (o *OnDemand) parseCandidateFiles(ctx context.Context, text string) map[str
 	// Without trigrams (short names): all files (can't narrow by trigrams).
 	trigramHandled := make(map[string]bool, len(candidatePaths))
 	for _, p := range candidatePaths {
-		if rel, err := filepath.Rel(o.root, p); err == nil {
+		if rel, err := rpath.Rel(o.root, p); err == nil {
 			trigramHandled[rel] = true
 		}
 	}

@@ -385,3 +385,31 @@ func TestRepoFiles_SkipsSymlinkedFiles(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }
+
+// TestMatchPatternStarStopsAtSlash: a .gitignore '*' never crosses '/',
+// whatever the OS separator (filepath.Match on Windows lets it).
+func TestMatchPatternStarStopsAtSlash(t *testing.T) {
+	if matchPattern("build/a/b.go", "build/*.go", true) {
+		t.Error("build/*.go matched build/a/b.go")
+	}
+	if !matchPattern("build/b.go", "build/*.go", true) {
+		t.Error("build/*.go did not match build/b.go")
+	}
+}
+
+// TestIgnoreFilterBackslashInput: Ignored takes OS-separated paths too.
+func TestIgnoreFilterBackslashInput(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("gen/\r\n*.log\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := NewIgnoreFilter(root)
+	for _, rel := range []string{filepath.Join("gen", "x.go"), "gen/x.go", "a/b.log"} {
+		if !f.Ignored(rel) {
+			t.Errorf("%q not ignored (CRLF .gitignore)", rel)
+		}
+	}
+	if f.Ignored(filepath.Join("src", "x.go")) {
+		t.Error("src/x.go ignored")
+	}
+}

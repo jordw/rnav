@@ -71,7 +71,7 @@ func WriteVia(path string, fn func(w io.Writer) error) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("atomic: close %s: %w", tmpPath, err)
 	}
-	if err := os.Rename(tmpPath, path); err != nil {
+	if err := Rename(tmpPath, path); err != nil {
 		return fmt.Errorf("atomic: rename %s -> %s: %w", tmpPath, path, err)
 	}
 	failed = false

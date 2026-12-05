@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/jordw/rnav/internal/rpath"
 	"sync"
 	"sync/atomic"
 )
@@ -149,7 +151,7 @@ func DirFiles(root, dir string, fn func(path string) error) error {
 			return nil
 		}
 		if gitignore != nil {
-			rel, _ := filepath.Rel(root, path)
+			rel, _ := rpath.Rel(root, path)
 			if gitignore.IsIgnored(rel, false) {
 				return nil
 			}
@@ -291,7 +293,7 @@ func walkPaths(root string, onPath func(path string) error) error {
 				return nil
 			}
 			if gitignore != nil {
-				rel, _ := filepath.Rel(root, p)
+				rel, _ := rpath.Rel(root, p)
 				if gitignore.IsIgnored(rel, false) {
 					return nil
 				}
@@ -349,7 +351,7 @@ func shouldIgnoreDir(name, path, root string, gitignore *GitIgnoreMatcher) bool 
 		}
 	}
 	if gitignore != nil {
-		rel, _ := filepath.Rel(root, path)
+		rel, _ := rpath.Rel(root, path)
 		if rel != "." && gitignore.IsIgnored(rel, true) {
 			return true
 		}

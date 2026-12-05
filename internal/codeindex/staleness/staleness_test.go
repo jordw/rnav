@@ -63,7 +63,7 @@ func TestCapture_ProducesEntriesPerFile(t *testing.T) {
 	if _, ok := snap.Entries["a.go"]; !ok {
 		t.Errorf("missing a.go; entries = %v", snap.Entries)
 	}
-	if _, ok := snap.Entries[filepath.Join("sub", "b.go")]; !ok {
+	if _, ok := snap.Entries["sub/b.go"]; !ok {
 		t.Errorf("missing sub/b.go; entries = %v", snap.Entries)
 	}
 	for _, e := range snap.Entries {
@@ -327,7 +327,7 @@ func TestTracker_ConcurrentMark_Union(t *testing.T) {
 }
 
 func markName(g, i int) string {
-	return filepath.Join("g", itoa(g), itoa(i)+".go")
+	return "g/" + itoa(g) + "/" + itoa(i) + ".go" // index keys are slash paths
 }
 
 func itoa(n int) string {

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -54,7 +54,8 @@ func takeVerify(args []string) ([]string, string) {
 //  1. a project hook `.rnav/verify` (executable script) — the durable per-repo
 //     answer, works for any toolchain (xcodebuild, swift build, cargo, make…);
 //     `rnav verify --save` writes one;
-//  2. $RNAV_VERIFY_CMD — a per-invocation override, run via `sh -c`;
+//  2. $RNAV_VERIFY_CMD — a per-invocation override, run via `sh -c` (on
+//     Windows: Git Bash's sh when found, else `cmd /c`; see platformArgv);
 //  3. `go vet ./...` — the built-in default for a Go module. vet, not `go
 //     build`, because a rename routinely touches _test.go files, which `go
 //     build` does NOT compile — vet type-checks tests too.
@@ -103,6 +104,12 @@ func runVerify(root, mode string, changed []string) {
 	for i, f := range changed {
 		rel[i] = relPath(f, root)
 	}
+	first, err := platformArgv(argv, label == ".rnav/verify", systemShellProbe())
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "verify: NOT RUN — the edit is applied but %v\n", err)
+		os.Exit(1)
+	}
+	steps := [][]string{first}
 	env := append(os.Environ(), "RNAV_CHANGED_FILES="+strings.Join(rel, " "))
 	if mode == verifyRelated {
 		tests := relatedTests(root, rel)
@@ -111,8 +118,9 @@ func runVerify(root, mode string, changed []string) {
 		case label == "go vet ./...":
 			// The built-in Go check: vet everything (fast, and catches a broken
 			// caller in another package), then test only the changed packages.
+			// Two steps rather than a shell line, so no sh is needed.
 			if pkgs := goPackages(rel); len(pkgs) > 0 {
-				argv = []string{"sh", "-c", "go vet ./... && go test " + strings.Join(pkgs, " ")}
+				steps = append(steps, append([]string{"go", "test"}, pkgs...))
 				label = "go vet ./... && go test " + strings.Join(pkgs, " ")
 			}
 		case len(tests) > 0:
@@ -124,10 +132,7 @@ func runVerify(root, mode string, changed []string) {
 	// Snapshot the working tree around the check: builds, schema dumps and
 	// formatters write files, and those writes must not ride into a commit unseen.
 	pre, git := gitTreeState(root)
-	c := exec.Command(argv[0], argv[1:]...)
-	c.Dir = root
-	c.Env = env
-	out, err := c.CombinedOutput()
+	out, err := runSteps(root, env, steps)
 	var fx []sideEffect
 	if git {
 		if post, ok := gitTreeState(root); ok {
@@ -150,6 +155,23 @@ func runVerify(root, mode string, changed []string) {
 	}
 	fmt.Fprintf(os.Stderr, "verify: OK (%s)\n", label)
 	reportSideEffects(root, fx)
+}
+
+// runSteps runs each argv in turn in dir, stopping at the first failure, and
+// returns their combined output.
+func runSteps(dir string, env []string, steps [][]string) ([]byte, error) {
+	var all []byte
+	for _, argv := range steps {
+		c := checkCmd(argv)
+		c.Dir = dir
+		c.Env = env
+		out, err := c.CombinedOutput()
+		all = append(all, out...)
+		if err != nil {
+			return all, err
+		}
+	}
+	return all, nil
 }
 
 // detected is a proposed build check: the command and the evidence for it.
@@ -269,8 +291,8 @@ func relatedTests(root string, changed []string) []string {
 	}
 	for _, f := range changed {
 		f = filepath.ToSlash(f)
-		dir, base := filepath.Dir(f), filepath.Base(f)
-		ext := filepath.Ext(base)
+		dir, base := path.Dir(f), path.Base(f) // slash paths: path, not filepath
+		ext := path.Ext(base)
 		stem := strings.TrimSuffix(base, ext)
 		if isTestFile(f) {
 			add(f)
@@ -337,7 +359,7 @@ func goPackages(changed []string) []string {
 		if !strings.HasSuffix(f, ".go") {
 			continue
 		}
-		p := "./" + filepath.ToSlash(filepath.Dir(f))
+		p := "./" + path.Dir(filepath.ToSlash(f))
 		if p == "./." {
 			p = "."
 		}
@@ -382,12 +404,12 @@ func runVerifyCmd(args []string) {
 			"#   RNAV_RELATED_TESTS  with --verify=related: tests mapped from them\n" +
 			"#                       (empty otherwise, so the full suite runs)\n" +
 			"set -e\n" + cmd + "\n"
-		path := filepath.Join(root, ".rnav", "verify")
-		if err := atomic.WriteFile(path, []byte(script)); err != nil {
+		hookPath := filepath.Join(root, ".rnav", "verify")
+		if err := atomic.WriteFile(hookPath, []byte(script)); err != nil {
 			fmt.Fprintln(os.Stderr, "rnav verify:", err)
 			os.Exit(1)
 		}
-		if err := os.Chmod(path, 0o755); err != nil {
+		if err := os.Chmod(hookPath, 0o755); err != nil {
 			fmt.Fprintln(os.Stderr, "rnav verify:", err)
 			os.Exit(1)
 		}

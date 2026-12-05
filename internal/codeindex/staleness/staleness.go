@@ -21,11 +21,14 @@ package staleness
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/jordw/rnav/internal/rpath"
 )
 
 // Entry captures per-file metadata sufficient to detect modifications.
@@ -94,7 +97,7 @@ func Capture(root string, walk WalkFn) *Snapshot {
 		if err != nil {
 			return nil
 		}
-		rel, err := filepath.Rel(root, abs)
+		rel, err := rpath.Rel(root, abs)
 		if err != nil || rel == "" {
 			return nil
 		}
@@ -204,7 +207,7 @@ func Check(root string, snap *Snapshot, walk WalkFn) *Diff {
 		}
 		var mu sync.Mutex
 		_ = walk(root, func(abs string) error {
-			rel, err := filepath.Rel(root, abs)
+			rel, err := rpath.Rel(root, abs)
 			if err != nil || rel == "" {
 				return nil
 			}
@@ -284,7 +287,7 @@ func CheckWithDirMtimes(root string, snap *Snapshot, isIgnored func(string) bool
 	indexedSet := make(map[string]struct{}, len(refs))
 	for _, ref := range refs {
 		indexedSet[ref.Path] = struct{}{}
-		dir := filepath.Dir(ref.Path)
+		dir := path.Dir(ref.Path)
 		if ref.Mtime > indexedDirs[dir] {
 			indexedDirs[dir] = ref.Mtime
 		}
@@ -322,7 +325,7 @@ func CheckWithDirMtimes(root string, snap *Snapshot, isIgnored func(string) bool
 			continue
 		}
 		for _, e := range entries {
-			rel := filepath.Join(dir, e.Name())
+			rel := path.Join(dir, e.Name())
 			if e.IsDir() {
 				if isIgnored != nil && isIgnored(rel) {
 					continue
@@ -363,7 +366,7 @@ func scanNewDir(root, dir string, indexed map[string]struct{}, out *[]string) {
 		if strings.HasPrefix(name, ".") {
 			continue
 		}
-		rel := filepath.Join(dir, name)
+		rel := path.Join(dir, name)
 		if e.IsDir() {
 			if name == "node_modules" || name == "vendor" || name == "target" || name == "build" {
 				continue

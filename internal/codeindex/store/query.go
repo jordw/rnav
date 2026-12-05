@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"syscall"
 )
 
 // Query returns candidate file paths that might contain all query trigrams.
@@ -26,12 +25,11 @@ func Query(rnavDir string, queryTrigrams []Trigram) ([]string, bool) {
 	}
 
 	// Mmap the entire file — OS pages in only what we touch.
-	data, err := syscall.Mmap(int(f.Fd()), 0, int(fi.Size()),
-		syscall.PROT_READ, syscall.MAP_PRIVATE)
+	data, release, err := mapReadOnly(f, int(fi.Size()))
 	if err != nil {
 		return nil, false
 	}
-	defer syscall.Munmap(data)
+	defer release()
 
 	h, err := ReadHeaderBytes(data)
 	if err != nil || h.NumTrigrams == 0 {

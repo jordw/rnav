@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -28,7 +29,7 @@ func runGit(t *testing.T, dir string, args ...string) string {
 	cmd.Env = append(os.Environ(),
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
 		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com",
-		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+		"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
@@ -334,5 +335,39 @@ func TestLineDiff(t *testing.T) {
 	b := []string{"a", "x", "c", "d", "e"}
 	if p, m := lineDiff(a, b); p != 2 || m != 1 {
 		t.Errorf("lineDiff = +%d/-%d, want +2/-1", p, m)
+	}
+}
+
+// TestChanged_CRLF: in a repo whose files are CRLF — committed that way
+// (autocrlf false) or checked out that way from LF blobs (autocrlf true) —
+// changing one symbol reports that symbol only, not every symbol of the file.
+func TestChanged_CRLF(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	src := "package a\n\nfunc Foo() int {\n\tx := 1\n\treturn x\n}\n\nfunc Bar() {\n\tFoo()\n}\n"
+	crlf := strings.ReplaceAll(src, "\n", "\r\n")
+	for _, autocrlf := range []string{"false", "true"} {
+		t.Run("autocrlf="+autocrlf, func(t *testing.T) {
+			dir := t.TempDir()
+			if r, err := filepath.EvalSymlinks(dir); err == nil {
+				dir = r
+			}
+			runGit(t, dir, "init", "-q")
+			runGit(t, dir, "config", "core.autocrlf", autocrlf)
+			writeFiles(t, dir, map[string]string{"a.go": crlf})
+			runGit(t, dir, "add", "-A")
+			runGit(t, dir, "commit", "-q", "-m", "c1")
+			writeFiles(t, dir, map[string]string{"a.go": strings.Replace(crlf, "x := 1", "x := 2", 1)})
+			r := changedRepo{dir: dir}
+			_, files := r.changes(t, "")
+			f, ok := files["a.go"]
+			if !ok || len(files) != 1 {
+				t.Fatalf("changed files = %v, want just a.go", files)
+			}
+			if got, want := symSet(f), map[string]bool{"~ function Foo": true}; !reflect.DeepEqual(got, want) {
+				t.Errorf("symbols = %v, want %v", got, want)
+			}
+		})
 	}
 }

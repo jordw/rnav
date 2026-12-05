@@ -4,22 +4,13 @@ package store
 
 import "os"
 
-// Windows doesn't have an unqualified equivalent of advisory flock
-// and rnav's parallel-agent use case is unix-only today. The stub
-// always succeeds so concurrent ticks fall back to pre-lock
-// behavior (last-writer-wins) rather than failing outright. When
-// Windows demand materializes, swap in a LockFileEx-backed
-// implementation — the callers already handle a tryLockFile failure
-// by skipping the tick.
-func tryLockFile(f *os.File) error {
-	return nil
-}
+// tryLockFile takes an exclusive non-blocking LockFileEx lock on f
+// (LOCKFILE_FAIL_IMMEDIATELY). Returns an error when another handle
+// holds it; callers skip the tick in that case.
+func tryLockFile(f *os.File) error { return winLock(f, true) }
 
-// lockFileBlocking is the blocking-lock counterpart of tryLockFile.
-// Same Windows caveat applies — no real flock equivalent here, so the
-// stub returns nil and the caller proceeds without serialization.
-func lockFileBlocking(f *os.File) error {
-	return nil
-}
+// lockFileBlocking takes the same lock, waiting for the holder.
+func lockFileBlocking(f *os.File) error { return winLock(f, false) }
 
-func unlockFile(f *os.File) {}
+// unlockFile releases the lock; closing the handle also does.
+func unlockFile(f *os.File) { winUnlock(f) }

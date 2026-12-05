@@ -2,8 +2,9 @@ package codeindex
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
+
+	"github.com/jordw/rnav/internal/rpath"
 )
 
 // ContentFilter returns a predicate that is false only for files the trigram
@@ -42,7 +43,7 @@ func ContentFilter(rnavDir, root, pattern string) (func(path string) bool, bool)
 		indexed[f.Path] = f
 	}
 	return func(path string) bool {
-		rel, err := filepath.Rel(root, path)
+		rel, err := rpath.Rel(root, path)
 		if err != nil {
 			return true // can't classify → read it (safe)
 		}

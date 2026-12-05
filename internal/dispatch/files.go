@@ -13,6 +13,7 @@ import (
 
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
 	"github.com/jordw/rnav/internal/plan"
+	"github.com/jordw/rnav/internal/rpath"
 	"github.com/jordw/rnav/internal/search"
 )
 
@@ -57,8 +58,9 @@ func runFiles(args []string) {
 
 	const cap = 100 // line output is capped; an agent narrows the pattern if truncated
 
-	if len(patterns) == 1 && !regex && search.IsGlob(patterns[0]) {
-		pattern := patterns[0]
+	// A path glob is slash-form; on Windows `internal\**\*.go` means the same.
+	if len(patterns) == 1 && !regex && search.IsGlob(rpath.FromUser(patterns[0])) {
+		pattern := rpath.FromUser(patterns[0])
 		matches, gerr := search.Glob(root, pattern)
 		if gerr != nil {
 			fmt.Fprintln(os.Stderr, "rnav files:", gerr)

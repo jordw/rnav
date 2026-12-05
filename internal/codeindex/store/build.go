@@ -11,6 +11,8 @@ import (
 
 	atomicio "github.com/jordw/rnav/internal/atomic"
 	"github.com/jordw/rnav/internal/codeindex/staleness"
+
+	"github.com/jordw/rnav/internal/rpath"
 )
 
 // SymbolExtractFn extracts symbols from a file's content.
@@ -27,7 +29,7 @@ func BuildFull(root string, paths []string, gitMtime int64) *Snapshot {
 	}
 	var indexed []indexedFile
 	for _, p := range paths {
-		rel, _ := filepath.Rel(root, p)
+		rel, _ := rpath.Rel(root, p)
 		if rel == "" {
 			rel = p
 		}
@@ -167,7 +169,7 @@ func buildFullFromWalk(root, rnavDir string, walkFn func(root string, fn func(pa
 	var needIndex []pathInfo
 	var reused []fileResult
 	for _, p := range paths {
-		rel, _ := filepath.Rel(root, p)
+		rel, _ := rpath.Rel(root, p)
 		if rel == "" {
 			rel = p
 		}

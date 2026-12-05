@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/edit"
 	"github.com/jordw/rnav/internal/refs"
+	"github.com/jordw/rnav/internal/rpath"
 )
 
 // Hunk is one candidate splice, addressed by its positional ID (the vote
@@ -181,14 +183,14 @@ func filterRound(hunks []Hunk, root, round string) []Hunk {
 
 func dirOf(file, root string) string {
 	rel := file
-	if r, err := filepath.Rel(root, file); err == nil {
+	if r, err := rpath.Rel(root, file); err == nil {
 		rel = r
 	}
-	return filepath.Dir(rel)
+	return path.Dir(rel)
 }
 
 func firstSeg(dir string) string {
-	if i := strings.IndexByte(dir, filepath.Separator); i >= 0 {
+	if i := strings.IndexByte(dir, '/'); i >= 0 {
 		return dir[:i]
 	}
 	return dir
@@ -546,13 +548,13 @@ func inScope(file, root, scope string) bool {
 		return true
 	}
 	rel := file
-	if r, err := filepath.Rel(root, file); err == nil {
+	if r, err := rpath.Rel(root, file); err == nil {
 		rel = r
 	}
 	switch {
 	case rel == scope: // exact file
 		return true
-	case filepath.Base(rel) == scope: // basename, e.g. --in plan.go
+	case path.Base(rel) == scope: // basename, e.g. --in plan.go
 		return true
 	case strings.HasSuffix(rel, "/"+scope): // path suffix, e.g. --in plan/plan.go
 		return true
@@ -600,11 +602,11 @@ func normScope(root, scope string) string {
 	if v, ok := scopeCache.Load(key); ok {
 		return v.(string)
 	}
-	s := filepath.Clean(scope)
+	s := filepath.Clean(rpath.FromUser(scope)) // OS form until the end; `a\b` on Windows
 	abs := s
 	if !filepath.IsAbs(abs) {
 		abs = filepath.Join(root, s)
-	} else if r, err := filepath.Rel(root, s); err == nil && !strings.HasPrefix(r, "..") {
+	} else if r, err := rpath.Rel(root, s); err == nil && !strings.HasPrefix(r, "..") {
 		s = r
 	}
 	if fi, err := os.Lstat(abs); err == nil && fi.Mode()&os.ModeSymlink != 0 {
@@ -613,7 +615,7 @@ func normScope(root, scope string) string {
 			if rr, err := filepath.EvalSymlinks(root); err == nil {
 				realRoot = rr
 			}
-			if r, err := filepath.Rel(realRoot, target); err == nil && !strings.HasPrefix(r, "..") {
+			if r, err := rpath.Rel(realRoot, target); err == nil && !strings.HasPrefix(r, "..") {
 				s = r
 			}
 		}
