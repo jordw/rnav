@@ -12,6 +12,7 @@ pub mod diff;
 pub mod gitignore;
 pub mod gomatch;
 pub mod gostr;
+mod isprint_table;
 pub mod plan;
 pub mod tabwriter;
 pub mod txn;

@@ -4,58 +4,23 @@
 //!
 //! Go strings are byte strings, so everything here works on bytes.
 
-/// Go's `unicode.IsPrint`, approximated without Unicode tables: letters,
-/// marks, numbers, punctuation, symbols and U+0020. Rust has no general
-/// category in std, so this excludes the categories Go excludes that can be
-/// listed by range (Cc, Zs/Zl/Zp except ' ', Cf, Co, Cs, noncharacters).
-/// Unassigned code points (Cn) are treated as printable here and not by Go:
-/// a known, documented gap (SPIKE-editcore.md).
+/// Go's `strconv.IsPrint`, exactly: the table is dumped from Go itself
+/// (tools/isprintdump, Go 1.24's Unicode tables).
 pub fn is_print(r: char) -> bool {
     let c = r as u32;
-    if c < 0x20 || (0x7f..0xa0).contains(&c) {
-        return false;
+    let t = crate::isprint_table::NOT_PRINT;
+    match t.binary_search_by(|&(lo, hi)| {
+        if hi < c {
+            std::cmp::Ordering::Less
+        } else if lo > c {
+            std::cmp::Ordering::Greater
+        } else {
+            std::cmp::Ordering::Equal
+        }
+    }) {
+        Ok(_) => false,
+        Err(_) => true,
     }
-    if c == 0x20 {
-        return true;
-    }
-    // Z* other than ASCII space.
-    if matches!(c, 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000) {
-        return false;
-    }
-    // Cf (format).
-    if matches!(
-        c,
-        0xad | 0x600..=0x605
-            | 0x61c
-            | 0x6dd
-            | 0x70f
-            | 0x890..=0x891
-            | 0x8e2
-            | 0x180e
-            | 0x200b..=0x200f
-            | 0x202a..=0x202e
-            | 0x2060..=0x2064
-            | 0x2066..=0x206f
-            | 0xfeff
-            | 0xfff9..=0xfffb
-            | 0x110bd
-            | 0x110cd
-            | 0x13430..=0x1343f
-            | 0x1bca0..=0x1bca3
-            | 0x1d173..=0x1d17a
-            | 0xe0001
-            | 0xe0020..=0xe007f
-    ) {
-        return false;
-    }
-    // Co (private use) and noncharacters.
-    if (0xe000..=0xf8ff).contains(&c) || c >= 0xf0000 {
-        return false;
-    }
-    if (0xfdd0..=0xfdef).contains(&c) || (c & 0xfffe) == 0xfffe {
-        return false;
-    }
-    true
 }
 
 /// Decode one rune like Go's utf8.DecodeRune: (rune, width); invalid → (None, 1).

@@ -45,7 +45,7 @@ def load_corpus(dirs, limit=4000):
             for f in fn:
                 p = os.path.join(dp, f)
                 try:
-                    if os.path.islink(p) or os.path.getsize(p) > 60000:
+                    if os.path.islink(p) or os.path.getsize(p) > 300000:
                         continue
                 except OSError:
                     continue
@@ -67,11 +67,13 @@ def build_tree(rng, corpus, dest):
             data = open(src, "rb").read()
         except OSError:
             continue
-        if rng.random() < 0.5 and len(data) > 3000:
+        if rng.random() < 0.7 and len(data) > 3000:
             s = rng.randint(0, len(data) - 2000)
             data = data[s:s + rng.randint(200, 2000)]
         d = rng.choice(dirs)
         name = os.path.splitext(os.path.basename(src))[0].replace(" ", "_") or "f"
+        if rng.random() < 0.08:
+            name = rng.choice(["naïve name", "日本", "a b", "x,y", "dash-", "-lead"]) + name[:5]
         rel = (d + "/" if d else "") + name + rng.choice(EXTS)
         r = rng.random()
         if r < 0.2:
@@ -111,7 +113,14 @@ def build_tree(rng, corpus, dest):
         f.write(b"#!/bin/sh\necho " + common + b"\n")
     os.chmod(exe, 0o755)
     os.symlink("gen.txt", os.path.join(dest, "link.txt"))
-    return {k: v for k, v in files.items() if not k.startswith(("nested/", "ignored/")) and k not in ("a.log", "bin.dat")}
+    os.symlink("sub", os.path.join(dest, "sublink"))
+    with open(os.path.join(dest, "wide.txt"), "wb") as f:
+        f.write(("Ω≈ç√∫ " * 20 + "\u0378\u0c80\U0001F600 \u00ad end " + common.decode() + "\n").encode() * 3
+                + b"\x80\x81 " + common + b" \xf4\x90\x80\x80\n")
+    files["wide.txt"] = open(os.path.join(dest, "wide.txt"), "rb").read()
+    out = {k: v for k, v in files.items() if not k.startswith(("nested/", "ignored/")) and k not in ("a.log", "bin.dat")}
+    out["link.txt"] = files["gen.txt"]
+    return out
 
 
 def mutate(rng, s):
@@ -144,8 +153,11 @@ def pick_old(rng, data):
     elif r < 0.75:
         i = rng.randrange(len(text))
         s = text[i:i + rng.randint(1, 40)]
+    elif r < 0.8:
+        s = rng.choice(["return", "the", "func", "TODO", "import", "if", "\t", " ", "x", "e", ";\n", "\n\n"])
     elif r < 0.85:
-        s = rng.choice(["return", "the", "func", "TODO", "import", "if", "\t", " ", "x"])
+        s = "".join(chr(rng.choice([0x378, 0xad, 0x200b, 0x1f600, 0xe000, 0x10ffff, 0xfffe, 0x7f, 0x1b, 0xe9, 0x301, 0x2028]))
+                    for _ in range(rng.randint(1, 4))) + "x" * rng.randint(0, 70)
     else:
         s = "".join(rng.choice("abcxyz \n\"$\\") for _ in range(rng.randint(1, 8)))
     if rng.random() < 0.08:
@@ -186,8 +198,10 @@ def gen_case(rng, files):
             return "/ABS/" + rel
         if r < 0.85:
             return rel + "," + rng.choice(rels)
-        if r < 0.9:
+        if r < 0.88:
             return "nope/" + rel
+        if r < 0.93:
+            return rng.choice(["sublink", "sublink/keep.txt", "link.txt", "sub/", "../" + rel])
         return "."
 
     def blocks(n):
@@ -329,7 +343,7 @@ def snapshot(root):
     return out
 
 
-def run(binary, base, work, argv, stdin, cwd, extra, scratch):
+def run(binary, base, work, argv, stdin, cwd, extra, scratch, stdin_mode="file"):
     if os.path.exists(work):
         shutil.rmtree(work)
     shutil.copytree(base, work, symlinks=True)
@@ -345,6 +359,17 @@ def run(binary, base, work, argv, stdin, cwd, extra, scratch):
         with open(os.path.join(scratch, k), "wb") as f:
             f.write(v)
     stdin_path = os.path.join(scratch, "stdin")
+    wd = os.path.join(work, cwd)
+    env = dict(os.environ, PWD=wd, TMPDIR=os.path.join(scratch, "tmp"))
+    if stdin_mode == "pipe":
+        p = subprocess.run([binary] + av, cwd=wd, input=stdin or b"", capture_output=True, env=env, timeout=60)
+        return p.returncode, p.stdout, p.stderr, snapshot(work)
+    if stdin_mode == "idle":
+        pr = subprocess.Popen([binary] + av, cwd=wd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        o, e = pr.stdout.read(), pr.stderr.read()
+        pr.wait(timeout=60)
+        pr.stdin.close()
+        return pr.returncode, o, e, snapshot(work)
     if stdin is not None:
         with open(stdin_path, "wb") as f:
             f.write(stdin)
@@ -407,12 +432,18 @@ def main():
         if i % args.trees == 0:
             files = build_tree(rng, corpus, base)
         argv, stdin, cwd, extra = gen_case(rng, files)
-        g = run(args.go, base, work, argv, stdin, cwd, extra, scratch)
-        r = run(args.rust, base, work, argv, stdin, cwd, extra, scratch)
+        mode = rng.choices(["file", "pipe", "idle"], [85, 13, 2])[0]
+        g = run(args.go, base, work, argv, stdin, cwd, extra, scratch, mode)
+        r = run(args.rust, base, work, argv, stdin, cwd, extra, scratch, mode)
         if r[0] == 99:
             unsupported += 1
             continue
         codes[g[0]] += 1
+        if g[0] == 0 and argv[0] == "commit":
+            codes["commit_ok"] += 1
+            base_snap = snapshot(base)
+            if g[3] != base_snap:
+                codes["commit_changed_files"] += 1
         cls = classify(g, r)
         if cls:
             key = " | ".join(cls)
