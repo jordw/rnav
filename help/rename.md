@@ -16,14 +16,17 @@ name), `--code` renames them all in one call and leaves comments and strings
 alone, with no `plan` step. It refuses, prints the ballot and applies nothing
 when the name has more than one definition (a header and its source count as
 one); then vote the ballot, or add `--force` if the definitions are one symbol
-(an interface and its implementations).
+(an interface and its implementations). It also refuses when the comment/string
+split itself is in doubt: a comment or string occurrence on the same line as a
+code one, or inside a string or comment that never closes. Vote that ballot
+(`--force` doesn't skip this check).
 
 Use `rename Old --to New`, not `Old->New` (the `>` is a shell redirect).
 
 **The ballot.** Every word-bounded occurrence of the name, code first; comment
 and string occurrences follow in a labelled tail. Classification ranks, it
-never filters, so a real site the classifier mistagged (a Rust lifetime `'a`)
-is still on the ballot to vote up. Each line brackets its occurrence —
+never filters, so a real site the classifier mistagged (an unusual string
+form it doesn't know) is still on the ballot to vote up. Each line brackets its occurrence —
 `return «Foo»() + Foo()` — so two hits on one line are two distinct votes.
 
 **The mask.** One character per candidate: `1` rename, `0` skip, `?` unsure

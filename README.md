@@ -97,9 +97,9 @@ rnav commit rename OldName --to NewName 1101 --verify
 
 `plan` lists every place the name appears. Code comes first, and mentions in comments and strings follow in a separate section at the end. Each entry marks the exact occurrence it refers to, like `return «Foo»() + Foo()`, so two hits on the same line get two separate votes.
 
-The `1101` is the vote: one digit per entry, `1` to change it and `0` to leave it. The rules:
+The `1101` is the vote: one character per entry, `1` to change it and `0` to leave it. A `?` means you're unsure; rnav leaves that entry alone, like `0`. The rules:
 
-- You have to vote on every code entry. If the mask is too short, too long, or has anything other than `1` and `0`, rnav writes nothing.
+- You have to vote on every code entry. If the mask is too short, too long, or has anything other than `1`, `0` and `?`, rnav writes nothing.
 - You can stop before the comment and string section, and rnav leaves those entries alone. To change some of them, or one that's actually code in the wrong section, keep voting.
 - If you leave the mask off, rnav changes every entry.
 
@@ -187,7 +187,7 @@ Exit codes:
 
 ## How rnav writes edits
 
-Every edit goes through the same code path. rnav works out the exact bytes to change and takes a checksum of each file. It only writes if every checksum still matches; if not, it stops and asks you to plan again. It keeps backups while writing and reads each file back afterwards to make sure the write worked.
+Every edit goes through the same code path. rnav works out the exact bytes to change and takes a checksum of each file. It checks every file first, then re-reads each one and compares its checksum again just before replacing it, so a change made in between stops the edit instead of being overwritten; if anything doesn't match, it asks you to plan again. Each file is written to a temporary file and renamed into place, and rnav keeps a backup of every file it has replaced until the whole edit is done, restoring them if a later file fails.
 
 There is one gap. An edit across several files is safe for each file, but rnav doesn't write them as a single transaction. If rnav crashed halfway through, it could leave some files changed and others not.
 
