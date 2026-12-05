@@ -347,9 +347,9 @@ func (p *goParser) parseOneType() {
 	if kind == "interface" {
 		p.parseInterfaceMembers(name)
 	}
-	p.skipToDeclEnd()
+	endLine := p.skipToDeclEnd()
 	p.result.Symbols = append(p.result.Symbols, GoSymbol{
-		Type: kind, Name: name, StartLine: startLine, EndLine: p.s.Line,
+		Type: kind, Name: name, StartLine: startLine, EndLine: endLine,
 	})
 }
 
@@ -479,16 +479,17 @@ func (p *goParser) parseOneConstOrVar(kind string) {
 		return
 	}
 	name := string(p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont))
-	p.skipToDeclEnd()
+	endLine := p.skipToDeclEnd()
 	p.result.Symbols = append(p.result.Symbols, GoSymbol{
-		Type: kind, Name: name, StartLine: startLine, EndLine: p.s.Line,
+		Type: kind, Name: name, StartLine: startLine, EndLine: endLine,
 	})
 }
 
 // skipToDeclEnd advances past a declaration's RHS until we reach a
 // newline at bracket/brace depth 0. String and comment tokens are
-// skipped so their contents don't affect depth.
-func (p *goParser) skipToDeclEnd() {
+// skipped so their contents don't affect depth. It returns the
+// declaration's last line: the line of that newline, which it consumes.
+func (p *goParser) skipToDeclEnd() int {
 	depth := 0
 	for !p.s.EOF() {
 		if goStringScanner(&p.s) {
@@ -501,18 +502,20 @@ func (p *goParser) skipToDeclEnd() {
 			p.s.Pos++
 		case c == ')' || c == ']' || c == '}':
 			if depth == 0 {
-				return
+				return p.s.Line
 			}
 			depth--
 			p.s.Pos++
 		case c == '\n':
 			if depth == 0 {
+				line := p.s.Line
 				p.s.Next()
-				return
+				return line
 			}
 			p.s.Next()
 		default:
 			p.s.Pos++
 		}
 	}
+	return p.s.Line
 }

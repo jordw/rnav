@@ -167,3 +167,42 @@ func (b *Bar) PtrMethod() {}
 		}
 	}
 }
+
+// TestParseGo_DeclEndLine: a type, const or var declaration ends on its own
+// last line, not on the line after it (the newline skipToDeclEnd consumes);
+// an off-by-one there made a struct swallow the blank line after its `}` and
+// a grouped const swallow the next constant.
+func TestParseGo_DeclEndLine(t *testing.T) {
+	src := []byte(`package p
+
+type A struct {
+	X int
+}
+
+type T string
+
+const (
+	B T = "b"
+	C T = "c"
+)
+
+var V = map[string]int{
+	"a": 1,
+}
+`)
+	type span struct {
+		name       string
+		start, end int
+	}
+	want := []span{{"A", 3, 5}, {"T", 7, 7}, {"B", 10, 10}, {"C", 11, 11}, {"V", 14, 16}}
+	r := ParseGo(src)
+	if len(r.Symbols) != len(want) {
+		t.Fatalf("got %d symbols %+v, want %d", len(r.Symbols), r.Symbols, len(want))
+	}
+	for i, w := range want {
+		s := r.Symbols[i]
+		if (span{s.Name, s.StartLine, s.EndLine}) != w {
+			t.Errorf("[%d] got %s L%d-%d, want %+v", i, s.Name, s.StartLine, s.EndLine, w)
+		}
+	}
+}

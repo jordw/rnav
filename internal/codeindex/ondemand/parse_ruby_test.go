@@ -147,3 +147,61 @@ end
 		t.Logf("[%d] %s %s L%d-%d parent=%d", i, s.Type, s.Name, s.StartLine, s.EndLine, s.Parent)
 	}
 }
+
+// TestParseRuby_ValueClassMembers: the members of `X = Data.define(...)` /
+// `X = Struct.new(...)` are fields of the constant, like attr_accessor's
+// names; keyword options, the legacy class-name string and other calls add
+// none.
+func TestParseRuby_ValueClassMembers(t *testing.T) {
+	src := []byte(`module M
+  Entry = ::Data.define(:term, :cmd)
+  Empty = ::Data.define
+  Point = Struct.new(:x, :y, keyword_init: true) do
+    def norm = x + y
+  end
+  Legacy = Struct.new("Legacy", :a)
+  Multi = Data.define(
+    :first,
+    :second,
+  )
+  Other = Foo.new(:not_a_field)
+  Bare = Data.define :p
+end
+`)
+	r := ParseRuby(src)
+	type sym struct {
+		typ, name    string
+		line, parent int
+	}
+	var got []sym
+	for _, s := range r.Symbols {
+		got = append(got, sym{s.Type, s.Name, s.StartLine, s.Parent})
+	}
+	want := []sym{
+		{"module", "M", 1, -1},
+		{"constant", "Entry", 2, 0},
+		{"field", "term", 2, 1},
+		{"field", "cmd", 2, 1},
+		{"constant", "Empty", 3, 0},
+		{"constant", "Point", 4, 0},
+		{"field", "x", 4, 5},
+		{"field", "y", 4, 5},
+		{"method", "norm", 5, 0},
+		{"constant", "Legacy", 7, 0},
+		{"field", "a", 7, 9},
+		{"constant", "Multi", 8, 0},
+		{"field", "first", 9, 11},
+		{"field", "second", 10, 11},
+		{"constant", "Other", 12, 0},
+		{"constant", "Bare", 13, 0},
+		{"field", "p", 13, 15},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d symbols %+v, want %d", len(got), got, len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("[%d] got %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}

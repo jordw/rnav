@@ -358,6 +358,7 @@ func (p *rbParser) maybeParseModuleConstant(name []byte) {
 		return
 	}
 	p.s.Pos = savedPos
+	idx := len(p.result.Symbols)
 	p.result.Symbols = append(p.result.Symbols, RubySymbol{
 		Type:      "constant",
 		Name:      string(name),
@@ -365,6 +366,78 @@ func (p *rbParser) maybeParseModuleConstant(name []byte) {
 		EndLine:   startLine,
 		Parent:    p.stack.NearestSym(),
 	})
+	p.parseValueClassMembers(idx)
+}
+
+// parseValueClassMembers handles a constant bound to a value class,
+// `Point = Data.define(:x, :y)` or `Point = ::Struct.new(:x, :y,
+// keyword_init: true)`: each `:member` becomes a "field" of the constant,
+// as attr_accessor's names are fields of their class. The scanner is
+// left where it was (just after the constant's name), so the main loop
+// scans the statement as before.
+func (p *rbParser) parseValueClassMembers(parent int) {
+	savedPos, savedLine := p.s.Pos, p.s.Line
+	defer func() { p.s.Pos, p.s.Line = savedPos, savedLine }()
+	p.s.SkipSpaces()
+	if p.s.EOF() || p.s.Peek() != '=' {
+		return
+	}
+	p.s.Pos++
+	p.s.SkipSpaces()
+	if p.s.PeekAt(0) == ':' && p.s.PeekAt(1) == ':' {
+		p.s.Pos += 2
+	}
+	recv := string(p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont))
+	if p.s.EOF() || p.s.Peek() != '.' {
+		return
+	}
+	p.s.Pos++
+	meth := string(p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont))
+	if !(recv == "Data" && meth == "define") && !(recv == "Struct" && meth == "new") {
+		return
+	}
+	paren := !p.s.EOF() && p.s.Peek() == '('
+	if paren {
+		p.s.Pos++
+	}
+	for !p.s.EOF() {
+		c := p.s.Peek()
+		switch {
+		case c == ')' && paren, c == '\n' && !paren, c == '#' && !paren:
+			return
+		case c == '\n':
+			p.s.Next()
+		case c == ':' && p.s.PeekAt(1) != ':':
+			p.s.Pos++
+			if p.s.EOF() || !lexkit.DefaultIdentStart[p.s.Peek()] {
+				continue
+			}
+			line := p.s.Line
+			member := string(p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont))
+			p.result.Symbols = append(p.result.Symbols, RubySymbol{
+				Type: "field", Name: member, StartLine: line, EndLine: line, Parent: parent,
+			})
+		case lexkit.DefaultIdentStart[c]:
+			// `keyword_init: true`: a keyword, not a member.
+			p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont)
+			if !p.s.EOF() && p.s.Peek() == ':' {
+				p.s.Pos++
+			}
+		case c == '"' || c == '\'':
+			// Struct.new("Name", ...): the legacy class-name argument.
+			q := c
+			for p.s.Pos++; !p.s.EOF() && p.s.Peek() != q && p.s.Peek() != '\n'; p.s.Pos++ {
+				if p.s.Peek() == '\\' {
+					p.s.Pos++
+				}
+			}
+			if !p.s.EOF() && p.s.Peek() == q {
+				p.s.Pos++
+			}
+		default:
+			p.s.Pos++
+		}
+	}
 }
 
 func (p *rbParser) popBlock() {

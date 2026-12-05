@@ -316,6 +316,10 @@ func (p *javaParser) parseTypeDecl(kind string) {
 		return
 	}
 	name := string(p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont))
+	var components []javaRecordComponent
+	if kind == "record" {
+		components = p.parseRecordHeader()
+	}
 	// Skip generics, extends, implements until {
 	for !p.s.EOF() {
 		p.skipWSAndComments()
@@ -344,7 +348,74 @@ func (p *javaParser) parseTypeDecl(kind string) {
 	p.result.Symbols = append(p.result.Symbols, JavaSymbol{
 		Type: typ, Name: name, StartLine: startLine, Parent: parent,
 	})
+	for _, c := range components {
+		p.result.Symbols = append(p.result.Symbols, JavaSymbol{
+			Type: "field", Name: c.name, StartLine: c.line, EndLine: c.line, Parent: sym,
+		})
+	}
 	p.pendingScope = &lexkit.Scope[javaScopeKind]{Data: javaClass, SymIdx: sym, OpenLine: startLine}
+}
+
+type javaRecordComponent struct {
+	name string
+	line int
+}
+
+// parseRecordHeader reads a record's type parameters and component list,
+// `<T> (Type a, List<Map<K, V>> b, @Ann(x = 1) int... c)`, and returns the
+// components: each is a field of the record (its accessor and private final
+// field), as C# positional record parameters and Kotlin `val` parameters
+// are. The name is the last identifier at depth 1 before `,` or `)`; generic
+// arguments and annotation arguments are nested and skipped.
+func (p *javaParser) parseRecordHeader() []javaRecordComponent {
+	p.skipWSAndComments()
+	if !p.s.EOF() && p.s.Peek() == '<' {
+		p.s.SkipAngles()
+		p.skipWSAndComments()
+	}
+	if p.s.EOF() || p.s.Peek() != '(' {
+		return nil
+	}
+	p.s.Pos++
+	var out []javaRecordComponent
+	depth := 1 // ( and < nesting; components sit at depth 1
+	last, lastLine := "", 0
+	for !p.s.EOF() && depth > 0 {
+		p.skipWSAndComments()
+		if p.s.EOF() {
+			break
+		}
+		c := p.s.Peek()
+		switch {
+		case lexkit.DefaultIdentStart[c]:
+			w := string(p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont))
+			if depth == 1 {
+				last, lastLine = w, p.s.Line
+			}
+			continue
+		case c == '"' || c == '\'':
+			if javaStringScanner(&p.s) {
+				continue
+			}
+		case c == '(' || c == '<':
+			depth++
+		case c == ')' || c == '>':
+			depth--
+			if depth == 0 && last != "" {
+				out = append(out, javaRecordComponent{last, lastLine})
+			}
+		case c == ',' && depth == 1:
+			if last != "" {
+				out = append(out, javaRecordComponent{last, lastLine})
+			}
+			last = ""
+		case c == '\n':
+			p.s.Next()
+			continue
+		}
+		p.s.Pos++
+	}
+	return out
 }
 
 // tryParseMethod handles tokens at class scope that could be the start

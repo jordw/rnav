@@ -171,3 +171,84 @@ func TestParsePython_MalformedDef(t *testing.T) {
 		}
 	}
 }
+
+// TestParsePython_TypeAlias: PEP 695 `type` statements are type symbols
+// spanning the statement; `type` used as a name stays an assignment or
+// a call.
+func TestParsePython_TypeAlias(t *testing.T) {
+	src := []byte(`type Tier = Literal["basic", "gold"]
+type Msg = (
+    RequestVote
+    | Vote
+)
+type Pair[K, V] = tuple[K, V]
+type = 3
+class C:
+    type Inner = int
+type(x)
+`)
+	r := ParsePython(src)
+	type sym struct {
+		typ, name  string
+		start, end int
+		parent     int
+	}
+	want := []sym{
+		{"type", "Tier", 1, 1, -1},
+		{"type", "Msg", 2, 5, -1},
+		{"type", "Pair", 6, 6, -1},
+		{"variable", "type", 7, 7, -1},
+		{"class", "C", 8, 9, -1},
+		{"type", "Inner", 9, 9, 4},
+	}
+	if len(r.Symbols) != len(want) {
+		t.Fatalf("got %d symbols %+v, want %d", len(r.Symbols), r.Symbols, len(want))
+	}
+	for i, w := range want {
+		s := r.Symbols[i]
+		if (sym{s.Type, s.Name, s.StartLine, s.EndLine, s.Parent}) != w {
+			t.Errorf("[%d] got %s %s %d-%d parent %d, want %+v", i, s.Type, s.Name, s.StartLine, s.EndLine, s.Parent, w)
+		}
+	}
+}
+
+// TestParsePython_EndLineTrailing: a def or class ends on its last line of
+// code. Blank lines and comment-only lines before the next statement (its
+// leading comments) or before EOF are not part of it; nor is the empty line
+// after a final newline.
+func TestParsePython_EndLineTrailing(t *testing.T) {
+	src := []byte(`class A:
+    x: int
+
+    def m(self):
+        return 1
+        # trailing note
+
+
+# Leading comment of f.
+def f():
+    s = """
+# not a comment
+"""
+    return s
+
+def g():
+    pass
+    # end
+`)
+	r := ParsePython(src)
+	type span struct {
+		name       string
+		start, end int
+	}
+	want := []span{{"A", 1, 5}, {"m", 4, 5}, {"f", 10, 14}, {"g", 16, 17}}
+	if len(r.Symbols) != len(want) {
+		t.Fatalf("got %d symbols %+v, want %d", len(r.Symbols), r.Symbols, len(want))
+	}
+	for i, w := range want {
+		s := r.Symbols[i]
+		if (span{s.Name, s.StartLine, s.EndLine}) != w {
+			t.Errorf("[%d] got %s L%d-%d, want %+v", i, s.Name, s.StartLine, s.EndLine, w)
+		}
+	}
+}
