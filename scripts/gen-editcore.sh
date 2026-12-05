@@ -15,7 +15,6 @@ lake exe leanto gen RnavCore --to go --out "$out" \
 # leanto writes a go.mod for a standalone module; editcore is a package tree
 # inside rnav's module (so go.mod gains nothing), so drop it.
 rm -f "$out/go.mod"
-gofmt -l "$out" >/dev/null
 if [ "${1:-}" = "--check" ]; then
   cd "$root"
   git add -N internal/editcore

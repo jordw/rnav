@@ -32,3 +32,18 @@ uninstall:
 
 test:
 	go test ./...
+
+# The Lean model of the edit core (spec/README.md). Needs elan; rnav's own
+# build and tests don't. `editcore` regenerates internal/editcore from it,
+# `editcore-check` fails if the committed Go is stale, `spec-check` checks
+# every spec is proved with no sorry and no non-standard axiom.
+.PHONY: editcore editcore-check spec-check
+
+editcore:
+	scripts/gen-editcore.sh
+
+editcore-check:
+	scripts/gen-editcore.sh --check
+
+spec-check:
+	cd spec && lake build && lake exe leanto check Specs Proofs

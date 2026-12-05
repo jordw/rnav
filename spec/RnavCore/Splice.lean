@@ -40,9 +40,9 @@ def nl : UInt8 := 10
 def sortDesc (es : List Edit) : List Edit :=
   es.mergeSort (fun a b => decide (b.start ≤ a.start))
 
-/-- Two neighbours in descending order (`e` before-in-file `next`) conflict:
-`e` runs into `next`, or they start together and either removes bytes or…
-(two pure insertions at one offset don't conflict). -/
+/-- Two neighbours in descending order (`e` starts no later than `next`)
+conflict: `e` runs past `next`'s start, or they start together and either
+removes bytes (two pure insertions at one offset don't conflict). -/
 def conflicts (e next : Edit) : Bool :=
   decide (e.stop > next.start) ||
     (e.start == next.start && (decide (e.stop > e.start) || decide (next.stop > next.start)))
