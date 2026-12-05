@@ -71,6 +71,10 @@ func main() {
 		}
 	}
 
+	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+		os.Exit(runHelp(args[:1])) // rnav <command> --help
+	}
+
 	cmd := cmdspec.Lookup(args[0])
 	if cmd == nil {
 		fmt.Fprintf(os.Stderr, "rnav: unknown command %q\n\n", args[0])
@@ -144,9 +148,15 @@ func runHelp(args []string) int {
 	if len(args) == 0 {
 		printSurface(os.Stdout)
 		fmt.Printf("\nTopics (rnav help <topic>, or rnav help all):\n  %s\n", strings.Join(helpTopics(), ", "))
+		fmt.Println("rnav help <command> lists the command's flags.")
 		return 0
 	}
 	topic := strings.ToLower(args[0])
+	// A command name prints its usage and flags, then the topic that covers it.
+	cmd := cmdspec.Lookup(topic)
+	if cmd != nil {
+		printCommandHelp(os.Stdout, cmd)
+	}
 	if topic == "all" {
 		for i, t := range helpTopics() {
 			if i > 0 {
@@ -162,11 +172,40 @@ func runHelp(args []string) int {
 	}
 	body, err := helpDocs.ReadFile("help/" + topic + ".md")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "rnav help: no topic %q — topics: %s (or all)\n", args[0], strings.Join(helpTopics(), ", "))
+		if cmd != nil {
+			return 0
+		}
+		fmt.Fprintf(os.Stderr, "rnav help: no topic %q — topics: %s (or all; or a command name)\n", args[0], strings.Join(helpTopics(), ", "))
 		return 2
+	}
+	if cmd != nil {
+		fmt.Println()
 	}
 	fmt.Print(string(body))
 	return 0
+}
+
+// printCommandHelp prints one command's usage, summary and flags: the flags
+// it accepts, exactly (dispatch's flag table is tested against this list).
+func printCommandHelp(w io.Writer, cmd *cmdspec.Command) {
+	usage := "rnav " + cmd.Name
+	if cmd.Args != "" {
+		usage += " " + cmd.Args
+	}
+	fmt.Fprintf(w, "%s\n\n%s\n", usage, cmd.Summary)
+	if len(cmd.Flags) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "\nFlags:")
+	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	for _, f := range cmd.Flags {
+		name := "--" + f.Name
+		if f.Arg != "" {
+			name += " " + f.Arg
+		}
+		fmt.Fprintf(tw, "  %s\t%s\n", name, f.Help)
+	}
+	tw.Flush()
 }
 
 func printSurface(w io.Writer) {

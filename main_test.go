@@ -90,3 +90,22 @@ func TestCheatsheetCoversSurface(t *testing.T) {
 		}
 	}
 }
+
+// `rnav help <command>` lists every flag the command's registry entry has
+// (the list dispatch's flag table is tested against), for every command.
+func TestCommandHelpListsFlags(t *testing.T) {
+	for i := range cmdspec.Registry {
+		cmd := &cmdspec.Registry[i]
+		var b strings.Builder
+		printCommandHelp(&b, cmd)
+		out := b.String()
+		if !strings.HasPrefix(out, "rnav "+cmd.Name) {
+			t.Errorf("%s: help starts %q", cmd.Name, out)
+		}
+		for _, f := range cmd.Flags {
+			if !strings.Contains(out, "--"+f.Name) {
+				t.Errorf("rnav help %s doesn't list --%s", cmd.Name, f.Name)
+			}
+		}
+	}
+}
