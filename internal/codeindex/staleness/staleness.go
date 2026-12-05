@@ -27,6 +27,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jordw/rnav/internal/rpath"
 )
@@ -224,21 +225,59 @@ func Check(root string, snap *Snapshot, walk WalkFn) *Diff {
 	sort.Strings(diff.Deleted)
 	return diff
 }
-// CheckWithDirMtimes is like Check but uses per-file mtimes in the
-// snapshot to estimate per-directory mtimes, then skips directories
-// whose mtime hasn't increased since the snapshot was taken. Faster
-// on large repos where most directories are static between snapshots
-// because it avoids a full walker traversal — only directories whose
-// mtime grew are rescanned, plus any newly-created subdirectories.
+
+// DirMtimeSlack is how far before DirOptions.Since a directory's mtime may
+// lie and still have it listed. It absorbs coarse filesystem timestamps (1 s
+// on HFS+, 2 s on FAT, a clock tick on Linux) so a change made just as the
+// previous scan started is not lost to rounding.
+const DirMtimeSlack = 2 * int64(time.Second)
+
+// DirOptions configures CheckWithDirMtimes.
+type DirOptions struct {
+	// IsIgnored is consulted for entries already in the snapshot (so a
+	// policy change prunes stale records as Deleted) and for directories and
+	// files found by the scan. Pass walk.IsAlwaysIgnoredPath; nil disables.
+	IsIgnored func(rel string) bool
+	// SkipDir reports whether the walker would not descend into directory
+	// rel (gitignored, a nested repository). The scan neither reports files
+	// below it nor watches it. nil falls back to skipping dot-directories and
+	// node_modules, vendor, target and build.
+	SkipDir func(rel string) bool
+	// Since is the unix-nano time the previous scan started. A directory
+	// whose mtime is at or after Since (less DirMtimeSlack) is listed for new
+	// entries. 0 lists every directory: use it when no earlier scan is known.
+	Since int64
+	// Watch is the Watch list an earlier scan returned: directories holding
+	// no indexed file, checked like the others so that a file later created
+	// in one (an empty directory, say) is found.
+	Watch []string
+}
+
+// DirScan is CheckWithDirMtimes's result.
+type DirScan struct {
+	*Diff
+	// Watch lists the directories the scan saw that hold no indexed file.
+	// Hand it back as DirOptions.Watch on the next scan.
+	Watch []string
+}
+
+// CheckWithDirMtimes is like Check but avoids a full walker traversal:
+// it stats every indexed file for Modified/Deleted, then lists for new
+// entries only the directories whose mtime moved since the previous scan
+// (opts.Since), recursing into any subdirectory it has not seen.
 //
-// isIgnored is consulted for entries already in the snapshot (so a
-// gitignore-policy change can prune stale records as Deleted) and for
-// candidate Added paths (so the walker's policy is respected).
-// Pass walk.IsAlwaysIgnoredPath in production; nil to disable.
-func CheckWithDirMtimes(root string, snap *Snapshot, isIgnored func(string) bool) *Diff {
+// The directories it checks are every ancestor of an indexed file (the
+// repo root included) plus opts.Watch. A directory holding only
+// subdirectories must be checked too: creating a/new/y.go next to an
+// indexed a/b/x.go changes only a's mtime. Directory mtimes are compared
+// against the time of the previous scan rather than the files' own mtimes,
+// which only bound when a file was last written, not when its directory's
+// entries last changed.
+func CheckWithDirMtimes(root string, snap *Snapshot, opts DirOptions) *DirScan {
 	if snap == nil {
-		return &Diff{}
+		return &DirScan{Diff: &Diff{}}
 	}
+	isIgnored := opts.IsIgnored
 
 	// Phase 1: parallel-stat known files for Modified/Deleted.
 	type result struct {
@@ -281,15 +320,46 @@ func CheckWithDirMtimes(root string, snap *Snapshot, isIgnored func(string) bool
 		wg.Wait()
 	}
 
-	// Build directory mtime estimate (max-of-file-mtime per dir) and
-	// indexed-path set for new-file detection.
-	indexedDirs := make(map[string]int64, 4096)
+	// The directories to check: every ancestor of an indexed file, with the
+	// newest mtime among the files directly in it, plus the watched ones.
+	type dirInfo struct {
+		maxMtime int64 // newest indexed file directly in the dir
+		hasFiles bool  // the dir directly holds an indexed file
+		ancestor bool  // the dir holds an indexed file at some depth
+	}
+	dirs := make(map[string]*dirInfo, 4096)
 	indexedSet := make(map[string]struct{}, len(refs))
 	for _, ref := range refs {
 		indexedSet[ref.Path] = struct{}{}
 		dir := path.Dir(ref.Path)
-		if ref.Mtime > indexedDirs[dir] {
-			indexedDirs[dir] = ref.Mtime
+		d := dirs[dir]
+		if d == nil {
+			d = &dirInfo{ancestor: true}
+			dirs[dir] = d
+			// A new dir's ancestors are added up to the first known one
+			// (whose own ancestors are already in).
+			for a := dir; a != "." && a != "/"; {
+				a = path.Dir(a)
+				if _, ok := dirs[a]; ok {
+					break
+				}
+				dirs[a] = &dirInfo{ancestor: true}
+			}
+		}
+		d.hasFiles = true
+		if ref.Mtime > d.maxMtime {
+			d.maxMtime = ref.Mtime
+		}
+	}
+	skip := func(rel string) bool {
+		if isIgnored != nil && isIgnored(rel) {
+			return true
+		}
+		return opts.SkipDir != nil && opts.SkipDir(rel)
+	}
+	for _, w := range opts.Watch {
+		if _, ok := dirs[w]; !ok && w != "" && !skip(w) {
+			dirs[w] = &dirInfo{}
 		}
 	}
 
@@ -310,14 +380,22 @@ func CheckWithDirMtimes(root string, snap *Snapshot, isIgnored func(string) bool
 		}
 	}
 
-	// Phase 2: detect new files. Scan only directories whose mtime
-	// increased; recurse into newly-created subdirectories.
-	for dir, maxMtime := range indexedDirs {
+	// Phase 2: detect new files. List the directories whose entries may
+	// have changed; recurse into subdirectories not seen before.
+	watch := make(map[string]struct{})
+	since := opts.Since - DirMtimeSlack
+	for dir, d := range dirs {
 		info, err := os.Stat(filepath.Join(root, dir))
-		if err != nil {
-			continue
+		if err != nil || !info.IsDir() {
+			continue // gone: its indexed files report as Deleted
 		}
-		if info.ModTime().UnixNano() <= maxMtime {
+		if !d.ancestor {
+			watch[dir] = struct{}{}
+		}
+		mt := info.ModTime().UnixNano()
+		// The file-mtime test predates Since and is kept as a guard against
+		// a clock that disagrees with the filesystem's (network mounts).
+		if opts.Since > 0 && mt < since && !(d.hasFiles && mt > d.maxMtime) {
 			continue
 		}
 		entries, err := os.ReadDir(filepath.Join(root, dir))
@@ -327,11 +405,8 @@ func CheckWithDirMtimes(root string, snap *Snapshot, isIgnored func(string) bool
 		for _, e := range entries {
 			rel := path.Join(dir, e.Name())
 			if e.IsDir() {
-				if isIgnored != nil && isIgnored(rel) {
-					continue
-				}
-				if _, known := indexedDirs[rel]; !known {
-					scanNewDir(root, rel, indexedSet, &diff.Added)
+				if _, known := dirs[rel]; !known && !skip(rel) {
+					scanNewDir(root, rel, indexedSet, opts, &diff.Added, watch)
 				}
 				continue
 			}
@@ -347,31 +422,42 @@ func CheckWithDirMtimes(root string, snap *Snapshot, isIgnored func(string) bool
 	sort.Strings(diff.Modified)
 	sort.Strings(diff.Deleted)
 	sort.Strings(diff.Added)
-	return diff
+	out := &DirScan{Diff: diff, Watch: make([]string, 0, len(watch))}
+	for w := range watch {
+		out.Watch = append(out.Watch, w)
+	}
+	sort.Strings(out.Watch)
+	return out
 }
 
-// scanNewDir recursively walks a directory that wasn't in the snapshot
-// and adds non-indexed files to out. Skips dotfile-prefix dirs and
-// well-known build dirs (node_modules, vendor, target, build) as a
-// pragmatic stand-in for full gitignore parsing — this path is only
-// reached for newly-created directories where the walker hasn't run
-// yet.
-func scanNewDir(root, dir string, indexed map[string]struct{}, out *[]string) {
+// scanNewDir recursively lists a directory the snapshot doesn't know,
+// adding non-indexed files to out and every directory it enters to watch.
+// Without opts.SkipDir it skips dot-directories and well-known build dirs
+// (node_modules, vendor, target, build) as a stand-in for gitignore.
+func scanNewDir(root, dir string, indexed map[string]struct{}, opts DirOptions, out *[]string, watch map[string]struct{}) {
 	entries, err := os.ReadDir(filepath.Join(root, dir))
 	if err != nil {
 		return
 	}
+	watch[dir] = struct{}{}
 	for _, e := range entries {
 		name := e.Name()
-		if strings.HasPrefix(name, ".") {
+		rel := path.Join(dir, name)
+		if opts.IsIgnored != nil && opts.IsIgnored(rel) {
 			continue
 		}
-		rel := path.Join(dir, name)
 		if e.IsDir() {
-			if name == "node_modules" || name == "vendor" || name == "target" || name == "build" {
+			if opts.SkipDir != nil {
+				if opts.SkipDir(rel) {
+					continue
+				}
+			} else if strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" || name == "target" || name == "build" {
 				continue
 			}
-			scanNewDir(root, rel, indexed, out)
+			scanNewDir(root, rel, indexed, opts, out, watch)
+			continue
+		}
+		if opts.SkipDir == nil && strings.HasPrefix(name, ".") {
 			continue
 		}
 		if _, alreadyIndexed := indexed[rel]; !alreadyIndexed {

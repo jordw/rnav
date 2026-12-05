@@ -132,6 +132,38 @@ func (f *IgnoreFilter) Admits(root, rel string) bool {
 	return true
 }
 
+// SkipsDir reports whether a live walk of root would not descend into the
+// directory rel (repo-relative): an always-ignored or ignored directory (rel
+// itself or an ancestor, as Ignored decides it), or a nested git repository.
+// The staleness scan uses it to keep out of what the walk never indexes.
+func (f *IgnoreFilter) SkipsDir(root, rel string) bool {
+	rel = filepath.ToSlash(rel)
+	if rel == "." || rel == "" {
+		return false
+	}
+	if IsAlwaysIgnoredPath(rel) {
+		return true
+	}
+	segs := strings.Split(rel, "/")
+	if f.gi == nil {
+		for _, seg := range segs {
+			for _, ign := range DefaultIgnore {
+				if seg == ign {
+					return true
+				}
+			}
+		}
+	} else {
+		for i := range segs {
+			if f.gi.IsIgnored(strings.Join(segs[:i+1], "/"), true) {
+				return true
+			}
+		}
+	}
+	_, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel), ".git"))
+	return err == nil
+}
+
 // DirFiles walks a subdirectory of root, respecting .gitignore from root.
 // Files larger than 1 MiB are skipped (matching the prior behaviour of
 // internal/ondemand.WalkDirFiles).
