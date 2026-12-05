@@ -52,15 +52,47 @@ type PyImport struct {
 func ParsePython(src []byte) PyResult {
 	p := &pyParser{s: lexkit.New(src), atLineStart: true}
 	p.run()
-	lastLine := p.s.Line
+	lastLine := p.lastCodeLine(len(src), p.s.Line)
 	for len(p.stack) > 0 {
 		sc := p.stack[len(p.stack)-1]
 		p.stack = p.stack[:len(p.stack)-1]
 		if sc.symIdx >= 0 && p.result.Symbols[sc.symIdx].EndLine == 0 {
-			p.result.Symbols[sc.symIdx].EndLine = lastLine
+			endLine := lastLine
+			if endLine < p.result.Symbols[sc.symIdx].StartLine {
+				endLine = p.result.Symbols[sc.symIdx].StartLine
+			}
+			p.result.Symbols[sc.symIdx].EndLine = endLine
 		}
 	}
 	return p.result
+}
+
+// lastCodeLine returns the number of the last line, up to pos (which is on
+// line `line`), holding code: blank lines and comment-only lines between a
+// scope's body and the next statement (or EOF) are not part of the scope,
+// so a def does not take the next def's leading comments. Only the text
+// before pos counts on pos's own line.
+func (p *pyParser) lastCodeLine(pos, line int) int {
+	src := p.s.Src
+	end := pos
+	for {
+		start := end
+		for start > 0 && src[start-1] != '\n' {
+			start--
+		}
+		j := start
+		for j < end && (src[j] == ' ' || src[j] == '\t' || src[j] == '\r' || src[j] == '\f') {
+			j++
+		}
+		if j < end && src[j] != '#' {
+			return line
+		}
+		if start == 0 {
+			return line
+		}
+		end = start - 1 // the '\n' ending the previous line
+		line--
+	}
 }
 
 type pyParser struct {
@@ -303,7 +335,7 @@ func (p *pyParser) popAbove(indent int) {
 		sc := p.stack[len(p.stack)-1]
 		p.stack = p.stack[:len(p.stack)-1]
 		if sc.symIdx >= 0 && p.result.Symbols[sc.symIdx].EndLine == 0 {
-			endLine := p.s.Line - 1
+			endLine := p.lastCodeLine(p.s.Pos, p.s.Line)
 			if endLine < p.result.Symbols[sc.symIdx].StartLine {
 				endLine = p.result.Symbols[sc.symIdx].StartLine
 			}

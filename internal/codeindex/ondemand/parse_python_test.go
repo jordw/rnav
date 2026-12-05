@@ -211,3 +211,44 @@ type(x)
 		}
 	}
 }
+
+// TestParsePython_EndLineTrailing: a def or class ends on its last line of
+// code. Blank lines and comment-only lines before the next statement (its
+// leading comments) or before EOF are not part of it; nor is the empty line
+// after a final newline.
+func TestParsePython_EndLineTrailing(t *testing.T) {
+	src := []byte(`class A:
+    x: int
+
+    def m(self):
+        return 1
+        # trailing note
+
+
+# Leading comment of f.
+def f():
+    s = """
+# not a comment
+"""
+    return s
+
+def g():
+    pass
+    # end
+`)
+	r := ParsePython(src)
+	type span struct {
+		name       string
+		start, end int
+	}
+	want := []span{{"A", 1, 5}, {"m", 4, 5}, {"f", 10, 14}, {"g", 16, 17}}
+	if len(r.Symbols) != len(want) {
+		t.Fatalf("got %d symbols %+v, want %d", len(r.Symbols), r.Symbols, len(want))
+	}
+	for i, w := range want {
+		s := r.Symbols[i]
+		if (span{s.Name, s.StartLine, s.EndLine}) != w {
+			t.Errorf("[%d] got %s L%d-%d, want %+v", i, s.Name, s.StartLine, s.EndLine, w)
+		}
+	}
+}
