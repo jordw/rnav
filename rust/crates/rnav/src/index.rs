@@ -15,6 +15,7 @@
 //! Go's for every language, `NATIVE_WRITER` flips and the writer below (today
 //! trigram-only, as checked by scripts/rsdiff-index) gains the symbol half.
 
+use crate::extract::{Sym, PARSE_STACK};
 use crate::trigram::extract_trigrams;
 use crate::walk::{self, IgnoreFilter, Walker};
 use std::collections::{HashMap, HashSet};
@@ -42,11 +43,10 @@ pub fn index_stamp() -> String {
     format!("format {CURRENT_VERSION} extractor {EXTRACTOR_VERSION}\n")
 }
 const STAMP_FILE: &str = "extractor-version";
-/// Whether this binary may write the shared index itself. Only once its
-/// symbol extractor equals Go's for every language (parsers diff on the
-/// corpora) and it writes the symbol sections: until then every write goes
-/// through `rnav-go __ensure-index`.
-const NATIVE_WRITER: bool = false;
+/// Whether this binary writes the shared index itself (full builds, ticks,
+/// patches, symbols included, byte-identical to Go: scripts/rsdiff-index).
+/// Off, every write goes through `rnav-go __ensure-index`.
+const NATIVE_WRITER: bool = true;
 /// Go's store.TickLockFile: every index writer holds it (try-lock for a
 /// tick, blocking for a full build).
 pub const TICK_LOCK_FILE: &str = ".tick.lock";
@@ -182,6 +182,26 @@ pub fn read_header(rnav_dir: &Path) -> Option<Header> {
     validate(&h, size).then_some(h)
 }
 
+/// Whether every path in a file table is UTF-8 (parse_file_table is lossy).
+fn file_table_utf8(ft: &[u8], num_files: u32) -> bool {
+    let mut pos = 0usize;
+    for _ in 0..num_files {
+        if pos + 2 > ft.len() {
+            break;
+        }
+        let pl = u16::from_le_bytes([ft[pos], ft[pos + 1]]) as usize;
+        pos += 2;
+        if pos + pl + 16 > ft.len() {
+            break;
+        }
+        if std::str::from_utf8(&ft[pos..pos + pl]).is_err() {
+            return false;
+        }
+        pos += pl + 16;
+    }
+    true
+}
+
 fn parse_file_table(ft: &[u8], num_files: u32) -> Vec<FileEntry> {
     let mut files = Vec::with_capacity(num_files as usize);
     let mut pos = 0usize;
@@ -310,20 +330,73 @@ pub fn build_postings(mut tri_map: HashMap<u32, Vec<u32>>) -> (Vec<u8>, Vec<Trig
     (post, entries)
 }
 
-/// Snapshot.Marshal with empty symbol sections.
-fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[TrigramEntry]) -> Vec<u8> {
+/// store.SymbolEntry.
+#[derive(Clone, Debug)]
+pub struct SymEntry {
+    pub file_id: u32,
+    pub sym: Sym,
+}
+
+/// store.NameHash: FNV-1a 64 of strings.ToLower(name) (Go's lowering).
+pub fn name_hash(name: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in crate::gocompat::to_lower(name) {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+/// store.BuildNamePostings: symbol IDs grouped by name hash, hashes sorted,
+/// IDs ascending, delta-varint encoded. Entries are (hash, count, offset).
+pub fn build_name_postings(symbols: &[SymEntry]) -> (Vec<u8>, Vec<(u64, u32, u64)>) {
+    let mut by_hash: HashMap<u64, Vec<u32>> = HashMap::new();
+    for (i, s) in symbols.iter().enumerate() {
+        by_hash.entry(name_hash(&s.sym.name)).or_default().push(i as u32);
+    }
+    let mut hashes: Vec<u64> = by_hash.keys().copied().collect();
+    hashes.sort_unstable();
+    let mut post = Vec::new();
+    let mut entries = Vec::with_capacity(hashes.len());
+    for h in hashes {
+        let ids = &by_hash[&h]; // ascending already: pushed in index order
+        let offset = post.len() as u64;
+        let mut prev = 0u32;
+        for &id in ids {
+            write_varint(&mut post, id.wrapping_sub(prev));
+            prev = id;
+        }
+        entries.push((h, ids.len() as u32, offset));
+    }
+    (post, entries)
+}
+
+/// What a Snapshot.Marshal writes beyond the trigram half.
+#[derive(Default)]
+struct SymTables<'a> {
+    symbols: &'a [SymEntry],
+    name_postings: &'a [u8],
+    name_posts: &'a [(u64, u32, u64)],
+    flags: u32,
+}
+
+/// Snapshot.Marshal, byte for byte (lengths are Go's uint16 truncations).
+fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[TrigramEntry], st: &SymTables) -> Vec<u8> {
     let ft_len: usize = files.iter().map(|f| 2 + f.path.len() + 16).sum();
-    let mut b = Vec::with_capacity(HEADER + ft_len + postings.len() + entries.len() * 16);
+    let sym_len: usize = st.symbols.iter().map(|s| 23 + s.sym.name.len()).sum();
+    let mut b = Vec::with_capacity(
+        HEADER + ft_len + postings.len() + entries.len() * 16 + sym_len + st.name_postings.len() + st.name_posts.len() * 20,
+    );
     b.extend_from_slice(MAGIC);
     b.extend_from_slice(&CURRENT_VERSION.to_le_bytes());
     b.extend_from_slice(&(files.len() as u32).to_le_bytes());
     b.extend_from_slice(&(entries.len() as u32).to_le_bytes());
     b.extend_from_slice(&git_mtime.to_le_bytes());
     b.extend_from_slice(&[0u8; 16]); // fileTableOff, postingOff
-    b.extend_from_slice(&0u32.to_le_bytes()); // numSymbols
+    b.extend_from_slice(&(st.symbols.len() as u32).to_le_bytes());
     b.extend_from_slice(&[0u8; 16]); // symbolOff, namePostOff
-    b.extend_from_slice(&0u32.to_le_bytes()); // numNameKeys
-    b.extend_from_slice(&0u32.to_le_bytes()); // flags: no FlagSymbolsComplete
+    b.extend_from_slice(&(st.name_posts.len() as u32).to_le_bytes());
+    b.extend_from_slice(&st.flags.to_le_bytes());
     let fto = b.len() as u64;
     for f in files {
         b.extend_from_slice(&(f.path.len() as u16).to_le_bytes());
@@ -342,7 +415,23 @@ fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[Trig
         b.extend_from_slice(&e.offset.to_le_bytes());
     }
     let so = b.len() as u64;
+    for s in st.symbols {
+        b.extend_from_slice(&s.file_id.to_le_bytes());
+        b.extend_from_slice(&(s.sym.name.len() as u16).to_le_bytes());
+        b.extend_from_slice(&s.sym.name);
+        b.push(s.sym.kind);
+        b.extend_from_slice(&s.sym.start_line.to_le_bytes());
+        b.extend_from_slice(&s.sym.end_line.to_le_bytes());
+        b.extend_from_slice(&s.sym.start_byte.to_le_bytes());
+        b.extend_from_slice(&s.sym.end_byte.to_le_bytes());
+    }
     let npo = b.len() as u64;
+    b.extend_from_slice(st.name_postings);
+    for &(h, c, o) in st.name_posts {
+        b.extend_from_slice(&h.to_le_bytes());
+        b.extend_from_slice(&c.to_le_bytes());
+        b.extend_from_slice(&o.to_le_bytes());
+    }
     b[28..36].copy_from_slice(&fto.to_le_bytes());
     b[36..44].copy_from_slice(&po.to_le_bytes());
     b[48..56].copy_from_slice(&so.to_le_bytes());
@@ -353,7 +442,7 @@ fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[Trig
 /// atomic.WriteFile: temp file in the same dir, fsync, rename.
 fn atomic_write(path: &Path, body: &[u8]) -> std::io::Result<()> {
     let dir = path.parent().unwrap();
-    fs::create_dir_all(dir)?;
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
     let base = path.file_name().unwrap().to_string_lossy();
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let tmp = dir.join(format!("{}.{}{}.tmp", base, std::process::id(), nonce % 1_000_000_007));
@@ -376,8 +465,11 @@ fn git_index_mtime(root: &Path) -> i64 {
     fs::metadata(root.join(".git").join("index")).map(|m| mtime_nanos(&m)).unwrap_or(0)
 }
 
+use std::os::unix::fs::DirBuilderExt;
+
 fn lock_file(rnav_dir: &Path, blocking: bool) -> Option<fs::File> {
-    fs::create_dir_all(rnav_dir).ok()?;
+    // os.MkdirAll(rnavDir, 0o700)
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(rnav_dir).ok()?;
     use std::os::unix::fs::OpenOptionsExt;
     let f = fs::OpenOptions::new()
         .read(true)
@@ -405,6 +497,9 @@ fn tracker_clear(rnav_dir: &Path) {
 
 fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
     let Ok(data) = fs::read(tracker_path(rnav_dir)) else { return Vec::new() };
+    if std::str::from_utf8(&data).is_err() {
+        walk::note_non_utf8();
+    }
     let text = String::from_utf8_lossy(&data);
     let mut set: Vec<String> =
         text.split('\n').map(|l| l.trim()).filter(|l| !l.is_empty() && *l != "1").map(|s| s.to_string()).collect();
@@ -426,27 +521,66 @@ fn tracker_mark(rnav_dir: &Path, paths: &[String]) {
     if s.is_empty() {
         return;
     }
-    let _ = fs::create_dir_all(rnav_dir);
+    let _ = fs::DirBuilder::new().recursive(true).mode(0o700).create(rnav_dir);
     use std::os::unix::fs::OpenOptionsExt;
     if let Ok(mut f) = fs::OpenOptions::new().append(true).create(true).mode(0o600).open(tracker_path(rnav_dir)) {
         let _ = f.write_all(s.as_bytes());
     }
 }
 
-/// BuildFullFromWalk with a nil symbol extractor.
-pub fn build_full_from_walk(root: &Path, rnav_dir: &Path) -> bool {
-    let Some(_lock) = lock_file(rnav_dir, true) else { return false };
+/// A symbol extractor: Go's SymbolExtractFn (`extract::index_extract` in
+/// use; tests inject others).
+pub type Extract = fn(&str, &[u8]) -> Vec<Sym>;
+
+/// `root/rel` as the extractor's path argument (Go passes the absolute path;
+/// the extractor reads only its extension).
+fn abs_str(root: &Path, rel: &str) -> String {
+    let mut a = root.to_string_lossy().into_owned();
+    if !a.ends_with('/') {
+        a.push('/');
+    }
+    a.push_str(rel);
+    a
+}
+
+/// Runs `f` on `n` scoped threads with the parser stack (`PARSE_STACK`) when
+/// `big`, else with the default stack. Returns how many started.
+fn spawn_workers<'s, 'e, F>(s: &'s std::thread::Scope<'s, 'e>, n: usize, big: bool, f: &'s F) -> usize
+where
+    F: Fn() + Sync,
+{
+    let mut started = 0;
+    for _ in 0..n {
+        let mut b = std::thread::Builder::new();
+        if big {
+            b = b.stack_size(PARSE_STACK);
+        }
+        if b.spawn_scoped(s, f).is_ok() {
+            started += 1;
+        }
+    }
+    started
+}
+
+/// BuildFullFromWalk: Ok(true) where Go returns nil, Ok(false) on Go's
+/// errors (lock, write). `extract` None is Go's nil extractor (trigram-only,
+/// as `tools/rsoracle -index` builds; never a shared index).
+pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> Result<bool, NeedGo> {
+    let Some(_lock) = lock_file(rnav_dir, true) else { return Ok(false) };
     let paths = Walker::new(root).collect();
+    if walk::non_utf8_seen() {
+        return Err(NeedGo::NonUtf8Path);
+    }
     if paths.is_empty() {
-        return true;
+        return Ok(true);
     }
     let git_mt = git_index_mtime(root);
-    // Old index: reuse trigrams of files whose mtime is unchanged.
-    let old = load_index(rnav_dir);
-    let mut old_by_path: HashMap<String, (FileEntry, Vec<u32>)> = HashMap::new();
+    // Old index: reuse trigrams (and symbols) of files whose mtime is unchanged.
+    let old = load_index(rnav_dir, true)?;
+    let mut old_by_path: HashMap<String, (FileEntry, Vec<u32>, Vec<Sym>)> = HashMap::new();
     if let Some(old) = &old {
         for f in &old.files {
-            old_by_path.insert(f.path.clone(), (f.clone(), Vec::new()));
+            old_by_path.insert(f.path.clone(), (f.clone(), Vec::new(), Vec::new()));
         }
         for te in &old.trigrams {
             for id in decode_posting(&old.postings, te.offset, te.count) {
@@ -457,98 +591,206 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path) -> bool {
                 }
             }
         }
+        // Per-file symbols, skipping ghosts (offsets past the file's size).
+        for s in &old.symbols {
+            if (s.file_id as usize) < old.files.len() {
+                let f = &old.files[s.file_id as usize];
+                if s.sym.end_byte as i64 > f.size {
+                    continue;
+                }
+                if let Some(e) = old_by_path.get_mut(&f.path) {
+                    e.2.push(s.sym.clone());
+                }
+            }
+        }
     }
+    let has_old_syms = old.as_ref().is_some_and(|o| o.header.flags & FLAG_SYMBOLS_COMPLETE != 0);
     struct Need {
         rel: String,
         mtime: i64,
         size: i64,
     }
+    type Res = (FileEntry, Vec<u32>, Vec<Sym>);
     let mut need = Vec::new();
-    let mut results: Vec<(FileEntry, Vec<u32>)> = Vec::new();
+    let mut results: Vec<Res> = Vec::new();
     for rel in paths {
         let Ok(md) = fs::metadata(root.join(&rel)) else { continue };
         let mt = mtime_nanos(&md);
-        // Go reuses only when the old index has symbols or no extractor runs:
-        // here extractor is nil, so mtime + non-empty trigrams suffice.
-        if let Some((oe, tris)) = old_by_path.get_mut(&rel) {
-            if oe.mtime == mt && !tris.is_empty() {
-                results.push((FileEntry { path: rel, mtime: mt, size: md.len() as i64 }, std::mem::take(tris)));
+        // Reuse only if the old symbol table is complete (a trigram-only
+        // build has none for its files) or no extractor runs.
+        if let Some((oe, tris, syms)) = old_by_path.get_mut(&rel) {
+            if oe.mtime == mt && !tris.is_empty() && (has_old_syms || extract.is_none()) {
+                let fe = FileEntry { path: rel, mtime: mt, size: md.len() as i64 };
+                results.push((fe, std::mem::take(tris), std::mem::take(syms)));
                 continue;
             }
         }
         need.push(Need { rel, mtime: mt, size: md.len() as i64 });
     }
-    // (Go's "nothing changed" fast path needs FlagSymbolsComplete: never taken here.)
+    // Nothing changed: no rewrite at all.
+    if need.is_empty() && has_old_syms {
+        tracker_clear(rnav_dir);
+        return Ok(true);
+    }
+    drop(old_by_path);
     let workers = walk::num_cpu().max(8);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let fresh = std::sync::Mutex::new(Vec::with_capacity(need.len()));
-    std::thread::scope(|s| {
-        for _ in 0..workers {
-            s.spawn(|| {
-                let mut seen = vec![0u8; crate::trigram::BITSET_BYTES];
-                let mut dirty = Vec::with_capacity(1024);
-                let mut local = Vec::new();
-                loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if i >= need.len() {
-                        break;
-                    }
-                    let n = &need[i];
-                    let Ok(data) = fs::read(root.join(&n.rel)) else { continue };
-                    let tris = if walk::is_binary(&data) {
-                        Vec::new()
-                    } else {
-                        extract_trigrams(&data, &mut seen, &mut dirty)
-                    };
-                    local.push((FileEntry { path: n.rel.clone(), mtime: n.mtime, size: n.size }, tris));
-                }
-                fresh.lock().unwrap().extend(local);
-            });
+    let work = || {
+        let mut seen = vec![0u8; crate::trigram::BITSET_BYTES];
+        let mut dirty = Vec::with_capacity(1024);
+        let mut local: Vec<Res> = Vec::new();
+        loop {
+            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if i >= need.len() {
+                break;
+            }
+            let n = &need[i];
+            let Ok(data) = fs::read(root.join(&n.rel)) else { continue };
+            let (tris, syms) = if walk::is_binary(&data) {
+                (Vec::new(), Vec::new())
+            } else {
+                let tris = extract_trigrams(&data, &mut seen, &mut dirty);
+                let syms = extract.map(|f| f(&abs_str(root, &n.rel), &data)).unwrap_or_default();
+                (tris, syms)
+            };
+            local.push((FileEntry { path: n.rel.clone(), mtime: n.mtime, size: n.size }, tris, syms));
         }
-    });
+        fresh.lock().unwrap().extend(local);
+    };
+    let started = std::thread::scope(|s| spawn_workers(s, workers, extract.is_some(), &work));
+    if started == 0 {
+        return Err(NeedGo::NoStack);
+    }
     results.extend(fresh.into_inner().unwrap());
     results.sort_by(|a, b| a.0.path.cmp(&b.0.path));
     let mut tri_map: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut files = Vec::with_capacity(results.len());
-    for (i, (fe, tris)) in results.into_iter().enumerate() {
+    let mut symbols: Vec<SymEntry> = Vec::new();
+    for (i, (fe, tris, syms)) in results.into_iter().enumerate() {
         files.push(fe);
         for t in tris {
             tri_map.entry(t).or_default().push(i as u32);
         }
+        symbols.extend(syms.into_iter().map(|sym| SymEntry { file_id: i as u32, sym }));
     }
     let (post, entries) = build_postings(tri_map);
-    let data = marshal(&files, git_mt, &post, &entries);
+    let (name_postings, name_posts) =
+        if symbols.is_empty() { (Vec::new(), Vec::new()) } else { build_name_postings(&symbols) };
+    let st = SymTables {
+        symbols: &symbols,
+        name_postings: &name_postings,
+        name_posts: &name_posts,
+        // Every file went through the extractor: complete, however many
+        // symbols it holds (none, in a repo of text).
+        flags: if extract.is_some() { FLAG_SYMBOLS_COMPLETE } else { 0 },
+    };
+    let data = marshal(&files, git_mt, &post, &entries, &st);
     if atomic_write(&rnav_dir.join(TRIGRAM_FILE), &data).is_err() {
-        return false;
+        return Ok(false);
     }
     tracker_clear(rnav_dir);
-    true
+    Ok(true)
 }
 
 pub struct Loaded {
+    pub header: Header,
     pub files: Vec<FileEntry>,
     pub trigrams: Vec<TrigramEntry>,
     pub postings: Vec<u8>,
+    /// Empty unless loaded `with_symbols`.
+    pub symbols: Vec<SymEntry>,
 }
 
-/// loadIndexTrigrams / Unmarshal (trigram half).
-fn load_index(rnav_dir: &Path) -> Option<Loaded> {
-    let data = fs::read(rnav_dir.join(TRIGRAM_FILE)).ok()?;
-    let h = read_header_bytes(&data)?;
-    let files = parse_file_table(&data[h.file_table_off as usize..h.posting_off as usize], h.num_files);
-    let tsize = h.num_trigrams as usize * 16;
-    let toff = if h.symbol_off > 0 { h.symbol_off as usize - tsize } else { data.len() - tsize };
-    let postings = data[h.posting_off as usize..toff].to_vec();
+/// Why the native writer hands a write to Go instead.
+#[derive(Debug, PartialEq, Eq)]
+pub enum NeedGo {
+    /// A path (walked, in the index or in the dirty tracker) is not UTF-8:
+    /// this port keeps paths as `String`, Go keeps their bytes.
+    NonUtf8Path,
+    /// No thread with the parser stack could be started.
+    NoStack,
+}
+
+/// loadIndex (`Unmarshal`) with `with_symbols`, else loadIndexTrigrams
+/// (`UnmarshalTrigrams`): the same checks, the same errors (None), in the
+/// same order. Err when a path is not UTF-8.
+fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, NeedGo> {
+    let Ok(data) = fs::read(rnav_dir.join(TRIGRAM_FILE)) else { return Ok(None) };
+    let Some(h) = read_header_bytes(&data) else { return Ok(None) };
+    let len = data.len() as u64;
+    let mut files = Vec::with_capacity((h.num_files as usize).min(data.len() / 18));
+    let mut pos = h.file_table_off;
+    for _ in 0..h.num_files {
+        if pos + 2 > len {
+            return Ok(None); // truncated file table
+        }
+        let pl = u16::from_le_bytes([data[pos as usize], data[pos as usize + 1]]) as u64;
+        pos += 2;
+        if pos + pl + 16 > len {
+            return Ok(None);
+        }
+        let p = pos as usize;
+        let Ok(path) = String::from_utf8(data[p..p + pl as usize].to_vec()) else { return Err(NeedGo::NonUtf8Path) };
+        let mtime = u64le(&data, p + pl as usize) as i64;
+        let size = u64le(&data, p + pl as usize + 8) as i64;
+        pos += pl + 16;
+        files.push(FileEntry { path, mtime, size });
+    }
+    let tsize = h.num_trigrams as u64 * 16;
+    let toff = if h.symbol_off > 0 { h.symbol_off.wrapping_sub(tsize) } else { len.wrapping_sub(tsize) };
+    let postings = if h.posting_off <= len && toff >= h.posting_off && toff <= len {
+        data[h.posting_off as usize..toff as usize].to_vec()
+    } else {
+        Vec::new()
+    };
     let mut trigrams = Vec::with_capacity(h.num_trigrams as usize);
-    for i in 0..h.num_trigrams as usize {
-        let o = toff + i * 16;
+    let mut tpos = toff;
+    for _ in 0..h.num_trigrams {
+        if tpos.checked_add(16).is_none_or(|e| e > len) {
+            return Ok(None); // truncated trigram table
+        }
+        let o = tpos as usize;
         trigrams.push(TrigramEntry {
             tri: (data[o] as u32) << 16 | (data[o + 1] as u32) << 8 | data[o + 2] as u32,
             count: u32le(&data, o + 4),
             offset: u64le(&data, o + 8),
         });
+        tpos += 16;
     }
-    Some(Loaded { files, trigrams, postings })
+    let mut symbols = Vec::new();
+    if with_symbols && h.num_symbols > 0 && h.symbol_off > 0 {
+        // unmarshalSymbols: stops (no error) at the first truncated entry.
+        symbols.reserve((h.num_symbols as usize).min(data.len() / 23));
+        let mut sp = h.symbol_off;
+        for _ in 0..h.num_symbols {
+            if sp + 6 > len {
+                break;
+            }
+            let o = sp as usize;
+            let file_id = u32le(&data, o);
+            let nl = u16::from_le_bytes([data[o + 4], data[o + 5]]) as u64;
+            sp += 6;
+            if sp + nl + 17 > len {
+                break;
+            }
+            let o = sp as usize;
+            let n = nl as usize;
+            symbols.push(SymEntry {
+                file_id,
+                sym: Sym {
+                    name: data[o..o + n].to_vec(),
+                    kind: data[o + n],
+                    start_line: u32le(&data, o + n + 1),
+                    end_line: u32le(&data, o + n + 5),
+                    start_byte: u32le(&data, o + n + 9),
+                    end_byte: u32le(&data, o + n + 13),
+                },
+            });
+            sp += nl + 17;
+        }
+    }
+    Ok(Some(Loaded { header: h, files, trigrams, postings, symbols }))
 }
 
 /// store.QueryTrigrams over an (already lowercased) query.
@@ -663,6 +905,11 @@ pub fn query(rnav_dir: &Path, tris: &[u32]) -> Option<Vec<String>> {
 
 // ---------------------------------------------------------------- tick
 
+/// Go's store.Staleness.
+pub fn staleness_pub(root: &Path, rnav_dir: &Path) -> bool {
+    staleness(root, rnav_dir)
+}
+
 fn staleness(root: &Path, rnav_dir: &Path) -> bool {
     let Some(h) = read_header(rnav_dir) else { return true };
     if git_index_mtime(root) != h.git_mtime {
@@ -738,7 +985,12 @@ fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
         if h.num_files == 0 {
             return None;
         }
-        parse_file_table(&data[h.file_table_off as usize..h.posting_off as usize], h.num_files)
+        let ft = &data[h.file_table_off as usize..h.posting_off as usize];
+        let files = parse_file_table(ft, h.num_files);
+        if files.iter().any(|f| f.path.contains('\u{FFFD}')) && !file_table_utf8(ft, h.num_files) {
+            walk::note_non_utf8();
+        }
+        files
     };
     if files.is_empty() {
         return None;
@@ -842,7 +1094,7 @@ fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
         }
         let Ok(rd) = fs::read_dir(root.join(dir)) else { continue };
         for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().into_owned();
+            let name = walk::name_of(&e.file_name());
             let rel = path_join(dir, &name);
             let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
             if is_dir {
@@ -889,7 +1141,7 @@ fn scan_new_dir(
     let Ok(rd) = fs::read_dir(root.join(dir)) else { return };
     watch.insert(dir.to_string());
     for e in rd.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
+        let name = walk::name_of(&e.file_name());
         let rel = path_join(dir, &name);
         if walk::is_always_ignored_path(&rel) {
             continue;
@@ -908,35 +1160,67 @@ fn scan_new_dir(
     }
 }
 
-/// PatchDirtyFiles with a nil extractor.
-fn patch_dirty_files(root: &Path, rnav_dir: &Path, dirty: &[String]) {
-    let Some(old) = load_index(rnav_dir) else { return };
-    let dirty_set: HashSet<&str> = dirty.iter().map(|s| s.as_str()).collect();
-    let mut deleted: HashSet<&str> = HashSet::new();
-    let mut patches: Vec<(FileEntry, Vec<u32>)> = Vec::new();
+/// collectPatches: stat + read + re-extract each dirty file, in order.
+/// Missing files land in the deleted set; unreadable ones keep their old
+/// entry (skipped here).
+fn collect_patches(
+    root: &Path,
+    dirty: &[String],
+    extract: Option<Extract>,
+) -> (Vec<(FileEntry, Vec<u32>, Vec<Sym>)>, HashSet<String>) {
+    let mut deleted = HashSet::new();
+    let mut patches = Vec::new();
     let mut seen = vec![0u8; crate::trigram::BITSET_BYTES];
     let mut dbuf = Vec::new();
     for rel in dirty {
         let abs = root.join(rel);
         let Ok(md) = fs::metadata(&abs) else {
-            deleted.insert(rel);
+            deleted.insert(rel.clone());
             continue;
         };
         let Ok(data) = fs::read(&abs) else { continue };
-        let tris = if walk::is_binary(&data) { Vec::new() } else { extract_trigrams(&data, &mut seen, &mut dbuf) };
-        patches.push((FileEntry { path: rel.clone(), mtime: mtime_nanos(&md), size: md.len() as i64 }, tris));
+        let (tris, syms) = if walk::is_binary(&data) {
+            (Vec::new(), Vec::new())
+        } else {
+            let tris = extract_trigrams(&data, &mut seen, &mut dbuf);
+            (tris, extract.map(|f| f(&abs_str(root, rel), &data)).unwrap_or_default())
+        };
+        patches.push((FileEntry { path: rel.clone(), mtime: mtime_nanos(&md), size: md.len() as i64 }, tris, syms));
     }
+    (patches, deleted)
+}
+
+/// PatchDirtyFiles: re-index only the dirty files and patch them into the
+/// index (drop deleted ones, replace or append the rest), carrying the
+/// symbol table over (rebuildSymbolTable).
+fn patch_dirty_files(root: &Path, rnav_dir: &Path, dirty: &[String], extract: Option<Extract>) -> Result<(), NeedGo> {
+    let Some(old) = load_index(rnav_dir, false)? else { return Ok(()) };
+    let dirty_set: HashSet<&str> = dirty.iter().map(|s| s.as_str()).collect();
+    // Parsers recurse: extract on a thread with the parser stack.
+    let (patches, deleted) = if extract.is_some() {
+        std::thread::scope(|s| {
+            std::thread::Builder::new()
+                .stack_size(PARSE_STACK)
+                .spawn_scoped(s, || collect_patches(root, dirty, extract))
+                .ok()
+                .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+        })
+        .ok_or(NeedGo::NoStack)?
+    } else {
+        collect_patches(root, dirty, None)
+    };
+    // rebuildFileTable
     let mut files: Vec<FileEntry> = Vec::new();
     let mut old_to_new: HashMap<u32, u32> = HashMap::new();
     for (i, f) in old.files.iter().enumerate() {
-        if deleted.contains(f.path.as_str()) {
+        if deleted.contains(&f.path) {
             continue;
         }
         old_to_new.insert(i as u32, files.len() as u32);
         files.push(f.clone());
     }
     let mut by_path: HashMap<String, u32> = files.iter().enumerate().map(|(i, f)| (f.path.clone(), i as u32)).collect();
-    for (fe, _) in &patches {
+    for (fe, _, _) in &patches {
         if let Some(&e) = by_path.get(&fe.path) {
             files[e as usize] = fe.clone();
         } else {
@@ -944,6 +1228,7 @@ fn patch_dirty_files(root: &Path, rnav_dir: &Path, dirty: &[String]) {
             files.push(fe.clone());
         }
     }
+    // rebuildTrigramMap
     let mut tri_map: HashMap<u32, Vec<u32>> = HashMap::new();
     for te in &old.trigrams {
         let mut kept = Vec::new();
@@ -962,16 +1247,63 @@ fn patch_dirty_files(root: &Path, rnav_dir: &Path, dirty: &[String]) {
             tri_map.insert(te.tri, kept);
         }
     }
-    for (fe, tris) in &patches {
+    for (fe, tris, _) in &patches {
         let Some(&id) = by_path.get(&fe.path) else { continue };
         for &t in tris {
             tri_map.entry(t).or_default().push(id);
         }
     }
     let (post, entries) = build_postings(tri_map);
-    let data = marshal(&files, git_index_mtime(root), &post, &entries);
+    // rebuildSymbolTable: (symbols, kept). Not kept when the old table can't
+    // be carried over: unloadable, or no symbols and not complete (a tick
+    // never starts a symbol table).
+    let (symbols, kept): (Vec<SymEntry>, bool) = 'sym: {
+        let mut remapped = Vec::new();
+        if old.header.num_symbols > 0 {
+            let full = match load_index(rnav_dir, true)? {
+                Some(f) if !f.symbols.is_empty() => f,
+                _ => break 'sym (Vec::new(), false),
+            };
+            // remapSymbols(full.Symbols, full.Files, files, dirtySet)
+            let new_id: HashMap<&str, u32> = files.iter().enumerate().map(|(i, f)| (f.path.as_str(), i as u32)).collect();
+            for s in full.symbols {
+                if s.file_id as usize >= full.files.len() {
+                    continue;
+                }
+                let p = full.files[s.file_id as usize].path.as_str();
+                if dirty_set.contains(p) {
+                    continue;
+                }
+                let Some(&id) = new_id.get(p) else { continue };
+                remapped.push(SymEntry { file_id: id, sym: s.sym });
+            }
+        } else if old.header.flags & FLAG_SYMBOLS_COMPLETE == 0 {
+            break 'sym (Vec::new(), false);
+        }
+        for (fe, _, syms) in patches {
+            if syms.is_empty() {
+                continue;
+            }
+            let Some(&id) = by_path.get(&fe.path) else { continue };
+            remapped.extend(syms.into_iter().map(|sym| SymEntry { file_id: id, sym }));
+        }
+        (remapped, true)
+    };
+    let (name_postings, name_posts) =
+        if symbols.is_empty() { (Vec::new(), Vec::new()) } else { build_name_postings(&symbols) };
+    // Still complete only if it was, its table carried over, and the files
+    // rewritten here were re-extracted.
+    let complete = kept && extract.is_some() && old.header.flags & FLAG_SYMBOLS_COMPLETE != 0;
+    let st = SymTables {
+        symbols: &symbols,
+        name_postings: &name_postings,
+        name_posts: &name_posts,
+        flags: if complete { FLAG_SYMBOLS_COMPLETE } else { 0 },
+    };
+    let data = marshal(&files, git_index_mtime(root), &post, &entries, &st);
     let _ = atomic_write(&rnav_dir.join(TRIGRAM_FILE), &data);
     tracker_clear(rnav_dir);
+    Ok(())
 }
 
 fn defer_patch(rnav_dir: &Path, n: usize) -> bool {
@@ -981,23 +1313,27 @@ fn defer_patch(rnav_dir: &Path, n: usize) -> bool {
     fs::metadata(rnav_dir.join(TRIGRAM_FILE)).map(|m| m.len() >= DEFER_PATCH_MIN_BYTES).unwrap_or(false)
 }
 
-/// IncrementalTick with a nil extractor.
-fn incremental_tick(root: &Path, rnav_dir: &Path) {
+/// IncrementalTick. Err(NeedGo) only before anything was written.
+fn incremental_tick(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> Result<(), NeedGo> {
     if !staleness(root, rnav_dir) {
-        return;
+        return Ok(());
     }
-    let Some(_lock) = lock_file(rnav_dir, false) else { return };
+    let Some(_lock) = lock_file(rnav_dir, false) else { return Ok(()) };
     if !staleness(root, rnav_dir) {
-        return;
+        return Ok(());
     }
     let start = now_nanos();
-    match stat_changes(root, rnav_dir) {
+    let changes = stat_changes(root, rnav_dir);
+    let tracked = tracker_dirty(rnav_dir);
+    if walk::non_utf8_seen() {
+        return Err(NeedGo::NonUtf8Path);
+    }
+    match changes {
         Some((changes, watch)) => {
             let mut dirty: Vec<String> = Vec::new();
             dirty.extend(changes.modified);
             dirty.extend(changes.deleted);
             dirty.extend(changes.added);
-            let tracked = tracker_dirty(rnav_dir);
             dirty.extend(tracked.iter().cloned());
             dirty.sort();
             dirty.dedup();
@@ -1007,12 +1343,12 @@ fn incremental_tick(root: &Path, rnav_dir: &Path) {
                 tracker_mark(rnav_dir, &fresh);
                 stamp_mtime(root, rnav_dir);
                 record_walk(rnav_dir, start, &watch);
-                return;
+                return Ok(());
             }
             if !dirty.is_empty() {
-                patch_dirty_files(root, rnav_dir, &dirty);
+                patch_dirty_files(root, rnav_dir, &dirty, extract)?;
                 record_walk(rnav_dir, start, &watch);
-                return;
+                return Ok(());
             }
             stamp_mtime(root, rnav_dir);
             record_walk(rnav_dir, start, &watch);
@@ -1022,6 +1358,7 @@ fn incremental_tick(root: &Path, rnav_dir: &Path) {
             stamp_walk(rnav_dir);
         }
     }
+    Ok(())
 }
 
 /// store.HasCompleteSymbols: a valid header with FlagSymbolsComplete, however
@@ -1037,25 +1374,28 @@ pub fn trusted(rnav_dir: &Path) -> bool {
         && has_complete_symbols(rnav_dir)
 }
 
-/// codeindex.EnsureFreshTrigram for a reader: nothing to do when the index is
-/// trusted and the read-only Staleness fast path says nothing moved (Go's
+/// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
+/// and the read-only Staleness fast path says nothing moved (Go's
 /// IncrementalTick returns at the same point, before any lock or write);
-/// otherwise the write is Go's (module doc).
+/// otherwise a full build or a tick, written natively (`NATIVE_WRITER`) with
+/// Go's rule, locks and bytes. `RNAV_RS_GO_WRITER=1` hands every write to
+/// `rnav-go __ensure-index` instead (debugging), as does a path this port
+/// cannot carry (`NeedGo`).
 pub fn ensure_fresh(root: &Path, rnav_dir: &Path) {
     if trusted(rnav_dir) && !staleness(root, rnav_dir) {
         return;
     }
-    if NATIVE_WRITER {
-        ensure_fresh_native(root, rnav_dir);
-    } else {
-        ensure_fresh_go();
+    let go_writer = std::env::var_os("RNAV_RS_GO_WRITER").is_some_and(|v| v == "1");
+    if NATIVE_WRITER && !go_writer && ensure_fresh_native(root, rnav_dir).is_ok() {
+        return;
     }
+    ensure_fresh_go();
 }
 
 /// Runs `rnav-go __ensure-index` in this process's cwd and env, so Go finds
 /// the same repo root and RNAV_HOME. Like Go's own ensureIndex, a failure is
 /// not an error: search stays correct on a stale or missing index.
-fn ensure_fresh_go() {
+pub fn ensure_fresh_go() {
     let Ok(go) = crate::handoff::find_go() else { return };
     let _ = std::process::Command::new(go)
         .arg("__ensure-index")
@@ -1066,20 +1406,27 @@ fn ensure_fresh_go() {
         .status();
 }
 
-/// EnsureFreshTrigram's body, Go's rule exactly. Needs the full symbol
-/// extractor (NATIVE_WRITER); the writer here is still trigram-only.
-fn ensure_fresh_native(root: &Path, rnav_dir: &Path) {
+/// EnsureFreshTrigram's body, Go's rule exactly, with the production
+/// extractor. Err only before anything was written: the caller then hands
+/// the whole decision to Go.
+pub fn ensure_fresh_native(root: &Path, rnav_dir: &Path) -> Result<(), NeedGo> {
     let stamp = rnav_dir.join(STAMP_FILE);
     if !trusted(rnav_dir) {
+        // A full build still reuses entries whose mtime is unchanged, so an
+        // outdated index is dropped first to force re-extraction.
         if has_complete_symbols(rnav_dir) {
             let _ = fs::remove_file(rnav_dir.join(TRIGRAM_FILE));
         }
-        if build_full_from_walk(root, rnav_dir) {
-            let _ = fs::write(&stamp, index_stamp());
+        if build_full_from_walk(root, rnav_dir, Some(crate::extract::index_extract))? {
+            use std::os::unix::fs::OpenOptionsExt;
+            // os.WriteFile(stamp, ..., 0o644)
+            if let Ok(mut f) = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o644).open(&stamp) {
+                let _ = f.write_all(index_stamp().as_bytes());
+            }
         }
-        return;
+        return Ok(());
     }
-    incremental_tick(root, rnav_dir);
+    incremental_tick(root, rnav_dir, Some(crate::extract::index_extract))
 }
 
 #[cfg(test)]

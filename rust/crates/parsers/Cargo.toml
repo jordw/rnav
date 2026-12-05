@@ -3,11 +3,15 @@ name = "parsers"
 version = "0.0.0"
 edition = "2021"
 publish = false
-description = "Spike B: Rust port of rnav's Go, Python and TypeScript symbol parsers (std only)"
+description = "Rust ports of rnav's 16 hand-written symbol parsers (internal/codeindex/ondemand)"
 
 [features]
-# Opt-in: SIMD byte search (memchr) for the lexkit scans Go does with
-# bytes.IndexByte/Index assembly. Default build stays std-only.
+# SIMD byte search (memchr) for the lexkit scans Go does with
+# bytes.IndexByte/Index assembly. On by default since the Rust index writer
+# (rust/SPIKE-writer.md, decision c): memchr is already in rnav's dependency
+# graph through regex, so this adds no crate to the binary. Build with
+# --no-default-features for the std-only scans.
+default = ["simd"]
 simd = ["dep:memchr"]
 
 [dependencies]

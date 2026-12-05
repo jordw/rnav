@@ -123,12 +123,24 @@ pub enum Lang {
     Rust,
 }
 
+/// strings.ToLower(filepath.Ext(path)) as far as the (ASCII) extension keys
+/// can tell: unicode.ToLower maps exactly two non-ASCII runes to ASCII, the
+/// Kelvin sign to `k` and U+0130 to `i`, so `x.\u{212A}t` is Kotlin to Go.
+/// Any other non-ASCII rune lowers to non-ASCII and matches no key (None).
+fn go_lower_ext(ext: &str) -> Option<String> {
+    ext.chars()
+        .map(|c| match c {
+            '\u{212A}' => Some('k'),
+            '\u{0130}' => Some('i'),
+            c if c.is_ascii() => Some(c.to_ascii_lowercase()),
+            _ => None,
+        })
+        .collect()
+}
+
 pub fn lang_for_path(path: &str) -> Option<Lang> {
     let base = path.rsplit('/').next().unwrap_or(path);
-    let ext = {
-        let i = base.rfind('.')?;
-        base[i..].to_ascii_lowercase()
-    };
+    let ext = go_lower_ext(&base[base.rfind('.')?..])?;
     match ext.as_str() {
         ".go" => Some(Lang::Go),
         ".py" | ".pyi" => Some(Lang::Python),
