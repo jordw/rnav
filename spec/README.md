@@ -68,15 +68,17 @@ library only.
 
 ## CI
 
-rnav's Go CI does not need Lean. For the Lean side, add a separate job that
-installs elan, caches `spec/.lake` (keyed on `spec/lean-toolchain` and
-`spec/lake-manifest.json`), and runs:
+rnav's Go CI (`.github/workflows/ci.yml`) does not need Lean. The Lean
+side is its own workflow, `.github/workflows/spec.yml`: on a push to `main`
+or `ci/**` that touches `spec/`, `internal/editcore/` or the generator, and
+on demand. It installs elan, caches the toolchain and `spec/.lake` (keyed on
+`spec/lean-toolchain` and `spec/lake-manifest.json`), and runs:
 
 ```sh
 make spec-check
 make editcore-check    # regenerate; `git diff --exit-code` on internal/editcore
 ```
 
-The job fails when a proof breaks or when the committed Go no longer matches
+It fails when a proof breaks or when the committed Go no longer matches
 what the Lean generates. A cold build takes about two minutes: one for
 leanto's library and one for its `leanto` command.
