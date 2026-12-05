@@ -8,9 +8,7 @@ package store
 
 import "sync"
 
-// ExtractTrigrams returns the set of unique trigrams in data.
-// A trigram is a contiguous 3-byte sequence. Returns nil for inputs < 3 bytes.
-// trigramBitset is a pooled 2MB bitset for trigram extraction.
+// trigramPool holds 2MB bitsets for trigram extraction.
 // Heap-allocated and pooled to avoid 2MB stack frames in goroutines.
 var trigramPool = sync.Pool{
 	New: func() any {
@@ -19,6 +17,9 @@ var trigramPool = sync.Pool{
 	},
 }
 
+// ExtractTrigrams returns the set of unique trigrams in data, each once, with
+// ASCII letters lowercased. A trigram is a contiguous 3-byte sequence. Returns
+// nil for inputs < 3 bytes.
 func ExtractTrigrams(data []byte) []Trigram {
 	if len(data) < 3 {
 		return nil
@@ -30,8 +31,8 @@ func ExtractTrigrams(data []byte) []Trigram {
 	seen := *bp
 
 	// Track which bytes in the bitset were touched so we only scan/clear those.
-	// Max unique trigrams = min(len(data)-2, 2^24). Each trigram touches 1 byte,
-	// so dirty tracks at most that many distinct byte positions.
+	// Each byte is recorded once, when its first bit is set: recording it per
+	// set bit emitted its trigrams once per record, up to 8 times each.
 	dirty := make([]uint32, 0, 1024)
 
 	for i := 0; i <= len(data)-3; i++ {
@@ -48,13 +49,15 @@ func ExtractTrigrams(data []byte) []Trigram {
 		t := uint32(b0)<<16 | uint32(b1)<<8 | uint32(b2)
 		idx := t / 8
 		bit := byte(1 << (t % 8))
-		if seen[idx]&bit == 0 {
-			seen[idx] |= bit
-			dirty = append(dirty, idx)
+		if s := seen[idx]; s&bit == 0 {
+			if s == 0 {
+				dirty = append(dirty, idx)
+			}
+			seen[idx] = s | bit
 		}
 	}
 
-	out := make([]Trigram, 0, len(dirty))
+	out := make([]Trigram, 0, 2*len(dirty))
 	for _, idx := range dirty {
 		b := seen[idx]
 		for b != 0 {
@@ -63,11 +66,7 @@ func ExtractTrigrams(data []byte) []Trigram {
 			out = append(out, trigramFromUint(pos))
 			b ^= lo
 		}
-	}
-
-	// Clear only touched bytes instead of the full 2MB.
-	for _, idx := range dirty {
-		seen[idx] = 0
+		seen[idx] = 0 // clear only touched bytes instead of the full 2MB
 	}
 	trigramPool.Put(bp)
 	return out
