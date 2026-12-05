@@ -309,8 +309,35 @@ pub struct TrigramEntry {
     pub offset: u64,
 }
 
+/// A multiply-xorshift hasher for integer keys (trigrams, name hashes). The
+/// maps it serves are only ever read in sorted key order, so the hasher
+/// changes speed, never output; SipHash made the trigram inversion half of a
+/// cold build.
+#[derive(Default, Clone, Copy)]
+pub struct IntHasher(u64);
+
+impl std::hash::Hasher for IntHasher {
+    fn finish(&self) -> u64 {
+        let h = self.0.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        h ^ (h >> 29)
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0 << 8 | b as u64).wrapping_mul(0x100_0000_01b3);
+        }
+    }
+    fn write_u32(&mut self, n: u32) {
+        self.0 = n as u64;
+    }
+    fn write_u64(&mut self, n: u64) {
+        self.0 = n;
+    }
+}
+
+pub type IntMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<IntHasher>>;
+
 /// BuildPostings: Go's map inversion (the faithful algorithm).
-pub fn build_postings(mut tri_map: HashMap<u32, Vec<u32>>) -> (Vec<u8>, Vec<TrigramEntry>) {
+pub fn build_postings(mut tri_map: IntMap<u32, Vec<u32>>) -> (Vec<u8>, Vec<TrigramEntry>) {
     let mut tris: Vec<u32> = tri_map.keys().copied().collect();
     tris.sort_unstable();
     let mut post = Vec::new();
@@ -350,7 +377,7 @@ pub fn name_hash(name: &[u8]) -> u64 {
 /// store.BuildNamePostings: symbol IDs grouped by name hash, hashes sorted,
 /// IDs ascending, delta-varint encoded. Entries are (hash, count, offset).
 pub fn build_name_postings(symbols: &[SymEntry]) -> (Vec<u8>, Vec<(u64, u32, u64)>) {
-    let mut by_hash: HashMap<u64, Vec<u32>> = HashMap::new();
+    let mut by_hash: IntMap<u64, Vec<u32>> = IntMap::default();
     for (i, s) in symbols.iter().enumerate() {
         by_hash.entry(name_hash(&s.sym.name)).or_default().push(i as u32);
     }
@@ -672,7 +699,7 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
     }
     results.extend(fresh.into_inner().unwrap());
     results.sort_by(|a, b| a.0.path.cmp(&b.0.path));
-    let mut tri_map: HashMap<u32, Vec<u32>> = HashMap::new();
+    let mut tri_map: IntMap<u32, Vec<u32>> = IntMap::default();
     let mut files = Vec::with_capacity(results.len());
     let mut symbols: Vec<SymEntry> = Vec::new();
     for (i, (fe, tris, syms)) in results.into_iter().enumerate() {
@@ -1233,7 +1260,7 @@ fn patch_dirty_files(root: &Path, rnav_dir: &Path, dirty: &[String], extract: Op
         }
     }
     // rebuildTrigramMap
-    let mut tri_map: HashMap<u32, Vec<u32>> = HashMap::new();
+    let mut tri_map: IntMap<u32, Vec<u32>> = IntMap::default();
     for te in &old.trigrams {
         let mut kept = Vec::new();
         for id in decode_posting(&old.postings, te.offset, te.count) {
