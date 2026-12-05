@@ -841,6 +841,9 @@ func runCommit(args []string) {
 		if nCode == 0 {
 			fmt.Fprintf(os.Stderr, "rnav commit: no code occurrences of %s to rename (`rnav plan rename %s --to %s%s` lists any in comments and strings)\n",
 				oldName, oldName, newName, renameFlags(scope, round, substring))
+			if doubt := doubtfulTail(pl); len(doubt) > 0 {
+				fmt.Fprintf(os.Stderr, "  but %s may be mislabelled code (%s): plan and vote it\n", doubtSummary(doubt), doubtReason(doubt))
+			}
 			os.Exit(1)
 		}
 		if defs := definitionSites(root, oldName, pl); len(defs) > 1 && !force && !substring {
@@ -855,6 +858,20 @@ func runCommit(args []string) {
 					"  Different symbols? vote the ballot above:                   rnav commit rename %s --to %s%s <mask> --verify\n",
 				oldName, len(defs), strings.Join(defs, ", "),
 				oldName, newName, renameFlags(scope, round, substring), oldName, newName, renameFlags(scope, round, substring))
+			os.Exit(1)
+		}
+		if doubt := doubtfulTail(pl); len(doubt) > 0 {
+			// The comment/string split may itself be wrong here; a blind accept
+			// would rename half the sites and report success. Make the agent vote.
+			renderBallot(pl, root)
+			if fp := pl.Fingerprint(); fp != "" {
+				plancache.Write(ondemand.HomeRnavDir(root),
+					plancache.Key("rename", oldName, newName, scope, round, substring), fp)
+			}
+			fmt.Fprintf(os.Stderr,
+				"\nrnav commit: nothing applied — %s may be mislabelled code (%s), so --code won't guess.\n"+
+					"  Vote the ballot above (1 renames, 0 skips):  rnav commit rename %s --to %s%s <mask> --verify\n",
+				doubtSummary(doubt), doubtReason(doubt), oldName, newName, renameFlags(scope, round, substring))
 			os.Exit(1)
 		}
 		mask = strings.Repeat("1", nCode) // code hunks lead the ballot
@@ -1885,4 +1902,61 @@ func checkMask(cmd, mask string, pl *plan.Plan) {
 func langIs(file, id string) bool {
 	c := langspec.ByPath(file)
 	return c != nil && (strings.EqualFold(c.ID, id) || strings.EqualFold(c.DisplayName, id))
+}
+
+// doubtfulTail returns the comment/string hunks whose class the classifier may
+// have got wrong: on the same line as a code hunk (a quote or comment marker
+// misread mid-line splits the line), or inside a string/comment that never
+// closed. --code refuses to decide those for the agent.
+func doubtfulTail(pl *plan.Plan) []plan.Hunk {
+	codeLines := map[string]bool{}
+	for _, h := range pl.Hunks {
+		if h.Class == "code" {
+			codeLines[fmt.Sprintf("%s:%d", h.File, h.Line)] = true
+		}
+	}
+	var out []plan.Hunk
+	for _, h := range pl.Hunks {
+		if h.Class != "code" && (h.Suspect || codeLines[fmt.Sprintf("%s:%d", h.File, h.Line)]) {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// doubtSummary names the doubtful ballot entries: "[3] [5] (2 comment/string occurrences)".
+func doubtSummary(doubt []plan.Hunk) string {
+	ids := make([]string, 0, len(doubt))
+	for i, h := range doubt {
+		if i == 8 {
+			ids = append(ids, "…")
+			break
+		}
+		ids = append(ids, fmt.Sprintf("[%d]", h.ID))
+	}
+	noun := "occurrence"
+	if len(doubt) > 1 {
+		noun += "s"
+	}
+	return fmt.Sprintf("%d comment/string %s, %s,", len(doubt), noun, strings.Join(ids, " "))
+}
+
+// doubtReason says why the classifier's split is in doubt.
+func doubtReason(doubt []plan.Hunk) string {
+	open, shared := false, false
+	for _, h := range doubt {
+		if h.Suspect {
+			open = true
+		} else {
+			shared = true
+		}
+	}
+	switch {
+	case open && shared:
+		return "on a line that also has a code occurrence, or inside a string/comment that never closes"
+	case open:
+		return "inside a string/comment that never closes"
+	default:
+		return "on a line that also has a code occurrence"
+	}
 }

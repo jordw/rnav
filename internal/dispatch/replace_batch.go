@@ -369,10 +369,12 @@ func showChanges(root string, before map[string][]byte, changed []string) {
 func renameSummary(root, oldName, newName, scope, mask string, pl *plan.Plan, substring bool) {
 	perFile := map[string]int{}
 	var order []string
+	renamedLines := map[string]bool{}
 	for i, h := range pl.Hunks {
 		if mask != "" && (i >= len(mask) || mask[i] != '1') {
 			continue
 		}
+		renamedLines[fmt.Sprintf("%s:%d", h.File, h.Line)] = true
 		if perFile[h.File] == 0 {
 			order = append(order, h.File)
 		}
@@ -398,7 +400,7 @@ func renameSummary(root, oldName, newName, scope, mask string, pl *plan.Plan, su
 	if err != nil {
 		return
 	}
-	var code []refs.Occurrence
+	var code, doubt []refs.Occurrence
 	other := 0
 	for _, o := range occ {
 		if !plan.InScope(o.File, root, scope) {
@@ -408,13 +410,36 @@ func renameSummary(root, oldName, newName, scope, mask string, pl *plan.Plan, su
 			code = append(code, o)
 		} else {
 			other++
+			// A comment/string hit on a line just renamed, or in a string that
+			// never closes, may be code the classifier misread: never let the
+			// summary call the rename complete over it.
+			if o.Suspect || renamedLines[fmt.Sprintf("%s:%d", o.File, o.Line)] {
+				doubt = append(doubt, o)
+			}
 		}
 	}
+	defer func() {
+		if len(doubt) == 0 {
+			return
+		}
+		fmt.Fprintf(os.Stderr, "  check: %d of the comment/string occurrence(s) of %s share a renamed line or sit in a string that never closes — the classifier may have misread code:\n", len(doubt), oldName)
+		for i, o := range doubt {
+			if i == 5 {
+				fmt.Fprintf(os.Stderr, "    … %d more (rnav plan rename %s --to %s)\n", len(doubt)-5, oldName, newName)
+				break
+			}
+			fmt.Fprintf(os.Stderr, "    %s:%d  %s  %s\n", relPath(o.File, root), o.Line, o.Class, strings.TrimSpace(o.Text))
+		}
+	}()
 	tail := ""
 	if other > 0 {
 		tail = fmt.Sprintf("; %d in comments/strings, unchanged", other)
 	}
 	if len(code) == 0 {
+		if len(doubt) > 0 {
+			fmt.Fprintf(os.Stderr, "  left: no occurrences of %s the classifier calls code%s\n", oldName, tail)
+			return
+		}
 		fmt.Fprintf(os.Stderr, "  left: no code occurrences of %s%s\n", oldName, tail)
 		return
 	}

@@ -33,6 +33,9 @@ type Hunk struct {
 	Line     int    // for rendering
 	Text     string // the source line, for the ballot
 	Class    string // "code" | "comment" | "string" — the occurrence class (ranking hint)
+	// Suspect marks a comment/string hunk whose class the classifier is unsure
+	// of (it sits in a string or comment that never closed).
+	Suspect bool
 	// CloseGap marks a whole-line deletion (drop) that also collapses the blank
 	// lines after it. Literal replaces never set it: they change exactly the
 	// bytes named.
@@ -94,6 +97,7 @@ func Rename(root, oldName, newName, scope, round string, substring bool) (*Plan,
 			Line:     o.Line,
 			Text:     markedLine(data, o.Byte, len(oldName)),
 			Class:    classLabel(o.Class),
+			Suspect:  o.Suspect,
 		})
 	}
 	total := len(hunks)
@@ -320,6 +324,7 @@ func renameSubstring(root, oldName, newName, scope string) (*Plan, error) {
 				Line:     o.Line,
 				Text:     markedLine(data, o.Byte, len(v.old)),
 				Class:    classLabel(o.Class),
+				Suspect:  o.Suspect,
 			})
 		}
 	}
