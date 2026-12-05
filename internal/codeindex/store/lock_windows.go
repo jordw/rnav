@@ -4,10 +4,8 @@ package store
 
 import "os"
 
-// Windows lacks an unqualified flock equivalent; rnav parallel-agent
-// usage is unix-only today. Stubs always succeed so behavior degrades
-// to the pre-flock last-writer-wins shape rather than failing
-// outright. Swap in a LockFileEx-backed implementation when Windows
-// parallel-agent support lands.
-func lockScopeFile(f *os.File) error { return nil }
-func unlockScopeFile(f *os.File)     {}
+// lockScopeFile takes a blocking exclusive LockFileEx lock on f.
+func lockScopeFile(f *os.File) error { return winLock(f, false) }
+
+// unlockScopeFile releases it; closing the handle also does.
+func unlockScopeFile(f *os.File) { winUnlock(f) }

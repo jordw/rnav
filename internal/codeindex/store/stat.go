@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
-	"syscall"
 
 	"github.com/jordw/rnav/internal/codeindex/staleness"
 	"github.com/jordw/rnav/internal/codeindex/walk"
@@ -52,12 +51,11 @@ func snapshotFromTrigram(rnavDir string) *staleness.Snapshot {
 	if err != nil || fi.Size() < int64(v2HeaderSize) {
 		return nil
 	}
-	data, err := syscall.Mmap(int(f.Fd()), 0, int(fi.Size()),
-		syscall.PROT_READ, syscall.MAP_PRIVATE)
+	data, release, err := mapReadOnly(f, int(fi.Size()))
 	if err != nil {
 		return nil
 	}
-	defer syscall.Munmap(data)
+	defer release()
 
 	h, err := ReadHeaderBytes(data)
 	if err != nil || h.NumFiles == 0 {
