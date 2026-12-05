@@ -250,6 +250,16 @@ func (p *yamlParser) inline(li, v, owner int) (*node, int) {
 	case '[', '{', '"', '\'':
 		fp := &flowParser{src: p.src, pos: v, yaml: true}
 		n := fp.value()
+		// Only a comment may follow a flow value on its line: in {}0 or "a" b
+		// the value is not the whole of what is there, and an edit of it would
+		// splice into the middle of the text.
+		j := n.end
+		for j < len(p.src) && (p.src[j] == ' ' || p.src[j] == '\t' || p.src[j] == '\r') {
+			j++
+		}
+		if j < len(p.src) && p.src[j] != '\n' && (p.src[j] != '#' || j == n.end) {
+			fail(j, "unexpected %q after a flow value", p.src[j])
+		}
 		if n.kind != kScalar {
 			for _, e := range n.entries {
 				if e.val.kind == kMap {
