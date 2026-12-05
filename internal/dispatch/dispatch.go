@@ -1886,13 +1886,21 @@ func checkFlags(cmd string, args []string, valueFlags, boolFlags []string) {
 // auto-rejects the comment/string tail, but one that stops inside the code
 // candidates is almost always a miscount, and used to skip real sites silently.
 func checkMask(cmd, mask string, pl *plan.Plan) {
+	if msg := maskProblem(mask, pl); msg != "" {
+		fmt.Fprintf(os.Stderr, "rnav %s: %s\n", cmd, msg)
+		os.Exit(2)
+	}
+}
+
+// maskProblem is checkMask's verdict: "" for a mask that may be applied to
+// pl, else why not.
+func maskProblem(mask string, pl *plan.Plan) string {
 	if mask == "" {
-		return
+		return ""
 	}
 	for i, c := range mask {
 		if c != '0' && c != '1' && c != '?' {
-			fmt.Fprintf(os.Stderr, "rnav %s: mask %q has %q at position %d — a mask is one of 0, 1 or ? per candidate. Nothing applied.\n", cmd, mask, c, i)
-			os.Exit(2)
+			return fmt.Sprintf("mask %q has %q at position %d — a mask is one of 0, 1 or ? per candidate. Nothing applied.", mask, c, i)
 		}
 	}
 	nCode := 0
@@ -1903,12 +1911,11 @@ func checkMask(cmd, mask string, pl *plan.Plan) {
 	}
 	switch {
 	case len(mask) > len(pl.Hunks):
-		fmt.Fprintf(os.Stderr, "rnav %s: mask has %d votes but the ballot has %d candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.\n", cmd, len(mask), len(pl.Hunks))
-		os.Exit(2)
+		return fmt.Sprintf("mask has %d votes but the ballot has %d candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.", len(mask), len(pl.Hunks))
 	case len(mask) < nCode:
-		fmt.Fprintf(os.Stderr, "rnav %s: mask has %d votes but there are %d code candidates — vote every code candidate (0 to skip one); only the comment/string tail may be left off. Nothing applied.\n", cmd, len(mask), nCode)
-		os.Exit(2)
+		return fmt.Sprintf("mask has %d votes but there are %d code candidates — vote every code candidate (0 to skip one); only the comment/string tail may be left off. Nothing applied.", len(mask), nCode)
 	}
+	return ""
 }
 
 // langIs reports whether file is in language id (by ID or display name, any
