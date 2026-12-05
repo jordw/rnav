@@ -1,0 +1,100 @@
+# Command lists for scripts/rsdiff, shared by every corpus. One rnav argument
+# line per line, shell-quoted.
+# --- arg errors
+files
+files --
+files --json
+files -- --json
+files --bogus foo
+files -x
+files --context -1 foo
+files --context abc foo
+files --context +2 TODO
+files --verify foo
+# --- literals: no-hit, many-hit, short (< trigram), multi-pattern
+files zzqqxxyynotthere
+files TODO
+files TODO --ballot
+files TODO --context 0
+files FIXME
+files XXX
+files 'func main'
+files ab
+files a
+files ''
+files ' '
+files TODO FIXME
+files TODO FIXME XXX --json
+files 'TODO(' --json
+# --- patterns starting with '-'
+files -- -rf
+files -- '->'
+files -- '--help'
+files -- --
+files -- -
+# --- word
+files --word err
+files --word 'err'
+files --word -- '->D'
+files --word id
+files --word Error --in-loop
+# --- regex
+files --regex 'TODO|FIXME'
+files --regex '^func [A-Z]\w+\('
+files --regex '\bdefer\b'
+files --regex '[0-9]{4}-[0-9]{2}'
+files --regex '(?i)license'
+files --regex '\s+$'
+files --regex 'foo('
+files --regex 'a)'
+files --regex '*a'
+files --regex '[abc'
+files --regex 'a**'
+files --regex '\q'
+files --regex 'x{2000}'
+files --regex '\d+\.\d+\.\d+'
+files --regex --word 'err|ok'
+files --regex '^$' --in README.md
+files --regex 'zzqqxx[0-9]notthere'
+# --- regex-looking literals (hint)
+files 'foo\|bar'
+files 'zzqq.*notthere'
+files 'TODO\|FIXME'
+files '^package main'
+files 'notthere$'
+files '[abc]zzqq'
+files '\(zzqq\)'
+# --- globs
+files '**/*.go'
+files '**/*.md' --json
+files '**/README*'
+files 'docs/**'
+files '*/*.md'
+files '**/*.zzqq'
+files '**/*.go' --ballot
+files '**/*.go' --in internal
+files '**/[a-c]*.json'
+# --- scope
+files TODO --in docs
+files TODO --in README.md
+files TODO --in nonexistent_dir
+files TODO --in docs,scripts
+files TODO --in docs --in scripts
+files TODO --in .
+files package --in main.go --json
+# --- json
+files TODO --json
+files zzqqxxnotthere --json
+files 'func main' --json
+files --regex '^import' --json
+files TODO --json --in-loop
+# --- context
+files 'func main' --context 2
+files TODO --context 1
+files TODO --context 5
+files 'package main' --context 0
+# --- loops
+files --in-loop append
+files --in-loop err
+files append --in-loop --json
+files --in-loop zzqqnotthere

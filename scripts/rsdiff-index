@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# rsdiff-index <corpus-dir>: build the trigram-only index with Go
+# (tools/rsoracle -index) and with rnav-rs, and compare trigram.idx bytes.
+set -uo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+corpus=$(cd "$1" && pwd)
+tmp=$(mktemp -d)
+RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav-rs}
+(cd "$here" && go run ./tools/rsoracle -index "$corpus" "$tmp/go") || exit 1
+"$RNAV_RS" __build-index "$corpus" "$tmp/rs" || exit 1
+ls -l "$tmp/go/trigram.idx" "$tmp/rs/trigram.idx" | awk '{print $5, $9}'
+if cmp "$tmp/go/trigram.idx" "$tmp/rs/trigram.idx"; then echo "rsdiff-index: identical"; rm -rf "$tmp"; else echo "rsdiff-index: DIFFER ($tmp)"; exit 1; fi

@@ -1,0 +1,978 @@
+//! Port of internal/dispatch/files.go (`rnav files`) plus the pieces of
+//! dispatch.go, search, codeindex.ContentFilter, plan.InScope and looptag it
+//! calls. Structure and names follow the Go code so the two read side by side.
+
+use crate::gocompat::{atoi, json_string, quote, shell_quote, to_lower, trim_space};
+use crate::goregex;
+use crate::index;
+use crate::oracle::{Loop, Oracle};
+use crate::tabwriter::TabWriter;
+use crate::walk::{self, Walker};
+use std::collections::{HashMap, HashSet};
+use std::io::Write;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+
+const CAP: usize = 100;
+const AUTO_CONTEXT_MAX_HITS: usize = 8;
+const AUTO_CONTEXT_LINES: i64 = 3;
+
+pub struct Out {
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+pub struct Exit(pub i32);
+
+fn die(o: &mut Out, msg: &str, code: i32) -> Exit {
+    o.stderr.extend_from_slice(msg.as_bytes());
+    Exit(code)
+}
+
+#[derive(Clone)]
+pub struct LineMatch {
+    pub path: String, // repo-relative
+    pub line: i64,
+    pub text: Vec<u8>,
+}
+
+// ------------------------------------------------------------ arg helpers
+
+fn take_flag(args: Vec<String>, flag: &str) -> (Vec<String>, bool) {
+    let mut present = false;
+    let rest = args
+        .into_iter()
+        .filter(|a| {
+            if a == flag {
+                present = true;
+                false
+            } else {
+                true
+            }
+        })
+        .collect();
+    (rest, present)
+}
+
+fn take_flag_values(args: Vec<String>, flag: &str) -> (Vec<String>, Vec<String>) {
+    let mut rest = Vec::new();
+    let mut vals = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == flag && i + 1 < args.len() {
+            vals.push(args[i + 1].clone());
+            i += 2;
+            continue;
+        }
+        rest.push(args[i].clone());
+        i += 1;
+    }
+    (rest, vals)
+}
+
+fn take_flag_value(args: Vec<String>, flag: &str) -> (Vec<String>, String) {
+    let (rest, vals) = take_flag_values(args, flag);
+    (rest, vals.last().cloned().unwrap_or_default())
+}
+
+/// checkCmdFlags("files", args).
+fn check_flags(args: &[String], o: &mut Out) -> Result<(), Exit> {
+    let values = ["--context", "--in"];
+    let bools = ["--ballot", "--word", "--regex", "--json", "--in-loop"];
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--" {
+            return Ok(());
+        } else if values.contains(&a) {
+            i += 1;
+        } else if bools.contains(&a) {
+        } else if a.len() > 1 && a.as_bytes()[0] == b'-' {
+            let msg = format!(
+                "rnav files: unknown flag {} (accepts --context, --in, --ballot, --word, --regex, --json, --in-loop); to search for text that starts with '-', put it after --: rnav files -- {}\n",
+                quote(a.as_bytes()),
+                a
+            );
+            return Err(die(o, &msg, 2));
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+/// os.Getwd: $PWD when it names the same directory as ".".
+fn getwd() -> std::io::Result<PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let dot = std::fs::metadata(".")?;
+    if let Some(pwd) = std::env::var_os("PWD") {
+        let p = PathBuf::from(&pwd);
+        if p.is_absolute() {
+            if let Ok(m) = std::fs::metadata(&p) {
+                if m.dev() == dot.dev() && m.ino() == dot.ino() {
+                    return Ok(p);
+                }
+            }
+        }
+    }
+    std::env::current_dir()
+}
+
+fn repo_root(dir: &Path) -> PathBuf {
+    let mut d = dir.to_path_buf();
+    loop {
+        if std::fs::symlink_metadata(d.join(".git")).is_ok() {
+            return d;
+        }
+        match d.parent() {
+            Some(p) if p != d => d = p.to_path_buf(),
+            _ => return dir.to_path_buf(),
+        }
+    }
+}
+
+/// filepath.Clean for absolute/relative unix paths.
+pub fn clean(p: &str) -> String {
+    if p.is_empty() {
+        return ".".into();
+    }
+    let rooted = p.starts_with('/');
+    let mut parts: Vec<&str> = Vec::new();
+    for seg in p.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                if parts.last().is_some_and(|l| *l != "..") {
+                    parts.pop();
+                } else if !rooted {
+                    parts.push("..");
+                }
+            }
+            s => parts.push(s),
+        }
+    }
+    let j = parts.join("/");
+    if rooted {
+        format!("/{}", j)
+    } else if j.is_empty() {
+        ".".into()
+    } else {
+        j
+    }
+}
+
+/// filepath.Rel for clean absolute paths (both abs). None when impossible.
+fn rel(root: &str, target: &str) -> Option<String> {
+    let base = clean(root);
+    let targ = clean(target);
+    if base == targ {
+        return Some(".".into());
+    }
+    let b: Vec<&str> = if base == "/" { vec![] } else { base[1..].split('/').collect() };
+    let t: Vec<&str> = if targ == "/" { vec![] } else { targ[1..].split('/').collect() };
+    let mut i = 0;
+    while i < b.len() && i < t.len() && b[i] == t[i] {
+        i += 1;
+    }
+    let mut parts: Vec<&str> = vec![".."; b.len() - i];
+    parts.extend_from_slice(&t[i..]);
+    Some(parts.join("/"))
+}
+
+fn path_base(p: &str) -> &str {
+    let p = p.trim_end_matches('/');
+    if p.is_empty() {
+        return "/";
+    }
+    match p.rfind('/') {
+        Some(i) => &p[i + 1..],
+        None => p,
+    }
+}
+
+/// rebaseArgFrom(root, cwd, arg).
+fn rebase_arg(root: &str, cwd: &str, arg: &str) -> String {
+    let rebase = |p: &str| -> Option<String> {
+        let abs = if p.starts_with('/') { p.to_string() } else { format!("{}/{}", cwd, p) };
+        let abs = clean(&abs);
+        std::fs::symlink_metadata(&abs).ok()?;
+        let r = rel(root, &abs)?;
+        if r == ".." || r.starts_with("../") {
+            return None;
+        }
+        Some(r)
+    };
+    if arg.is_empty() {
+        return arg.to_string();
+    }
+    if let Some(r) = rebase(arg) {
+        return r;
+    }
+    if let Some((file, rest)) = arg.split_once(':') {
+        if !file.is_empty() {
+            if let Some(r) = rebase(file) {
+                return format!("{}:{}", r, rest);
+            }
+        }
+    }
+    arg.to_string()
+}
+
+fn take_scope(root: &str, args: Vec<String>) -> (Vec<String>, String) {
+    let (rest, vals) = take_flag_values(args, "--in");
+    let cwd = getwd().map(|p| p.to_string_lossy().into_owned());
+    let mut scopes = Vec::new();
+    for v in vals {
+        for s in v.split(',') {
+            let s = s.trim();
+            if !s.is_empty() {
+                scopes.push(match &cwd {
+                    Ok(c) => rebase_arg(root, c, s),
+                    Err(_) => s.to_string(),
+                });
+            }
+        }
+    }
+    (rest, scopes.join(","))
+}
+
+/// plan.normScope (without the cache).
+fn norm_scope(root: &str, scope: &str) -> String {
+    let mut s = clean(scope);
+    let abs = if !s.starts_with('/') {
+        clean(&format!("{}/{}", root, s))
+    } else {
+        if let Some(r) = rel(root, &s) {
+            if !r.starts_with("..") {
+                s = r;
+            }
+        }
+        s.clone()
+    };
+    if let Ok(md) = std::fs::symlink_metadata(&abs) {
+        if md.file_type().is_symlink() {
+            if let Ok(target) = std::fs::canonicalize(&abs) {
+                let real_root = std::fs::canonicalize(root).map(|p| p.to_string_lossy().into_owned()).unwrap_or(root.to_string());
+                if let Some(r) = rel(&real_root, &target.to_string_lossy()) {
+                    if !r.starts_with("..") {
+                        s = r;
+                    }
+                }
+            }
+        }
+    }
+    finish_norm_scope(s)
+}
+
+fn finish_norm_scope(s: String) -> String {
+    // Go: filepath.ToSlash(s); "." -> ""; TrimSuffix "/"
+    if s == "." {
+        return String::new();
+    }
+    s.trim_end_matches('/').to_string()
+}
+
+/// plan.InScope with a repo-relative file.
+fn in_scope(rel: &str, root: &str, scope: &str, cache: &mut HashMap<String, String>) -> bool {
+    if scope.is_empty() {
+        return true;
+    }
+    if scope.contains(',') {
+        return scope.split(',').any(|s| in_scope(rel, root, s, cache));
+    }
+    let sc = cache.entry(scope.to_string()).or_insert_with(|| norm_scope(root, scope)).clone();
+    if sc.is_empty() {
+        return true;
+    }
+    rel == sc || path_base(rel) == sc || rel.ends_with(&format!("/{}", sc)) || rel.starts_with(&format!("{}/", sc))
+}
+
+// --------------------------------------------------------------- rnav dir
+
+/// ondemand.NormalizeRoot.
+fn normalize_root(root: &Path) -> PathBuf {
+    match std::fs::canonicalize(root) {
+        Ok(p) => p,
+        Err(_) => PathBuf::from(clean(&root.to_string_lossy())),
+    }
+}
+
+/// ondemand.HomeRnavDir.
+pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
+    use sha2::Digest;
+    let abs = std::fs::canonicalize(repo_root).unwrap_or(repo_root.to_path_buf());
+    let base = match std::env::var_os("RNAV_HOME").filter(|v| !v.is_empty()) {
+        Some(b) => PathBuf::from(b),
+        None => match std::env::var_os("HOME").filter(|v| !v.is_empty()) {
+            Some(h) => PathBuf::from(h).join(".rnav"),
+            None => return repo_rnav_dir(&abs),
+        },
+    };
+    let h = sha2::Sha256::digest(abs.as_os_str().as_bytes());
+    let hexs: String = h.iter().map(|b| format!("{:02x}", b)).collect();
+    let key = format!("{}_{}", &hexs[..12], abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or("/".into()));
+    let dir = base.join("repos").join(key);
+    if !writable_dir(&dir) {
+        return repo_rnav_dir(&abs);
+    }
+    let crumb = dir.join("root.txt");
+    if std::fs::metadata(&crumb).is_err() {
+        let mut b = abs.as_os_str().as_bytes().to_vec();
+        b.push(b'\n');
+        use std::os::unix::fs::OpenOptionsExt;
+        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&crumb) {
+            let _ = f.write_all(&b);
+        }
+    }
+    dir
+}
+
+fn repo_rnav_dir(abs: &Path) -> PathBuf {
+    let d = abs.join(".rnav");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+fn writable_dir(dir: &Path) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(format!(".probe-{}", std::process::id()));
+    match std::fs::OpenOptions::new().write(true).create_new(true).open(&probe) {
+        Ok(_) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+// ----------------------------------------------------------------- search
+
+fn is_glob(p: &str) -> bool {
+    p.contains("**") || p.contains("*/")
+}
+
+fn gmatch(p: &str, n: &str) -> bool {
+    crate::gomatch::matches(p, n).unwrap_or(false)
+}
+
+/// search.MatchGlob.
+fn match_glob(pattern: &str, rel: &str) -> bool {
+    let base = path_base(rel);
+    if let Some(i) = pattern.rfind("**/") {
+        let tail = &pattern[i + 3..];
+        return gmatch(tail, base) || gmatch(tail, rel);
+    }
+    gmatch(pattern, rel) || gmatch(pattern, base)
+}
+
+/// bytes.Split(data, "\n") line iterator with 1-based numbers.
+fn lines_of(data: &[u8]) -> impl Iterator<Item = (i64, &[u8])> {
+    data.split(|&b| b == b'\n').enumerate().map(|(i, l)| (i as i64 + 1, l))
+}
+
+fn trim_right_cr(mut l: &[u8]) -> &[u8] {
+    while let [rest @ .., b'\r'] = l {
+        l = rest;
+    }
+    l
+}
+
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    needle.is_empty() || memchr_find(hay, needle).is_some()
+}
+
+fn memchr_find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.len() > hay.len() {
+        return None;
+    }
+    // regex's memmem would be faster; std has no substring search on bytes.
+    let first = needle[0];
+    let last_start = hay.len() - needle.len();
+    let mut i = 0;
+    while i <= last_start {
+        match hay[i..=last_start].iter().position(|&b| b == first) {
+            None => return None,
+            Some(k) => {
+                let s = i + k;
+                if &hay[s..s + needle.len()] == needle {
+                    return Some(s);
+                }
+                i = s + 1;
+            }
+        }
+    }
+    None
+}
+
+/// codeindex.ContentFilter: None = read everything.
+fn content_filter<'a>(rnav_dir: &Path, root: &'a Path, pattern: &[u8]) -> Option<Box<dyn Fn(&str) -> bool + 'a>> {
+    let tris = index::query_trigrams(&to_lower(pattern));
+    if tris.is_empty() {
+        return None;
+    }
+    let cands = index::query(rnav_dir, &tris)?;
+    let files = index::load_file_table(rnav_dir)?;
+    let cand: HashSet<String> = cands.into_iter().collect();
+    let indexed: HashMap<String, (i64, i64)> = files.into_iter().map(|f| (f.path, (f.mtime, f.size))).collect();
+    Some(Box::new(move |rel: &str| {
+        if cand.contains(rel) {
+            return true;
+        }
+        let Some(&(mt, sz)) = indexed.get(rel) else { return true };
+        match std::fs::metadata(root.join(rel)) {
+            Err(_) => true,
+            Ok(md) => index::mtime_nanos(&md) != mt || md.len() as i64 != sz,
+        }
+    }))
+}
+
+/// search.Fulltext.
+fn fulltext(root: &Path, rnav_dir: &Path, pattern: &[u8]) -> Vec<LineMatch> {
+    let pred = content_filter(rnav_dir, root, pattern);
+    let mut out = Vec::new();
+    let finder = (!pattern.is_empty()).then(|| regex::bytes::Regex::new(&regex::escape(&String::from_utf8_lossy(pattern))).ok()).flatten();
+    let has = |d: &[u8]| -> bool {
+        match &finder {
+            // A literal regex is a memmem search; only valid for UTF-8 patterns.
+            Some(f) if std::str::from_utf8(pattern).is_ok() => f.is_match(d),
+            _ => contains(d, pattern),
+        }
+    };
+    Walker::new(root).each(|rel| {
+        if let Some(p) = &pred {
+            if !p(&rel) {
+                return;
+            }
+        }
+        let Ok(data) = std::fs::read(root.join(&rel)) else { return };
+        if !has(&data) || walk::is_binary(&data) {
+            return;
+        }
+        for (n, line) in lines_of(&data) {
+            if has(line) {
+                out.push(LineMatch { path: rel.clone(), line: n, text: trim_right_cr(line).to_vec() });
+            }
+        }
+    });
+    out
+}
+
+/// search.Regex.
+fn regex_search(root: &Path, re: &regex::bytes::Regex, go_src: &str) -> Vec<LineMatch> {
+    let whole = goregex::compile(&format!("(?m){}", go_src)).ok();
+    let mut out = Vec::new();
+    Walker::new(root).each(|rel| {
+        let Ok(data) = std::fs::read(root.join(&rel)) else { return };
+        if let Some(w) = &whole {
+            if !w.is_match(&data) {
+                return;
+            }
+        }
+        if walk::is_binary(&data) {
+            return;
+        }
+        for (n, line) in lines_of(&data) {
+            let line = trim_right_cr(line);
+            if re.is_match(line) {
+                out.push(LineMatch { path: rel.clone(), line: n, text: line.to_vec() });
+            }
+        }
+    });
+    out
+}
+
+fn is_word_byte(c: u8) -> bool {
+    c == b'_' || c.is_ascii_alphanumeric()
+}
+
+/// dispatch.wordOnly.
+fn word_only(lines: Vec<LineMatch>, pattern: &[u8]) -> Vec<LineMatch> {
+    if pattern.is_empty() {
+        return lines;
+    }
+    let bl = is_word_byte(pattern[0]);
+    let br = is_word_byte(pattern[pattern.len() - 1]);
+    lines
+        .into_iter()
+        .filter(|l| {
+            let t = &l.text;
+            let mut i = 0usize;
+            while t.len() >= pattern.len() && i <= t.len() - pattern.len() {
+                let Some(j) = memchr_find(&t[i..], pattern) else { break };
+                let at = i + j;
+                let end = at + pattern.len();
+                let ok_l = !bl || at == 0 || !is_word_byte(t[at - 1]);
+                let ok_r = !br || end == t.len() || !is_word_byte(t[end]);
+                if ok_l && ok_r {
+                    return true;
+                }
+                i = at + 1;
+            }
+            false
+        })
+        .collect()
+}
+
+/// searchLines.
+fn search_lines(root: &Path, rnav_dir: &Path, patterns: &[String], regex: bool, word: bool, o: &mut Out) -> Result<(Vec<LineMatch>, String), Exit> {
+    let mut mode = String::from("fulltext");
+    let mut all = Vec::new();
+    if regex {
+        mode = "regex".into();
+        for p in patterns {
+            let p = if word { format!("\\b(?:{})\\b", p) } else { p.clone() };
+            let re = match goregex::compile(&p) {
+                Ok(r) => r,
+                Err(e) => return Err(die(o, &format!("rnav files: --regex: {}\n", e), 2)),
+            };
+            all.extend(regex_search(root, &re, &p));
+        }
+    } else {
+        for p in patterns {
+            let mut lines = fulltext(root, rnav_dir, p.as_bytes());
+            if word {
+                lines = word_only(lines, p.as_bytes());
+            }
+            all.extend(lines);
+        }
+    }
+    if word {
+        mode.push_str(", word-bounded");
+    }
+    if patterns.len() > 1 {
+        mode.push_str(", any of");
+    }
+    all.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
+    all.dedup_by(|b, a| a.path == b.path && a.line == b.line);
+    Ok((all, mode))
+}
+
+// ------------------------------------------------------------- loop tags
+
+struct LoopHit {
+    kind: String,
+    line: i64,
+    depth: i64,
+}
+
+impl LoopHit {
+    fn tag(h: &Option<LoopHit>) -> String {
+        match h {
+            Some(h) if h.depth > 0 => {
+                let mut s = format!("in loop: {} L{}", h.kind, h.line);
+                if h.depth > 1 {
+                    s.push_str(&format!(", {} deep", h.depth));
+                }
+                format!(" [{}]", s)
+            }
+            _ => String::new(),
+        }
+    }
+}
+
+fn match_columns(patterns: &[String], regex: bool, word: bool) -> Vec<regex::bytes::Regex> {
+    let mut res = Vec::new();
+    for p in patterns {
+        let mut e = if regex { p.clone() } else { goregex::quote_meta(p) };
+        if word {
+            e = format!("\\b(?:{})\\b", e);
+        }
+        if let Ok(r) = goregex::compile(&e) {
+            res.push(r);
+        }
+    }
+    res
+}
+
+fn loop_at(or: &Oracle, rel: &str, line: i64, text: &[u8], cols: &[regex::bytes::Regex]) -> Option<LoopHit> {
+    let fi = or.get(rel);
+    if fi.loops.is_empty() {
+        return None;
+    }
+    let mut cs = Vec::new();
+    for re in cols {
+        for m in re.find_iter(text) {
+            cs.push(m.start() as i64 + 1);
+        }
+    }
+    fi.loop_at(line, &cs).map(|(l, d): (&Loop, i64)| LoopHit { kind: l.kind.clone(), line: l.line, depth: d })
+}
+
+// ------------------------------------------------------------- the command
+
+static REGEX_SYNTAX: &str = r"\\[|()bswd]|\.\*|\.\+|^\^|\$$|\[[^\]]+\]|\([^)]*\|[^)]*\)";
+
+fn regex_hint(root: &Path, patterns: &[String]) -> Vec<u8> {
+    let rs = regex::Regex::new(REGEX_SYNTAX).unwrap();
+    let mut b = Vec::new();
+    for p in patterns {
+        if !rs.is_match(p) {
+            continue;
+        }
+        let re = go_replacer(p);
+        let n: i64 = match goregex::compile(&re) {
+            Ok(rx) => regex_search(root, &rx, &re).len() as i64,
+            Err(_) => -1,
+        };
+        b.extend_from_slice(format!("  note: files matches literally, and {} looks like a regex.", quote(p.as_bytes())).as_bytes());
+        if n > 0 {
+            b.extend_from_slice(format!(" As a regex it matches {} line(s): rnav files --regex ", n).as_bytes());
+            b.extend_from_slice(&shell_quote(re.as_bytes()));
+            b.push(b'\n');
+        } else if n == 0 {
+            b.extend_from_slice(b" As a regex it matches nothing either.\n");
+        } else {
+            b.extend_from_slice(b" Use --regex for a pattern.\n");
+        }
+        if p.contains("\\|") {
+            b.extend_from_slice(b"  for alternatives, pass each as its own pattern: rnav files ");
+            let parts: Vec<Vec<u8>> = p.split("\\|").map(|s| shell_quote(s.as_bytes())).collect();
+            b.extend_from_slice(&parts.join(&b' '));
+            b.push(b'\n');
+        }
+    }
+    b
+}
+
+/// strings.NewReplacer(`\|`, `|`, `\(`, `(`, `\)`, `)`).Replace: one
+/// left-to-right pass, no rescanning of replaced text.
+fn go_replacer(p: &str) -> String {
+    let b = p.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'\\' && i + 1 < b.len() && matches!(b[i + 1], b'|' | b'(' | b')') {
+            out.push(b[i + 1]);
+            i += 2;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap()
+}
+
+pub fn run_files(args: Vec<String>, o: &mut Out) -> Result<(), Exit> {
+    check_flags(&args, o)?;
+    let cwd = match getwd() {
+        Ok(c) => c,
+        Err(e) => return Err(die(o, &format!("rnav files: {}\n", e), 1)),
+    };
+    let root = repo_root(&cwd);
+    let root_s = root.to_string_lossy().into_owned();
+    let (args, scope) = take_scope(&root_s, args);
+    let (args, ballot) = take_flag(args, "--ballot");
+    let (args, word) = take_flag(args, "--word");
+    let (args, regex) = take_flag(args, "--regex");
+    let (args, as_json) = take_flag(args, "--json");
+    let (args, in_loop) = take_flag(args, "--in-loop");
+    let (mut args, context_str) = take_flag_value(args, "--context");
+
+    let mut context_n: i64 = 0;
+    if !context_str.is_empty() {
+        match atoi(&context_str) {
+            Some(n) if n >= 0 => context_n = n,
+            _ => {
+                return Err(die(o, &format!("rnav files: --context wants a non-negative line count, got {}\n", quote(context_str.as_bytes())), 2));
+            }
+        }
+    }
+    if args.first().is_some_and(|a| a == "--") {
+        args.remove(0);
+    }
+    if args.is_empty() {
+        return Err(die(o, "rnav files: needs a pattern (fulltext, or a path glob)\n", 2));
+    }
+    let patterns = args;
+    let mut scope_cache = HashMap::new();
+
+    if patterns.len() == 1 && !regex && is_glob(&patterns[0]) {
+        let pattern = &patterns[0];
+        let mut matches: Vec<String> = Walker::new(&root).collect().into_iter().filter(|r| match_glob(pattern, r)).collect();
+        if !scope.is_empty() {
+            matches.retain(|m| in_scope(m, &root_s, &scope, &mut scope_cache));
+        }
+        matches.sort();
+        if as_json {
+            let mut j = Vec::new();
+            j.extend_from_slice(b"{\"files\":[");
+            for (i, m) in matches.iter().enumerate() {
+                if i > 0 {
+                    j.push(b',');
+                }
+                json_string(&mut j, m.as_bytes());
+            }
+            j.extend_from_slice(b"],\"mode\":\"glob\",\"pattern\":");
+            json_string(&mut j, pattern.as_bytes());
+            j.extend_from_slice(b",\"schema\":1}\n");
+            o.stdout.extend_from_slice(&j);
+            return Ok(());
+        }
+        let mut tw = TabWriter::new();
+        for (i, m) in matches.iter().enumerate() {
+            if ballot {
+                tw.write(format!("[{}] {}\n", i, m).as_bytes());
+            } else {
+                tw.write(format!("{}\n", m).as_bytes());
+            }
+        }
+        o.stdout.extend_from_slice(&tw.finish());
+        o.stderr.extend_from_slice(format!("\n{} files (glob: {})\n", matches.len(), quote(pattern.as_bytes())).as_bytes());
+        return Ok(());
+    }
+
+    // Fulltext.
+    let rnav_dir = home_rnav_dir(&normalize_root(&root));
+    index::ensure_fresh(&root, &rnav_dir);
+    let (mut lines, mut mode) = search_lines(&root, &rnav_dir, &patterns, regex, word, o)?;
+    if !scope.is_empty() {
+        lines.retain(|l| in_scope(&l.path, &root_s, &scope, &mut scope_cache));
+        mode.push_str(", in ");
+        mode.push_str(&scope);
+    }
+    let label: Vec<Vec<u8>> = patterns.iter().map(|p| shell_quote(p.as_bytes())).collect();
+    let label = label.join(&b" | "[..]);
+
+    let oracle = Oracle::from_env();
+    let cols = match_columns(&patterns, regex, word);
+    let mut loop_at_v: Vec<Option<LoopHit>> = Vec::with_capacity(lines.len());
+    for (i, l) in lines.iter().enumerate() {
+        if in_loop || i < CAP || as_json {
+            loop_at_v.push(loop_at(&oracle, &l.path, l.line, &l.text, &cols));
+        } else {
+            loop_at_v.push(None);
+        }
+    }
+    let n_all = lines.len();
+    if in_loop {
+        let mut kl = Vec::new();
+        let mut ka = Vec::new();
+        for (l, a) in lines.into_iter().zip(loop_at_v) {
+            if a.as_ref().is_some_and(|h| h.depth > 0) {
+                kl.push(l);
+                ka.push(a);
+            }
+        }
+        lines = kl;
+        loop_at_v = ka;
+        mode.push_str(", in loops");
+    }
+    if context_str.is_empty() && !as_json && !ballot && !lines.is_empty() && lines.len() <= AUTO_CONTEXT_MAX_HITS {
+        context_n = AUTO_CONTEXT_LINES;
+    }
+    if context_n > 0 && !as_json {
+        return files_context(&root, &oracle, &lines, context_n, &label, &mode, o);
+    }
+
+    let nfiles = {
+        let s: HashSet<&str> = lines.iter().map(|l| l.path.as_str()).collect();
+        s.len()
+    };
+    if as_json {
+        let mut j = Vec::with_capacity(lines.len() * 96);
+        j.extend_from_slice(format!("{{\"files\":{},\"matches\":[", nfiles).as_bytes());
+        for (i, l) in lines.iter().enumerate() {
+            if i > 0 {
+                j.push(b',');
+            }
+            j.extend_from_slice(b"{\"file\":");
+            json_string(&mut j, l.path.as_bytes());
+            j.extend_from_slice(format!(",\"line\":{}", l.line).as_bytes());
+            let fi = oracle.get(&l.path);
+            if let Some(s) = fi.enclosing(l.line as u32) {
+                if !s.name.is_empty() {
+                    j.extend_from_slice(b",\"symbol\":");
+                    json_string(&mut j, &s.name);
+                }
+            }
+            if let Some(h) = &loop_at_v[i] {
+                j.extend_from_slice(b",\"loop\":{");
+                let mut first = true;
+                if !h.kind.is_empty() {
+                    j.extend_from_slice(b"\"kind\":");
+                    json_string(&mut j, h.kind.as_bytes());
+                    first = false;
+                }
+                if h.line != 0 {
+                    if !first {
+                        j.push(b',');
+                    }
+                    j.extend_from_slice(format!("\"line\":{}", h.line).as_bytes());
+                    first = false;
+                }
+                if h.depth != 0 {
+                    if !first {
+                        j.push(b',');
+                    }
+                    j.extend_from_slice(format!("\"depth\":{}", h.depth).as_bytes());
+                }
+                j.push(b'}');
+            }
+            j.extend_from_slice(b",\"text\":");
+            json_string(&mut j, &l.text);
+            j.push(b'}');
+        }
+        j.extend_from_slice(b"],\"mode\":");
+        json_string(&mut j, mode.as_bytes());
+        j.extend_from_slice(b",\"patterns\":[");
+        for (i, p) in patterns.iter().enumerate() {
+            if i > 0 {
+                j.push(b',');
+            }
+            json_string(&mut j, p.as_bytes());
+        }
+        j.extend_from_slice(b"],\"schema\":1}\n");
+        o.stdout.extend_from_slice(&j);
+        return Ok(());
+    }
+
+    let mut tw = TabWriter::new();
+    for (i, l) in lines.iter().enumerate() {
+        if i >= CAP {
+            break;
+        }
+        let fi = oracle.get(&l.path);
+        let sym = match fi.enclosing(l.line as u32) {
+            Some(s) => {
+                let mut v = b" [".to_vec();
+                v.extend_from_slice(&s.name);
+                v.push(b']');
+                v
+            }
+            None => Vec::new(),
+        };
+        let mut row = Vec::new();
+        if ballot {
+            row.extend_from_slice(format!("[{}] ", i).as_bytes());
+        }
+        row.extend_from_slice(format!("{}:{}", l.path, l.line).as_bytes());
+        row.extend_from_slice(&sym);
+        row.extend_from_slice(LoopHit::tag(&loop_at_v[i]).as_bytes());
+        row.push(b'\t');
+        row.extend_from_slice(trim_space(&l.text));
+        row.push(b'\n');
+        tw.write(&row);
+    }
+    o.stdout.extend_from_slice(&tw.finish());
+    let more = if lines.len() > CAP { format!(" (showing first {} — narrow the pattern for the rest)", CAP) } else { String::new() };
+    o.stderr.extend_from_slice(format!("\n{} matches in {} files ({}: ", lines.len(), nfiles, mode).as_bytes());
+    o.stderr.extend_from_slice(&label);
+    o.stderr.extend_from_slice(format!("){}\n", more).as_bytes());
+    if in_loop && n_all > lines.len() {
+        o.stderr.extend_from_slice(format!("  {} more match(es) outside loops hidden by --in-loop\n", n_all - lines.len()).as_bytes());
+    }
+    if n_all == 0 && !regex {
+        let h = regex_hint(&root, &patterns);
+        o.stderr.extend_from_slice(&h);
+    }
+    Ok(())
+}
+
+fn split_lines_go(data: &[u8]) -> Vec<&[u8]> {
+    data.split(|&b| b == b'\n').collect()
+}
+
+/// dispatch.filesContext.
+fn files_context(root: &Path, oracle: &Oracle, lines: &[LineMatch], n: i64, label: &[u8], mode: &str, o: &mut Out) -> Result<(), Exit> {
+    const REGION_CAP: usize = 20;
+    let mut by_file: HashMap<&str, Vec<i64>> = HashMap::new();
+    let mut order: Vec<&str> = Vec::new();
+    for l in lines {
+        if !by_file.contains_key(l.path.as_str()) {
+            order.push(&l.path);
+        }
+        by_file.entry(&l.path).or_default().push(l.line);
+    }
+    let (mut shown, mut suppressed) = (0usize, 0usize);
+    for path in &order {
+        let mut hits = by_file[path].clone();
+        hits.sort();
+        let data = std::fs::read(root.join(path));
+        let nl = match &data {
+            Ok(d) => split_lines_go(d).len() as i64,
+            Err(_) => 0,
+        };
+        // mergeWindows
+        let mut wins: Vec<(i64, i64)> = Vec::new();
+        for &h in &hits {
+            let lo = (h - n).max(1);
+            let hi = h + n;
+            if let Some(last) = wins.last_mut() {
+                if lo <= last.1 + 1 {
+                    if hi > last.1 {
+                        last.1 = hi;
+                    }
+                    continue;
+                }
+            }
+            wins.push((lo, hi));
+        }
+        for (lo, whi) in wins {
+            if shown >= REGION_CAP {
+                suppressed += 1;
+                continue;
+            }
+            shown += 1;
+            let mut hi = whi;
+            if nl > 0 && hi > nl {
+                hi = nl;
+            }
+            // spanSymbols
+            let fi = oracle.get(path);
+            let mut syms: Vec<&crate::oracle::Symbol> = fi.symbols.iter().collect();
+            syms.sort_by_key(|s| s.start);
+            let mut names: Vec<&[u8]> = Vec::new();
+            let mut seen: HashSet<&[u8]> = HashSet::new();
+            for s in syms {
+                if s.start as i64 > hi || (s.end as i64) < lo || seen.contains(&s.name[..]) {
+                    continue;
+                }
+                seen.insert(&s.name);
+                names.push(&s.name);
+            }
+            o.stdout.extend_from_slice(format!("\n{}:{}-{}", path, lo, hi).as_bytes());
+            if !names.is_empty() {
+                o.stdout.extend_from_slice(b"  [");
+                o.stdout.extend_from_slice(&names.join(&b", "[..]));
+                o.stdout.push(b']');
+            }
+            o.stdout.push(b'\n');
+            // focusLines
+            let d = match &data {
+                Ok(d) => d,
+                Err(e) => {
+                    let msg = format!("rnav focus: open {}: {}\n", root.join(path).display(), go_errno(e));
+                    return Err(die(o, &msg, 1));
+                }
+            };
+            let ls = split_lines_go(d);
+            let lo2 = lo.max(1);
+            let hi2 = hi.min(ls.len() as i64);
+            let mut i = lo2;
+            while i <= hi2 {
+                let mut t = ls[(i - 1) as usize];
+                if let [rest @ .., b'\r'] = t {
+                    t = rest;
+                }
+                o.stdout.extend_from_slice(format!("{}\t", i).as_bytes());
+                o.stdout.extend_from_slice(t);
+                o.stdout.push(b'\n');
+                i += 1;
+            }
+        }
+    }
+    let more = if suppressed > 0 { format!(" — {} more region(s) suppressed, narrow the pattern", suppressed) } else { String::new() };
+    o.stderr.extend_from_slice(
+        format!("\n{} regions (±{} lines), {} matches in {} files ({}: {}){}\n", shown, n, lines.len(), order.len(), mode, quote(label), more).as_bytes(),
+    );
+    Ok(())
+}
+
+fn go_errno(e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => "no such file or directory".into(),
+        std::io::ErrorKind::PermissionDenied => "permission denied".into(),
+        _ => e.to_string(),
+    }
+}

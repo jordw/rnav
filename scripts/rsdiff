@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# rsdiff: differential harness for the Rust spike (rust/SPIKE-files.md).
+#
+#   scripts/rsdiff <corpus-dir> <cmdlist> [more cmdlists...]
+#
+# Runs every line of each cmdlist (rnav arguments, shell-quoted, e.g.
+# `files --regex 'a|b'`; blank lines and #-comments skipped) with both the Go
+# oracle and rnav-rs from <corpus-dir>, and compares stdout, stderr and exit
+# code byte for byte. Each binary gets its own RNAV_HOME (index dir), kept for
+# the whole run, so the first fulltext command builds a cold index and the
+# rest use (and tick) it — the two never share or clobber an index.
+#
+# Env: RNAV_GO   Go binary   (default: built from this repo into $RSDIFF_TMP)
+#      RNAV_RS   Rust binary (default: rust/target/release/rnav-rs)
+#      RSDIFF_ORACLE  symbol/loop sidecar for rnav-rs (default: generated with
+#                     tools/rsoracle into $RSDIFF_TMP/oracle-<corpus>)
+#      RSDIFF_TMP     scratch dir (default: mktemp)
+#      RSDIFF_SHOW    lines of diff shown per differing command (default 6)
+set -uo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+[ $# -ge 2 ] || { sed -n '2,20p' "$0"; exit 2; }
+corpus=$(cd "$1" && pwd); shift
+tmp=${RSDIFF_TMP:-$(mktemp -d)}
+mkdir -p "$tmp"
+show=${RSDIFF_SHOW:-6}
+if [ -z "${RNAV_GO:-}" ]; then
+  (cd "$here" && go build -o "$tmp/rnav-go" .) || exit 1
+  RNAV_GO=$tmp/rnav-go
+fi
+RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav-rs}
+name=$(basename "$corpus")
+oracle=${RSDIFF_ORACLE:-$tmp/oracle-$name}
+if [ ! -d "$oracle" ]; then
+  (cd "$here" && go run ./tools/rsoracle "$corpus" "$oracle") || exit 1
+fi
+gohome=$tmp/home-go-$name; rshome=$tmp/home-rs-$name
+mkdir -p "$gohome" "$rshome"
+total=0; same=0; differ=0
+declare -a bad
+for list in "$@"; do
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in ''|'#'*) continue;; esac
+    total=$((total+1))
+    eval "set -- $line"
+    o=$tmp/run; mkdir -p "$o"
+    (cd "$corpus" && RNAV_HOME=$gohome "$RNAV_GO" "$@" >"$o/go.out" 2>"$o/go.err"); gc=$?
+    (cd "$corpus" && RNAV_HOME=$rshome RNAV_RS_ORACLE=$oracle "$RNAV_RS" "$@" >"$o/rs.out" 2>"$o/rs.err"); rc=$?
+    what=""
+    cmp -s "$o/go.out" "$o/rs.out" || what="$what stdout"
+    cmp -s "$o/go.err" "$o/rs.err" || what="$what stderr"
+    [ "$gc" = "$rc" ] || what="$what exit($gc vs $rc)"
+    if [ -z "$what" ]; then
+      same=$((same+1))
+    else
+      differ=$((differ+1))
+      bad+=("$line")
+      echo "DIFF [$name]$what :: rnav $line"
+      for s in out err; do
+        if ! cmp -s "$o/go.$s" "$o/rs.$s"; then
+          diff --label go.$s --label rs.$s -u "$o/go.$s" "$o/rs.$s" | sed -n "3,$((show+2))p" | sed 's/^/    /' | cut -c1-240
+        fi
+      done
+    fi
+  done < "$list"
+done
+echo "rsdiff [$name]: $total commands, $same identical, $differ differ"
+[ "$differ" = 0 ]

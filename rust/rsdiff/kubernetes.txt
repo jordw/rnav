@@ -1,0 +1,13 @@
+files 'func (kl *Kubelet)'
+files NewForConfigOrDie
+files NewForConfigOrDie --json
+files --regex 'func \(kl \*Kubelet\) [a-z]'
+files --word Pod --in pkg/kubelet/kubelet.go
+files 'TODO(' --in pkg/scheduler
+files '**/*_test.go' --in pkg/kubelet
+files '**/OWNERS'
+files 'metav1.ObjectMeta{' --in-loop
+files 'klog.V(4)' --context 1
+files --regex '^\s*//\s*\+k8s:' --in staging/src/k8s.io/api/core
+files 'Copyright 2014' --json
+files --word ctx --in pkg/controller/deployment
