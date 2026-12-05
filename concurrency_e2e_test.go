@@ -12,8 +12,9 @@ import (
 
 // counterEdits runs k commits on one file, each turning "<key> = i" into
 // "<key> = i+1". A commit may be refused (exit 1) when another process
-// changed the file under it; it is retried. It returns how many commits
-// landed, how many were refused, and anything else that went wrong.
+// changed the file under it ("splice failed": nothing written); it is
+// retried. It returns how many commits landed, how many were refused, and
+// anything else that went wrong.
 func counterEdits(r *e2eRepo, file, key string, k int) (landed, refused int, bad []string) {
 	for i := 0; i < k; {
 		code, out := r.rnav("", "commit", "replace", "--in", file,
@@ -23,7 +24,7 @@ func counterEdits(r *e2eRepo, file, key string, k int) (landed, refused int, bad
 			i++
 			landed++
 		case 1:
-			if !strings.Contains(out, "modified externally") && !strings.Contains(out, "hash mismatch") {
+			if !strings.Contains(out, "splice failed") {
 				return landed, refused, append(bad, fmt.Sprintf("edit %d of %s refused oddly: %s", i, file, out))
 			}
 			refused++
