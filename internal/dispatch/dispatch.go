@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"io"
 	"math"
 	"os"
@@ -678,8 +677,8 @@ func runPlan(args []string) {
 	// it isn't recorded, commit asks for a re-plan, never applies a stale vote.
 	recordPlan(root, plancache.Key("rename", oldName, newName, scope, round, substring), pl)
 	fmt.Fprintf(os.Stderr,
-		"\nplan %s — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
-		handle(pl.Intent), len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
+		"\nplan — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
+		len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
 }
 
 // renderBallot prints the vote ballot: code candidates first (each on its own
@@ -890,9 +889,9 @@ func runCommit(args []string) {
 			os.Exit(1)
 		case want != pl.Fingerprint():
 			fmt.Fprintf(os.Stderr,
-				"rnav commit: stale plan — the tree changed since you planned (plan %s, now %s). "+
+				"rnav commit: stale plan — the tree changed since you planned, so the ballot is no longer the one you voted on. "+
 					"Nothing applied. Re-run `rnav plan rename %s --to %s%s` and re-vote.\n",
-				want, pl.Fingerprint(), oldName, newName, renameFlags(scope, round, substring))
+				oldName, newName, renameFlags(scope, round, substring))
 			os.Exit(1)
 		}
 	}
@@ -1006,8 +1005,8 @@ func runPlanDrop(args []string) {
 		// fingerprint so a partial-vote commit refuses if the tree moved.
 		recordPlan(root, plancache.Key("drop", m, "", scope, "", false), pl)
 		fmt.Fprintf(os.Stderr,
-			"\nplan %s — %d candidate hunks (drop --match %q%s). Accepting a hunk deletes its whole line(s). Vote a bit-vector, then:\n  rnav commit drop --match %q%s <mask> --verify\n",
-			handle(pl.Intent), len(pl.Hunks), m, inNote(scope), m, inNote(scope))
+			"\nplan — %d candidate hunks (drop --match %q%s). Accepting a hunk deletes its whole line(s). Vote a bit-vector, then:\n  rnav commit drop --match %q%s <mask> --verify\n",
+			len(pl.Hunks), m, inNote(scope), m, inNote(scope))
 		return
 	}
 	file, lo, hi, ok := parseRangeTarget(scope)
@@ -1060,9 +1059,9 @@ func runCommitDrop(args []string) {
 				os.Exit(1)
 			case want != pl.Fingerprint():
 				fmt.Fprintf(os.Stderr,
-					"rnav commit: stale plan — the tree changed since you planned (plan %s, now %s). "+
+					"rnav commit: stale plan — the tree changed since you planned, so the ballot is no longer the one you voted on. "+
 						"Nothing applied. Re-run `rnav plan drop --match %q%s` and re-vote.\n",
-					want, pl.Fingerprint(), m, inNote(scope))
+					m, inNote(scope))
 				os.Exit(1)
 			}
 		}
@@ -1480,12 +1479,6 @@ func renameFlags(scope, round string, substring bool) string {
 		s += " --substring"
 	}
 	return s
-}
-
-func handle(intent string) string {
-	h := fnv.New32a()
-	h.Write([]byte(intent))
-	return fmt.Sprintf("%06x", h.Sum32())
 }
 
 // wordOnly keeps only the lines where the pattern occurs on a word boundary.
