@@ -40,18 +40,18 @@ homes = {"go": os.path.join(tmp, "go-home"), "rs": os.path.join(tmp, "rs-home")}
 fails = 0
 
 
-def run(side, home, extra_env=None):
+def run(side, home, extra_env=None, want_rc=0):
     env = dict(os.environ, RNAV_HOME=home)
     env.pop("RNAV_RS_NATIVE", None)
     if side == "go":
         env["RNAV_FROM_RS"] = "1"
         cmd = [a.go, "__ensure-index"]
     else:
-        env.update(RNAV_RS_NATIVE="__ensure-index", RNAV_GO="/nonexistent")
+        env.update(RNAV_RS_NATIVE="__ensure-index", RNAV_GO=a.go if want_rc == 3 else "/nonexistent")
         cmd = [a.rs, "__ensure-index"]
     env.update(extra_env or {})
     r = subprocess.run(cmd, cwd=tree, env=env, capture_output=True)
-    if r.returncode != 0:
+    if r.returncode != want_rc:
         sys.exit(f"{side} __ensure-index exit {r.returncode} (3: Rust handed the write to Go): {r.stderr[-2000:]!r}")
     return r
 
@@ -296,6 +296,22 @@ if os.path.getsize(os.path.join(idx_dir(homes["go"]), "trigram.idx")) < 32 << 20
 for h in homes.values():
     os.remove(os.path.join(idx_dir(h), "trigram.idx"))
 both("rebuild after the panic")
+
+# A path that is not UTF-8: this port keeps paths as Strings, so the Rust
+# writer hands that write to Go (exit 3) instead of storing a lossy path.
+bad = os.path.join(tree.encode(), b"zz_\xff_latin1.go")
+with open(bad, "wb") as f:
+    f.write(b"package zz\n\nfunc ZzLatin1() {}\n")
+age_stamps()
+run("go", homes["go"])
+run("rs", homes["rs"], want_rc=3)
+compare("non-UTF-8 path, tick (Rust hands the write to Go)")
+for h in homes.values():
+    os.remove(os.path.join(idx_dir(h), "trigram.idx"))
+run("go", homes["go"])
+run("rs", homes["rs"], want_rc=3)
+compare("non-UTF-8 path, full build (Rust hands the write to Go)")
+os.remove(bad)
 
 print(f"rs-writer-ticks: {'all identical' if not fails else f'{fails} FAILED'} (scratch {tmp})")
 if not fails:
