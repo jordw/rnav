@@ -170,6 +170,7 @@ name = "rnav"
 version = "0.1.0"
 dependencies = [
  "memmap2",
+ "parsers",
  "regex",
  "sha2",
 ]

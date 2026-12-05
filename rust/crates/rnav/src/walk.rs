@@ -36,6 +36,30 @@ pub const DEFAULT_IGNORE: &[&str] = &[
 ];
 const MAX_SIZE: u64 = 1 << 20;
 
+static NON_UTF8: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A directory entry's name as a String. Go keeps a name's bytes; this port
+/// keeps Strings, so a name that is not UTF-8 is recorded (`non_utf8_seen`)
+/// and the index writer hands that write to Go rather than store a lossy path.
+pub fn name_of(n: &std::ffi::OsStr) -> String {
+    match n.to_str() {
+        Some(s) => s.to_string(),
+        None => {
+            note_non_utf8();
+            n.to_string_lossy().into_owned()
+        }
+    }
+}
+
+pub fn note_non_utf8() {
+    NON_UTF8.store(true, Ordering::Relaxed);
+}
+
+/// Whether this process met a path that is not UTF-8 (sticky).
+pub fn non_utf8_seen() -> bool {
+    NON_UTF8.load(Ordering::Relaxed)
+}
+
 pub fn is_always_ignored_path(rel: &str) -> bool {
     rel.split('/').any(|seg| ALWAYS_IGNORE.contains(&seg))
 }
@@ -104,7 +128,7 @@ impl<'a> Walker<'a> {
             .filter_map(|e| e.ok())
             .filter_map(|e| {
                 let ft = e.file_type().ok()?;
-                Some((e.file_name().to_string_lossy().into_owned(), ft))
+                Some((name_of(&e.file_name()), ft))
             })
             .collect();
         ents.sort_unstable_by(|a, b| a.0.cmp(&b.0));
@@ -131,7 +155,7 @@ impl<'a> Walker<'a> {
         ents.sort_by_key(|e| e.file_name());
         let mut dirs = Vec::new();
         for e in &ents {
-            let name = e.file_name().to_string_lossy().into_owned();
+            let name = name_of(&e.file_name());
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() {
                 continue;
@@ -141,7 +165,7 @@ impl<'a> Walker<'a> {
             }
         }
         for e in &ents {
-            let name = e.file_name().to_string_lossy().into_owned();
+            let name = name_of(&e.file_name());
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() && !self.should_ignore_dir(&name, &name) {
                 dirs.push(name);

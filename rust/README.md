@@ -4,13 +4,18 @@ rnav is moving from Go to Rust **one command at a time**. Agents must see one
 tool, `rnav`, with identical behaviour throughout: same output bytes, same
 exit codes, same files written, same index. This directory is the Rust side.
 
-Status: **step 0, the frame.** The Rust binary hands every command to Go. No
-command runs natively in a release yet. The shipped binary is still the Go
-`rnav` built by `go install` and `release.yml`. Nothing users get has changed.
+Status: **step 1 done: all 16 parsers, and Rust writes the shared index.**
+The Rust binary still hands every command to Go by default (`NATIVE` is
+empty); no command runs natively in a release yet. The shipped binary is
+still the Go `rnav` built by `go install` and `release.yml`. Nothing users
+get has changed. With `files` switched on (`RNAV_RS_NATIVE=files`), Rust
+reads, builds, ticks and patches the index itself, byte-identical to Go and
+about 2× faster on a cold build (`SPIKE-writer.md`).
 
 The spikes that came before this are logged in `SPIKE-files.md` (`files`, the
-index and the harness), `SPIKE-parsers.md` (Go, Python and TS parsers) and
-`SPIKE-editcore.md` (the leanto-generated edit core and `replace`).
+index and the harness), `SPIKE-parsers.md` (all 16 parsers),
+`SPIKE-editcore.md` (the leanto-generated edit core and `replace`) and
+`SPIKE-writer.md` (the index writer, symbols included).
 
 ## How the migration works
 
@@ -97,36 +102,43 @@ rebuilds the other's index, and they share one lock protocol:
   table may be empty: a repo of only `.md`/`.txt` is built once, then ticked.
   Rust uses exactly this rule (`index::trusted`); `stamp_matches_go` ties it,
   the flag and the header size to the Go source.
-- **One writer, for now: Go.** The index holds every file's symbols, from all
-  16 parsers. Rust has 3 of them, so it cannot write an index Go would trust.
-  The spike wrote a trigram-only index under its own stamp, and Go rebuilt it
-  on every alternation (`scripts/rs-shared-index` catches exactly that if the
-  old behaviour comes back). So Rust:
-  - reads the index natively (mmap; Go replaces files by atomic rename, so a
-    reader never sees a torn file);
+- **Two writers, one set of bytes.** The index holds every file's symbols,
+  from all 16 parsers, and Rust writes exactly what Go writes
+  (`index::NATIVE_WRITER`, `SPIKE-writer.md`). Rust:
+  - reads the index natively (mmap; both sides replace files by atomic
+    rename, so a reader never sees a torn file);
   - checks freshness natively with Go's read-only fast path (trusted, and
     `Staleness`: `.git/index` mtime and the 3 s walk-stamp TTL). That is the
     point where Go's `IncrementalTick` returns before taking any lock or
     writing anything;
-  - otherwise runs `rnav-go __ensure-index` (with `RNAV_FROM_RS=1`, in the
-    same cwd and env). This does exactly what a Go command does first
-    (`EnsureFreshTrigram` with the production extractor: full build, or tick
-    and patch, or defer to the dirty tracker), under Go's locks. Without
-    that env var, `__ensure-index` is an unknown command, as before.
+  - otherwise does what Go's `EnsureFreshTrigram` does, natively, with the
+    production extractor (`extract.rs`: Go's `indexExtractor` on the parsers
+    crate): full build (reusing unchanged files' trigrams and symbols from a
+    complete index), or tick and patch (symbols re-extracted, the table
+    carried over), or defer to the dirty tracker; same flag rule, same
+    stamp, same locks;
+  - hands a write to `rnav-go __ensure-index` (with `RNAV_FROM_RS=1`, in the
+    same cwd and env) only when it meets a path that is not UTF-8 (this port
+    keeps paths as `String`), when no big-stack parser thread can start, or
+    when `RNAV_RS_GO_WRITER=1` asks it to (debugging). Without
+    `RNAV_FROM_RS`, `__ensure-index` is an unknown command to Go, as before.
+  - Parser panics degrade to "no symbols for this file" as in Go's
+    `safeParse` (the release profile unwinds), and parsers run on big-stack
+    threads (Go's goroutine stacks grow; `SPIKE-writer.md`, decisions a, b).
 - **Same locks.** Writers hold `.tick.lock`: a non-blocking try-lock for a
   tick, a blocking lock for a full build. That is `flock(2)` on Unix and
   `LockFileEx` on Windows. Rust's `File::lock`/`try_lock` are those same
   calls, and on Windows Rust's whole-file range overlaps Go's 1-byte range,
-  so the two exclude each other. While Go is the only writer, Rust takes no
-  lock in the live path. Its dormant writer uses the same lock file.
-- **When Rust takes over writes** (`index::NATIVE_WRITER`): only after all 16
-  parsers have zero diffs (step 1), the symbol and name-posting sections are
-  ported, and `scripts/rsdiff-index` compares full indexes (symbols included)
-  byte for byte. Until then the Rust writer is trigram-only and runs only
-  into scratch dirs (`__build-index`).
+  so the two exclude each other. Rust's writer takes them exactly where Go's
+  does.
+- **Byte-identical, checked:** `scripts/rsdiff-index` compares full indexes
+  (symbols included) built by each side; `scripts/rs-writer-ticks` compares
+  Go-ticked and Rust-ticked indexes over rounds of edits (`SPIKE-writer.md`
+  lists the corpora). `index::NATIVE_WRITER = false` restores the step-0
+  shape (every write through Go).
 
-Tests: `scripts/rs-shared-index` (below), and `rustfront_e2e_test.go` for
-the Go entry.
+Tests: `scripts/rs-shared-index`, `scripts/rs-writer-ticks` (below), and
+`rustfront_e2e_test.go` for the Go entry.
 
 Fixed since step 0: in a repo with no symbols at all (only `.txt`/`.md` and
 the like), the rule used to be "stamp and `NumSymbols > 0`", which such an
@@ -143,7 +155,9 @@ starts a symbol table), so format 4 records that evidence as a header flag.
 | `files` output, Go vs Rust | `scripts/rsdiff <corpus> rust/rsdiff/common.txt rust/rsdiff/<corpus>.txt` (`RSDIFF_SHARED=1`: one RNAV_HOME for both) | the corpus |
 | synthetic adversarial corpus | `rust/rsdiff/mkcorpus.sh /tmp/synth && scripts/rsdiff /tmp/synth rust/rsdiff/synthetic.txt` | |
 | randomized commands | `python3 rust/rsdiff/gen_random.py <corpus> 150 1 > /tmp/r.txt && scripts/rsdiff <corpus> /tmp/r.txt` | |
-| index bytes (trigram half) | `scripts/rsdiff-index <corpus>` | |
+| index bytes, full (symbols included) | `scripts/rsdiff-index <corpus>` (`--trigram-only`: the trigram half) | |
+| Go- vs Rust-ticked indexes | `scripts/rs-writer-ticks [--deep] [--rounds N] <scratch git tree>` (edits the tree) | git |
+| cold build speed | `python3 rust/bench_writer.py <corpus> <rounds> <rnav-go> <rust rnav>` | |
 | parsers | `rust/crates/parsers/diff.sh <go\|py\|ts\|all> <dir>…`; corpus of every test literal plus mutants: `go run ./internal/codeindex/ondemand/cmd/fixturecorpus -out DIR -mutants 10 <_test.go files>` | |
 | edit core (generated) | `python3 rust/crates/editcore/difftest/core_diff.py <go coredump> <rust coredump> -n N` | `go build ./tools/coredump` |
 | `plan/commit replace` | `python3 rust/crates/editcore/difftest/oracle.py --go <rnav-go> --rust rust/target/release/rnav-replace --corpus <dirs> -n N --scratch DIR` | |
@@ -159,7 +173,9 @@ annotations come from a sidecar written by Go (`tools/rsoracle`,
 `RNAV_RS_ORACLE`) until the parsers are wired in. `src/oracle.rs` is the
 seam to replace.
 
-`rs-shared-index` does three things:
+`rs-shared-index` checks that Rust's `files` never runs Go's `__ensure-index`
+(its writer is native; `--go-writer` tests the old shape), and does three
+things:
 
 - It alternates Go and Rust `files` on one RNAV_HOME, with edits in between
   (modify, add, delete, commit, a burst of new files, the walk TTL aged each
@@ -186,7 +202,9 @@ seam to replace.
   on the whole workspace, then `scripts/rs-ci-diff`:
   - rsdiff on this repo (separate homes and one shared home) and on the
     synthetic corpus;
-  - rsdiff-index;
+  - the index writer: the generated `golower_table.rs` is current,
+    rsdiff-index (full, on this repo and the synthetic corpus; trigram half),
+    rs-writer-ticks `--deep` on a copy of HEAD;
   - the parsers diff on the fixtures corpus (~66k inputs), the targeted
     inputs and this repo;
   - editcore: 20k core cases and 300 replace cases;
@@ -208,28 +226,26 @@ code portable is part of each command's move.
 
 | path | what |
 |---|---|
-| `crates/rnav` | the `rnav` binary: hand-off, allow-list, native `files` (spike A), index reader |
-| `crates/parsers` | Go, Python, TS parsers + `symdump` (spike B) |
+| `crates/rnav` | the `rnav` binary: hand-off, allow-list, native `files` (spike A), the index reader and writer (`index.rs`, `extract.rs`) |
+| `crates/parsers` | the 16 parsers + `symdump`; `simd` (memchr) on by default |
 | `crates/editcore` | `replace` path on the leanto-generated core (spike C); bins `rnav-replace`, `coredump` |
 | `crates/editcore/leanto` | generated by `gen.sh` from `spec/`; never edited by hand; a path dependency, excluded from the workspace (not linted) |
 | `rsdiff/` | command lists and corpus generators for `scripts/rsdiff` |
 | `../scripts/rsdiff*`, `rs-ci-diff`, `rs-shared-index`, `handoff-test` | harnesses |
-| `../tools/rsoracle`, `../tools/coredump`, `../tools/isprintdump`, `../internal/codeindex/ondemand/cmd/{symdump,fixturecorpus}` | Go-side oracles (test tooling only) |
+| `../tools/rsoracle`, `../tools/coredump`, `../tools/isprintdump`, `../tools/golowerdump`, `../internal/codeindex/ondemand/cmd/{symdump,fixturecorpus}` | Go-side oracles (test tooling only) |
 
 ## Next steps, in order
 
 Each step ends with its commands on `NATIVE` under the zero-diff rule. Go
 keeps working for everything not yet moved.
 
-1. **The remaining 13 parsers**: C/C++, C#, Java, Kotlin, Swift, PHP, Scala,
-   Lua, Zig, Rust, Ruby (+DSL), YAML, ERB, plus the lexkit pieces they need
-   (`ScanInterpolatedString`, `CFamilyStrings`). Gate: `diff.sh` zero diffs
-   on the corpora, and coverage-driven targeted inputs as in SPIKE-parsers.md.
-   Then wire the parsers into `crates/rnav` (replacing `oracle.rs`), port the
-   index's symbol and name-posting sections, and flip `NATIVE_WRITER`:
-   `rsdiff-index` must then compare full indexes, symbols included.
+1. ~~**The remaining 13 parsers**~~ (done, SPIKE-parsers.md) and ~~**the
+   index writer**~~ (done, SPIKE-writer.md: symbol and name-posting sections,
+   `NATIVE_WRITER` on, full indexes byte-identical).
 2. **`files`, `orient`, `focus`**, plus index-driven search (the MEMO's
-   O(hits) query, instead of walking the repo on every query).
+   O(hits) query, instead of walking the repo on every query). First: wire
+   the parsers into `files`'s annotations (replacing `oracle.rs` and the
+   `RNAV_RS_ORACLE` sidecar) and port `internal/loops`.
 3. **`refs`** and the comment/string/code classifier.
 4. **Edits**: `plan`/`commit` `replace`, `insert`, `drop`, `create`, `set`,
    `rename` (votes and ballots), on the leanto-generated core.
@@ -279,6 +295,9 @@ From then on:
   `gitignore`, `tabwriter` and `gostr`, duplicated from `crates/rnav`. They
   merge into shared modules as their commands move (step 4).
 - **Native code is Unix-only** (see CI). `rnav` itself runs everywhere.
-- **No `cargo fmt` gate yet.** The spike code is not rustfmt-formatted.
-  Formatting it is one mechanical commit, which is best done before step 1
-  starts.
+- **Paths that are not UTF-8** are handed to Go for writes (above); Rust
+  keeps paths as `String`. Bytes paths through `walk.rs`/`files.rs` fix it.
+- **`files` annotations** still come from Go's sidecar (`oracle.rs`) until
+  step 2 wires the parsers in.
+- **Patching a large index** is at parity with Go, not faster
+  (SPIKE-writer.md).

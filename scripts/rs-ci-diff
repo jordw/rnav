@@ -8,7 +8,11 @@
 #   1. rsdiff: `files` natively in Rust vs Go on this repo's own tree
 #      (common + rnav lists), with separate and with one shared RNAV_HOME,
 #      and on the synthetic adversarial corpus (rust/rsdiff/mkcorpus.sh)
-#   2. rsdiff-index: trigram.idx bytes, Rust vs Go, on this repo
+#   2. the index writer: rsdiff-index (the full index, symbols included, and
+#      the trigram half) on this repo and the synthetic corpus, then
+#      rs-writer-ticks (Go- vs Rust-ticked indexes over rounds of edits, the
+#      rebuild paths, an injected parser panic, 1 MiB adversarial nesting)
+#      on a copy of this repo's HEAD
 #   3. parsers: Go cmd/symdump vs Rust symdump on the fixtures corpus (every
 #      string literal of the parser tests, plus mutants), the targeted
 #      inputs and this repo's own sources
@@ -36,8 +40,15 @@ RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-shared scripts/rsdiff . rust/rsdiff/common.
 step "1. rsdiff on the synthetic corpus"
 rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_TMP=$T/rsdiff-synth scripts/rsdiff "$T/synth" rust/rsdiff/synthetic.txt || bad "rsdiff (synthetic)"
 
-step "2. rsdiff-index on this repo"
-scripts/rsdiff-index . || bad "rsdiff-index"
+step "2. index writer: generated Go tables are current"
+go run ./tools/golowerdump | cmp - rust/crates/rnav/src/golower_table.rs || bad "golower_table.rs is stale (go run ./tools/golowerdump)"
+step "2. index writer: rsdiff-index (full and trigram half), rs-writer-ticks"
+scripts/rsdiff-index . || bad "rsdiff-index (full, this repo)"
+scripts/rsdiff-index "$T/synth" || bad "rsdiff-index (full, synthetic)"
+scripts/rsdiff-index --trigram-only . || bad "rsdiff-index (trigram half)"
+mkdir -p "$T/ticks" && git archive HEAD | tar -x -C "$T/ticks" && (cd "$T/ticks" && git init -q && git add -A &&
+  git -c user.name=t -c user.email=t@t commit -qm init) || bad "rs-writer-ticks setup"
+scripts/rs-writer-ticks --deep --rounds $((4 * cases)) --seed "$seed" "$T/ticks" || bad "rs-writer-ticks"
 
 step "3. parsers: fixtures corpus, targeted inputs, this repo"
 fx=$T/fixtures; rm -rf "$fx"; mkdir -p "$fx/targeted"

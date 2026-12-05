@@ -25,6 +25,12 @@ Builds a throwaway git repo from this repository's HEAD (git archive), then:
    index must be trusted, answer `files` and `orient` like a fresh one, and
    never have been rebuilt after the cold start.
 
+Rust writes the shared index itself (index::NATIVE_WRITER): in every phase
+its `files` must run no Go process at all (counted through a wrapper in
+RNAV_GO). --go-writer sets RNAV_RS_GO_WRITER=1, Rust's switch that hands
+every write to `rnav-go __ensure-index` instead (the step-0 shape), and then
+only checks that Rust needs no Go while nothing changed.
+
 Unix only (native `files` is). Exit 0 when everything matched.
 """
 import argparse, os, random, re, shutil, subprocess, sys, tempfile, threading, time
@@ -36,6 +42,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEADER = 72
 FLAG_SYMBOLS_COMPLETE = 1
 STAMP = b"format 4 extractor 3\n"
+GO_WRITER = False  # --go-writer
 
 
 def sh(args, **kw):
@@ -80,6 +87,8 @@ class Repo:
         env = dict(os.environ, RNAV_HOME=home or self.home, RNAV_GO=self.go_wrap, RNAV_VERIFY_CMD="")
         if which == "rs":
             env.update(RNAV_RS_NATIVE="files", RNAV_RS_ORACLE=self.oracle)
+            if GO_WRITER:
+                env["RNAV_RS_GO_WRITER"] = "1"
             exe = self.rs
         else:
             exe = self.go
@@ -116,6 +125,14 @@ class Repo:
     def symbols(self):
         h = self.header()
         return h[0] if h else -1
+
+    def ensure_calls(self):
+        """How many times Rust ran Go's __ensure-index (handed a write to Go)."""
+        try:
+            with open(self.go_log) as f:
+                return sum(1 for l in f.read().splitlines() if l.startswith("__ensure-index"))
+        except OSError:
+            return 0
 
     def go_calls(self):
         try:
@@ -202,8 +219,11 @@ def alternate(repo, rng, steps):
             repo.age_walk_stamp()
         first, second = ("go", "rs") if i % 2 == 0 else ("rs", "go")
         q = QUERIES[i % len(QUERIES)]
+        calls0 = repo.ensure_calls()
         a = repo.run(first, q)
         b = repo.run(second, q)
+        if not GO_WRITER and repo.ensure_calls() != calls0:
+            fail("step %d: Rust ran Go's __ensure-index %d time(s); its writer is native" % (i, repo.ensure_calls() - calls0))
         ref = repo.reference(q)
         if i == 0:
             stamp0 = repo.stamp_id()
@@ -268,6 +288,8 @@ def text_only(tmp, go, rs, rsoracle, steps):
             fail("text-only step %d: the index was rebuilt (stamp rewritten) by %s/%s" % (i, first, second))
         if not repo.trusted() or repo.symbols() != 0:
             fail("text-only step %d: index not trusted with 0 symbols (header %r)" % (i, repo.header()))
+        if not GO_WRITER and rs_go_calls:
+            fail("text-only step %d: Rust ran Go %d time(s); its writer is native" % (i, rs_go_calls))
         if i > 0 and not edited and rs_go_calls:
             fail("text-only step %d: Rust ran Go %d time(s) with nothing changed" % (i, rs_go_calls))
     print("   %d steps, %d commands, %d Go processes run by Rust" % (steps, steps * 2, repo.go_calls()))
@@ -413,7 +435,10 @@ def main():
     ap.add_argument("--races", type=int, default=3)
     ap.add_argument("--steps", type=int, default=18)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--go-writer", action="store_true")
     a = ap.parse_args()
+    global GO_WRITER
+    GO_WRITER = a.go_writer
     tmp = tempfile.mkdtemp(prefix="rs-shared-index-")
     go = a.go
     if not go:
@@ -430,7 +455,10 @@ def main():
     for r in range(a.races):
         for kind in ("cold", "stale", "writer"):
             print("== race %d: %s, 4 Go + 4 Rust" % (r + 1, kind))
+            calls0 = repo.ensure_calls()
             race_round(repo, rng, kind)
+            if not GO_WRITER and repo.ensure_calls() != calls0:
+                fail("race %d %s: Rust ran Go's __ensure-index %d time(s); its writer is native" % (r + 1, kind, repo.ensure_calls() - calls0))
     print("rs-shared-index: %s in %.1fs (%d failures; %d writer-race outputs mixed the file's two versions, accepted)"
           % ("OK" if not FAILS else "FAILED", time.time() - t0, len(FAILS), len(MIXED)))
     if not FAILS:

@@ -5,11 +5,15 @@
 //! `rnav-go` unchanged. Natively implemented so far, and switched off by
 //! default: `files` (rust/SPIKE-files.md).
 #[cfg(unix)]
+mod extract;
+#[cfg(unix)]
 mod files;
 #[cfg(unix)]
 mod gitignore;
 #[cfg(unix)]
 mod gocompat;
+#[cfg(unix)]
+mod golower_table;
 #[cfg(unix)]
 mod gomatch;
 #[cfg(unix)]
@@ -45,6 +49,7 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
     use std::io::Write;
     use std::os::unix::ffi::OsStringExt;
     let raw: Vec<Vec<u8>> = args.into_iter().map(|a| a.into_vec()).collect();
+    extract::install_panic_hook();
     let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
     let code = match raw[0].as_slice() {
         b"files" => match files::run_files(raw[1..].to_vec(), &mut o) {
@@ -52,16 +57,20 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
             Err(files::Exit(c)) => c,
         },
         // Test hook for scripts/rsdiff-index: a full trigram-only build into a
-        // scratch dir (never a shared index: it has no symbols).
+        // scratch dir, as Go's tools/rsoracle -index (no symbols).
         b"__build-index" if raw.len() == 3 => {
-            let p = |b: &[u8]| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b));
             use std::os::unix::ffi::OsStrExt;
-            if index::build_full_from_walk(&p(&raw[1]), &p(&raw[2])) {
-                0
-            } else {
-                1
+            let p = |b: &[u8]| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b));
+            match index::build_full_from_walk(&p(&raw[1]), &p(&raw[2]), None) {
+                Ok(true) => 0,
+                _ => 1,
             }
         }
+        // Go's hidden `__ensure-index` (dispatch.EnsureIndex), natively: build
+        // or refresh the index of the repo around the cwd, print nothing.
+        // Exit 3 when the write had to go to Go (scripts check the Rust
+        // writer ran).
+        b"__ensure-index" if raw.len() == 1 => files::ensure_index_here(),
         other => {
             eprintln!("rnav: no native {:?}", String::from_utf8_lossy(other));
             2

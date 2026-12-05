@@ -1050,3 +1050,24 @@ fn go_errno(e: &std::io::Error) -> String {
         _ => e.to_string(),
     }
 }
+
+/// `__ensure-index` (Go's dispatch.EnsureIndex): build or refresh the index
+/// of the repo around the cwd, exactly as `files` does before it searches,
+/// printing nothing. Exit 0 when Rust wrote (or nothing needed writing), 3
+/// when the write went to `rnav-go __ensure-index` (index::NeedGo), 1 when
+/// the cwd is gone.
+pub fn ensure_index_here() -> i32 {
+    let Ok(cwd) = getwd() else { return 1 };
+    let root = repo_root(&cwd);
+    let rnav_dir = home_rnav_dir(&normalize_root(&root));
+    if index::trusted(&rnav_dir) && !index::staleness_pub(&root, &rnav_dir) {
+        return 0;
+    }
+    match index::ensure_fresh_native(&root, &rnav_dir) {
+        Ok(()) => 0,
+        Err(_) => {
+            index::ensure_fresh_go();
+            3
+        }
+    }
+}

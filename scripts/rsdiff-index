@@ -1,12 +1,52 @@
 #!/usr/bin/env bash
-# rsdiff-index <corpus-dir>: build the trigram-only index with Go
-# (tools/rsoracle -index) and with the Rust rnav, and compare trigram.idx bytes.
+# rsdiff-index [--trigram-only] <corpus-dir>: build the index of the corpus
+# with Go and with the Rust rnav, and compare the files byte for byte.
+#
+#   default         the full index, symbols included, as rnav writes it in use:
+#                   `rnav-go __ensure-index` against the Rust writer's native
+#                   `__ensure-index` (it must not hand the write to Go: exit 3),
+#                   each on its own RNAV_HOME; trigram.idx and extractor-version
+#                   are compared.
+#   --trigram-only  the trigram half: Go's BuildFullFromWalk with a nil
+#                   extractor (tools/rsoracle -index) against `__build-index`.
+# Env: RNAV_GO (default: go build), RNAV_RS (default: rust/target/release/rnav),
+# RSDIFF_INDEX_KEEP=1 keeps the scratch dir.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
+mode=full
+if [ "${1:-}" = --trigram-only ]; then mode=trigram; shift; fi
 corpus=$(cd "$1" && pwd)
 tmp=$(mktemp -d)
 RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav}
-(cd "$here" && go run ./tools/rsoracle -index "$corpus" "$tmp/go") || exit 1
-RNAV_RS_NATIVE=__build-index "$RNAV_RS" __build-index "$corpus" "$tmp/rs" || exit 1
-ls -l "$tmp/go/trigram.idx" "$tmp/rs/trigram.idx" | awk '{print $5, $9}'
-if cmp "$tmp/go/trigram.idx" "$tmp/rs/trigram.idx"; then echo "rsdiff-index: identical"; rm -rf "$tmp"; else echo "rsdiff-index: DIFFER ($tmp)"; exit 1; fi
+fail() { echo "rsdiff-index: $* ($tmp)"; exit 1; }
+
+if [ $mode = trigram ]; then
+  (cd "$here" && go run ./tools/rsoracle -index "$corpus" "$tmp/go") || exit 1
+  RNAV_RS_NATIVE=__build-index "$RNAV_RS" __build-index "$corpus" "$tmp/rs" || exit 1
+  ls -l "$tmp/go/trigram.idx" "$tmp/rs/trigram.idx" | awk '{print $5, $9}'
+  if cmp "$tmp/go/trigram.idx" "$tmp/rs/trigram.idx"; then echo "rsdiff-index: identical (trigram half)"; rm -rf "$tmp"; else fail "DIFFER"; fi
+  exit 0
+fi
+
+if [ -z "${RNAV_GO:-}" ]; then (cd "$here" && go build -o "$tmp/rnav-go" .) || exit 1; RNAV_GO=$tmp/rnav-go; fi
+t0=$(date +%s.%N)
+(cd "$corpus" && RNAV_HOME=$tmp/go-home RNAV_FROM_RS=1 "$RNAV_GO" __ensure-index) || fail "go __ensure-index failed"
+t1=$(date +%s.%N)
+(cd "$corpus" && RNAV_HOME=$tmp/rs-home RNAV_RS_NATIVE=__ensure-index RNAV_GO=/nonexistent "$RNAV_RS" __ensure-index)
+rc=$?; t2=$(date +%s.%N)
+[ $rc = 0 ] || fail "rust __ensure-index exit $rc (3: handed to Go)"
+gi=$(ls "$tmp"/go-home/repos/*/trigram.idx) || fail "no Go index"
+ri=$(ls "$tmp"/rs-home/repos/*/trigram.idx) || fail "no Rust index"
+python3 - "$gi" "$ri" <<'PY'
+import struct, sys
+for p in sys.argv[1:]:
+    h = open(p, 'rb').read(72)
+    nf, nt = struct.unpack_from('<II', h, 12); ns = struct.unpack_from('<I', h, 44)[0]
+    nk, fl = struct.unpack_from('<II', h, 64)
+    print(f"{p.split('/')[-4]}: files={nf} trigrams={nt} symbols={ns} namekeys={nk} flags={fl}")
+PY
+python3 -c 'import sys; a,b,c=map(float,sys.argv[1:]); print(f"build: go {b-a:.2f}s, rust {c-b:.2f}s")' "$t0" "$t1" "$t2"
+cmp "$gi" "$ri" || fail "trigram.idx DIFFER"
+cmp "$(dirname "$gi")/extractor-version" "$(dirname "$ri")/extractor-version" || fail "extractor-version DIFFER"
+echo "rsdiff-index: identical (full index, $(stat -c %s "$gi") bytes)"
+[ "${RSDIFF_INDEX_KEEP:-}" = 1 ] && echo "kept: $tmp" || rm -rf "$tmp"
