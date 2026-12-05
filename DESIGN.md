@@ -65,8 +65,7 @@ render (their `--ballot` numbering lets an agent pick from the list); `replace`,
 ## Addressing
 
 Every hit prints as an address, `path:line [Symbol]`, and every address is a
-valid `focus` target. Targets are `file`, `file:Symbol`, `file:Class:method`,
-`Class:method`, a bare `Symbol`, `file:N`, `file:a-b` and `file:Sym1-Sym2`.
+valid `focus` target. Targets are `file`, `file:Symbol`, `Class:method`, a bare `Symbol`, `file:N`, `file:a-b` and `file:Sym1-Sym2`.
 A bare name that matches several symbols is refused with the candidates
 listed. Edits take the same addresses (`--in file:Symbol`, `--in file:a-b`),
 so the agent never has to quote code it only wants to replace.
@@ -91,7 +90,9 @@ repo-relative paths are accepted from anywhere.
   new file, and only then writes, each file by temp-file and rename, with a
   backup of each original. A file that changed between the check and its write,
   or any failed write, rolls back every file already written. Overlapping
-  hunks are refused. Inserted text takes the file's line ending (CRLF files
+  hunks are refused. The one gap: a crash (not an error) in the middle of the
+  writes can leave some files written and others not, with backups beside
+  them; there is no journal. Inserted text takes the file's line ending (CRLF files
   stay CRLF).
 - **`--verify` runs the project's check** after the splice: `.rnav/verify`,
   else `$RNAV_VERIFY_CMD`, else `go vet ./...` in a Go module. Its failures are

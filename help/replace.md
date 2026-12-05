@@ -87,5 +87,6 @@ After every commit rnav prints `now: <file>:<Symbol>  lines a-b` for each symbol
 an edit landed in, with fresh line numbers. Past the cap it says how many it
 left out. An edit addressed through a symlink lands in the link's target.
 
-Exit codes: 0 applied; 1 matched nothing or refused; 2 couldn't read the input
-or an unknown flag; 3 applied, but `--verify` had no check to run.
+Exit codes: 0 applied; 1 matched nothing or refused, or applied but the
+`--verify` check failed; 2 couldn't read the input or an unknown flag; 3
+applied, but `--verify` had no check to run.

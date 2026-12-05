@@ -14,22 +14,34 @@ Renaming is a good example. Say 80 places call a function. rnav lists all 80, nu
 
 ## Install
 
-```sh
-git clone https://github.com/jordw/rnav
-cd rnav
-make install
-```
-
-This puts `rnav` in `~/.local/bin` and adds a short block of instructions to `~/.claude/CLAUDE.md` so Claude Code knows to use it. Claude Code loads the block every session, so it stays short; `rnav help <topic>` covers the rest.
-
-Other options:
+With Go 1.24 or later:
 
 ```sh
-rnav install --target <path>   # write the instructions to a different file
-rnav install --print           # show the instructions without writing them
-make uninstall                 # undo the install
-go build -o rnav .             # just build the binary (needs Go 1.24+)
+go install github.com/jordw/rnav@latest
 ```
+
+This puts `rnav` in `$(go env GOPATH)/bin` (usually `~/go/bin`; make sure it's on your `PATH`).
+
+Or download a prebuilt binary for Linux, macOS or Windows (amd64 or arm64) from the [releases page](https://github.com/jordw/rnav/releases), check it against `SHA256SUMS`, unpack it and put `rnav` (`rnav.exe` on Windows) somewhere on your `PATH`.
+
+Then teach your agent to use it:
+
+```sh
+rnav install
+```
+
+This adds a short block of instructions to `~/.claude/CLAUDE.md` so Claude Code knows to use rnav. Claude Code loads the block every session, so it stays short; `rnav help <topic>` covers the rest. Running `rnav install` again after an upgrade replaces the block in place.
+
+```sh
+rnav install --target ~/.codex/AGENTS.md   # write the instructions to a different file
+rnav install --print                       # show the instructions without writing them
+rnav install --uninstall                   # remove them
+rnav version                               # which rnav this is
+```
+
+From a checkout, `make install` builds rnav into `~/.local/bin` (override with `BIN=...`) and runs `rnav install`, also for `~/.codex/AGENTS.md` when `~/.codex` exists; `make uninstall` undoes both.
+
+**Windows.** rnav runs natively; paths may be typed with `\` or `/` and always print with `/`. `--verify` runs a `.rnav/verify` script with the `sh` from [Git for Windows](https://gitforwindows.org/); without it, set `RNAV_VERIFY_CMD` to a `cmd.exe` command line instead (`rnav help verify`).
 
 ## Quick start
 
@@ -181,7 +193,7 @@ Exit codes:
 | Code | Meaning                                               |
 | ---- | ----------------------------------------------------- |
 | 0    | applied                                               |
-| 1    | no match, or refused (ambiguous match, stale plan)    |
+| 1    | no match, or refused (ambiguous match, stale plan); or applied but the `--verify` check failed |
 | 2    | bad input or unknown flag, nothing applied            |
 | 3    | applied, but there was no check to run                |
 
@@ -201,13 +213,14 @@ rnav knows about languages, not frameworks. It does pick up general language con
 
 ## Status
 
-rnav works and has tests for every language. Development on rnav itself uses rnav. It's still an experiment, not a finished product.
+rnav 1.0 is stable: [STABILITY.md](STABILITY.md) says what every 1.x release keeps working (commands, flags, exit codes, addresses, the vote mask and the `--json` schemas), and [CHANGELOG.md](CHANGELOG.md) records what changed. Scripts that parse rnav's output should use `--json` ([docs/json.md](docs/json.md)); the human-readable output may change in any release. Development on rnav itself uses rnav, and it has tests for every language.
 
-It isn't a language server or a type checker, and it isn't meant to run refactors unattended in CI. It finds code and edits it, and it relies on the agent to understand it. The places where that approach falls short, such as names that only appear through reflection or macros and the lack of atomic writes across files, appear in [DESIGN.md](DESIGN.md).
+It isn't a language server or a type checker, and it isn't meant to run refactors unattended in CI. It finds code and edits it, and it relies on the agent to understand it. Names that only appear through reflection or macros are found as text, not as symbols, and an edit across several files is not crash-safe as a whole (see above).
 
 ## More
 
-- [DESIGN.md](DESIGN.md) explains the design and the reasoning behind it.
+- [DESIGN.md](DESIGN.md) explains the design; [docs/history.md](docs/history.md) is the pre-1.0 spec and the reasoning behind it.
+- [STABILITY.md](STABILITY.md) is the 1.x compatibility promise; [CHANGELOG.md](CHANGELOG.md) lists releases.
 - [AGENTS.md](AGENTS.md) is the cheat sheet rnav gives to agents.
 - [experiments/vote/](experiments/vote/) has the measurements behind the design.
 - `rnav help <topic>` has details on focus, search, replace, rename, drop, set, changed and verify.

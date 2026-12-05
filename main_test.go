@@ -4,6 +4,8 @@ import (
 	"runtime/debug"
 	"strings"
 	"testing"
+
+	"github.com/jordw/rnav/internal/cmdspec"
 )
 
 // The installed cheatsheet points at `rnav help <topic>`; every topic it names
@@ -67,6 +69,24 @@ func TestVersionString(t *testing.T) {
 	} {
 		if got := versionString(tc.ldflags, tc.info); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// The installed cheatsheet (AGENTS.md, embedded) covers the whole agent-facing
+// surface: every read and edit command, plus verify.
+func TestCheatsheetCoversSurface(t *testing.T) {
+	for _, cmd := range cmdspec.Registry {
+		if cmd.Category == cmdspec.CategoryMeta && cmd.Name != "verify" {
+			continue // install and version are for people, not agents
+		}
+		if !strings.Contains(agentDoc, "rnav "+cmd.Name) {
+			t.Errorf("AGENTS.md never shows `rnav %s`", cmd.Name)
+		}
+	}
+	for _, intent := range []string{"rename", "replace", "insert", "drop", "set", "create"} {
+		if !strings.Contains(agentDoc, "commit "+intent) && !strings.Contains(agentDoc, "commit\n  "+intent) {
+			t.Errorf("AGENTS.md never shows `commit %s`", intent)
 		}
 	}
 }

@@ -79,8 +79,8 @@ rnav commit rename Old --to New <mask> --verify
 
 - The ballot numbers every textual occurrence, code first, with the match
   bracketed (`return «Old»()`); comment/string hits form a tail after it.
-- The mask is one `1`/`0` per candidate and must cover every code candidate;
-  the tail may be left off. Blank accepts all. Repeat plan's `--in`/`--substring`.
+- The mask is one `1`/`0`/`?` (unsure: skipped) per candidate and must cover
+  every code candidate; the tail may be left off. Blank accepts all. Repeat plan's `--in`/`--substring`.
 - Commit refuses if the tree moved since `plan`: re-plan and re-vote.
 - Same loop for deletions: `drop --match '<text>'`. JSON/YAML values:
   `commit set <file> <key.path> <value>`.
@@ -92,6 +92,6 @@ rnav commit rename Old --to New <mask> --verify
   as addresses. It doesn't undo the edit.
 - It checks consistency, not intent: a consistent wrong rename still builds.
   The vote is what picks the right symbol.
-- Exit 0 applied · 1 no match, or refused (ambiguous, stale plan) · 2 bad input
-  or unknown flag, nothing applied · 3 applied but no check to run
-  (`rnav verify --save` once).
+- Exit 0 applied · 1 no match, refused (ambiguous, stale plan), or applied but
+  the check failed · 2 bad input or unknown flag, nothing applied · 3 applied
+  but no check to run (`rnav verify --save` once).
