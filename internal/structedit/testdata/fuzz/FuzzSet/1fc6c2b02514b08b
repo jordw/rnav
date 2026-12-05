@@ -1,0 +1,5 @@
+go test fuzz v1
+[]byte("{\"a\":0, \"l\": [1, 2]}")
+string("a")
+string("x,y")
+byte('\x01')
