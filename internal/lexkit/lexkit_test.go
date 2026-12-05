@@ -290,10 +290,10 @@ func TestIdentPredicates(t *testing.T) {
 
 func TestScanner_SkipWSAndCSlashComments(t *testing.T) {
 	tests := []struct {
-		name      string
-		src       string
-		wantByte  byte // the byte the scanner should rest on
-		wantLine  int  // 1-based line after the skip
+		name     string
+		src      string
+		wantByte byte // the byte the scanner should rest on
+		wantLine int  // 1-based line after the skip
 	}{
 		{"plain spaces", "   x", 'x', 1},
 		{"tabs and crlf", "\t\r\n x", 'x', 2},

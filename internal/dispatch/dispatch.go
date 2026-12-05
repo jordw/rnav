@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"io"
 	"math"
 	"os"
@@ -61,6 +60,7 @@ func Run(name string, args []string) bool {
 // runOrient lists symbols via the symbol layer (index-backed, falling back to
 // on-demand structural parsing). With an arg it name-searches; bare, it lists all.
 func runOrient(args []string) {
+	checkCmdFlags("orient", args)
 	address := false
 	ballot := false
 	pos := ""
@@ -238,7 +238,7 @@ func ensureIndex(od *ondemand.OnDemand, root string) {
 }
 
 // resolveAddress prints the shortest unique, legible handle for a symbol
-// (DESIGN.md §7): bare name if globally unique, else Receiver.name, else
+// (docs/history.md §7): bare name if globally unique, else Receiver.name, else
 // path:name. Given an ambiguous bare name it prints one handle per match.
 func resolveAddress(ctx context.Context, od *ondemand.OnDemand, root, target string) {
 	all, err := od.AllSymbols(ctx)
@@ -326,6 +326,7 @@ func relPath(path, root string) string {
 // target by N lines on each side, for when the unit of thought is a
 // neighbourhood rather than a definition.
 func runFocus(args []string) {
+	checkCmdFlags("focus", args)
 	args, padStr := takeFlagValue(args, "--pad")
 	pad := 0
 	if padStr != "" {
@@ -379,7 +380,7 @@ func runFocus(args []string) {
 // a batch and exits non-zero at the end, so one bad address in a multi-target
 // read doesn't cost you the regions that did resolve.
 func focusTarget(ctx context.Context, od *ondemand.OnDemand, root, target string, pad int) bool {
-	file, rest, hasColon := strings.Cut(target, ":")
+	file, rest, hasColon := cutAddr(target)
 	switch {
 	case !hasColon:
 		// A file path → outline it; otherwise a bare symbol name → resolve it.
@@ -626,11 +627,11 @@ func printSymbol(s *ondemand.SymbolInfo, root string, pad int) {
 	if strings.TrimSpace(body) == "" {
 		body = readLineRange(s.File, int(s.StartLine), int(s.EndLine))
 	}
-	fmt.Println(body)
+	fmt.Println(strings.TrimSuffix(strings.ReplaceAll(body, "\r\n", "\n"), "\r")) // display only: CRLF files
 }
 
 // runPlan compiles a rename intent into a Plan and renders the candidate hunks
-// as a ballot (DESIGN.md §5/§6): the agent votes a bit-vector, then commits.
+// as a ballot (docs/history.md §5/§6): the agent votes a bit-vector, then commits.
 func runPlan(args []string) {
 	switch firstPositional(args) {
 	case "replace":
@@ -643,7 +644,7 @@ func runPlan(args []string) {
 		runSet("plan", args, false)
 		return
 	}
-	checkFlags("plan rename", args, []string{"--in", "--round", "--expand", "--to"}, []string{"--include-text", "--substring"})
+	checkCmdFlags("plan rename", args)
 	root := mustWd("plan")
 	args, scope := takeScope(root, args)
 	args, round := takeFlagValue(args, "--round")
@@ -674,17 +675,17 @@ func runPlan(args []string) {
 	}
 	// Record the ballot fingerprint in the per-repo plan cache so commit can
 	// verify — with no flag from the agent — that the tree hasn't moved since this
-	// vote (DESIGN.md §5.2, the safe-by-default stale-plan guard). Best-effort: if
+	// vote (docs/history.md §5.2, the safe-by-default stale-plan guard). Best-effort: if
 	// it isn't recorded, commit asks for a re-plan, never applies a stale vote.
 	recordPlan(root, plancache.Key("rename", oldName, newName, scope, round, substring), pl)
 	fmt.Fprintf(os.Stderr,
-		"\nplan %s — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
-		handle(pl.Intent), len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
+		"\nplan — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
+		len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
 }
 
 // renderBallot prints the vote ballot: code candidates first (each on its own
 // numbered line), then — since classification ranks but never filters
-// (DESIGN.md §4A.2) — the comment/string candidates as a labeled tail. The tail
+// (docs/history.md §4A.2) — the comment/string candidates as a labeled tail. The tail
 // hunks are still votable by id, but a mask covering only the code prefix
 // auto-rejects them (accepted() rejects ids past the mask), so the common vote
 // stays short while nothing is dropped: a real code site the classifier
@@ -711,7 +712,7 @@ func renderBallot(pl *plan.Plan, root string) {
 }
 
 // renderExpanded shows the named hunks with their enclosing symbol's full body
-// (DESIGN.md §6.3 expand). spec is a comma-list of ids, or "all". This is the
+// (docs/history.md §6.3 expand). spec is a comma-list of ids, or "all". This is the
 // re-vote material for hunks the agent marked '?': enough context to decide.
 func renderExpanded(pl *plan.Plan, spec, root string) {
 	want := parseIDs(spec, len(pl.Hunks))
@@ -729,7 +730,7 @@ func renderExpanded(pl *plan.Plan, spec, root string) {
 		}
 		fmt.Printf("[%d] %s:%d  (in %s)\n", h.ID, relPath(h.File, root), h.Line, label)
 		for _, line := range strings.Split(readLineRange(h.File, lo, hi), "\n") {
-			fmt.Printf("    %s\n", line)
+			fmt.Printf("    %s\n", strings.TrimSuffix(line, "\r"))
 		}
 		fmt.Println()
 	}
@@ -791,7 +792,7 @@ func runCommit(args []string) {
 		runSet("commit", args, true)
 		return
 	}
-	checkFlags("commit rename", args, []string{"--in", "--round", "--to"}, []string{"--force", "--include-text", "--substring", "--code"})
+	checkCmdFlags("commit rename", args)
 	args, verify := takeVerify(args)
 	args, codeOnly := takeFlag(args, "--code")
 	force := false
@@ -872,7 +873,7 @@ func runCommit(args []string) {
 		mask = strings.Repeat("1", nCode) // code hunks lead the ballot
 	}
 	checkMask("commit", mask, pl)
-	// Stale-plan guard (safe by default, DESIGN.md §5.2): a non-empty mask is a
+	// Stale-plan guard (safe by default, docs/history.md §5.2): a non-empty mask is a
 	// positional vote, so it only aligns if commit's re-derived ballot matches the
 	// one the agent voted on. `plan` records that ballot's fingerprint in the
 	// per-repo plan cache; require a matching fresh entry before applying a partial
@@ -890,9 +891,9 @@ func runCommit(args []string) {
 			os.Exit(1)
 		case want != pl.Fingerprint():
 			fmt.Fprintf(os.Stderr,
-				"rnav commit: stale plan — the tree changed since you planned (plan %s, now %s). "+
+				"rnav commit: stale plan — the tree changed since you planned, so the ballot is no longer the one you voted on. "+
 					"Nothing applied. Re-run `rnav plan rename %s --to %s%s` and re-vote.\n",
-				want, pl.Fingerprint(), oldName, newName, renameFlags(scope, round, substring))
+				oldName, newName, renameFlags(scope, round, substring))
 			os.Exit(1)
 		}
 	}
@@ -910,7 +911,7 @@ func runCommit(args []string) {
 
 // runPlanReplace previews a literal find/replace (the `replace` content edit).
 func runPlanReplace(args []string) {
-	checkFlags("plan replace", args, []string{"--in", "--old", "--new", "--edits"}, []string{"--all"})
+	checkCmdFlags("plan replace", args)
 	oldS, newS, scope := replaceFlags("plan", args)
 	root := mustWd("plan")
 	if file, edits, ok := targetedBlocks("plan", args, root, scope); ok {
@@ -985,7 +986,7 @@ func excerpt(s string) string {
 // to its statement/block when the line leaves brackets open), the same ballot
 // contract as rename.
 func runPlanDrop(args []string) {
-	checkFlags("plan drop", args, []string{"--in", "--match"}, nil)
+	checkCmdFlags("plan drop", args)
 	root := mustWd("plan")
 	args, match := takeFlagValue(args, "--match")
 	args, scope := takeScope(root, args)
@@ -1002,12 +1003,12 @@ func runPlanDrop(args []string) {
 		}
 		renderBallot(pl, root)
 		warnGenerated(root, "plan touches", planFiles(pl))
-		// Same stale-plan guard as rename (DESIGN.md §5.2): record the ballot
+		// Same stale-plan guard as rename (docs/history.md §5.2): record the ballot
 		// fingerprint so a partial-vote commit refuses if the tree moved.
 		recordPlan(root, plancache.Key("drop", m, "", scope, "", false), pl)
 		fmt.Fprintf(os.Stderr,
-			"\nplan %s — %d candidate hunks (drop --match %q%s). Accepting a hunk deletes its whole line(s). Vote a bit-vector, then:\n  rnav commit drop --match %q%s <mask> --verify\n",
-			handle(pl.Intent), len(pl.Hunks), m, inNote(scope), m, inNote(scope))
+			"\nplan — %d candidate hunks (drop --match %q%s). Accepting a hunk deletes its whole line(s). Vote a bit-vector, then:\n  rnav commit drop --match %q%s <mask> --verify\n",
+			len(pl.Hunks), m, inNote(scope), m, inNote(scope))
 		return
 	}
 	file, lo, hi, ok := parseRangeTarget(scope)
@@ -1030,7 +1031,7 @@ func runPlanDrop(args []string) {
 // lines) or a voted sweep (`--match <text> <mask>`, bound to its plan
 // fingerprint exactly like a rename vote).
 func runCommitDrop(args []string) {
-	checkFlags("commit drop", args, []string{"--in", "--match"}, []string{"--force"})
+	checkCmdFlags("commit drop", args)
 	args, verify := takeVerify(args)
 	args, force := takeFlag(args, "--force")
 	root := mustWd("commit")
@@ -1060,9 +1061,9 @@ func runCommitDrop(args []string) {
 				os.Exit(1)
 			case want != pl.Fingerprint():
 				fmt.Fprintf(os.Stderr,
-					"rnav commit: stale plan — the tree changed since you planned (plan %s, now %s). "+
+					"rnav commit: stale plan — the tree changed since you planned, so the ballot is no longer the one you voted on. "+
 						"Nothing applied. Re-run `rnav plan drop --match %q%s` and re-vote.\n",
-					want, pl.Fingerprint(), m, inNote(scope))
+					m, inNote(scope))
 				os.Exit(1)
 			}
 		}
@@ -1128,7 +1129,7 @@ func resolveFile(root, file string) string {
 // runCommitReplace applies a literal find/replace, all-accept (no vote — the
 // agent named exactly what to change), then optionally builds.
 func runCommitReplace(args []string) {
-	checkFlags("commit replace", args, []string{"--in", "--old", "--new", "--edits"}, []string{"--all"})
+	checkCmdFlags("commit replace", args)
 	args, verify := takeVerify(args)
 	oldS, newS, scope := replaceFlags("commit", args)
 	root := mustWd("commit")
@@ -1201,7 +1202,7 @@ func runCommitReplace(args []string) {
 
 // runCommitCreate writes a new file atomically (creating parent dirs).
 func runCommitCreate(args []string) {
-	checkFlags("commit create", args, []string{"--content"}, nil)
+	checkCmdFlags("commit create", args)
 	args, verify := takeVerify(args)
 	args, content := takeFlagValue(args, "--content")
 	// args is now [create, <path>]
@@ -1358,14 +1359,29 @@ func rebaseArgFrom(root, cwd, arg string) string {
 	if r, ok := rebase(arg); ok {
 		return r
 	}
-	vol := len(filepath.VolumeName(arg))
-	if i := strings.Index(arg[vol:], ":"); i > 0 {
-		i += vol
-		if r, ok := rebase(arg[:i]); ok {
-			return r + arg[i:]
+	if file, rest, ok := cutAddr(arg); ok && file != "" {
+		if r, ok := rebase(file); ok {
+			return r + ":" + rest
 		}
 	}
 	return arg
+}
+
+// cutAddr splits an address at the colon that ends its file part — file:Symbol,
+// file:N, file:a-b — stepping over a Windows drive letter, so an absolute path
+// outside the repo (C:\other\x.go:Sym, C:/other/x.go:Sym) keeps its drive.
+// found is false when there is no address part.
+func cutAddr(s string) (file, rest string, found bool) {
+	skip := 0
+	if len(s) >= 3 && s[1] == ':' && (s[2] == '\\' || s[2] == '/') &&
+		('a' <= s[0] && s[0] <= 'z' || 'A' <= s[0] && s[0] <= 'Z') {
+		skip = 2
+	}
+	i := strings.IndexByte(s[skip:], ':')
+	if i < 0 {
+		return s, "", false
+	}
+	return s[:skip+i], s[skip+i+1:], true
 }
 
 // chdirRoot moves into the repo root once a command's path arguments have been
@@ -1480,12 +1496,6 @@ func renameFlags(scope, round string, substring bool) string {
 		s += " --substring"
 	}
 	return s
-}
-
-func handle(intent string) string {
-	h := fnv.New32a()
-	h.Write([]byte(intent))
-	return fmt.Sprintf("%06x", h.Sum32())
 }
 
 // wordOnly keeps only the lines where the pattern occurs on a word boundary.
@@ -1639,7 +1649,7 @@ func isLineRange(s string) bool {
 // focusRangeHint nudges the reader off volatile line addresses: it names the
 // symbol enclosing the range and prints the durable handle to re-address by.
 // Line numbers drift the moment you edit above them; `file:Symbol` re-resolves
-// by identity and survives (DESIGN.md §7). Uses enclosingSymbol, not
+// by identity and survives (docs/history.md §7). Uses enclosingSymbol, not
 // GetContainerAt: containers are only classes/structs/enums, so a container
 // lookup finds nothing for a free function — which silently disabled this hint
 // across every C and Go file, exactly where the drift bites. Best-effort —
@@ -1675,7 +1685,8 @@ func focusLines(file, rng string) {
 		hi = len(lines)
 	}
 	for i := lo; i <= hi; i++ {
-		fmt.Printf("%d\t%s\n", i, lines[i-1])
+		// A CRLF file's lines keep their \r in the file; the display drops it.
+		fmt.Printf("%d\t%s\n", i, strings.TrimSuffix(lines[i-1], "\r"))
 	}
 }
 
@@ -1852,6 +1863,12 @@ func filesContext(ctx context.Context, od *ondemand.OnDemand, root string, lines
 // allowed; `--` ends flag parsing. Unknown flags used to fall through silently:
 // a typo'd `--verfy` applied the edit, skipped the build check and exited 0.
 func checkFlags(cmd string, args []string, valueFlags, boolFlags []string) {
+	checkFlagsIn(cmd, args, valueFlags, boolFlags, false)
+}
+
+// checkFlagsIn is checkFlags; with dashArgs a lone "-x" is a positional
+// argument and only "--x" is checked.
+func checkFlagsIn(cmd string, args []string, valueFlags, boolFlags []string, dashArgs bool) {
 	isIn := func(a string, set []string) bool {
 		for _, s := range set {
 			if a == s {
@@ -1867,7 +1884,8 @@ func checkFlags(cmd string, args []string, valueFlags, boolFlags []string) {
 			return
 		case isIn(a, valueFlags):
 			i++
-		case isIn(a, boolFlags), a == "--verify", strings.HasPrefix(a, "--verify="):
+		case isIn(a, boolFlags), strings.HasPrefix(a, "--verify=") && isIn("--verify", boolFlags):
+		case dashArgs && !strings.HasPrefix(a, "--"):
 		case len(a) > 1 && a[0] == '-':
 			known := append(append([]string{}, valueFlags...), boolFlags...)
 			hint := ""

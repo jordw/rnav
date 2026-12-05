@@ -10,7 +10,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprint(os.Stderr, `vote — DESIGN.md §12.0 acceptance-vote harness
+	fmt.Fprint(os.Stderr, `vote — docs/history.md §12.0 acceptance-vote harness
 
 Usage:
   vote [-root DIR] [-ctx N] prepare <file:symbol>
@@ -22,7 +22,7 @@ Usage:
            for a voter to read and produce a 1/0/? bit-vector.
   score    apply the voted subset as a rename in a throwaway worktree and
            BUILD it — a clean compile means the vote was complete + consistent
-           (DESIGN.md §12.0 build oracle). Emits cost metrics + the build result.
+           (docs/history.md §12.0 build oracle). Emits cost metrics + the build result.
   survey   deterministic widest-round volume (no voter, no oracle) for each
            file:symbol read from stdin; emits per-target JSONL + a summary.
 

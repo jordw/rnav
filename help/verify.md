@@ -6,6 +6,12 @@
 2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
 3. else `go vet ./...` in a Go module.
 
+**On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
+`sh.exe` (found on PATH or next to `git`); without Git for Windows it is
+refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
+when there is one, else through `cmd.exe /c` as typed
+(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+
 With none of those the edit is still applied and the command **exits 3**,
 printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
 pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`

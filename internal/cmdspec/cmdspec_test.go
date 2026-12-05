@@ -8,7 +8,7 @@ import (
 // TestRegistrySurface pins the shipped command surface. Changing
 // this set is a deliberate design decision, not an incidental edit — update both
 // the registry and this test together. `anchor` folded into `orient --address`
-// and `emit` is deferred (DESIGN.md §5).
+// and `emit` is deferred (docs/history.md §5).
 func TestRegistrySurface(t *testing.T) {
 	want := map[string]Category{
 		// Enumerators + the read act.

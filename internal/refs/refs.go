@@ -1,8 +1,8 @@
 // Package refs is rnav's occurrence-level reference enumerator — the candidate
-// source for the vote loop (DESIGN.md §4A, §6). It is the product version of the
+// source for the vote loop (docs/history.md §4A, §6). It is the product version of the
 // experiments/vote widest round: every word-bounded lexical occurrence of a
 // name, but classified as code / comment / string so the precision filter
-// (DESIGN.md §4A.2) can drop comment and string noise at ZERO recall cost.
+// (docs/history.md §4A.2) can drop comment and string noise at ZERO recall cost.
 //
 // Recall lives in the lexical base (every textual occurrence is found);
 // precision comes from classification, never from locality.

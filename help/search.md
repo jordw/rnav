@@ -19,8 +19,8 @@ rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hit
 rnav refs <Symbol> --ballot          # the vote wire format
 ```
 
-Both take `--json` for scripts (absolute paths there; text output is
-repo-relative).
+Both take `--json` for scripts: one JSON object with a `"schema"` version,
+repo-relative paths like the text output (docs/json.md has the fields).
 
 **Every hit is an address.** Each line carries its enclosing symbol,
 `core/vq.c:616 [vq_engine_auto_gain_mode]`, so the next command is

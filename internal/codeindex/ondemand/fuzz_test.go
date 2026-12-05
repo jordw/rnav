@@ -17,11 +17,11 @@ var adversarialSeeds = [][]byte{
 	[]byte("/* unterminated block comment"),
 	[]byte("//"), []byte("#"), []byte("--"),
 	[]byte("`"), []byte("``"),
-	[]byte(`fn f<'a>(x: &'a T`),          // rust lifetime, truncated
-	[]byte(`r#"`), []byte(`R"(`),          // rust / c++ raw string starts
+	[]byte(`fn f<'a>(x: &'a T`),  // rust lifetime, truncated
+	[]byte(`r#"`), []byte(`R"(`), // rust / c++ raw string starts
 	[]byte("--[[ unterminated lua long comment"),
-	[]byte("=begin\n"),                    // ruby block comment start
-	[]byte(`"""`), []byte(`'''`),          // python triple-quote starts
+	[]byte("=begin\n"),           // ruby block comment start
+	[]byte(`"""`), []byte(`'''`), // python triple-quote starts
 	[]byte("\\"), []byte("\"\\"), []byte("'\\"),
 	[]byte(strings.Repeat("{", 4000)),
 	[]byte(strings.Repeat("(", 4000)),

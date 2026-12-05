@@ -16,7 +16,7 @@ package cmdspec
 type Category int
 
 const (
-	// CategoryRead commands are pure functions of the repo (DESIGN.md §5).
+	// CategoryRead commands are pure functions of the repo (docs/history.md §5).
 	CategoryRead Category = iota
 	// CategoryEdit commands form the one-shot plan -> commit pipeline.
 	CategoryEdit
@@ -45,7 +45,7 @@ type Flag struct {
 	Help string
 }
 
-// Command is one entry in the locked v1 surface.
+// Command is one entry in the command surface.
 type Command struct {
 	Name     string
 	Category Category
@@ -54,7 +54,9 @@ type Command struct {
 	Flags    []Flag
 }
 
-// Registry is the locked v1 command surface (DESIGN.md §5). Order is the
+// Registry is the rnav 1.x command surface: its command and flag names are
+// part of the compatibility promise (STABILITY.md), and dispatch's flagSpecs
+// must accept exactly the flags listed here (dispatch/flags_test.go). Order is the
 // display order within each category.
 var Registry = []Command{
 	// --- Read (pure) ---
@@ -94,7 +96,7 @@ var Registry = []Command{
 			{"regex", "", "treat the pattern(s) as Go regular expressions (RE2); default is literal"},
 			{"ballot", "", "number the results, so you can pick some by number"},
 			{"in-loop", "", "only hits inside a loop or iterating block (N+1 hunting)"},
-			{"json", "", "machine-readable output: one JSON object per hit"},
+			{"json", "", "machine-readable output: one JSON object listing every hit (docs/json.md)"},
 		},
 	},
 	{
@@ -106,7 +108,7 @@ var Registry = []Command{
 			{"in", "<scope>", "only files under this path"},
 			{"ballot", "", "number the uses, so you can pick some by number"},
 			{"in-loop", "", "only uses inside a loop or iterating block (N+1 hunting)"},
-			{"json", "", "machine-readable output: one JSON object per use"},
+			{"json", "", "machine-readable output: one JSON object listing every use (docs/json.md)"},
 		},
 	},
 	{
@@ -117,7 +119,7 @@ var Registry = []Command{
 		Flags: []Flag{
 			{"since", "<rev>", "compare <rev> to the working tree (commits since it, plus uncommitted and untracked changes)"},
 			{"in", "<scope>", "only files under this path"},
-			{"json", "", "machine-readable output: one JSON object per changed file"},
+			{"json", "", "machine-readable output: one JSON object per changed file, one per line (docs/json.md)"},
 		},
 	},
 
@@ -134,6 +136,7 @@ var Registry = []Command{
 			{"new", "<text|@file|@->", "replace: the replacement text (@- reads stdin; @@x is a literal @x)"},
 			{"edits", "<@file|@->", "replace: several <<<<<<< old / ======= / >>>>>>> new blocks, applied in order, all-or-nothing (stdin is read by default when --old/--new are absent)"},
 			{"all", "", "replace: allow the old text to match more than one site"},
+			{"match", "<text>", "drop: delete every line containing this literal text; voted"},
 			{"round", "<tight|wide|widest>", "rename: how far from the definition to look (default widest: the whole repo)"},
 			{"expand", "<ids|all>", "rename: show the listed sites with their whole enclosing symbol, to decide the ones you were unsure of"},
 			{"substring", "", "rename: match the token inside larger identifiers, case-variant aware (old→new, Old→New, OLD→NEW); voted"},
@@ -151,7 +154,14 @@ var Registry = []Command{
 		Flags: []Flag{
 			{"verify", "", "run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured"},
 			{"verify=related", "", "as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files"},
+			{"in", "<target>", "as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit"},
+			{"to", "<name>", "rename: the new name"},
+			{"round", "<tight|wide|widest>", "rename: the round the plan was made with"},
+			{"substring", "", "rename: as planned with --substring"},
+			{"old", "<text|@file|@->", "replace: the text to find (see plan)"},
+			{"new", "<text|@file|@->", "replace: the replacement text (see plan)"},
 			{"edits", "<@file|@->", "replace: batched conflict-marker edits (see plan)"},
+			{"match", "<text>", "drop: the text the plan matched"},
 			{"code", "", "rename: rename every code occurrence in one call, no plan or mask (refused when the name is ambiguous)"},
 			{"all", "", "replace: allow the old text to match more than one site"},
 			{"force", "", "rename/drop: apply a vote with no matching plan on record; rename --code: accept a name with several definitions as one symbol"},
@@ -164,9 +174,6 @@ var Registry = []Command{
 			{"delete", "", "set: remove the key or list item at the path"},
 		},
 	},
-	// emit (Plan → unified-diff artifact) is DEFERRED in v2 (DESIGN.md §5): it
-	// touches no loop edge and is never an apply path. Revive only on interop demand.
-
 	// --- Meta ---
 	{
 		Name:     "install",

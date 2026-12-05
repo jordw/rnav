@@ -29,7 +29,7 @@ func isFile(path string) bool {
 // the listing instead of by opening every file. Roles are lexical guesses, like
 // everything in refs: a hint for the reader, never a filter.
 func runRefs(args []string) {
-	checkFlags("refs", args, []string{"--in"}, []string{"--ballot", "--json", "--in-loop"})
+	checkCmdFlags("refs", args)
 	root := mustWd("refs")
 	args, scope := takeScope(root, args)
 	args, ballot := takeFlag(args, "--ballot")
@@ -141,9 +141,9 @@ func runRefs(args []string) {
 		}
 		cands := make([]cand, len(rows))
 		for i, r := range rows {
-			cands[i] = cand{r.o.File, r.o.Line, r.o.Col, r.sym, r.role, r.where, r.loop, r.o.Text}
+			cands[i] = cand{relPath(r.o.File, root), r.o.Line, r.o.Col, r.sym, r.role, r.where, r.loop, r.o.Text}
 		}
-		writeJSON(map[string]any{"name": name, "candidates": cands,
+		writeJSON(map[string]any{"schema": JSONSchema, "name": name, "candidates": cands,
 			"filtered": map[string]int{"comment": nComment, "string": nString}})
 		return
 	}

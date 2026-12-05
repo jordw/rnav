@@ -84,7 +84,7 @@ has_one :top_level
 	want := map[string]int{
 		"comments": 2, "url": 3, "size": 3, "width": 4, "caption": 5,
 		"title": 7, // validates_presence_of: a reference, but lexically identical — refs tags it decl, not def
-		"sym": 11,
+		"sym":   11,
 	}
 	for name, line := range want {
 		if s, ok := got[name]; !ok || s.StartLine != line {

@@ -75,7 +75,7 @@ func ReadHeader(rnavDir string) (*Header, error) {
 		return nil, fmt.Errorf("invalid trigram index magic")
 	}
 	version := binary.LittleEndian.Uint32(buf[8:12])
-	if version != 2 && version != currentVersion {
+	if version != currentVersion {
 		return nil, fmt.Errorf("unsupported trigram index version: %d", version)
 	}
 	h := &Header{
@@ -99,9 +99,15 @@ func ReadHeader(rnavDir string) (*Header, error) {
 const (
 	// version3: adds symbol table and name postings for direct symbol lookup.
 	// version2: trigrams extracted from lowercased content. Version 1 used raw bytes.
+	//
+	// Every reader accepts exactly currentVersion: an index written by any
+	// other rnav (older or newer) is rejected, never misread, and rebuilt
+	// (codeindex.EnsureFreshTrigram). Bump it on any layout change.
 	currentVersion = 3
-	v2HeaderSize   = 8 + 4 + 4 + 4 + 8 + 8 + 8    // 44 bytes (v2 compat)
-	headerSize     = v2HeaderSize + 4 + 8 + 8 + 4 // + numSymbols + symbolOff + namePostOff + numNameKeys = 68
+	// FormatVersion is currentVersion, for the index stamp (codeindex).
+	FormatVersion = currentVersion
+	v2HeaderSize  = 8 + 4 + 4 + 4 + 8 + 8 + 8    // 44 bytes (v2 compat)
+	headerSize    = v2HeaderSize + 4 + 8 + 8 + 4 // + numSymbols + symbolOff + namePostOff + numNameKeys = 68
 )
 
 // Header is the fixed-size file header.
@@ -311,6 +317,9 @@ func LoadSymbolIndex(rnavDir string) (files []FileEntry, symbols []SymbolEntry, 
 		return nil, nil, nil, nil, fmt.Errorf("invalid trigram index magic")
 	}
 	version := binary.LittleEndian.Uint32(hdr[8:12])
+	if version != currentVersion {
+		return nil, nil, nil, nil, fmt.Errorf("unsupported trigram index version: %d", version)
+	}
 	numFiles := binary.LittleEndian.Uint32(hdr[12:16])
 	fileTableOff := binary.LittleEndian.Uint64(hdr[28:36])
 	postingOff := binary.LittleEndian.Uint64(hdr[36:44])
@@ -459,6 +468,9 @@ func LoadFileTable(rnavDir string) ([]FileEntry, error) {
 	if !bytes.Equal(hdr[:8], magic[:]) {
 		return nil, fmt.Errorf("invalid trigram index magic")
 	}
+	if v := binary.LittleEndian.Uint32(hdr[8:12]); v != currentVersion {
+		return nil, fmt.Errorf("unsupported trigram index version: %d", v)
+	}
 	numFiles := binary.LittleEndian.Uint32(hdr[12:16])
 	fileTableOff := binary.LittleEndian.Uint64(hdr[28:36])
 	postingOff := binary.LittleEndian.Uint64(hdr[36:44])
@@ -514,7 +526,7 @@ func Unmarshal(data []byte) (*Snapshot, error) {
 
 	d := &Snapshot{}
 	d.Header.Version = binary.LittleEndian.Uint32(data[8:12])
-	if d.Header.Version != 2 && d.Header.Version != currentVersion {
+	if d.Header.Version != currentVersion {
 		return nil, fmt.Errorf("unsupported trigram index version: %d", d.Header.Version)
 	}
 	d.Header.NumFiles = binary.LittleEndian.Uint32(data[12:16])
@@ -600,7 +612,7 @@ func UnmarshalTrigrams(data []byte) (*Snapshot, error) {
 	}
 	d := &Snapshot{}
 	d.Header.Version = binary.LittleEndian.Uint32(data[8:12])
-	if d.Header.Version != 2 && d.Header.Version != currentVersion {
+	if d.Header.Version != currentVersion {
 		return nil, fmt.Errorf("unsupported trigram index version: %d", d.Header.Version)
 	}
 	d.Header.NumFiles = binary.LittleEndian.Uint32(data[12:16])

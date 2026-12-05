@@ -50,7 +50,7 @@ func TestGuardHelper(t *testing.T) {
 		checkMask("commit", "1", ballot)
 	case "flags-ok":
 		checkFlags("commit replace", []string{"--in", "a.go", "--old", "-x", "--new", "y", "--verify=related", "--all"},
-			[]string{"--in", "--old", "--new"}, []string{"--all"})
+			[]string{"--in", "--old", "--new"}, []string{"--all", "--verify"})
 	case "flags-typo":
 		checkFlags("commit replace", []string{"--in", "a.go", "--verfy"}, []string{"--in"}, nil)
 	case "flags-after-dashdash":

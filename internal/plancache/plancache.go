@@ -1,6 +1,6 @@
 // Package plancache persists a rename plan's fingerprint between the `plan` and
 // `commit` commands so commit can verify — with no flag from the caller — that
-// the tree hasn't moved since the ballot the agent voted on (DESIGN.md §5.2).
+// the tree hasn't moved since the ballot the agent voted on (docs/history.md §5.2).
 //
 // This is the safe-by-default half of the stale-plan guard: a positional vote
 // mask only aligns if commit's re-derived plan matches the one the agent saw,
@@ -57,7 +57,7 @@ func Key(kind, oldName, newName, scope, round string, substring bool) string {
 	return hex.EncodeToString(h[:])[:16]
 }
 
-func plansDir(rnavDir string) string      { return filepath.Join(rnavDir, "plans") }
+func plansDir(rnavDir string) string       { return filepath.Join(rnavDir, "plans") }
 func entryPath(rnavDir, key string) string { return filepath.Join(plansDir(rnavDir), key) }
 
 // Write records fingerprint for key and sweeps expired entries. A failure never

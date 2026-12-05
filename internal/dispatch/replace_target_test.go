@@ -74,7 +74,7 @@ func TestReplaceTarget_NoNewRefuses(t *testing.T) {
 	}
 }
 
-// An explicit --new '' still deletes: that is a stated intent.
+// An explicit --new ” still deletes: that is a stated intent.
 func TestReplaceSymbolTarget_ExplicitEmptyNewDeletes(t *testing.T) {
 	root := codeRepo(t, map[string]string{"a.go": targetSrc})
 	code, stderr := runCommitStdin(t, root, "", "replace", "--in", "a.go:f", "--new", "")

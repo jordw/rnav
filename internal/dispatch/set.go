@@ -16,6 +16,7 @@ const setUsage = "usage: %s set <file> <path> <value> [--string] [--create] | se
 // value of a JSON or YAML file by path — the load/set/dump script, minus the
 // re-serialization: only the value's bytes change.
 func runSet(cmd string, args []string, apply bool) {
+	checkCmdFlags(cmd+" set", args)
 	args, verify := takeVerify(args)
 	hasValueFlag := false
 	for _, a := range args {

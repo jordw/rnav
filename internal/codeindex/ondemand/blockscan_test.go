@@ -11,11 +11,11 @@ func TestFirstTopLevelBrace_IgnoresStringsAndComments(t *testing.T) {
 		want int // index of the real '{', or -1
 	}{
 		{`func f() { x }`, 9},
-		{`fn f(sep = "{") {`, 16},   // brace inside a string is skipped
-		{`fn f() /* { */ {`, 15},    // brace inside a block comment is skipped
-		{"fn f() // {\n{", 12},      // brace in a line comment skipped; real one next line
-		{`val x = '{'`, -1},         // brace inside a char literal, no real brace
-		{"fn f() {\n// }\n}", 7},    // first real '{' at col 7
+		{`fn f(sep = "{") {`, 16}, // brace inside a string is skipped
+		{`fn f() /* { */ {`, 15},  // brace inside a block comment is skipped
+		{"fn f() // {\n{", 12},    // brace in a line comment skipped; real one next line
+		{`val x = '{'`, -1},       // brace inside a char literal, no real brace
+		{"fn f() {\n// }\n}", 7},  // first real '{' at col 7
 	} {
 		if got := firstTopLevelBrace(c.body); got != c.want {
 			t.Errorf("firstTopLevelBrace(%q) = %d, want %d", c.body, got, c.want)

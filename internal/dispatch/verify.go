@@ -49,7 +49,7 @@ func takeVerify(args []string) ([]string, string) {
 }
 
 // verifyCommand decides what `--verify` runs — the cheapest real correctness
-// signal after a splice (DESIGN.md §5, the build-based oracle of §12.0) — in
+// signal after a splice (docs/history.md §5, the build-based oracle of §12.0) — in
 // priority order:
 //  1. a project hook `.rnav/verify` (executable script) — the durable per-repo
 //     answer, works for any toolchain (xcodebuild, swift build, cargo, make…);
@@ -378,6 +378,9 @@ func runVerifyCmd(args []string) {
 	root := mustWd("verify")
 	args, detect := takeFlag(args, "--detect")
 	args, save := takeFlag(args, "--save")
+	if !save { // --save's command may carry its own flags (go test -run X)
+		checkCmdFlags("verify", args)
+	}
 	args, related := takeFlag(args, "--related")
 	var rest []string
 	for _, a := range args {

@@ -4,6 +4,8 @@ import (
 	"runtime/debug"
 	"strings"
 	"testing"
+
+	"github.com/jordw/rnav/internal/cmdspec"
 )
 
 // The installed cheatsheet points at `rnav help <topic>`; every topic it names
@@ -67,6 +69,43 @@ func TestVersionString(t *testing.T) {
 	} {
 		if got := versionString(tc.ldflags, tc.info); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// The installed cheatsheet (AGENTS.md, embedded) covers the whole agent-facing
+// surface: every read and edit command, plus verify.
+func TestCheatsheetCoversSurface(t *testing.T) {
+	for _, cmd := range cmdspec.Registry {
+		if cmd.Category == cmdspec.CategoryMeta && cmd.Name != "verify" {
+			continue // install and version are for people, not agents
+		}
+		if !strings.Contains(agentDoc, "rnav "+cmd.Name) {
+			t.Errorf("AGENTS.md never shows `rnav %s`", cmd.Name)
+		}
+	}
+	for _, intent := range []string{"rename", "replace", "insert", "drop", "set", "create"} {
+		if !strings.Contains(agentDoc, "commit "+intent) && !strings.Contains(agentDoc, "commit\n  "+intent) {
+			t.Errorf("AGENTS.md never shows `commit %s`", intent)
+		}
+	}
+}
+
+// `rnav help <command>` lists every flag the command's registry entry has
+// (the list dispatch's flag table is tested against), for every command.
+func TestCommandHelpListsFlags(t *testing.T) {
+	for i := range cmdspec.Registry {
+		cmd := &cmdspec.Registry[i]
+		var b strings.Builder
+		printCommandHelp(&b, cmd)
+		out := b.String()
+		if !strings.HasPrefix(out, "rnav "+cmd.Name) {
+			t.Errorf("%s: help starts %q", cmd.Name, out)
+		}
+		for _, f := range cmd.Flags {
+			if !strings.Contains(out, "--"+f.Name) {
+				t.Errorf("rnav help %s doesn't list --%s", cmd.Name, f.Name)
+			}
 		}
 	}
 }

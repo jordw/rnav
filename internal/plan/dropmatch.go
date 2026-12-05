@@ -21,7 +21,7 @@ const maxStatementLines = 120
 // candidate Hunk deleting the enclosing line, extended downward to the end of
 // its statement or block when the line leaves brackets open (a call spanning
 // lines, a def whose body the deletion must take along). The ballot contract
-// is rename's (DESIGN.md §4A.2): classification ranks — code first,
+// is rename's (docs/history.md §4A.2): classification ranks — code first,
 // comment/string occurrences to the votable tail — and never filters.
 // Overlapping candidate regions merge into one hunk: one bit cannot delete
 // half a region, so the region is the unit of the vote.
