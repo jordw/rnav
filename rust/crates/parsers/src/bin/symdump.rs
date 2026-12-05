@@ -1,5 +1,6 @@
 //! Rust side of the differential oracle: same input (paths on stdin) and
 //! byte-identical output format as internal/codeindex/ondemand/cmd/symdump.
+use parsers::ruby;
 use parsers::types::{lang_for_path, parse_bytes, parse_lang, Lang};
 use parsers::{go, python, ts};
 use std::io::{BufRead, Write};
@@ -40,6 +41,17 @@ fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
                     parts.push(b);
                 }
             }
+            Lang::Ruby => {
+                for im in ruby::parse_ruby(src).imports {
+                    let mut b = vec![b'['];
+                    esc(&mut b, im.kind.as_bytes());
+                    b.push(b',');
+                    esc(&mut b, &im.path);
+                    b.extend_from_slice(format!(",{}]", im.line).as_bytes());
+                    parts.push(b);
+                }
+            }
+            Lang::ERB => {}
             Lang::TS | Lang::TSX => {
                 let r = if lang == Lang::TS { ts::parse_ts(src) } else { ts::parse_tsx(src) };
                 for im in r.imports {
@@ -137,6 +149,8 @@ fn run_bench(w: &mut impl Write, paths: &[String], n: usize) {
                 Lang::Go => "go",
                 Lang::Python => "py",
                 Lang::TS | Lang::TSX => "ts",
+                Lang::Ruby => "rb",
+                Lang::ERB => "erb",
             };
             by_lang.entry(key).or_default().push((l, src));
         }

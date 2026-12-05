@@ -56,6 +56,10 @@ func lang(path string) string {
 		return "ts"
 	case ".tsx", ".js", ".jsx", ".mjs", ".cjs":
 		return "tsx"
+	case ".rb":
+		return "rb"
+	case ".erb":
+		return "erb"
 	}
 	return ""
 }
@@ -95,6 +99,16 @@ func imports(b *strings.Builder, l string, src []byte) (panicked bool) {
 		for _, im := range r.Imports {
 			var sb strings.Builder
 			sb.WriteByte('[')
+			esc(&sb, im.Path)
+			sb.WriteString("," + strconv.Itoa(im.Line) + "]")
+			parts = append(parts, sb.String())
+		}
+	case "rb":
+		for _, im := range ondemand.ParseRuby(src).Imports {
+			var sb strings.Builder
+			sb.WriteByte('[')
+			esc(&sb, im.Kind)
+			sb.WriteByte(',')
 			esc(&sb, im.Path)
 			sb.WriteString("," + strconv.Itoa(im.Line) + "]")
 			parts = append(parts, sb.String())

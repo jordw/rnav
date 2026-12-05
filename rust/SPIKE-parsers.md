@@ -178,3 +178,100 @@ cold-index CPU, so this speedup is worth about 2–5% end to end.
 - No `perf` profile of the Rust side, and no attempt to tune it.
 - The Rust library has no `cargo test`; `diff.sh` is the test and needs Go.
 - Corpora were shallow clones in /tmp/spikeB, deleted at the end.
+
+## Step 1d: Ruby (+ DSL) and ERB
+
+Agent: rw sub-agent, 2026-12-05, same VM type. Times are the VM clock
+(`date -u`, file birth times).
+
+| phase | UTC | output |
+|---|---|---|
+| read README, this file, the three Go files, lexkit | ~19:24–19:27 | |
+| port ruby.rs + erb.rs, wire dispatch, both symdumps, diff.sh, fixturecorpus exts | 19:27–19:31 | compiled first time |
+| fixtures + mutants | 19:31:54 | 33,110 inputs, **0 diffs on the first run** |
+| rails, discourse, rubocop, forem; real-file mutants | 19:32–19:33 | 0 diffs |
+| coverage, 3 targeted inputs, seeded bugs | 19:33–19:34 | |
+| fmt/clippy, final sweep, bench, `rs-ci-diff` | 19:34–19:37 | all clean |
+
+About **7 minutes** from first line to first zero-diff sweep, 13 minutes all in.
+
+### Lines
+
+| Go | code / all | Rust | code / all |
+|---|---:|---|---:|
+| parse_ruby.go + parse_ruby_dsl.go | 920 / 1,074 | ruby.rs | 1,008 / 1,055 |
+| parse_erb.go | 230 / 275 | erb.rs | 246 / 266 |
+
+rustfmt at 120 columns spreads struct literals over lines, so ruby.rs is
+longer than the Go. Shared-file edits are additive: `Lang::Ruby`/`Lang::ERB`
+and their two adapters in types.rs (`module` becomes `class`, as in
+`rubyToSymbolInfo`; ERB gets parent -1, as in `lineSpanSymbol`), two `mod`
+lines, a `rb` case in diff.sh (also in `all`), one `exts = append(...)` line in
+cmd/fixturecorpus, and the Ruby imports (`[kind,path,line]`) in both symdumps.
+lexkit is untouched: Ruby needs `ScanInterpolatedString`, which another agent
+may port too, so ruby.rs carries a local copy fixed to `#{` and
+`rbSkipInterp`. When lexkit gets the shared one, ruby.rs can switch to it.
+ERB reuses `go::trim_space` (Go's Unicode `strings.TrimSpace`).
+
+### Diffs
+
+No diff class found. Each parser gave byte-identical output on its first
+compile, on every corpus:
+
+| corpus | files (.rb + .erb) | diffs |
+|---|---:|---:|
+| fixture literals of all ondemand/lexkit tests + 10 mutants each, as .rb and .erb | 33,110 | 0 |
+| rails/rails (515 .erb) | 4,017 | 0 |
+| discourse/discourse (140 .erb) | 13,425 | 0 |
+| rubocop/rubocop | 1,802 | 0 |
+| forem/forem (895 .erb) | 5,216 | 0 |
+| 1,529 real files sampled from those 4, plus 20 mutants each, as .rb and .erb | 64,218 | 0 |
+| targeted | 3 | 0 |
+| final sweep of all of the above on the final build (19:35) | 121,791 | 0 |
+
+The harness can fail. Two seeded bugs, run separately: `def` dropped from
+`rbStatementTokens`' block openers, and ERB's `#2` suffix starting at 3. They
+gave 25 differing files on rails (20 of them .erb) and 164 on the mutants.
+
+Go bugs: none surfaced as diffs, and none needed matching beyond quirks kept
+as they are. Examples: `class Foo::` emits a class with an empty name;
+`parseValueClassMembers` can step `Pos` past `len(Src)` on a trailing
+backslash inside a string (harmless there; `targeted/structeof.rb` covers
+it); ERB `<%= render … %>` inside a string or `%>` in Ruby strings end tags
+early, as documented.
+
+Deep nesting: `rbSkipInterp` and `ScanInterpolatedString` recurse once per
+nested `"#{"`. That is the TS template issue again. symdump's 1 GiB thread
+covers it; a real port must do the same or use an explicit stack.
+
+### Coverage
+
+Go statement coverage (`go build -cover -coverpkg=<ondemand>,<cmd/symdump>`,
+where the main package has to be in `-coverpkg` or no counters are written)
+under all the corpora: **99.0%**. Seven blocks were uncovered.
+`testdata/targeted/{valueclass.rb,structeof.rb,contentfor.erb}` cover six of
+them, bringing coverage to **99.9%**: `Struct.new(: …)`, an escaped quote in
+`Struct.new("…")`, quoted `attr_reader` names, `has :"="` (an empty name
+reaching `validRubyIdent`), a bare `define_method`, and `content_for "name"`.
+The one block left, parse_ruby.go:382 (`parseValueClassMembers`' `=` check),
+is unreachable: its only caller has already checked that `=` follows after
+spaces and tabs.
+
+### Benchmark
+
+rails + discourse + forem, all files loaded, `Parse` 7 times per round,
+median, 3 rounds, Go and Rust alternating:
+
+| lang | files | bytes | Go MB/s | Rust MB/s | Rust/Go |
+|---|---:|---:|---|---|---:|
+| Ruby | 21,108 | 90 MB | 157.3 / 166.9 / 159.7 | 179.1 / 186.1 / 176.9 | 1.10–1.14 |
+| ERB | 1,550 | 4 MB | 247.1 / 279.5 / 263.3 | 264.6 / 328.6 / 315.9 | 1.07–1.20 |
+
+Both sides found the same symbol counts (161,634 / 2,080). As before, the
+port is literal and untuned. ERB's `strings.Index` is a naive `windows()`
+search in Rust, against Go's assembly.
+
+`scripts/rs-ci-diff` now diffs .rb and .erb as well: the fixture corpus
+writes them, and `diff.sh all` picks them up. 99,348 parser inputs, 0 diffs,
+all checks passed, in about 1 minute. Corpora were shallow clones in
+/tmp/rbcorp, deleted at the end.

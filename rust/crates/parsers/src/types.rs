@@ -1,6 +1,7 @@
 //! SymbolInfo and the handwritten_adapt.go adapters, plus Parse/ParseBytes
 //! dispatch (langs.go) for the ported languages.
 
+use crate::{erb, ruby};
 use crate::{go, python, ts};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,6 +104,8 @@ pub enum Lang {
     Python,
     TS,
     TSX,
+    Ruby,
+    ERB,
 }
 
 pub fn lang_for_path(path: &str) -> Option<Lang> {
@@ -116,6 +119,8 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
         ".py" | ".pyi" => Some(Lang::Python),
         ".ts" | ".mts" | ".cts" => Some(Lang::TS),
         ".tsx" | ".js" | ".jsx" | ".mjs" | ".cjs" => Some(Lang::TSX),
+        ".rb" => Some(Lang::Ruby),
+        ".erb" => Some(Lang::ERB),
         _ => None,
     }
 }
@@ -127,6 +132,8 @@ pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
         Lang::Python => to_symbol_info(src, python::parse_python(src).symbols),
         Lang::TS => to_symbol_info(src, ts::parse_ts(src).symbols),
         Lang::TSX => to_symbol_info(src, ts::parse_tsx(src).symbols),
+        Lang::Ruby => to_symbol_info(src, ruby_raw(ruby::parse_ruby(src))),
+        Lang::ERB => to_symbol_info(src, erb_raw(erb::parse_erb(src))),
     });
     r.unwrap_or_default()
 }
@@ -144,4 +151,30 @@ pub fn parse_bytes(path: &str, src: &[u8]) -> Vec<SymbolInfo> {
     let mut syms = parse(path, src);
     resolve_receivers(&mut syms);
     syms
+}
+
+/// rubyToSymbolInfo: "module" becomes "class".
+fn ruby_raw(r: ruby::RubyResult) -> Vec<RawSym> {
+    let f = |s: ruby::RubySymbol| RawSym {
+        typ: if s.typ == "module" { "class" } else { s.typ },
+        name: s.name,
+        start_line: s.start_line,
+        end_line: s.end_line,
+        parent: s.parent,
+        receiver: Vec::new(),
+    };
+    r.symbols.into_iter().map(f).collect()
+}
+
+/// erbToSymbolInfo (lineSpanSymbol): no parent.
+fn erb_raw(syms: Vec<erb::ERBSymbol>) -> Vec<RawSym> {
+    let f = |s: erb::ERBSymbol| RawSym {
+        typ: s.typ,
+        name: s.name,
+        start_line: s.start_line,
+        end_line: s.end_line,
+        parent: -1,
+        receiver: Vec::new(),
+    };
+    syms.into_iter().map(f).collect()
 }

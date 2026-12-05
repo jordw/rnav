@@ -2,7 +2,7 @@
 # Differential oracle: Go parsers (cmd/symdump) vs the Rust port (bin symdump)
 # on every file of the given languages under the given dirs.
 #
-#   rust/crates/parsers/diff.sh <go|py|ts|all> <dir> [<dir> ...]
+#   rust/crates/parsers/diff.sh <go|py|ts|rb|all> <dir> [<dir> ...]
 #
 # Prints the number of files compared and of differing files, and leaves
 # the two dumps and the per-file diff in $OUT (default: a temp dir).
@@ -22,7 +22,8 @@ case $lang in
   go) re='\.go$' ;;
   py) re='\.pyi?$' ;;
   ts) re='\.([cm]?[jt]s|[jt]sx)$' ;;
-  all) re='\.(go|pyi?|[cm]?[jt]s|[jt]sx)$' ;;
+  rb) re='\.(rb|erb)$' ;;
+  all) re='\.(go|pyi?|[cm]?[jt]s|[jt]sx|rb|erb)$' ;;
 esac
 : > "$OUT/files"
 for d in "$@"; do find "$d" -type f -not -path '*/.git/*' | grep -iE "$re" || true; done | LC_ALL=C sort >> "$OUT/files"
