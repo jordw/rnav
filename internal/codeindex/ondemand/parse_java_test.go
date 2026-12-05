@@ -93,6 +93,8 @@ public class Widget<T extends Comparable<T>> extends Base implements Serializabl
 		{"enum", "Status"},
 		{"method", "label"},
 		{"class", "Point"}, // record
+		{"field", "x"},     // record components are fields
+		{"field", "y"},
 		{"method", "distance"},
 		{"class", "Inner"},
 		{"method", "helper"},
@@ -131,6 +133,49 @@ public class Widget<T extends Comparable<T>> extends Base implements Serializabl
 		}
 		if r.Imports[i].Path != w {
 			t.Errorf("import %d: got %q want %q", i, r.Imports[i].Path, w)
+		}
+	}
+}
+
+// TestParseJava_RecordComponents: a record's components are fields of the
+// record, like C# positional record parameters; generic and annotation
+// arguments in their types are skipped, and a compact record body's own
+// members follow.
+func TestParseJava_RecordComponents(t *testing.T) {
+	src := []byte(`public final class M {
+  public record Node(BigInteger id, Map<BigInteger, List<String>> peers,
+      @Ann(names = {"a", "b"}) Optional<Ballot> promised, int... rest) {
+    public String toJson() { return ""; }
+  }
+  record Empty() implements Event {}
+  public record Pair<A, B>(A fst, B snd) {}
+}
+`)
+	r := ParseJava(src)
+	type sym struct {
+		typ, name    string
+		line, parent int
+	}
+	want := []sym{
+		{"class", "M", 1, -1},
+		{"class", "Node", 2, 0},
+		{"field", "id", 2, 1},
+		{"field", "peers", 2, 1},
+		{"field", "promised", 3, 1},
+		{"field", "rest", 3, 1},
+		{"method", "toJson", 4, 1},
+		{"class", "Empty", 6, 0},
+		{"class", "Pair", 7, 0},
+		{"field", "fst", 7, 8},
+		{"field", "snd", 7, 8},
+	}
+	if len(r.Symbols) != len(want) {
+		t.Fatalf("got %d symbols %+v, want %d", len(r.Symbols), r.Symbols, len(want))
+	}
+	for i, w := range want {
+		s := r.Symbols[i]
+		if (sym{s.Type, s.Name, s.StartLine, s.Parent}) != w {
+			t.Errorf("[%d] got %s %s L%d parent %d, want %+v", i, s.Type, s.Name, s.StartLine, s.Parent, w)
 		}
 	}
 }
