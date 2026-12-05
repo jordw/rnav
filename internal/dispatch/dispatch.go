@@ -909,6 +909,11 @@ func runPlanReplace(args []string) {
 	checkFlags("plan replace", args, []string{"--in", "--old", "--new", "--edits"}, []string{"--all"})
 	oldS, newS, scope := replaceFlags("plan", args)
 	root := mustWd("plan")
+	if file, edits, ok := targetedBlocks("plan", args, root, scope); ok {
+		_, all := takeFlag(args, "--all")
+		runReplaceBatch("plan", edits, file, root, false, all, verifyOff)
+		return
+	}
 	// Range form: `--in file:lo-hi` with no --old → the line range IS the
 	// selection (no bytes to reproduce). Falls through to literal otherwise.
 	if file, lo, hi, ok := parseRangeTarget(scope); ok && oldS == "" {
@@ -1123,6 +1128,11 @@ func runCommitReplace(args []string) {
 	args, verify := takeVerify(args)
 	oldS, newS, scope := replaceFlags("commit", args)
 	root := mustWd("commit")
+	if file, edits, ok := targetedBlocks("commit", args, root, scope); ok {
+		_, all := takeFlag(args, "--all")
+		runReplaceBatch("commit", edits, file, root, true, all, verify)
+		return
+	}
 	// Symbol form (`--in file:Symbol`): replace the symbol, or a literal inside it.
 	if a, ok := symbolScope(root, scope); ok {
 		_, all := takeFlag(args, "--all")

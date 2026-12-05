@@ -57,6 +57,53 @@ func batchEdits(cmd string, args []string, oldS, newS string) ([]plan.Edit, bool
 	return edits, true
 }
 
+// targetedBlocks handles `replace --in file:Symbol` and `--in file:lo-hi` when
+// neither --old nor --new is given. Without it those forms read the missing
+// --new as "" and replaced the whole symbol or range with nothing. Edit blocks
+// (on stdin or --edits) apply within the target's file, each still matching
+// exactly once; with no blocks either, it refuses. ok=false means the target
+// isn't a symbol or range, or --old/--new was given: the caller goes on as before.
+func targetedBlocks(cmd string, args []string, root, scope string) (file string, edits []plan.Edit, ok bool) {
+	if hasValueFlag(args, "--old") || hasValueFlag(args, "--new") {
+		return "", nil, false
+	}
+	if f, _, _, isRange := parseRangeTarget(scope); isRange {
+		file = f
+	} else if a, isSym := symbolScope(root, scope); isSym {
+		file = a.rel
+	} else {
+		return "", nil, false
+	}
+	_, v := takeFlagValue(args, "--edits")
+	switch {
+	case v != "":
+		v = loadArg(cmd, "--edits", v)
+	case pipedStdin():
+		v = loadArg(cmd, "--edits", "@-") // the probe primed stdinArg
+	default:
+		fmt.Fprintf(os.Stderr, "rnav %s replace: --in %s needs --new <text|@file> (its replacement; --new '' deletes it) or edit blocks on stdin — nothing written\n", cmd, scope)
+		os.Exit(2)
+	}
+	edits, err := plan.ParseEdits(v)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "rnav %s replace: %v\n", cmd, err)
+		fmt.Fprintln(os.Stderr, "  format: <<<<<<< old / <text> / ======= / <text> / >>>>>>> new, one block per edit")
+		os.Exit(2)
+	}
+	return file, edits, true
+}
+
+// hasValueFlag reports whether a value flag was passed at all, so an explicit
+// `--new ''` can be told apart from no --new.
+func hasValueFlag(args []string, flag string) bool {
+	for _, a := range args {
+		if a == flag || strings.HasPrefix(a, flag+"=") {
+			return true
+		}
+	}
+	return false
+}
+
 // stdinProbe is how long pipedStdin waits for a pipe's first byte (or EOF).
 const stdinProbe = 300 * time.Millisecond
 
