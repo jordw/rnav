@@ -12,8 +12,10 @@ import (
 	"github.com/jordw/rnav/internal/codeindex/store"
 )
 
-// The Rust front end (rust/README.md) reads the shared index itself and hands
-// every write to this binary as `rnav-go __ensure-index` with RNAV_FROM_RS=1.
+// The Rust front end (rust/README.md) reads and writes the shared index itself,
+// and hands a write to this binary as `rnav-go __ensure-index` with
+// RNAV_FROM_RS=1 when it cannot carry it (a path that is not UTF-8) or when
+// RNAV_RS_GO_WRITER=1 asks it to.
 // That call prints nothing, exits 0 and leaves exactly the index a Go command
 // would have built: queries answer the same and nothing is rebuilt after it.
 // Without the variable it stays an unknown command.

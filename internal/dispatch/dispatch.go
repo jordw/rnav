@@ -241,11 +241,10 @@ func ensureIndex(od *ondemand.OnDemand, root string) {
 
 // EnsureIndex builds or refreshes the persistent index of the repo around the
 // working directory, exactly as an index-backed command does before it runs,
-// and prints nothing. It is the write half of the index for the Rust front end
-// (rust/README.md): Rust reads the shared index natively but hands every write
-// (full build, tick, patch) to this binary until its own symbol extractor
-// matches Go's for every language, so one writer, one lock protocol and one
-// set of symbols serve both.
+// and prints nothing. It is the Go half of the Rust front end's index writer
+// (rust/README.md): Rust writes the shared index itself, byte-identical to
+// this, and hands a write here when it cannot carry it (a path that is not
+// UTF-8) or when RNAV_RS_GO_WRITER=1 asks it to.
 func EnsureIndex() {
 	root := mustWd("files")
 	ensureIndex(ondemand.NewOnDemand(root), root)
