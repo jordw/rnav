@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""rs-writer-ticks: Go-ticked vs Rust-ticked indexes, byte for byte.
+
+    scripts/rs-writer-ticks [--rounds N] [--seed S] [--go RNAV_GO] [--rs RNAV_RS] <worktree>
+
+<worktree> is a git work tree this script EDITS (pass a scratch copy). Two
+index homes, one per writer, start from the same full build. Each round
+applies the same edits to the tree (modify, append, truncate, add in an
+existing and in a new directory, delete, rename, binary, mtime-only touch,
+a deep-nesting file past the walk's 1 MiB cap, and every few rounds a git
+commit), ages both walk stamps past the 3 s TTL, then runs Go's
+`__ensure-index` on one home and the Rust writer's native `__ensure-index` on
+the other (it must not hand the write to Go). After each round these must be
+byte-identical: trigram.idx, extractor-version, the dirty tracker
+(trigram.dirty, the deferred-patch path of indexes >= 32 MiB) and the walk
+stamp's watch list. Extra rounds check the rebuild paths: a stale extractor
+stamp, a trigram-only index (no FlagSymbolsComplete), an index Go ticked
+then Rust ticks (and the reverse), and an injected parser panic
+(RNAV_RS_TEST_PANIC, which Go has no hook for: the Rust index must equal
+Go's with that file's symbols dropped, checked through the symbol table).
+"""
+import argparse, hashlib, os, random, shutil, struct, subprocess, sys, tempfile
+
+ap = argparse.ArgumentParser()
+ap.add_argument("tree")
+ap.add_argument("--rounds", type=int, default=8)
+ap.add_argument("--seed", type=int, default=1)
+here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ap.add_argument("--go", default=os.environ.get("RNAV_GO"))
+ap.add_argument("--rs", default=os.environ.get("RNAV_RS", os.path.join(here, "rust/target/release/rnav")))
+a = ap.parse_args()
+tree = os.path.abspath(a.tree)
+rnd = random.Random(a.seed)
+tmp = tempfile.mkdtemp(prefix="rs-writer-ticks.")
+if not a.go:
+    a.go = os.path.join(tmp, "rnav-go")
+    subprocess.run(["go", "build", "-o", a.go, "."], cwd=here, check=True)
+homes = {"go": os.path.join(tmp, "go-home"), "rs": os.path.join(tmp, "rs-home")}
+fails = 0
+
+
+def run(side, home, extra_env=None):
+    env = dict(os.environ, RNAV_HOME=home)
+    env.pop("RNAV_RS_NATIVE", None)
+    if side == "go":
+        env["RNAV_FROM_RS"] = "1"
+        cmd = [a.go, "__ensure-index"]
+    else:
+        env.update(RNAV_RS_NATIVE="__ensure-index", RNAV_GO="/nonexistent")
+        cmd = [a.rs, "__ensure-index"]
+    env.update(extra_env or {})
+    r = subprocess.run(cmd, cwd=tree, env=env, capture_output=True)
+    if r.returncode != 0:
+        sys.exit(f"{side} __ensure-index exit {r.returncode} (3: Rust handed the write to Go): {r.stderr[-2000:]!r}")
+    return r
+
+
+def idx_dir(home):
+    d = os.path.join(home, "repos")
+    subs = os.listdir(d) if os.path.isdir(d) else []
+    return os.path.join(d, subs[0]) if subs else None
+
+
+def read(p):
+    try:
+        with open(p, "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def header(b):
+    if not b or len(b) < 72:
+        return "none"
+    nf, nt = struct.unpack_from("<II", b, 12)
+    ns, = struct.unpack_from("<I", b, 44)
+    nk, fl = struct.unpack_from("<II", b, 64)
+    return f"files={nf} trigrams={nt} symbols={ns} namekeys={nk} flags={fl}"
+
+
+def compare(label):
+    global fails
+    g, r = idx_dir(homes["go"]), idx_dir(homes["rs"])
+    bad = []
+    for name in ("trigram.idx", "extractor-version", "trigram.dirty"):
+        if read(os.path.join(g, name)) != read(os.path.join(r, name)):
+            bad.append(name)
+    ws = [read(os.path.join(d, ".walk.stamp")) for d in (g, r)]
+    watch = [w.split(b"\n", 1)[1] if w and b"\n" in w else w for w in ws]
+    if watch[0] != watch[1]:
+        bad.append(".walk.stamp watch list")
+    gi = read(os.path.join(g, "trigram.idx"))
+    dirty = read(os.path.join(g, "trigram.dirty"))
+    nd = len([l for l in (dirty or b"").split(b"\n") if l.strip()])
+    print(f"{label}: {'IDENTICAL' if not bad else 'DIFFER: ' + ', '.join(bad)} ({header(gi)}, {len(gi or b'')} bytes, tracker {nd})")
+    if bad:
+        fails += 1
+        keep = os.path.join(tmp, f"diff-{label}")
+        shutil.copytree(g, keep + "-go")
+        shutil.copytree(r, keep + "-rs")
+
+
+def age_stamps():
+    for h in homes.values():
+        p = os.path.join(idx_dir(h), ".walk.stamp")
+        if os.path.exists(p):
+            st = os.stat(p)
+            os.utime(p, (st.st_atime - 10, st.st_mtime - 10))
+
+
+def both(label, extra_env=None):
+    age_stamps()
+    run("go", homes["go"])
+    run("rs", homes["rs"], extra_env)
+    compare(label)
+
+
+def sources():
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=tree, capture_output=True, check=True).stdout
+    fs = [p.decode() for p in out.split(b"\0") if p]
+    return sorted(p for p in fs if os.path.isfile(os.path.join(tree, p)) and not os.path.islink(os.path.join(tree, p)))
+
+
+SNIPPETS = {
+    ".go": "\nfunc ZzTick{n}() int {{ return {n} }}\n",
+    ".py": "\ndef zz_tick_{n}():\n    return {n}\n",
+    ".ts": "\nexport function zzTick{n}() {{ return `${{{n}}}`; }}\n",
+    ".js": "\nfunction zzTick{n}() {{ return {n}; }}\n",
+    ".rb": "\ndef zz_tick_{n}\n  \"#{{{n}}}\"\nend\n",
+    ".java": "\nclass ZzTick{n} {{ int f() {{ return {n}; }} }}\n",
+    ".kt": "\nfun zzTick{n}() = \"${{{n}}}\"\n",
+    ".scala": "\nobject ZzTick{n} {{ def f = {n} }}\n",
+    ".cs": "\nclass ZzTick{n} {{ int F() => {n}; }}\n",
+    ".swift": "\nfunc zzTick{n}() -> Int {{ {n} }}\n",
+    ".php": "\nfunction zz_tick_{n}() {{ return {n}; }}\n",
+    ".c": "\nint zz_tick_{n}(void) {{ return {n}; }}\n",
+    ".h": "\nint zz_tick_{n}(void);\n",
+    ".cc": "\nnamespace zz {{ int tick{n}() {{ return {n}; }} }}\n",
+    ".lua": "\nfunction zz_tick_{n}() return {n} end\n",
+    ".zig": "\npub fn zzTick{n}() u32 {{ return {n}; }}\n",
+    ".rs": "\npub fn zz_tick_{n}() -> u32 {{ {n} }}\n",
+    ".yml": "\nzz_tick_{n}: {n}\n",
+}
+counter = [0]
+
+
+def snippet(path):
+    counter[0] += 1
+    ext = os.path.splitext(path)[1].lower()
+    return SNIPPETS.get(ext, "\nzz tick {n}\n").format(n=counter[0])
+
+
+def edit_round(i):
+    fs = sources()
+    w = lambda p: os.path.join(tree, p)
+    pick = lambda k: rnd.sample(fs, min(k, len(fs)))
+    for p in pick(4):  # append a definition
+        with open(w(p), "a") as f:
+            f.write(snippet(p))
+    for p in pick(1):  # rewrite: keep the first half
+        b = read(w(p)) or b""
+        with open(w(p), "wb") as f:
+            f.write(b[: len(b) // 2])
+    for p in pick(1):  # mtime only
+        st = os.stat(w(p))
+        os.utime(w(p), ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_007))
+    d = os.path.dirname(rnd.choice(fs))
+    for ext in rnd.sample(sorted(SNIPPETS), 3):  # add next to existing files
+        p = os.path.join(d, f"zz_added_{i}{ext}")
+        with open(w(p), "w") as f:
+            f.write(snippet(p))
+    nd = os.path.join(d, f"zz_newdir_{i}", "deeper")  # add in new directories
+    os.makedirs(w(nd), exist_ok=True)
+    for ext in (".go", ".ts", ".py"):
+        with open(w(os.path.join(nd, "x" + ext)), "w") as f:
+            f.write(snippet(ext))
+    fs = sources()
+    for p in pick(2):  # delete
+        if os.path.exists(w(p)):
+            os.remove(w(p))
+    for p in pick(2):  # rename (extension kept, or changed to .ts)
+        if os.path.exists(w(p)):
+            q = p + (".ts" if i % 2 else ".renamed" + os.path.splitext(p)[1])
+            os.rename(w(p), w(q))
+    for p in pick(1):  # becomes binary
+        if os.path.exists(w(p)):
+            with open(w(p), "ab") as f:
+                f.write(b"\0binary\0")
+    if i == 2:  # deep nesting past the walk's cap: a patch re-reads it anyway
+        fs2 = [p for p in sources() if p.endswith(".ts")]
+        if fs2:
+            with open(w(fs2[0]), "a") as f:
+                f.write("\nconst zzDeep = " + "`${" * 700_000 + ";\n")
+    if i % 3 == 2:  # move .git/index
+        subprocess.run(["git", "add", "-A"], cwd=tree, check=True, capture_output=True)
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", f"round {i}", "--no-verify"],
+                       cwd=tree, check=True, capture_output=True)
+
+
+print(f"rs-writer-ticks: {tree} (scratch {tmp})")
+run("go", homes["go"])
+run("rs", homes["rs"])
+compare("full build")
+both("no change")
+for i in range(a.rounds):
+    edit_round(i)
+    both(f"round {i}")
+
+# Rebuild paths.
+for h in homes.values():
+    with open(os.path.join(idx_dir(h), "extractor-version"), "w") as f:
+        f.write("format 4 extractor 0\n")
+both("stale extractor stamp (rebuild)")
+for h in homes.values():  # clear FlagSymbolsComplete: a trigram-only index
+    p = os.path.join(idx_dir(h), "trigram.idx")
+    b = bytearray(read(p))
+    b[68:72] = b"\0\0\0\0"
+    open(p, "wb").write(b)
+both("flag cleared (rebuild)")
+
+# Cross-writer: each side ticks the other's index.
+edit_round(100)
+g, r = idx_dir(homes["go"]), idx_dir(homes["rs"])
+for name in ("trigram.idx", ".walk.stamp", "extractor-version"):
+    shutil.copy2(os.path.join(g, name), os.path.join(r, name + ".go"))
+    shutil.copy2(os.path.join(r, name), os.path.join(g, name))
+    os.replace(os.path.join(r, name + ".go"), os.path.join(r, name))
+both("cross-writer tick (Go ticks Rust's index, Rust ticks Go's)")
+
+# Injected parser panic: the Rust index drops that file's symbols, nothing else.
+victim = next((p for p in sources() if p.endswith((".go", ".ts", ".py", ".rb", ".java", ".c", ".cs", ".zig"))), None)
+if victim:
+    with open(os.path.join(tree, victim), "a") as f:
+        f.write(snippet(victim))
+    age_stamps()
+    run("go", homes["go"])
+    rr = run("rs", homes["rs"], {"RNAV_RS_TEST_PANIC": victim, "RNAV_DEBUG": "1"})
+    msg = rr.stderr.decode(errors="replace")
+    gi, ri = (read(os.path.join(idx_dir(h), "trigram.idx")) for h in homes.values())
+
+    def syms(b):  # (path, name, kind, lines, bytes) per symbol
+        nf, = struct.unpack_from("<I", b, 12)
+        fto, = struct.unpack_from("<Q", b, 28)
+        ns, = struct.unpack_from("<I", b, 44)
+        so, = struct.unpack_from("<Q", b, 48)
+        files, pos = [], fto
+        for _ in range(nf):
+            n, = struct.unpack_from("<H", b, pos)
+            files.append(b[pos + 2:pos + 2 + n].decode())
+            pos += 2 + n + 16
+        out, pos = [], so
+        for _ in range(ns):
+            fid, n = struct.unpack_from("<IH", b, pos)
+            out.append((files[fid], b[pos + 6:pos + 6 + n], b[pos + 6 + n:pos + 6 + n + 17]))
+            pos += 6 + n + 17
+        return files, out
+
+    gf, gs = syms(gi)
+    rf, rs_ = syms(ri)
+    want = [s for s in gs if s[0] != victim]
+    ok = gf == rf and want == rs_ and len(want) < len(gs) and f"rnav: parser panic on {tree}/{victim}" in msg
+    ok = ok and struct.unpack_from("<I", ri, 68)[0] == 1
+    print(f"injected panic on {victim}: {'OK' if ok else 'FAILED'} (Go {len(gs)} symbols, Rust {len(rs_)}, "
+          f"{len(gs) - len(want)} dropped; stderr: {msg.strip()[:120]!r})")
+    if not ok:
+        fails += 1
+    # Rust's index without the panic: a forced rebuild equals Go's again.
+    for h in homes.values():
+        os.remove(os.path.join(idx_dir(h), "trigram.idx"))
+    both("rebuild after the panic")
+
+print(f"rs-writer-ticks: {'all identical' if not fails else f'{fails} FAILED'} (scratch {tmp})")
+if not fails:
+    shutil.rmtree(tmp)
+sys.exit(1 if fails else 0)

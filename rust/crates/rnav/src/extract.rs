@@ -11,17 +11,22 @@
 //!   RNAV_DEBUG is set, and then prints Go's line for it.
 //! - Parsers recurse per nesting level (TS templates, Ruby and Kotlin
 //!   interpolation, ...): Go's goroutine stacks grow to 1 GiB, a Rust thread's
-//!   does not, so every extraction runs on a thread with `PARSE_STACK` bytes
-//!   of stack (`index.rs` spawns them).
+//!   does not, so every extraction runs on a thread with a big stack
+//!   (`PARSE_STACK`, `PATCH_STACK`; `index.rs` spawns them).
 use std::cell::RefCell;
 use std::sync::OnceLock;
 
-/// Stack size of every thread that runs a parser. Go's limit is 1 GiB per
-/// goroutine; the deepest nesting a file can reach under the walk's 1 MiB cap
-/// needs far less (rust/SPIKE-writer.md, decision b), and the stack is only
-/// reserved address space: pages are touched (committed) as recursion
-/// reaches them.
-pub const PARSE_STACK: usize = 1 << 30;
+/// Stack size of the full build's parser threads. Their files are at most
+/// 1 MiB (the walk's cap), and the deepest nesting found in a 1 MiB file
+/// (an unclosed TS template `` `${ `` repeated) needs about 43 MiB
+/// (rust/SPIKE-writer.md, decision b): a 6x margin. The stack is reserved
+/// address space; pages are committed only as recursion reaches them.
+pub const PARSE_STACK: usize = 256 << 20;
+
+/// Stack size of the patch's parser thread: a modified file is re-read
+/// whatever its size (Go's collectPatches has no cap), so this one gets Go's
+/// own goroutine limit, 1 GiB. One thread, reserved like the above.
+pub const PATCH_STACK: usize = 1 << 30;
 
 /// store.SymbolEntry without its FileID (the build assigns it).
 #[derive(Clone, Debug, PartialEq, Eq)]

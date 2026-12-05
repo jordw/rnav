@@ -15,7 +15,7 @@
 //! Go's for every language, `NATIVE_WRITER` flips and the writer below (today
 //! trigram-only, as checked by scripts/rsdiff-index) gains the symbol half.
 
-use crate::extract::{Sym, PARSE_STACK};
+use crate::extract::{Sym, PARSE_STACK, PATCH_STACK};
 use crate::trigram::extract_trigrams;
 use crate::walk::{self, IgnoreFilter, Walker};
 use std::collections::{HashMap, HashSet};
@@ -1200,7 +1200,7 @@ fn patch_dirty_files(root: &Path, rnav_dir: &Path, dirty: &[String], extract: Op
     let (patches, deleted) = if extract.is_some() {
         std::thread::scope(|s| {
             std::thread::Builder::new()
-                .stack_size(PARSE_STACK)
+                .stack_size(PATCH_STACK)
                 .spawn_scoped(s, || collect_patches(root, dirty, extract))
                 .ok()
                 .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
