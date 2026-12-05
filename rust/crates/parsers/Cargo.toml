@@ -1,0 +1,18 @@
+[package]
+name = "parsers"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Spike B: Rust port of rnav's Go, Python and TypeScript symbol parsers (std only)"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "symdump"
+path = "src/bin/symdump.rs"
+
+# Used when built standalone; a workspace root's profile wins otherwise.
+[profile.release]
+lto = true
+codegen-units = 1

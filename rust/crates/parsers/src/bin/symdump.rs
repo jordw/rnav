@@ -1,0 +1,168 @@
+//! Rust side of the differential oracle: same input (paths on stdin) and
+//! byte-identical output format as internal/codeindex/ondemand/cmd/symdump.
+use parsers::types::{lang_for_path, parse_bytes, parse_lang, Lang};
+use parsers::{go, python, ts};
+use std::io::{BufRead, Write};
+use std::time::Instant;
+
+fn esc(out: &mut Vec<u8>, s: &[u8]) {
+    out.push(b'"');
+    for &c in s {
+        match c {
+            b'"' => out.extend_from_slice(b"\\\""),
+            b'\\' => out.extend_from_slice(b"\\\\"),
+            c if c < 0x20 || c >= 0x7f => out.extend_from_slice(format!("\\u{:04x}", c).as_bytes()),
+            c => out.push(c),
+        }
+    }
+    out.push(b'"');
+}
+
+fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
+    std::panic::catch_unwind(|| {
+        let mut parts: Vec<Vec<u8>> = Vec::new();
+        match lang {
+            Lang::Go => {
+                for im in go::parse_go(src).imports {
+                    let mut b = vec![b'['];
+                    esc(&mut b, &im.path);
+                    b.push(b',');
+                    esc(&mut b, &im.alias);
+                    b.extend_from_slice(format!(",{}]", im.line).as_bytes());
+                    parts.push(b);
+                }
+            }
+            Lang::Python => {
+                for im in python::parse_python(src).imports {
+                    let mut b = vec![b'['];
+                    esc(&mut b, &im.path);
+                    b.extend_from_slice(format!(",{}]", im.line).as_bytes());
+                    parts.push(b);
+                }
+            }
+            Lang::TS | Lang::TSX => {
+                let r = if lang == Lang::TS { ts::parse_ts(src) } else { ts::parse_tsx(src) };
+                for im in r.imports {
+                    let mut b = vec![b'['];
+                    esc(&mut b, &im.path);
+                    b.extend_from_slice(format!(",{}]", im.line).as_bytes());
+                    parts.push(b);
+                }
+            }
+        }
+        parts.join(&b","[..])
+    })
+    .ok()
+}
+
+fn dump(out: &mut Vec<u8>, path: &str, src: &[u8]) {
+    let lang = lang_for_path(path).unwrap();
+    out.extend_from_slice(b"{\"f\":");
+    esc(out, path.as_bytes());
+    out.extend_from_slice(b",\"s\":[");
+    for (i, s) in parse_bytes(path, src).iter().enumerate() {
+        if i > 0 {
+            out.push(b',');
+        }
+        out.push(b'[');
+        esc(out, s.typ.as_bytes());
+        out.push(b',');
+        esc(out, &s.name);
+        out.extend_from_slice(
+            format!(",{},{},{},{},{},", s.start_line, s.end_line, s.start_byte, s.end_byte, s.parent_index).as_bytes(),
+        );
+        esc(out, &s.receiver);
+        out.push(b']');
+    }
+    out.extend_from_slice(b"],\"i\":[");
+    match imports(lang, src) {
+        Some(b) => {
+            out.extend_from_slice(&b);
+            out.extend_from_slice(b"]}");
+        }
+        None => out.extend_from_slice(b"],\"panic\":true}"),
+    }
+    out.push(b'\n');
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let mut bench = 0usize;
+    let mut i = 1;
+    while i < args.len() {
+        if args[i] == "-bench" {
+            bench = args[i + 1].parse().unwrap();
+            i += 1;
+        } else if let Some(v) = args[i].strip_prefix("-bench=") {
+            bench = v.parse().unwrap();
+        }
+        i += 1;
+    }
+    if std::env::var_os("RNAV_DEBUG").is_none() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let stdin = std::io::stdin();
+    let paths: Vec<String> = stdin
+        .lock()
+        .lines()
+        .map(|l| l.unwrap())
+        .filter(|p| !p.is_empty() && lang_for_path(p).is_some())
+        .collect();
+    let stdout = std::io::stdout();
+    let mut w = std::io::BufWriter::with_capacity(1 << 16, stdout.lock());
+    if bench > 0 {
+        run_bench(&mut w, &paths, bench);
+        return;
+    }
+    let mut out = Vec::with_capacity(1 << 16);
+    for p in &paths {
+        out.clear();
+        match std::fs::read(p) {
+            Ok(src) => dump(&mut out, p, &src),
+            Err(_) => out.extend_from_slice(format!("{{\"f\":{:?},\"err\":true}}\n", p).as_bytes()),
+        }
+        w.write_all(&out).unwrap();
+    }
+}
+
+fn run_bench(w: &mut impl Write, paths: &[String], n: usize) {
+    let mut by_lang: std::collections::BTreeMap<&str, Vec<(Lang, Vec<u8>)>> = Default::default();
+    for p in paths {
+        if let Ok(src) = std::fs::read(p) {
+            let l = lang_for_path(p).unwrap();
+            let key = match l {
+                Lang::Go => "go",
+                Lang::Python => "py",
+                Lang::TS | Lang::TSX => "ts",
+            };
+            by_lang.entry(key).or_default().push((l, src));
+        }
+    }
+    for (key, files) in by_lang {
+        let total: usize = files.iter().map(|f| f.1.len()).sum();
+        let mut times = Vec::new();
+        let mut nsyms = 0;
+        for _ in 0..n {
+            nsyms = 0;
+            let t0 = Instant::now();
+            for (l, src) in &files {
+                nsyms += parse_lang(*l, src).len();
+            }
+            times.push(t0.elapsed().as_secs_f64());
+        }
+        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let med = times[times.len() / 2];
+        writeln!(
+            w,
+            "rust {} files={} bytes={} syms={} median_s={:.4} min_s={:.4} MB/s={:.1}",
+            key,
+            files.len(),
+            total,
+            nsyms,
+            med,
+            times[0],
+            total as f64 / 1e6 / med
+        )
+        .unwrap();
+    }
+}

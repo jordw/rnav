@@ -1,0 +1,147 @@
+//! SymbolInfo and the handwritten_adapt.go adapters, plus Parse/ParseBytes
+//! dispatch (langs.go) for the ported languages.
+
+use crate::{go, python, ts};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SymbolInfo {
+    pub typ: &'static str,
+    pub name: Vec<u8>,
+    pub start_line: u32,
+    pub end_line: u32,
+    pub start_byte: u32,
+    pub end_byte: u32,
+    pub parent_index: i64,
+    pub receiver: Vec<u8>,
+}
+
+/// A parser's raw symbol, common shape for Python/TS (Go has receiver, no parent).
+pub struct RawSym {
+    pub typ: &'static str,
+    pub name: Vec<u8>,
+    pub start_line: i64,
+    pub end_line: i64,
+    pub parent: i64,
+    pub receiver: Vec<u8>,
+}
+
+pub fn compute_line_offsets(src: &[u8]) -> Vec<u32> {
+    let mut offsets = Vec::with_capacity(64);
+    offsets.push(0u32);
+    for (i, &b) in src.iter().enumerate() {
+        if b == b'\n' {
+            offsets.push((i + 1) as u32);
+        }
+    }
+    offsets
+}
+
+fn line_start_byte(offsets: &[u32], line: i64) -> u32 {
+    if line <= 0 || line > offsets.len() as i64 {
+        return 0;
+    }
+    offsets[(line - 1) as usize]
+}
+
+fn line_end_byte(offsets: &[u32], line: i64, src_len: usize) -> u32 {
+    if line <= 0 {
+        return 0;
+    }
+    if line >= offsets.len() as i64 {
+        return src_len as u32;
+    }
+    offsets[line as usize]
+}
+
+/// The *ToSymbolInfo adapters (all identical bar Go's ParentIndex = -1, which
+/// the Go port encodes in RawSym.parent).
+pub fn to_symbol_info(src: &[u8], syms: Vec<RawSym>) -> Vec<SymbolInfo> {
+    if syms.is_empty() {
+        return Vec::new();
+    }
+    let offsets = compute_line_offsets(src);
+    syms.into_iter()
+        .map(|s| SymbolInfo {
+            typ: s.typ,
+            name: s.name,
+            start_line: s.start_line as u32,
+            end_line: s.end_line as u32,
+            start_byte: line_start_byte(&offsets, s.start_line),
+            end_byte: line_end_byte(&offsets, s.end_line, src.len()),
+            parent_index: s.parent,
+            receiver: s.receiver,
+        })
+        .collect()
+}
+
+pub fn resolve_receivers(syms: &mut [SymbolInfo]) {
+    for i in 0..syms.len() {
+        let (pi, typ) = (syms[i].parent_index, syms[i].typ);
+        if !syms[i].receiver.is_empty() || pi < 0 || pi >= syms.len() as i64 {
+            continue;
+        }
+        if typ != "method" && typ != "function" {
+            continue;
+        }
+        let parent = &syms[pi as usize];
+        match parent.typ {
+            "class" | "struct" | "interface" | "impl" | "trait" | "enum" | "module" => {
+                let name = parent.name.clone();
+                syms[i].receiver = name;
+                if typ == "function" {
+                    syms[i].typ = "method";
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Lang {
+    Go,
+    Python,
+    TS,
+    TSX,
+}
+
+pub fn lang_for_path(path: &str) -> Option<Lang> {
+    let base = path.rsplit('/').next().unwrap_or(path);
+    let ext = match base.rfind('.') {
+        Some(i) => base[i..].to_ascii_lowercase(),
+        None => return None,
+    };
+    match ext.as_str() {
+        ".go" => Some(Lang::Go),
+        ".py" | ".pyi" => Some(Lang::Python),
+        ".ts" | ".mts" | ".cts" => Some(Lang::TS),
+        ".tsx" | ".js" | ".jsx" | ".mjs" | ".cjs" => Some(Lang::TSX),
+        _ => None,
+    }
+}
+
+pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
+    // safeParse: a panicking parser degrades to no symbols.
+    let r = std::panic::catch_unwind(|| match lang {
+        Lang::Go => to_symbol_info(src, go::parse_go(src).symbols),
+        Lang::Python => to_symbol_info(src, python::parse_python(src).symbols),
+        Lang::TS => to_symbol_info(src, ts::parse_ts(src).symbols),
+        Lang::TSX => to_symbol_info(src, ts::parse_tsx(src).symbols),
+    });
+    r.unwrap_or_default()
+}
+
+/// Parse (langs.go): dispatch by extension.
+pub fn parse(path: &str, src: &[u8]) -> Vec<SymbolInfo> {
+    match lang_for_path(path) {
+        Some(l) => parse_lang(l, src),
+        None => Vec::new(),
+    }
+}
+
+/// ParseBytes: Parse plus receiver resolution.
+pub fn parse_bytes(path: &str, src: &[u8]) -> Vec<SymbolInfo> {
+    let mut syms = parse(path, src);
+    resolve_receivers(&mut syms);
+    syms
+}
