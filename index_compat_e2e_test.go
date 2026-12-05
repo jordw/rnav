@@ -74,6 +74,13 @@ func TestIndex_IncompatibleOrCorruptIsRebuilt(t *testing.T) {
 		{"future version", setVersion(99)},
 		{"ancient version", setVersion(1)},
 		{"older v2 header", setVersion(2)},
+		{"previous v3 format", setVersion(3)},
+		// What a trigram-only (extractor-less) build writes, under a stamp
+		// that still matches: its empty symbol table must not be trusted.
+		{"symbol table not complete", func(b []byte) []byte {
+			binary.LittleEndian.PutUint32(b[68:72], 0)
+			return b
+		}},
 		{"bad magic", func(b []byte) []byte { copy(b, "NOTRNAV!"); return b }},
 		{"empty", func([]byte) []byte { return nil }},
 		{"truncated header", func(b []byte) []byte { return b[:20] }},
@@ -95,7 +102,7 @@ func TestIndex_IncompatibleOrCorruptIsRebuilt(t *testing.T) {
 				}
 			}
 			h, err := store.ReadHeader(dirs[0])
-			if err != nil || !store.HasSymbolIndex(dirs[0]) {
+			if err != nil || !store.HasSymbolIndex(dirs[0]) || !store.HasCompleteSymbols(dirs[0]) {
 				t.Errorf("index not rebuilt after a %s index: header %+v, %v", tc.name, h, err)
 			}
 			if _, _, _, _, err := store.LoadSymbolIndex(dirs[0]); err != nil {

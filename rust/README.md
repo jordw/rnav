@@ -86,13 +86,17 @@ Go and Rust read and write **the same index dir**
 rebuilds the other's index, and they share one lock protocol:
 
 - **One stamp.** `extractor-version` holds Go's `indexStamp()`,
-  `format 3 extractor 3\n`. The Rust constants are checked against the Go
+  `format 4 extractor 3\n`. The Rust constants are checked against the Go
   source by `cargo test` (`index::tests::stamp_matches_go`). If either side
   changes the format or the extractor version, that test fails.
-- **One trust rule.** The index is trusted when the stamp matches and the
-  index has symbols (Go's `HasSymbolIndex`: a valid v3 header with
-  `NumSymbols > 0`). Otherwise the next command rebuilds it. Rust uses
-  exactly this rule (`index::trusted`).
+- **One trust rule.** The index is trusted when the stamp matches and its
+  symbol table is complete (Go's `HasCompleteSymbols`: a valid v4 header with
+  `FlagSymbolsComplete`, set by a full build that ran the extractor over every
+  file, kept by ticks that re-extract what they patch, and never set by a
+  trigram-only writer). Otherwise the next command rebuilds it. A complete
+  table may be empty: a repo of only `.md`/`.txt` is built once, then ticked.
+  Rust uses exactly this rule (`index::trusted`); `stamp_matches_go` ties it,
+  the flag and the header size to the Go source.
 - **One writer, for now: Go.** The index holds every file's symbols, from all
   16 parsers. Rust has 3 of them, so it cannot write an index Go would trust.
   The spike wrote a trigram-only index under its own stamp, and Go rebuilt it
@@ -124,11 +128,12 @@ rebuilds the other's index, and they share one lock protocol:
 Tests: `scripts/rs-shared-index` (below), and `rustfront_e2e_test.go` for
 the Go entry.
 
-Known Go behaviour, kept as it is: in a repo with no symbols at all (only
-`.txt`/`.md` and the like), `HasSymbolIndex` is false after every build, so
-every command rebuilds the index (reusing unchanged files, then rewriting the
-stamp). Rust follows the same rule, so there it calls `__ensure-index` on
-every native command.
+Fixed since step 0: in a repo with no symbols at all (only `.txt`/`.md` and
+the like), the rule used to be "stamp and `NumSymbols > 0`", which such an
+index never met, so every command rebuilt it and Rust called `__ensure-index`
+on every native command. `NumSymbols > 0` was the only evidence that the
+extractor had run (a trigram-only index has no symbols either, and a tick never
+starts a symbol table), so format 4 records that evidence as a header flag.
 
 ## Harnesses
 
@@ -154,16 +159,24 @@ annotations come from a sidecar written by Go (`tools/rsoracle`,
 `RNAV_RS_ORACLE`) until the parsers are wired in. `src/oracle.rs` is the
 seam to replace.
 
-`rs-shared-index` does two things:
+`rs-shared-index` does three things:
 
 - It alternates Go and Rust `files` on one RNAV_HOME, with edits in between
   (modify, add, delete, commit, a burst of new files, the walk TTL aged each
   time). Every output must equal Go's on a freshly built private index, the
   two binaries must agree, and the stamp must never be rewritten.
+- It does the same in a repo of only text files (no symbols): the index must
+  be trusted with zero symbols, never rebuilt, and Rust must run no Go
+  process while nothing changed (counted through a wrapper in `RNAV_GO`).
 - It races 4 Go and 4 Rust processes on one index: cold, stale, and with a
   concurrent writer flipping a file. Every output must be one that a quiet
-  run gives, and afterwards the index must be trusted and answer `files` and
-  `orient` like a fresh one.
+  run gives. Under the writer that holds line by line: a query reads the
+  file more than once (search, symbol spans, printed lines), so one output
+  may take its `[Symbol]` from one version and the lines from the other.
+  That is the file changing during the query, and it is accepted. A crash, an
+  exit other than 0/1, a line or annotation from no version, or a lost hit
+  fails. Afterwards the index must be trusted and answer `files` and `orient`
+  like a fresh one.
 
 ## CI
 

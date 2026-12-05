@@ -22,6 +22,14 @@ covered and may change in any release.
 
 ## [Unreleased]
 
+### Fixed
+
+- In a repo whose files have no symbols at all (only Markdown, text and the
+  like), every command rebuilt the index from scratch. The index now records
+  that its symbol table is complete even when it is empty, so such a repo is
+  indexed once and then updated incrementally like any other. The index format
+  goes to version 4: existing indexes are rebuilt once, on the first command.
+
 ## [1.0.0] - Unreleased
 
 The first stable release. rnav is a command-line tool AI coding agents use to

@@ -60,8 +60,8 @@ func TestSymbolIndexRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Version != 3 {
-		t.Errorf("version = %d, want 3", h.Version)
+	if h.Version != currentVersion {
+		t.Errorf("version = %d, want %d", h.Version, currentVersion)
 	}
 	if h.NumSymbols != 3 {
 		t.Errorf("numSymbols = %d, want 3", h.NumSymbols)

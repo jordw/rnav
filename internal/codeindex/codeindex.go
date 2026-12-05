@@ -97,15 +97,18 @@ func indexStamp() string {
 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
 	v, _ := trigramOnce.LoadOrStore(rnavDir, &sync.Once{})
 	v.(*sync.Once).Do(func() {
-		// No index yet, or one built by an older extractor (whose symbols for
-		// unchanged files would never be refreshed) -> full build; otherwise
-		// incrementally reconcile. (Tick only patches an existing index, so the
-		// first build must be full.)
+		// No index yet, one built by an older extractor (whose symbols for
+		// unchanged files would never be refreshed), or one whose symbol
+		// table is not complete (a trigram-only build: a tick never starts
+		// a symbol table) -> full build; otherwise incrementally reconcile.
+		// (Tick only patches an existing index, so the first build must be
+		// full.) A complete index with no symbols at all (a repo of only
+		// text) is trusted like any other: it is built once, then ticked.
 		stamp := filepath.Join(rnavDir, "extractor-version")
-		if got, _ := os.ReadFile(stamp); !store.HasSymbolIndex(rnavDir) || string(got) != indexStamp() {
+		if got, _ := os.ReadFile(stamp); !store.HasCompleteSymbols(rnavDir) || string(got) != indexStamp() {
 			// A full build still reuses entries whose mtime is unchanged, so
 			// an outdated index is dropped first to force re-extraction.
-			if store.HasSymbolIndex(rnavDir) {
+			if store.HasCompleteSymbols(rnavDir) {
 				_ = os.Remove(filepath.Join(rnavDir, store.TrigramFile))
 			}
 			if store.BuildFullFromWalk(root, rnavDir, walk.RepoFiles, nil, extractor) == nil {
