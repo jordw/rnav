@@ -54,7 +54,8 @@ no language server, build step or configuration.
   changed files to their tests. `rnav verify --detect` / `--save` set it up.
 - **Setup**: `rnav install` writes the agent cheatsheet into
   `~/.claude/CLAUDE.md` as a managed block; `rnav help <topic>` documents each
-  area; `rnav version`.
+  area and `rnav help <command>` (or `rnav <command> --help`) lists its flags;
+  `rnav version`.
 - **Platforms**: Linux, macOS and Windows on amd64 and arm64. Paths print
   repo-relative with `/` everywhere; CRLF files keep their line endings.
 - **Compatibility promise** for 1.x ([STABILITY.md](STABILITY.md)) and

@@ -10,7 +10,7 @@ any release. Breaking anything in the first list needs rnav 2.0.
 **Commands and flags.** The command names (`orient`, `focus`, `files`, `refs`,
 `changed`, `plan`, `commit`, `install`, `verify`, `version`), the plan/commit
 intents (`rename`, `replace`, `insert`, `drop`, `set`, `create`), every flag
-`rnav help` lists, and whether a flag takes a value. A flag keeps its meaning.
+`rnav help <command>` lists, and whether a flag takes a value. A flag keeps its meaning.
 Positional syntax is stable too: `rename Old --to New`, the vote mask after a
 `commit rename` or `commit drop --match`, `set <file> <key.path> <value>`, and
 the `@file` / `@-` (stdin) / `@@literal` forms of a value.
