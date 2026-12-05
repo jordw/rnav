@@ -43,6 +43,7 @@ step "3. parsers: fixtures corpus, targeted inputs, this repo"
 fx=$T/fixtures; rm -rf "$fx"; mkdir -p "$fx/targeted"
 go run ./internal/codeindex/ondemand/cmd/fixturecorpus -out "$fx/lits" -mutants 10 \
   internal/codeindex/ondemand/*_test.go internal/lexkit/*_test.go >/dev/null || bad "fixturecorpus"
+python3 -c 'import glob,os,sys;[os.link(f,f[:-3]+e) for f in glob.glob(sys.argv[1]+"/*.go") for e in (".java",".kt",".scala")]' "$fx/lits"  # java, kotlin, scala
 for f in rust/crates/parsers/testdata/targeted/*; do
   b=$(basename "$f"); cp "$f" "$fx/targeted/${b%.in}"   # *.go.in: kept out of gofmt's way
 done

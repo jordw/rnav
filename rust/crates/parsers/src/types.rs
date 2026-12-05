@@ -2,6 +2,7 @@
 //! dispatch (langs.go) for the ported languages.
 
 use crate::{go, python, ts};
+use crate::{java, kotlin, scala};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SymbolInfo {
@@ -103,6 +104,9 @@ pub enum Lang {
     Python,
     TS,
     TSX,
+    Java,
+    Kotlin,
+    Scala,
 }
 
 pub fn lang_for_path(path: &str) -> Option<Lang> {
@@ -116,6 +120,9 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
         ".py" | ".pyi" => Some(Lang::Python),
         ".ts" | ".mts" | ".cts" => Some(Lang::TS),
         ".tsx" | ".js" | ".jsx" | ".mjs" | ".cjs" => Some(Lang::TSX),
+        ".java" => Some(Lang::Java),
+        ".kt" | ".kts" => Some(Lang::Kotlin),
+        ".scala" | ".sc" => Some(Lang::Scala),
         _ => None,
     }
 }
@@ -127,6 +134,9 @@ pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
         Lang::Python => to_symbol_info(src, python::parse_python(src).symbols),
         Lang::TS => to_symbol_info(src, ts::parse_ts(src).symbols),
         Lang::TSX => to_symbol_info(src, ts::parse_tsx(src).symbols),
+        Lang::Java => to_symbol_info(src, java::parse_java(src).symbols),
+        Lang::Kotlin => to_symbol_info(src, kotlin::parse_kotlin(src).symbols),
+        Lang::Scala => to_symbol_info(src, scala::parse_scala(src).symbols),
     });
     r.unwrap_or_default()
 }

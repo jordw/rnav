@@ -56,8 +56,23 @@ func lang(path string) string {
 		return "ts"
 	case ".tsx", ".js", ".jsx", ".mjs", ".cjs":
 		return "tsx"
+	case ".java":
+		return "java"
+	case ".kt", ".kts":
+		return "kotlin"
+	case ".scala", ".sc":
+		return "scala"
 	}
 	return ""
+}
+
+// pathLine formats one `[path,line]` import (the JVM parsers' shape).
+func pathLine(path string, line int) string {
+	var sb strings.Builder
+	sb.WriteByte('[')
+	esc(&sb, path)
+	sb.WriteString("," + strconv.Itoa(line) + "]")
+	return sb.String()
 }
 
 // imports runs the raw parser for its imports; panicked reports a recovered panic.
@@ -98,6 +113,18 @@ func imports(b *strings.Builder, l string, src []byte) (panicked bool) {
 			esc(&sb, im.Path)
 			sb.WriteString("," + strconv.Itoa(im.Line) + "]")
 			parts = append(parts, sb.String())
+		}
+	case "java":
+		for _, im := range ondemand.ParseJava(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "kotlin":
+		for _, im := range ondemand.ParseKotlin(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "scala":
+		for _, im := range ondemand.ParseScala(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
 		}
 	}
 	b.WriteString(strings.Join(parts, ","))

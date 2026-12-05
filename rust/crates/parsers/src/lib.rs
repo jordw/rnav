@@ -3,8 +3,11 @@
 //! and the lexkit primitives they use. The Go code is the oracle; see
 //! ../../SPIKE-parsers.md.
 pub mod go;
+pub mod java;
+pub mod kotlin;
 pub mod lexkit;
 pub mod python;
+pub mod scala;
 pub mod ts;
 pub mod types;
 

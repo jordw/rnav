@@ -22,8 +22,12 @@ case $lang in
   go) re='\.go$' ;;
   py) re='\.pyi?$' ;;
   ts) re='\.([cm]?[jt]s|[jt]sx)$' ;;
+  java) re='\.java$' ;;
+  kotlin) re='\.kts?$' ;;
+  scala) re='\.(scala|sc)$' ;;
   all) re='\.(go|pyi?|[cm]?[jt]s|[jt]sx)$' ;;
 esac
+[ "$lang" = all ] && re="$re|\.(java|kts?|scala|sc)\$"   # java, kotlin, scala
 : > "$OUT/files"
 for d in "$@"; do find "$d" -type f -not -path '*/.git/*' | grep -iE "$re" || true; done | LC_ALL=C sort >> "$OUT/files"
 "$OUT/symdump-go" < "$OUT/files" > "$OUT/go.jsonl"
