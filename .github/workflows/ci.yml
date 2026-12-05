@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, autocrlf=${{ matrix.autocrlf }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        autocrlf: ['false']
+        include:
+          # Git for Windows' default: the checkout (and every repo the tests
+          # create without their own config) gets CRLF working files.
+          - os: windows-latest
+            autocrlf: 'true'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Before checkout, so the checkout itself honours it.
+      - name: Configure git
+        run: |
+          git config --global core.autocrlf ${{ matrix.autocrlf }}
+          git config --global user.name "rnav CI"
+          git config --global user.email "ci@rnav.invalid"
+          git config --global init.defaultBranch main
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Line endings of the checkout
+        run: git ls-files --eol | sed -n 1,5p  # sed reads to EOF: no SIGPIPE under pipefail
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test -count=1 ./...
+
+  cross-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Build and vet every target
+        run: |
+          set -e
+          for os in linux darwin windows; do
+            for arch in amd64 arm64; do
+              echo "== $os/$arch"
+              GOOS=$os GOARCH=$arch go build -o /dev/null .
+              GOOS=$os GOARCH=$arch go vet ./...
+              # Compile every package's tests too: catches platform-only test code.
+              for pkg in $(go list ./...); do
+                GOOS=$os GOARCH=$arch go test -c -o /dev/null "$pkg"
+              done
+            done
+          done

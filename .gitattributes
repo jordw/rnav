@@ -1,0 +1,5 @@
+# Embedded into the binary (go:embed): keep them byte-identical on every
+# platform, whatever core.autocrlf says, so the installed instruction block
+# and its hash do not depend on where rnav was built.
+AGENTS.md text eol=lf
+help/*.md text eol=lf
