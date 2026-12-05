@@ -5,8 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
+	atomicio "github.com/jordw/rnav/internal/atomic"
 	"github.com/jordw/rnav/internal/codeindex/staleness"
 )
 
@@ -48,6 +51,55 @@ func stampWalk(rnavDir string) {
 	now := time.Now()
 	if err := os.Chtimes(path, now, now); err != nil {
 		_ = os.WriteFile(path, nil, 0o600)
+	}
+}
+
+// walkStampMagic heads the walk stamp's content: the start time of the last
+// reconciling walk, then one directory per line for its watch list.
+const walkStampMagic = "rnav-walk 1 "
+
+// readWalkStamp returns the start time (unix nanos) of the last reconciling
+// walk and the directories it left to watch (staleness.DirScan.Watch). A
+// missing or unrecognised stamp returns 0: the next scan lists every
+// directory, the safe default.
+func readWalkStamp(rnavDir string) (int64, []string) {
+	data, err := os.ReadFile(filepath.Join(rnavDir, walkStampFile))
+	if err != nil {
+		return 0, nil
+	}
+	first, rest, _ := strings.Cut(string(data), "\n")
+	num, ok := strings.CutPrefix(first, walkStampMagic)
+	if !ok {
+		return 0, nil
+	}
+	since, err := strconv.ParseInt(num, 10, 64)
+	if err != nil {
+		return 0, nil
+	}
+	var dirs []string
+	for _, line := range strings.Split(rest, "\n") {
+		if line != "" {
+			dirs = append(dirs, line)
+		}
+	}
+	return since, dirs
+}
+
+// recordWalk stamps a completed reconciling walk: its mtime restarts
+// Staleness's TTL clock, and its content records when the walk started and
+// which directories it watches, for the next scan. The start time, not the
+// end, so an entry created while the walk ran is looked for again.
+func recordWalk(rnavDir string, start time.Time, watch []string) {
+	var b strings.Builder
+	b.WriteString(walkStampMagic)
+	b.WriteString(strconv.FormatInt(start.UnixNano(), 10))
+	b.WriteByte('\n')
+	for _, d := range watch {
+		b.WriteString(d)
+		b.WriteByte('\n')
+	}
+	if err := atomicio.WriteFile(filepath.Join(rnavDir, walkStampFile), []byte(b.String())); err != nil {
+		stampWalk(rnavDir)
 	}
 }
 
@@ -113,7 +165,8 @@ func IncrementalTick(root, rnavDir string, walkFn func(root string, fn func(path
 	// the symbol table or queries will return phantom symbols.
 	// New and modified files should have their symbols re-extracted
 	// so the index doesn't bleed coverage between full rebuilds.
-	changes := StatChanges(root, rnavDir)
+	start := time.Now()
+	changes, watch := statChanges(root, rnavDir)
 	if changes != nil {
 		var dirty []string
 		dirty = append(dirty, changes.Modified...)
@@ -139,19 +192,24 @@ func IncrementalTick(root, rnavDir string, walkFn func(root string, fn func(path
 			}
 			tracker.Mark(fresh...)
 			stampMtime(root, rnavDir)
-			stampWalk(rnavDir)
+			recordWalk(rnavDir, start, watch)
 			return
 		}
 		if len(dirty) > 0 {
 			PatchDirtyFiles(root, rnavDir, dirty, extractSymbols)
 			// PatchDirtyFiles stamps the new git mtime via the
 			// rewritten header; only the walk clock needs restarting.
-			stampWalk(rnavDir)
+			recordWalk(rnavDir, start, watch)
 			return
 		}
+		// Nothing changed for known files — stamp mtime and the walk clock
+		// so the fast path trips next time.
+		stampMtime(root, rnavDir)
+		recordWalk(rnavDir, start, watch)
+		return
 	}
-	// Nothing changed for known files — stamp mtime and the walk clock so
-	// the fast path trips next time.
+	// No index to compare against: nothing was scanned, so leave the
+	// stamp's scan record alone and only restart the clock.
 	stampMtime(root, rnavDir)
 	stampWalk(rnavDir)
 }

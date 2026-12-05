@@ -16,17 +16,32 @@ import (
 // staleness do the diff. Costs ~66ms on a 93k-file repo (Linux kernel).
 // Returns nil if no index exists.
 func StatChanges(root, rnavDir string) *staleness.Diff {
+	d, _ := statChanges(root, rnavDir)
+	return d
+}
+
+// statChanges is StatChanges, also returning the directories to watch on the
+// next scan (staleness.DirScan.Watch), which recordWalk persists. The scan
+// lists only directories changed since the last recorded walk started.
+func statChanges(root, rnavDir string) (*staleness.Diff, []string) {
 	snap := snapshotFromTrigram(rnavDir)
 	if snap == nil {
-		return nil
+		return nil, nil
 	}
-	d := staleness.CheckWithDirMtimes(root, snap, walk.IsAlwaysIgnoredPath)
+	since, watched := readWalkStamp(rnavDir)
+	f := walk.NewIgnoreFilter(root)
+	scan := staleness.CheckWithDirMtimes(root, snap, staleness.DirOptions{
+		IsIgnored: walk.IsAlwaysIgnoredPath,
+		SkipDir:   func(rel string) bool { return f.SkipsDir(root, rel) },
+		Since:     since,
+		Watch:     watched,
+	})
+	d := scan.Diff
 	// The scan finds new paths by listing directories, which also turns up
 	// symlinks, gitignored and oversized files the walk never indexes. Keep only
 	// what the walk would admit, or those paths read as "added" on every tick
 	// and each tick rewrites the whole index.
 	if d != nil && len(d.Added) > 0 {
-		f := walk.NewIgnoreFilter(root)
 		kept := d.Added[:0]
 		for _, rel := range d.Added {
 			if f.Admits(root, rel) {
@@ -35,7 +50,7 @@ func StatChanges(root, rnavDir string) *staleness.Diff {
 		}
 		d.Added = kept
 	}
-	return d
+	return d, scan.Watch
 }
 
 // snapshotFromTrigram mmaps the trigram index and parses the file
