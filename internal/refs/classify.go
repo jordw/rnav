@@ -25,7 +25,7 @@ type lang struct {
 	multiline bool     // "…" and '…' may span lines
 	triple    bool     // """…""" strings
 	tripleEsc bool     // backslash escapes inside """…"""
-	python    bool     // ''' too, and r/b/f/u/rb/fr… prefixes
+	python    bool     // ''' too, r/b/f/u/t prefixes, and f-string {…} fields as code
 	rustRaw   bool     // r#"…"#, br"…", cr"…"
 	swiftRaw  bool     // #"…"#, #"""…"""#
 	csharp    bool     // @"…" verbatim, $@"…", """…""" raw (3+ quotes)
@@ -401,15 +401,22 @@ func (c *classifier) prefixed(i int) (int, bool) {
 		return 0, false
 	}
 	b := src[i]
-	if lg.python && strings.IndexByte("rRbBfFuU", b) >= 0 {
+	if lg.python && strings.IndexByte("rRbBfFuUtT", b) >= 0 {
 		j := i + 1
-		if j < n && strings.IndexByte("rRbBfF", src[j]) >= 0 {
+		if j < n && strings.IndexByte("rRbBfFtT", src[j]) >= 0 {
 			j++
 		}
 		if j < n && (src[j] == '"' || src[j] == '\'') {
 			q := src[j]
-			if hasPrefixAt(src, j, strings.Repeat(string(q), 3)) {
-				return c.tripleQuoted(i, j, strings.Repeat(string(q), 3), true), true
+			delim := string(q)
+			if hasPrefixAt(src, j, strings.Repeat(delim, 3)) {
+				delim = strings.Repeat(delim, 3)
+			}
+			if bytes.ContainsAny(src[i:j], "fFtT") {
+				return c.pyFString(i, j, delim), true
+			}
+			if len(delim) == 3 {
+				return c.tripleQuoted(i, j, delim, true), true
 			}
 			end, closed := c.scanEscaped(j+1, q, false)
 			c.add(i, end, String, !closed)
@@ -537,6 +544,106 @@ func (c *classifier) tripleQuoted(start, quote int, delim string, escapes bool) 
 		j++
 	}
 	c.add(start, n, String, true)
+	return n
+}
+
+// pyFString records a Python f-string (or 3.14 t-string) whose prefix starts
+// at start and whose quote delim opens at quote: its text is string, each
+// {…} replacement field is code (PEP 701: it may hold strings with the same
+// quote, and nested f-strings). {{ and }} are literal braces. It returns the
+// index past the closing delimiter.
+func (c *classifier) pyFString(start, quote int, delim string) int {
+	src, n := c.src, len(c.src)
+	seg := start
+	j := quote + len(delim)
+	for j < n {
+		switch b := src[j]; {
+		case b == '\\':
+			if j+1 < n && (src[j+1] == '{' || src[j+1] == '}') {
+				j++ // \{ is a backslash, then a field
+			} else {
+				j += 2
+			}
+			continue
+		case hasPrefixAt(src, j, delim):
+			end := j + len(delim)
+			for len(delim) == 3 && end < n && src[end] == delim[0] {
+				end++
+			}
+			c.add(seg, end, String, false)
+			return end
+		case b == '\n' && len(delim) == 1:
+			c.add(seg, j, String, true)
+			return j
+		case b == '{' || b == '}':
+			if j+1 < n && src[j+1] == b {
+				j += 2
+				continue
+			}
+			if b == '{' {
+				c.add(seg, j+1, String, false)
+				j = c.pyField(j + 1)
+				seg = j - 1 // the closing '}' belongs to the string text
+				continue
+			}
+		}
+		j++
+	}
+	c.add(seg, n, String, true)
+	return n
+}
+
+// pyField scans the inside of an f-string replacement field from i: code up
+// to a top-level '!' conversion, ':' format spec or the closing '}'. It
+// returns the index past that '}'.
+func (c *classifier) pyField(i int) int {
+	src, n := c.src, len(c.src)
+	depth := 0
+	for i < n {
+		switch b := src[i]; {
+		case b == '(' || b == '[' || b == '{':
+			depth++
+		case b == ')' || b == ']':
+			depth--
+		case b == '}':
+			if depth == 0 {
+				return i + 1
+			}
+			depth--
+		case depth == 0 && b == ':':
+			return c.pySpec(i + 1)
+		case depth == 0 && b == '!' && !(i+1 < n && src[i+1] == '='):
+			// !r / !s / !a: the conversion letter is a name to the tokenizer too
+		default:
+			if j, ok := c.token(i); ok {
+				i = j
+				continue
+			}
+		}
+		i++
+	}
+	return n
+}
+
+// pySpec scans a format spec from i (just past the ':'): text, with nested
+// {…} fields as code. It returns the index past the field's closing '}'.
+func (c *classifier) pySpec(i int) int {
+	src, n := c.src, len(c.src)
+	seg := i
+	for i < n {
+		switch src[i] {
+		case '}':
+			c.add(seg, i, String, false)
+			return i + 1
+		case '{':
+			c.add(seg, i, String, false)
+			i = c.pyField(i + 1)
+			seg = i
+			continue
+		}
+		i++
+	}
+	c.add(seg, n, String, true)
 	return n
 }
 
