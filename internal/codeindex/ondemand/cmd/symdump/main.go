@@ -66,6 +66,10 @@ func lang(path string) string {
 		return "kotlin"
 	case ".scala", ".sc":
 		return "scala"
+	case ".lua":
+		return "lua"
+	case ".yml", ".yaml":
+		return "yaml"
 	}
 	return ""
 }
@@ -100,6 +104,14 @@ func imports(b *strings.Builder, l string, src []byte) (panicked bool) {
 		}
 	case "py":
 		for _, im := range ondemand.ParsePython(src).Imports {
+			var sb strings.Builder
+			sb.WriteByte('[')
+			esc(&sb, im.Path)
+			sb.WriteString("," + strconv.Itoa(im.Line) + "]")
+			parts = append(parts, sb.String())
+		}
+	case "lua":
+		for _, im := range ondemand.ParseLua(src).Imports {
 			var sb strings.Builder
 			sb.WriteByte('[')
 			esc(&sb, im.Path)

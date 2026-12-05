@@ -7,10 +7,12 @@ pub mod go;
 pub mod java;
 pub mod kotlin;
 pub mod lexkit;
+pub mod lua;
 pub mod python;
 pub mod ruby;
 pub mod scala;
 pub mod ts;
 pub mod types;
+pub mod yaml;
 
 pub use types::{parse, parse_bytes, Lang, SymbolInfo};

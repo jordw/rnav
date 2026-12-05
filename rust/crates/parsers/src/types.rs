@@ -4,6 +4,7 @@
 use crate::{erb, ruby};
 use crate::{go, python, ts};
 use crate::{java, kotlin, scala};
+use crate::{lua, yaml};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SymbolInfo {
@@ -110,6 +111,8 @@ pub enum Lang {
     Java,
     Kotlin,
     Scala,
+    Lua,
+    Yaml,
 }
 
 pub fn lang_for_path(path: &str) -> Option<Lang> {
@@ -128,6 +131,8 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
         ".java" => Some(Lang::Java),
         ".kt" | ".kts" => Some(Lang::Kotlin),
         ".scala" | ".sc" => Some(Lang::Scala),
+        ".lua" => Some(Lang::Lua),
+        ".yml" | ".yaml" => Some(Lang::Yaml),
         _ => None,
     }
 }
@@ -144,8 +149,24 @@ pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
         Lang::Java => to_symbol_info(src, java::parse_java(src).symbols),
         Lang::Kotlin => to_symbol_info(src, kotlin::parse_kotlin(src).symbols),
         Lang::Scala => to_symbol_info(src, scala::parse_scala(src).symbols),
+        Lang::Lua => to_symbol_info(src, lua::parse_lua(src).symbols),
+        Lang::Yaml => to_symbol_info(src, yaml_raw(yaml::parse_yaml(src))),
     });
     r.unwrap_or_default()
+}
+
+/// yamlToSymbolInfo's lineSpanSymbol: ParentIndex -1, no receiver.
+fn yaml_raw(syms: Vec<yaml::YamlSymbol>) -> Vec<RawSym> {
+    syms.into_iter()
+        .map(|s| RawSym {
+            typ: s.typ,
+            name: s.name,
+            start_line: s.start_line,
+            end_line: s.end_line,
+            parent: -1,
+            receiver: Vec::new(),
+        })
+        .collect()
 }
 
 /// Parse (langs.go): dispatch by extension.

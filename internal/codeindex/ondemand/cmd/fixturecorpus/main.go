@@ -64,6 +64,7 @@ func main() {
 	}
 	exts := []string{".go", ".py", ".ts", ".tsx"}
 	exts = append(exts, ".rb", ".erb") // step 1d: Ruby, ERB
+	exts = append(exts, ".lua", ".yaml")
 	rng := rand.New(rand.NewSource(1))
 	alphabet := []byte("{}()[]<>/*\"'`\\\n\r\t =;:,.@#$!?|&+-_aZ9\xc3\xa9\xff")
 	n := 0
