@@ -14,7 +14,10 @@ OUT=${OUT:-$(mktemp -d)}
 mkdir -p "$OUT"
 (cd "$top" && go build -o "$OUT/symdump-go" ./internal/codeindex/ondemand/cmd/symdump)
 (cd "$here" && cargo build --release -q)
-RS=${CARGO_TARGET_DIR:-$here/target}/release/symdump
+# Standalone, the crate builds into ./target; as a member of the rust/
+# workspace, into rust/target.
+tdir=$here/target; [ -f "$here/../../Cargo.toml" ] && tdir=$here/../../target
+RS=${CARGO_TARGET_DIR:-$tdir}/release/symdump
 case $lang in
   go) re='\.go$' ;;
   py) re='\.pyi?$' ;;

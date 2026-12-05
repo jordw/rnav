@@ -17,15 +17,36 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 func main() {
 	out := flag.String("out", "", "output dir")
 	mutants := flag.Int("mutants", 10, "mutants per fixture")
+	from := flag.String("from", "", "file listing source files to use whole (with -sample) instead of Go test literals")
+	sample := flag.Int("sample", 200, "with -from: how many of the listed files (every k-th)")
 	flag.Parse()
 	var lits [][]byte
 	seen := map[string]bool{}
 	fset := token.NewFileSet()
+	if *from != "" {
+		data, err := os.ReadFile(*from)
+		if err != nil {
+			panic(err)
+		}
+		var paths []string
+		for _, l := range strings.Split(string(data), "\n") {
+			if l != "" {
+				paths = append(paths, l)
+			}
+		}
+		step := max(1, len(paths)/(*sample))
+		for i := 0; i < len(paths); i += step {
+			if b, err := os.ReadFile(paths[i]); err == nil && len(b) >= 2 && len(b) < 200000 {
+				lits = append(lits, b)
+			}
+		}
+	}
 	for _, f := range flag.Args() {
 		af, err := parser.ParseFile(fset, f, nil, 0)
 		if err != nil {

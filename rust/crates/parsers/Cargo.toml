@@ -5,6 +5,14 @@ edition = "2021"
 publish = false
 description = "Spike B: Rust port of rnav's Go, Python and TypeScript symbol parsers (std only)"
 
+[features]
+# Opt-in: SIMD byte search (memchr) for the lexkit scans Go does with
+# bytes.IndexByte/Index assembly. Default build stays std-only.
+simd = ["dep:memchr"]
+
+[dependencies]
+memchr = { version = "2", optional = true }
+
 [lib]
 path = "src/lib.rs"
 

@@ -7,11 +7,24 @@ pub struct Scanner<'a> {
     pub line: i64,
 }
 
+#[cfg(feature = "simd")]
+#[inline]
+fn index_byte(s: &[u8], b: u8) -> Option<usize> {
+    memchr::memchr(b, s)
+}
+
+#[cfg(feature = "simd")]
+fn index_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    memchr::memmem::find(hay, needle)
+}
+
+#[cfg(not(feature = "simd"))]
 #[inline]
 fn index_byte(s: &[u8], b: u8) -> Option<usize> {
     s.iter().position(|&c| c == b)
 }
 
+#[cfg(not(feature = "simd"))]
 fn index_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() {
         return Some(0);
@@ -36,9 +49,22 @@ fn index_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
     None
 }
 
+#[cfg(feature = "simd")]
+fn count_nl_simd(s: &[u8]) -> i64 {
+    memchr::memchr_iter(b'\n', s).count() as i64
+}
+#[cfg(not(feature = "simd"))]
+fn count_nl_simd(_: &[u8]) -> i64 {
+    unreachable!()
+}
+
 #[inline]
 fn count_nl(s: &[u8]) -> i64 {
-    s.iter().filter(|&&c| c == b'\n').count() as i64
+    if cfg!(feature = "simd") {
+        count_nl_simd(s)
+    } else {
+        s.iter().filter(|&&c| c == b'\n').count() as i64
+    }
 }
 
 pub type StringScanner = fn(&mut Scanner) -> bool;
