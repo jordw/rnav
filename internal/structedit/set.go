@@ -3,6 +3,7 @@ package structedit
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // Op is one set (or delete) by path.
@@ -62,6 +63,11 @@ type editor struct {
 // op.Path in src. A missing final key in an existing map is inserted (missing
 // intermediate maps too); list items are never created.
 func Set(src []byte, f Format, op Op) (Result, error) {
+	// JSON and YAML text is UTF-8: a key or value that isn't would be written
+	// with U+FFFD in place of its bad bytes — a different key than asked for.
+	if !utf8.ValidString(op.Path) || !utf8.ValidString(op.Value) {
+		return Result{}, fmt.Errorf("path and value must be valid UTF-8")
+	}
 	segs, err := parsePath(op.Path)
 	if err != nil {
 		return Result{}, err
