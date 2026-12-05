@@ -33,7 +33,7 @@ func runChanged(args []string) {
 	args, since := takeFlagValue(args, "--since")
 	args, scope := takeFlagValue(args, "--in")
 
-	cwd, err := os.Getwd() // changed finds its own git toplevel and prints cwd-relative
+	cwd, err := os.Getwd() // changed finds its own git toplevel
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "rnav changed:", err)
 		os.Exit(1)
@@ -54,19 +54,15 @@ func runChanged(args []string) {
 		os.Exit(1)
 	}
 
-	// Paths print relative to where the agent stands, like every other command,
-	// so an address is directly the next `rnav focus`. Resolve symlinks first:
-	// git reports the real toplevel (/private/tmp on macOS), Getwd may not.
+	// Paths print repo-relative and slash-form, like every other command (git
+	// already reports them so); focus takes them from any directory. --in is
+	// typed, so it is relative to where the agent stands. Resolve symlinks
+	// first: git reports the real toplevel (/private/tmp on macOS), Getwd may not.
 	base := cwd
 	if r, err := filepath.EvalSymlinks(cwd); err == nil {
 		base = r
 	}
-	rel := func(p string) string {
-		if p == "" {
-			return ""
-		}
-		return relPath(filepath.Join(top, p), base)
-	}
+	rel := func(p string) string { return p }
 	if scope != "" {
 		abs := filepath.Clean(filepath.Join(base, scope))
 		if filepath.IsAbs(scope) {
@@ -662,6 +658,7 @@ func changedSummary(files []fileChange) string {
 }
 
 type changedFileJSON struct {
+	Schema    int              `json:"schema"`
 	Status    string           `json:"status"`
 	File      string           `json:"file"`
 	OldFile   string           `json:"old_file,omitempty"`
@@ -688,6 +685,7 @@ type changedSymJSON struct {
 
 func changedJSON(f fileChange, spec changeSpec, rel func(string) string) changedFileJSON {
 	j := changedFileJSON{
+		Schema: JSONSchema,
 		Status: f.Status, File: rel(f.Path), Added: f.Added, Deleted: f.Deleted,
 		Binary: f.Binary, Untracked: f.Untracked, Supported: f.Supported,
 		Symbols: []changedSymJSON{},

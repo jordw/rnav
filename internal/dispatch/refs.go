@@ -141,9 +141,9 @@ func runRefs(args []string) {
 		}
 		cands := make([]cand, len(rows))
 		for i, r := range rows {
-			cands[i] = cand{r.o.File, r.o.Line, r.o.Col, r.sym, r.role, r.where, r.loop, r.o.Text}
+			cands[i] = cand{relPath(r.o.File, root), r.o.Line, r.o.Col, r.sym, r.role, r.where, r.loop, r.o.Text}
 		}
-		writeJSON(map[string]any{"name": name, "candidates": cands,
+		writeJSON(map[string]any{"schema": JSONSchema, "name": name, "candidates": cands,
 			"filtered": map[string]int{"comment": nComment, "string": nString}})
 		return
 	}

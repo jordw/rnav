@@ -79,9 +79,9 @@ func runFiles(args []string) {
 		if asJSON {
 			paths := make([]string, len(matches))
 			for i, m := range matches {
-				paths[i] = m.Path
+				paths[i] = relPath(m.Path, root)
 			}
-			writeJSON(map[string]any{"mode": "glob", "pattern": pattern, "files": paths})
+			writeJSON(map[string]any{"schema": JSONSchema, "mode": "glob", "pattern": pattern, "files": paths})
 			return
 		}
 		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
@@ -161,13 +161,13 @@ func runFiles(args []string) {
 		}
 		hits := make([]hit, 0, len(lines))
 		for i, l := range lines {
-			h := hit{File: l.Path, Line: l.Line, Loop: loopAt[i], Text: l.Text}
+			h := hit{File: relPath(l.Path, root), Line: l.Line, Loop: loopAt[i], Text: l.Text}
 			if s := enclosingSymbol(ctx, od, l.Path, l.Line); s != nil {
 				h.Symbol = s.Name
 			}
 			hits = append(hits, h)
 		}
-		writeJSON(map[string]any{"mode": mode, "patterns": patterns, "matches": hits, "files": len(files)})
+		writeJSON(map[string]any{"schema": JSONSchema, "mode": mode, "patterns": patterns, "matches": hits, "files": len(files)})
 		return
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
@@ -309,6 +309,13 @@ func shellQuote(s string) string {
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
+
+// JSONSchema is the version of every --json output (docs/json.md): a top-level
+// "schema" field on each object written, including each line of changed's
+// line-delimited output. It changes only for an incompatible change (a field
+// removed, renamed or retyped, or a meaning changed); new fields may appear
+// within a schema version, so readers must ignore fields they don't know.
+const JSONSchema = 1
 
 func writeJSON(v any) {
 	enc := json.NewEncoder(os.Stdout)

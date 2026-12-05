@@ -94,7 +94,7 @@ var Registry = []Command{
 			{"regex", "", "treat the pattern(s) as Go regular expressions (RE2); default is literal"},
 			{"ballot", "", "number the results, so you can pick some by number"},
 			{"in-loop", "", "only hits inside a loop or iterating block (N+1 hunting)"},
-			{"json", "", "machine-readable output: one JSON object per hit"},
+			{"json", "", "machine-readable output: one JSON object listing every hit (docs/json.md)"},
 		},
 	},
 	{
@@ -106,7 +106,7 @@ var Registry = []Command{
 			{"in", "<scope>", "only files under this path"},
 			{"ballot", "", "number the uses, so you can pick some by number"},
 			{"in-loop", "", "only uses inside a loop or iterating block (N+1 hunting)"},
-			{"json", "", "machine-readable output: one JSON object per use"},
+			{"json", "", "machine-readable output: one JSON object listing every use (docs/json.md)"},
 		},
 	},
 	{
@@ -117,7 +117,7 @@ var Registry = []Command{
 		Flags: []Flag{
 			{"since", "<rev>", "compare <rev> to the working tree (commits since it, plus uncommitted and untracked changes)"},
 			{"in", "<scope>", "only files under this path"},
-			{"json", "", "machine-readable output: one JSON object per changed file"},
+			{"json", "", "machine-readable output: one JSON object per changed file, one per line (docs/json.md)"},
 		},
 	},
 

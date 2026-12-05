@@ -14,4 +14,6 @@ after someone else's commits: a deleted symbol shows as
 a moved one says `(moved to …)`, and every `+`/`~` line ends in a focus
 address. A pure line shift isn't a change; a class isn't `~` just because a
 method is. Files rnav can't parse are listed with their line counts. Paths are
-relative to where you stand.
+repo-relative, like every rnav command's output; `--in` is relative to where
+you stand. `--json` prints one object per changed file, one per line
+(docs/json.md).
