@@ -22,14 +22,6 @@ covered and may change in any release.
 
 ## [Unreleased]
 
-### Fixed
-
-- Several insertions at one offset in one commit land in the order they were
-  added (they came out reversed, and past 12 edits in no fixed order).
-- A whole-line deletion's gap-closing stops at the next edit: a blank line
-  another edit inserts right after the deleted line is kept.
-- Concurrent rnav commits to one file are serialized.
-
 ## [1.0.0] - Unreleased
 
 The first stable release. rnav is a command-line tool AI coding agents use to
@@ -68,6 +60,13 @@ no language server, build step or configuration.
   repo-relative with `/` everywhere; CRLF files keep their line endings.
 - **Compatibility promise** for 1.x ([STABILITY.md](STABILITY.md)) and
   versioned `--json` output, schema 1 ([docs/json.md](docs/json.md)).
+- **A proved edit core**: the vote-mask rules, the in-memory splice and the
+  plan fingerprint are generated Go from a Lean model in `spec/` (via
+  [leanto](https://github.com/jordw/leanto)), with machine-checked proofs that
+  the mask applies exactly the `1` votes, overlapping edits are refused, an
+  applied commit changes only the edited bytes, and deleting whole lines never
+  joins two lines. The splice is also linear now: 10,000 hunks in a 5 MB file
+  take milliseconds instead of seconds.
 
 ### Fixed since the pre-1.0 audit
 
@@ -98,6 +97,26 @@ no language server, build step or configuration.
   `--substring`, `--old`, `--new` and `--match`, and read commands and `plan`
   silently accepted `--verify`.
 - `plan` no longer prints an opaque plan hash.
+- Two rnav processes committing to one file could both report success while
+  one edit was lost; commits to a file are now serialized and the loser is
+  refused cleanly.
+- Several insertions at one offset land in the order they were added (they
+  came out reversed, and past 12 edits in no fixed order), and a whole-line
+  deletion's gap-closing stops at the next edit instead of eating a blank line
+  that edit inserted.
+- The incremental index missed new files under directories that held no
+  indexed file (and renamed or moved directories) until a full rebuild.
+- A truncated or corrupted index made `files` and `refs` panic; it is now
+  detected and rebuilt.
+- Index builds emitted each trigram up to 8 times (deduplicated later):
+  cold builds are about 20% faster and use less memory.
+- `set` on YAML quotes plain values holding `,[]{}` (they split flow
+  collections), refuses paths or values that aren't valid UTF-8, rejects text
+  after a flow value, and inserts into an empty document before its end marker.
+- Comment/string classification: names inside Python f-string fields are code,
+  and JS/TS regex literals and JSX apostrophes no longer open strings; checked
+  against `go/scanner` over Go's own source, Python's `tokenize` and the
+  TypeScript parser.
 - Parser fixes: Go type/const/var spans, Python scopes, PEP 695 type aliases,
   Java record components, Ruby `Data.define`/`Struct.new` members, TS/JS
   destructuring, decorated members and JSX.
