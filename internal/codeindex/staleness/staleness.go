@@ -224,6 +224,7 @@ func Check(root string, snap *Snapshot, walk WalkFn) *Diff {
 	sort.Strings(diff.Deleted)
 	return diff
 }
+
 // CheckWithDirMtimes is like Check but uses per-file mtimes in the
 // snapshot to estimate per-directory mtimes, then skips directories
 // whose mtime hasn't increased since the snapshot was taken. Faster

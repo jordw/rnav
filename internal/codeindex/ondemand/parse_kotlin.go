@@ -730,7 +730,9 @@ func (p *kotlinParser) recordFunction(name string, startLine int) int {
 // Records the alias name as type "type".
 // parseTopLevelProperty extracts a single top-level `val` or `var`
 // declaration. Kotlin top-level properties have shape:
-//   [modifiers] val|var NAME[: Type] [= expr]
+//
+//	[modifiers] val|var NAME[: Type] [= expr]
+//
 // or destructured forms which we don't try to handle. Emits a
 // "variable" symbol for the name. Skips through any type annotation
 // or initializer to keep the main scanner from getting stuck inside

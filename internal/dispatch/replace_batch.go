@@ -94,7 +94,7 @@ func targetedBlocks(cmd string, args []string, root, scope string) (file string,
 }
 
 // hasValueFlag reports whether a value flag was passed at all, so an explicit
-// `--new ''` can be told apart from no --new.
+// `--new ”` can be told apart from no --new.
 func hasValueFlag(args []string, flag string) bool {
 	for _, a := range args {
 		if a == flag || strings.HasPrefix(a, flag+"=") {

@@ -72,8 +72,8 @@ type graph struct {
 	root  string
 	od    *ondemand.OnDemand
 	recvs map[string]map[uint32]string // file → start line → receiver (the index drops them)
-	idx  map[string][]ondemand.SymbolInfo
-	src  map[string]string
+	idx   map[string][]ondemand.SymbolInfo
+	src   map[string]string
 }
 
 func (g *graph) receiver(s ondemand.SymbolInfo) string {

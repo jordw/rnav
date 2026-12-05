@@ -51,7 +51,7 @@ const (
 	csClass                    // class / struct / interface / record body
 	csFunction                 // method / property / constructor body
 	csNamespace
-	csEnum                     // enum body — comma-separated members, no method/prop syntax
+	csEnum // enum body — comma-separated members, no method/prop syntax
 )
 
 func ParseCSharp(src []byte) CSharpResult {

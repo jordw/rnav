@@ -339,13 +339,13 @@ func TestIgnoreFilter(t *testing.T) {
 	}{
 		{"real.go", false},
 		{"pkg/util.go", false},
-		{"tmp/cache/junk.txt", true},          // ancestor tmp/cache pruned by /tmp/*
-		{"tmp/x.txt", true},                   // /tmp/* directly
-		{"log/test.log", true},                // /log/*
-		{"log/.keep", false},                  // negated re-include
-		{"build/out.o", true},       // build/ dir-only
-		{"src/build/keep.go", true}, // build/ unanchored: matches a "build" segment at any depth
-		{".git/config", true},       // always-ignored
+		{"tmp/cache/junk.txt", true}, // ancestor tmp/cache pruned by /tmp/*
+		{"tmp/x.txt", true},          // /tmp/* directly
+		{"log/test.log", true},       // /log/*
+		{"log/.keep", false},         // negated re-include
+		{"build/out.o", true},        // build/ dir-only
+		{"src/build/keep.go", true},  // build/ unanchored: matches a "build" segment at any depth
+		{".git/config", true},        // always-ignored
 		{".rnav/index", true},        // always-ignored
 	}
 	for _, c := range cases {

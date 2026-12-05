@@ -150,6 +150,7 @@ func goToSymbolInfo(file string, src []byte, r GoResult) []SymbolInfo {
 	}
 	return out
 }
+
 // cppToSymbolInfo converts a CppResult into []SymbolInfo.
 func cppToSymbolInfo(file string, src []byte, r CppResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {
@@ -351,6 +352,7 @@ func zigToSymbolInfo(file string, src []byte, r ZigResult) []SymbolInfo {
 	}
 	return out
 }
+
 // pythonToSymbolInfo converts a PyResult into []SymbolInfo.
 func pythonToSymbolInfo(file string, src []byte, r PyResult) []SymbolInfo {
 	if len(r.Symbols) == 0 {

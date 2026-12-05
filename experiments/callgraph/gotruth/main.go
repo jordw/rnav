@@ -20,11 +20,11 @@ import (
 
 // Call is one call site and its type-checked target.
 type Call struct {
-	File   string `json:"file"`   // caller, repo-relative
-	Line   int    `json:"line"`   // line of the callee name
-	Name   string `json:"name"`   // callee name as written
-	Kind   string `json:"kind"`   // func | method | iface | external
-	Qual   string `json:"qual"`   // selector qualifier as written ("" for a bare call)
+	File    string `json:"file"`               // caller, repo-relative
+	Line    int    `json:"line"`               // line of the callee name
+	Name    string `json:"name"`               // callee name as written
+	Kind    string `json:"kind"`               // func | method | iface | external
+	Qual    string `json:"qual"`               // selector qualifier as written ("" for a bare call)
 	DefFile string `json:"def_file,omitempty"` // repo-relative; "" for iface/external
 	DefLine int    `json:"def_line,omitempty"`
 }

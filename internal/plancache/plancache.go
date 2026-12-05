@@ -57,7 +57,7 @@ func Key(kind, oldName, newName, scope, round string, substring bool) string {
 	return hex.EncodeToString(h[:])[:16]
 }
 
-func plansDir(rnavDir string) string      { return filepath.Join(rnavDir, "plans") }
+func plansDir(rnavDir string) string       { return filepath.Join(rnavDir, "plans") }
 func entryPath(rnavDir, key string) string { return filepath.Join(plansDir(rnavDir), key) }
 
 // Write records fingerprint for key and sweeps expired entries. A failure never
