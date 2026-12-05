@@ -5,19 +5,19 @@
 //! `rnav-go` unchanged. Natively implemented so far, and switched off by
 //! default: `files` (rust/SPIKE-files.md).
 #[cfg(unix)]
+mod extract;
+#[cfg(unix)]
 mod files;
 #[cfg(unix)]
 mod gitignore;
 #[cfg(unix)]
 mod gocompat;
 #[cfg(unix)]
+mod golower_table;
+#[cfg(unix)]
 mod gomatch;
 #[cfg(unix)]
 mod goregex;
-#[cfg(unix)]
-mod extract;
-#[cfg(unix)]
-mod golower_table;
 mod handoff;
 #[cfg(unix)]
 mod index;

@@ -25,6 +25,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("tree")
 ap.add_argument("--rounds", type=int, default=8)
 ap.add_argument("--seed", type=int, default=1)
+ap.add_argument("--deep", action="store_true", help="first add 1 MiB adversarial-nesting files (committed)")
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ap.add_argument("--go", default=os.environ.get("RNAV_GO"))
 ap.add_argument("--rs", default=os.environ.get("RNAV_RS", os.path.join(here, "rust/target/release/rnav")))
@@ -197,6 +198,19 @@ def edit_round(i):
                        cwd=tree, check=True, capture_output=True)
 
 
+DEEP = {  # (prefix, repeated opener): the deepest recursion found per parser family
+    "zz_deep_tmpl.ts": ("const a = ", "`${"),
+    "zz_deep_jsx.tsx": ("const a = ", "<a b={"),
+    "zz_deep_interp.rb": ("x = ", '"#{'),
+    "zz_deep_interp.kt": ("val x = ", '"${'),
+}
+if a.deep:
+    for name, (pre, op) in DEEP.items():
+        with open(os.path.join(tree, name), "w") as f:
+            f.write("function zzBefore() {}\n" + pre + op * (((1 << 20) - 64) // len(op)) + "\n")
+    subprocess.run(["git", "add", "-A"], cwd=tree, check=True, capture_output=True)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "deep", "--no-verify"],
+                   cwd=tree, check=True, capture_output=True)
 print(f"rs-writer-ticks: {tree} (scratch {tmp})")
 run("go", homes["go"])
 run("rs", homes["rs"])
@@ -228,46 +242,60 @@ for name in ("trigram.idx", ".walk.stamp", "extractor-version"):
 both("cross-writer tick (Go ticks Rust's index, Rust ticks Go's)")
 
 # Injected parser panic: the Rust index drops that file's symbols, nothing else.
-victim = next((p for p in sources() if p.endswith((".go", ".ts", ".py", ".rb", ".java", ".c", ".cs", ".zig"))), None)
-if victim:
+def syms(b):  # files, and (path, name, rest) per symbol
+    nf, = struct.unpack_from("<I", b, 12)
+    fto, = struct.unpack_from("<Q", b, 28)
+    ns, = struct.unpack_from("<I", b, 44)
+    so, = struct.unpack_from("<Q", b, 48)
+    files, pos = [], fto
+    for _ in range(nf):
+        n, = struct.unpack_from("<H", b, pos)
+        files.append(b[pos + 2:pos + 2 + n].decode())
+        pos += 2 + n + 16
+    out, pos = [], so
+    for _ in range(ns):
+        fid, n = struct.unpack_from("<IH", b, pos)
+        out.append((files[fid], b[pos + 6:pos + 6 + n], b[pos + 6 + n:pos + 6 + n + 17]))
+        pos += 6 + n + 17
+    return files, out
+
+
+def panic_check(label, victim, debug):
+    global fails
+    rr = run("rs", homes["rs"], {"RNAV_RS_TEST_PANIC": victim, "RNAV_DEBUG": "1" if debug else ""})
+    msg = rr.stderr.decode(errors="replace")
+    gi, ri = (read(os.path.join(idx_dir(h), "trigram.idx")) for h in homes.values())
+    gf, gs = syms(gi)
+    rf, rs_ = syms(ri)
+    want = [s for s in gs if s[0] != victim]
+    want_msg = f"rnav: parser panic on {tree}/{victim}: injected parser panic (RNAV_RS_TEST_PANIC)\n" if debug else ""
+    ok = gf == rf and want == rs_ and len(want) < len(gs) and msg == want_msg
+    ok = ok and struct.unpack_from("<I", ri, 68)[0] == 1
+    print(f"injected panic, {label}, on {victim}: {'OK' if ok else 'FAILED'} (Go {len(gs)} symbols, Rust {len(rs_)}, "
+          f"{len(gs) - len(want)} dropped; stderr {msg.strip()[:100]!r})")
+    if not ok:
+        fails += 1
+
+
+for h in homes.values():  # full build
+    os.remove(os.path.join(idx_dir(h), "trigram.idx"))
+run("go", homes["go"])
+_, gs = syms(read(os.path.join(idx_dir(homes["go"]), "trigram.idx")))
+victim = sorted({s[0] for s in gs})[len({s[0] for s in gs}) // 2]
+panic_check("full build, silent", victim, False)
+if os.path.getsize(os.path.join(idx_dir(homes["go"]), "trigram.idx")) < 32 << 20:  # else a tick defers, no patch
+    for h in homes.values():
+        os.remove(os.path.join(idx_dir(h), "trigram.idx"))
+    run("go", homes["go"])
+    run("rs", homes["rs"])
     with open(os.path.join(tree, victim), "a") as f:
         f.write(snippet(victim))
     age_stamps()
     run("go", homes["go"])
-    rr = run("rs", homes["rs"], {"RNAV_RS_TEST_PANIC": victim, "RNAV_DEBUG": "1"})
-    msg = rr.stderr.decode(errors="replace")
-    gi, ri = (read(os.path.join(idx_dir(h), "trigram.idx")) for h in homes.values())
-
-    def syms(b):  # (path, name, kind, lines, bytes) per symbol
-        nf, = struct.unpack_from("<I", b, 12)
-        fto, = struct.unpack_from("<Q", b, 28)
-        ns, = struct.unpack_from("<I", b, 44)
-        so, = struct.unpack_from("<Q", b, 48)
-        files, pos = [], fto
-        for _ in range(nf):
-            n, = struct.unpack_from("<H", b, pos)
-            files.append(b[pos + 2:pos + 2 + n].decode())
-            pos += 2 + n + 16
-        out, pos = [], so
-        for _ in range(ns):
-            fid, n = struct.unpack_from("<IH", b, pos)
-            out.append((files[fid], b[pos + 6:pos + 6 + n], b[pos + 6 + n:pos + 6 + n + 17]))
-            pos += 6 + n + 17
-        return files, out
-
-    gf, gs = syms(gi)
-    rf, rs_ = syms(ri)
-    want = [s for s in gs if s[0] != victim]
-    ok = gf == rf and want == rs_ and len(want) < len(gs) and f"rnav: parser panic on {tree}/{victim}" in msg
-    ok = ok and struct.unpack_from("<I", ri, 68)[0] == 1
-    print(f"injected panic on {victim}: {'OK' if ok else 'FAILED'} (Go {len(gs)} symbols, Rust {len(rs_)}, "
-          f"{len(gs) - len(want)} dropped; stderr: {msg.strip()[:120]!r})")
-    if not ok:
-        fails += 1
-    # Rust's index without the panic: a forced rebuild equals Go's again.
-    for h in homes.values():
-        os.remove(os.path.join(idx_dir(h), "trigram.idx"))
-    both("rebuild after the panic")
+    panic_check("tick patch, RNAV_DEBUG", victim, True)
+for h in homes.values():
+    os.remove(os.path.join(idx_dir(h), "trigram.idx"))
+both("rebuild after the panic")
 
 print(f"rs-writer-ticks: {'all identical' if not fails else f'{fails} FAILED'} (scratch {tmp})")
 if not fails:

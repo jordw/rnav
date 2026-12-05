@@ -385,7 +385,13 @@ fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[Trig
     let ft_len: usize = files.iter().map(|f| 2 + f.path.len() + 16).sum();
     let sym_len: usize = st.symbols.iter().map(|s| 23 + s.sym.name.len()).sum();
     let mut b = Vec::with_capacity(
-        HEADER + ft_len + postings.len() + entries.len() * 16 + sym_len + st.name_postings.len() + st.name_posts.len() * 20,
+        HEADER
+            + ft_len
+            + postings.len()
+            + entries.len() * 16
+            + sym_len
+            + st.name_postings.len()
+            + st.name_posts.len() * 20,
     );
     b.extend_from_slice(MAGIC);
     b.extend_from_slice(&CURRENT_VERSION.to_le_bytes());
@@ -532,6 +538,9 @@ fn tracker_mark(rnav_dir: &Path, paths: &[String]) {
 /// use; tests inject others).
 pub type Extract = fn(&str, &[u8]) -> Vec<Sym>;
 
+/// One file's fresh (or reused) entry, trigrams and symbols.
+type FileData = (FileEntry, Vec<u32>, Vec<Sym>);
+
 /// `root/rel` as the extractor's path argument (Go passes the absolute path;
 /// the extractor reads only its extension).
 fn abs_str(root: &Path, rel: &str) -> String {
@@ -577,7 +586,7 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
     let git_mt = git_index_mtime(root);
     // Old index: reuse trigrams (and symbols) of files whose mtime is unchanged.
     let old = load_index(rnav_dir, true)?;
-    let mut old_by_path: HashMap<String, (FileEntry, Vec<u32>, Vec<Sym>)> = HashMap::new();
+    let mut old_by_path: HashMap<String, FileData> = HashMap::new();
     if let Some(old) = &old {
         for f in &old.files {
             old_by_path.insert(f.path.clone(), (f.clone(), Vec::new(), Vec::new()));
@@ -610,9 +619,8 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
         mtime: i64,
         size: i64,
     }
-    type Res = (FileEntry, Vec<u32>, Vec<Sym>);
     let mut need = Vec::new();
-    let mut results: Vec<Res> = Vec::new();
+    let mut results: Vec<FileData> = Vec::new();
     for rel in paths {
         let Ok(md) = fs::metadata(root.join(&rel)) else { continue };
         let mt = mtime_nanos(&md);
@@ -639,7 +647,7 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
     let work = || {
         let mut seen = vec![0u8; crate::trigram::BITSET_BYTES];
         let mut dirty = Vec::with_capacity(1024);
-        let mut local: Vec<Res> = Vec::new();
+        let mut local: Vec<FileData> = Vec::new();
         loop {
             let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if i >= need.len() {
@@ -1163,11 +1171,7 @@ fn scan_new_dir(
 /// collectPatches: stat + read + re-extract each dirty file, in order.
 /// Missing files land in the deleted set; unreadable ones keep their old
 /// entry (skipped here).
-fn collect_patches(
-    root: &Path,
-    dirty: &[String],
-    extract: Option<Extract>,
-) -> (Vec<(FileEntry, Vec<u32>, Vec<Sym>)>, HashSet<String>) {
+fn collect_patches(root: &Path, dirty: &[String], extract: Option<Extract>) -> (Vec<FileData>, HashSet<String>) {
     let mut deleted = HashSet::new();
     let mut patches = Vec::new();
     let mut seen = vec![0u8; crate::trigram::BITSET_BYTES];
@@ -1265,7 +1269,8 @@ fn patch_dirty_files(root: &Path, rnav_dir: &Path, dirty: &[String], extract: Op
                 _ => break 'sym (Vec::new(), false),
             };
             // remapSymbols(full.Symbols, full.Files, files, dirtySet)
-            let new_id: HashMap<&str, u32> = files.iter().enumerate().map(|(i, f)| (f.path.as_str(), i as u32)).collect();
+            let new_id: HashMap<&str, u32> =
+                files.iter().enumerate().map(|(i, f)| (f.path.as_str(), i as u32)).collect();
             for s in full.symbols {
                 if s.file_id as usize >= full.files.len() {
                     continue;
@@ -1432,6 +1437,26 @@ pub fn ensure_fresh_native(root: &Path, rnav_dir: &Path) -> Result<(), NeedGo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// name_hash is store.NameHash: values printed by Go 1.24 (Unicode 15),
+    /// incl. Greek final sigma, U+0130, the Kelvin sign, invalid UTF-8, an
+    /// Adlam capital and U+A7DA (Unicode 16: Go leaves it, Rust lowers it).
+    #[test]
+    fn name_hash_matches_go() {
+        let cases: &[(&[u8], u64)] = &[
+            (b"Foo", 0xdcb27518fed9d577),
+            ("ΣΊΣΥΦΟΣ".as_bytes(), 0xf1c86de967280162),
+            ("İstanbul".as_bytes(), 0x27f662aa9fee77a7),
+            ("\u{212A}elvin".as_bytes(), 0x8628f5a42e26c3b4),
+            (b"a\xffb", 0x6793f3a9fb1eeead),
+            ("\u{1E900}x".as_bytes(), 0x6aeba0f800e2c667),
+            ("\u{A7DA}z".as_bytes(), 0x4995d905e3d3cb2a),
+            (b"", 0xcbf29ce484222325),
+        ];
+        for &(n, h) in cases {
+            assert_eq!(name_hash(n), h, "{}", String::from_utf8_lossy(n));
+        }
+    }
 
     /// The stamp and format are Go's, read from the Go source of this repo.
     #[test]
