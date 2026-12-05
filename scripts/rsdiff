@@ -16,8 +16,8 @@
 #
 # Env: RNAV_GO   Go binary   (default: built from this repo into $RSDIFF_TMP)
 #      RNAV_RS   Rust binary (default: rust/target/release/rnav-rs)
-#      RSDIFF_ORACLE  symbol/loop sidecar for rnav-rs (default: generated with
-#                     tools/rsoracle into $RSDIFF_TMP/oracle-<corpus>)
+#      RSDIFF_ORACLE  symbol/loop sidecar for rnav-rs (default: regenerated
+#                     with tools/rsoracle into $RSDIFF_TMP for every run)
 #      RSDIFF_TMP     scratch dir (default: mktemp)
 #      RSDIFF_SHOW    lines of diff shown per differing command (default 6)
 set -uo pipefail
@@ -33,8 +33,11 @@ if [ -z "${RNAV_GO:-}" ]; then
 fi
 RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav-rs}
 name=$(basename "$corpus")
-oracle=${RSDIFF_ORACLE:-$tmp/oracle-$name}
-if [ ! -d "$oracle" ]; then
+# The sidecar must match the corpus as it is now: regenerate it every run
+# unless one was handed in.
+oracle=${RSDIFF_ORACLE:-}
+if [ -z "$oracle" ]; then
+  oracle=$tmp/oracle-$name.$$
   (cd "$here" && go run ./tools/rsoracle "$corpus" "$oracle") || exit 1
 fi
 gohome=$tmp/home-go-$name; rshome=$tmp/home-rs-$name
