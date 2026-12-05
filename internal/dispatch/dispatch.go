@@ -18,10 +18,12 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"unicode/utf8"
 
 	"github.com/jordw/rnav/internal/atomic"
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/codeindex/ondemand"
+	votemask "github.com/jordw/rnav/internal/editcore/rnavcore/mask"
 	"github.com/jordw/rnav/internal/langspec"
 	"github.com/jordw/rnav/internal/plan"
 	"github.com/jordw/rnav/internal/plancache"
@@ -1903,30 +1905,28 @@ func checkFlagsIn(cmd string, args []string, valueFlags, boolFlags []string, das
 // than the ballot; and covering every code candidate. A short mask still
 // auto-rejects the comment/string tail, but one that stops inside the code
 // candidates is almost always a miscount, and used to skip real sites silently.
+// It exits 2 on a refused mask. The rules are votemask.CheckMask, generated
+// from spec/RnavCore/Mask.lean (proved in spec/Proofs/Mask.lean).
 func checkMask(cmd, mask string, pl *plan.Plan) {
-	if mask == "" {
+	classes := make([]string, len(pl.Hunks))
+	for i, h := range pl.Hunks {
+		classes[i] = h.Class
+	}
+	res := votemask.CheckMask([]byte(mask), classes)
+	if res.IsNone() {
 		return
 	}
-	for i, c := range mask {
-		if c != '0' && c != '1' && c != '?' {
-			fmt.Fprintf(os.Stderr, "rnav %s: mask %q has %q at position %d — a mask is one of 0, 1 or ? per candidate. Nothing applied.\n", cmd, mask, c, i)
-			os.Exit(2)
-		}
+	switch e := res.Value().(type) {
+	case votemask.MaskErrorBadChar:
+		i := e.Pos.Int()
+		c, _ := utf8.DecodeRuneInString(mask[i:])
+		fmt.Fprintf(os.Stderr, "rnav %s: mask %q has %q at position %d — a mask is one of 0, 1 or ? per candidate. Nothing applied.\n", cmd, mask, c, i)
+	case votemask.MaskErrorTooLong:
+		fmt.Fprintf(os.Stderr, "rnav %s: mask has %s votes but the ballot has %s candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.\n", cmd, e.Votes, e.Cands)
+	case votemask.MaskErrorShortOfCode:
+		fmt.Fprintf(os.Stderr, "rnav %s: mask has %s votes but there are %s code candidates — vote every code candidate (0 to skip one); only the comment/string tail may be left off. Nothing applied.\n", cmd, e.Votes, e.NCode)
 	}
-	nCode := 0
-	for _, h := range pl.Hunks {
-		if h.Class == "code" || h.Class == "" {
-			nCode++
-		}
-	}
-	switch {
-	case len(mask) > len(pl.Hunks):
-		fmt.Fprintf(os.Stderr, "rnav %s: mask has %d votes but the ballot has %d candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.\n", cmd, len(mask), len(pl.Hunks))
-		os.Exit(2)
-	case len(mask) < nCode:
-		fmt.Fprintf(os.Stderr, "rnav %s: mask has %d votes but there are %d code candidates — vote every code candidate (0 to skip one); only the comment/string tail may be left off. Nothing applied.\n", cmd, len(mask), nCode)
-		os.Exit(2)
-	}
+	os.Exit(2)
 }
 
 // langIs reports whether file is in language id (by ID or display name, any

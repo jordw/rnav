@@ -1,0 +1,16 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/jordw/leanto.git",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "e53db8ed67a113822cb0ad9d6cb055d13dc68b52",
+   "name": "leanto",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "e53db8ed67a113822cb0ad9d6cb055d13dc68b52",
+   "inherited": false,
+   "configFile": "lakefile.toml"}],
+ "name": "rnavspec",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

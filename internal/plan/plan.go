@@ -19,6 +19,9 @@ import (
 
 	"github.com/jordw/rnav/internal/codeindex"
 	"github.com/jordw/rnav/internal/edit"
+	"github.com/jordw/rnav/internal/editcore/rnavcore/fingerprint"
+	votemask "github.com/jordw/rnav/internal/editcore/rnavcore/mask"
+	"github.com/jordw/rnav/internal/editcore/rt"
 	"github.com/jordw/rnav/internal/refs"
 	"github.com/jordw/rnav/internal/rpath"
 )
@@ -521,11 +524,27 @@ func (p *Plan) Fingerprint() string {
 	if len(p.Hunks) == 0 {
 		return ""
 	}
-	h := sha256.New()
-	for _, hunk := range p.Hunks {
-		fmt.Fprintf(h, "%s\x00%d\x00%d\x00%s\x00", hunk.File, hunk.Offset, hunk.Len, hunk.Repl)
+	sum := sha256.Sum256(fingerprint.Preimage(fpHunks(p.Hunks)))
+	return hex.EncodeToString(sum[:])[:12]
+}
+
+// fpHunks is what the fingerprint covers of each hunk: file, offset, length
+// and replacement. fingerprint.Preimage, generated from
+// spec/RnavCore/Fingerprint.lean, writes them as "%s\x00%d\x00%d\x00%s\x00"
+// per hunk; spec/Proofs/Fingerprint.lean proves two ballots give the same
+// bytes only if they are the same ballot (when no file name or replacement
+// holds a NUL byte).
+func fpHunks(hunks []Hunk) []fingerprint.FpHunk {
+	out := make([]fingerprint.FpHunk, len(hunks))
+	for i, h := range hunks {
+		out[i] = fingerprint.FpHunk{
+			File:   []byte(h.File),
+			Offset: rt.NatOf(uint64(h.Offset)),
+			Len:    rt.NatOf(uint64(h.Len)),
+			Repl:   []byte(h.Repl),
+		}
 	}
-	return hex.EncodeToString(h.Sum(nil))[:12]
+	return out
 }
 
 // inScope reports whether a file is within the --in scope. scope "" means
@@ -568,14 +587,9 @@ func inScope(file, root, scope string) bool {
 // accepted reports whether the hunk at id is accepted by the positional mask
 // (a '1'). '0', '?', and a too-short mask all reject (docs/history.md §6.3: ? -> 0 at
 // commit). An empty mask accepts all (non-rename mechanical edits, §5).
+// Generated from spec/RnavCore/Mask.lean (proved in spec/Proofs/Mask.lean).
 func accepted(mask string, id int) bool {
-	if mask == "" {
-		return true
-	}
-	if id >= len(mask) {
-		return false
-	}
-	return mask[id] == '1'
+	return votemask.Accepted([]byte(mask), rt.NatOf(uint64(id)))
 }
 
 // ParseRename parses an "Old->New" intent argument.
