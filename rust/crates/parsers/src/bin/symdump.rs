@@ -3,6 +3,7 @@
 use parsers::lua;
 use parsers::ruby;
 use parsers::types::{lang_for_path, parse_bytes, parse_lang, Lang};
+use parsers::{csharp, php, swift};
 use parsers::{go, python, ts};
 use parsers::{java, kotlin, scala};
 use std::io::{BufRead, Write};
@@ -91,6 +92,13 @@ fn imports(lang: Lang, src: &[u8]) -> Option<Vec<u8>> {
             Lang::Scala => {
                 path_line_imports(&mut parts, scala::parse_scala(src).imports.iter().map(|i| (&i.path, i.line)))
             }
+            Lang::CSharp => {
+                path_line_imports(&mut parts, csharp::parse_csharp(src).imports.iter().map(|i| (&i.path, i.line)))
+            }
+            Lang::Swift => {
+                path_line_imports(&mut parts, swift::parse_swift(src).imports.iter().map(|i| (&i.path, i.line)))
+            }
+            Lang::Php => path_line_imports(&mut parts, php::parse_php(src).imports.iter().map(|i| (&i.path, i.line))),
         }
         parts.join(&b","[..])
     })
@@ -186,6 +194,9 @@ fn run_bench(w: &mut impl Write, paths: &[String], n: usize) {
                 Lang::Scala => "scala",
                 Lang::Lua => "lua",
                 Lang::Yaml => "yaml",
+                Lang::CSharp => "cs",
+                Lang::Swift => "swift",
+                Lang::Php => "php",
             };
             by_lang.entry(key).or_default().push((l, src));
         }

@@ -70,6 +70,12 @@ func lang(path string) string {
 		return "lua"
 	case ".yml", ".yaml":
 		return "yaml"
+	case ".cs":
+		return "cs"
+	case ".swift":
+		return "swift"
+	case ".php":
+		return "php"
 	}
 	return ""
 }
@@ -150,6 +156,18 @@ func imports(b *strings.Builder, l string, src []byte) (panicked bool) {
 		}
 	case "scala":
 		for _, im := range ondemand.ParseScala(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "cs":
+		for _, im := range ondemand.ParseCSharp(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "swift":
+		for _, im := range ondemand.ParseSwift(src).Imports {
+			parts = append(parts, pathLine(im.Path, im.Line))
+		}
+	case "php":
+		for _, im := range ondemand.ParsePHP(src).Imports {
 			parts = append(parts, pathLine(im.Path, im.Line))
 		}
 	}

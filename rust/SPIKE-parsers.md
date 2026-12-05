@@ -513,3 +513,162 @@ Same session as Lua (above).
   `scripts/rs-ci-diff` needed no change: it runs `diff.sh all` on the
   fixtures and targeted dirs, so CI now diffs Lua and YAML too (99,350
   inputs, 0 diffs).
+
+## Step 1c: C#, Swift and PHP
+
+Agent: rw sub-agent (step 1c of 5 parallel parser agents), 2026-12-05, same
+kind of host (shared 2-vCPU arm64 VM), Go 1.24.4, Rust 1.100.1. Times are the
+VM clock (`date -u`).
+
+### Timeline
+
+| phase | start | end | wall |
+|---|---|---|---|
+| read README, this file, the three Go parsers, lexkit, harness | 19:27 | 19:28 | ~1 min |
+| port all three, wire dispatch, symdump (Go + Rust), diff.sh, fixturecorpus | 19:28 | 19:31:30 | ~3.5 min |
+| fixture corpus diff (first compile) | 19:31:34 | 19:31:39 | 0 diffs |
+| clone corpora, real-repo diff | 19:31:50 | 19:32:49 | 0 diffs |
+| seeded bugs, coverage, targeted inputs, seeds again | 19:32:49 | 19:36:30 | ~4 min |
+| fmt/clippy/test, final sweep, `scripts/rs-ci-diff` | 19:36:30 | 19:38:30 | 2 min |
+| benchmarks (and the C# slowdown hunt), this log | 19:38:30 | ~19:45 | |
+
+Per language: the three ports were written in one pass; at the measured
+rate that is about 1.2 minutes each (C# a little longer, Swift and PHP a
+little shorter). Each one compiled and gave zero diffs on its first run.
+
+### Lines (code lines excl. blank and `//` lines / all lines)
+
+| Go | code / all | Rust | code / all |
+|---|---:|---|---:|
+| parse_csharp.go | 664 / 784 | csharp.rs | 674 / 713 |
+| parse_swift.go | 533 / 643 | swift.rs | 520 / 548 |
+| parse_php.go | 518 / 625 | php.rs | 497 / 523 |
+
+No lexkit change was needed. `ScopeStack.Any` is not ported; each parser
+checks `stack.entries.iter().any(..)` itself. Shared-file edits are
+additive: 3 `Lang` variants and extensions in `types.rs`, 3 `pub mod` lines,
+3 import arms and bench keys in both symdumps (plus a `pathLine` helper),
+3 cases in `diff.sh` (`cs`, `swift`, `php`, and the `all` regex), 1 line in
+`fixturecorpus` (`.cs .swift .php` added to the written extensions). The CI
+parser diff (`scripts/rs-ci-diff` step 3) needed no change: it runs
+`diff.sh all` over the fixtures and `testdata/targeted/`, so it now covers
+the three languages (115,917 fixture inputs, was ~66k).
+
+### Zero diffs, on what
+
+Final sweep (19:37, final build), per language: the fixture corpus (1,505
+literals of the ondemand and lexkit tests plus 10 mutants each = 16,555
+inputs), the targeted inputs and the real repos.
+
+| lang | real repos (shallow, deleted after) | files compared | symbols (Go) | diffs |
+|---|---|---:|---:|---:|
+| C# | dotnet/runtime `src/libraries` (21,036), dotnet/roslyn `src/Compilers`+`src/Workspaces` (5,465) | 43,060 | 652k (real) | 0 |
+| Swift | swiftlang/swift `stdlib`+`test/Interpreter`, Alamofire, swift-nio, swift-syntax, vapor (2,845) | 19,407 | 79k (real) | 0 |
+| PHP | laravel/framework (3,212), symfony/symfony (13,278) | 33,050 | 182k (real) | 0 |
+
+No panics on either side. The SIMD build (`--features simd`) also gave
+byte-identical output on the same sets.
+
+### Diff classes found
+
+None. No diff of any kind turned up, before or after the targeted inputs.
+
+### Can the harness fail? Seeded bugs
+
+A coarse seed (PHP: `trait` dropped from the type keywords) gave 485
+differing files. Three subtle seeds survived **every** fixture and every real
+repo (~95k inputs):
+
+- C#: `fixed` dropped from `handleIdent`'s modifier list;
+- Swift: `<` dropped from the depth openers in `parsePropertyName`;
+- PHP: the `\r` terminator after a heredoc label dropped.
+
+The targeted inputs catch each one (`cs_enum.cs`, `swift_props.swift`,
+`php_heredoc_cr.php`, one differing file each). A fourth seed (Swift:
+`isolated` dropped from the modifier list) is an **equivalent mutant**: the
+Swift parser writes `memberStart` but never reads it, so its modifier list
+cannot change any output.
+
+### Coverage (Go statements, `go build -cover` symdump over the corpus)
+
+| file | corpora + fixtures | + targeted (19 files) |
+|---|---:|---:|
+| parse_csharp.go | 95.8% | **97.5%** (393/403) |
+| parse_swift.go | 86.9% | **97.5%** (306/314) |
+| parse_php.go | 98.1% | **100%** (314/314) |
+
+What the targeted inputs reach: C# `using global::`/`static`, enum members
+with `}` inside parens, `event` with no type or name, `event` at EOF; Swift
+tuple and comma `var` declarations, generic/paren depth in property types,
+`}` right after a property name, `case` at EOF, `case (`; PHP nowdoc and
+`"LABEL"` heredocs, a `\r` after the label, unterminated heredocs (label
+longer than the rest, no final newline), `<<< 5`, `#` and `/* */` comments
+inside declarations.
+
+Unreachable blocks (all checked by reading the Go):
+
+- C# `csStringScanner` `$"""` raw-interpolated case: the `$"` case above it
+  always wins.
+- C# `parseRecordPositionalParams` early return: only called on `(`.
+- C# `//` and `/*` cases in `parseRecordPositionalParams`: `csStringScanner`
+  consumes comments first.
+- C# `tryParseMember` `{` with empty `lastName`: `lastName` starts as the
+  first word and is only ever set to a scanned identifier.
+- C# `tryParseMember` attribute `[` case: shadowed by the earlier
+  `c == '[' || c == ']'` case.
+- C# `tryParseMember` and Swift `skipToFuncBodyOrEnd` `\n` cases:
+  `skipWSAndComments` runs first and eats every newline.
+
+### Go bugs matched (not fixed; Go stays the oracle)
+
+1. **Swift: protocol requirements after the first are lost.** The `\n`
+   case in `skipToFuncBodyOrEnd` that should end a bodyless `func a()` is
+   unreachable, because newlines are skipped first. So the scan runs on
+   through `func b()` (to the protocol's `}` or the next `{`/`;`), and `b`
+   is never recorded. In `protocol P { func a()\n func b()\n var c: Int { get } }`
+   only `P` and `a` come out, and `a` takes `c`'s `{ get }` as its body
+   (`swift_enum.swift` has the plain case).
+2. **Swift: `memberStart` is dead state.** It is written everywhere and read
+   nowhere. The modifier list in `handleIdent` therefore has no effect.
+3. **C#: `tryParseMember`'s attribute case is dead.** `[` is caught by the
+   array-bracket case first, so `[Attr(...)]` between a modifier and a
+   member is scanned token by token rather than skipped. This is harmless
+   in practice: the member's own name comes later and wins
+   (`public [Obsolete("x")] int Foo()` still gives `Foo`).
+4. **C#: `$"""` raw interpolated strings** are scanned as `$"` plus a simple
+   string: the raw-string case comes after the `$"` case and never runs. A
+   `$"""` string spanning lines inside a method ends the method early, and
+   later members are lost.
+5. **Lost line counts: loops that step `Pos++` over `\n` without counting it.**
+   Every symbol after one of these in the file gets start and end lines that
+   are too small:
+   - **C# `parseEnumMember`**, on the newline between the last member and
+     `}`. So any enum whose last member has no trailing comma shifts the
+     rest of the file up one line. That is the common style, so this is the
+     most visible of these bugs: `enum E {\n A,\n B\n}` followed by `class C`
+     reports `B` correctly but puts `E`'s end, `C` and its methods one line
+     early. Multi-line member values (`A = (1 |\n 2),`) lose a line each.
+   - **PHP `parseConst`**, on multi-line values: after a 3-line
+     `const B = [...]`, the next method, the class end and a later top-level
+     function all come out 2 lines early.
+   - **Swift `parsePropertyName`**, on a tuple pattern split across lines
+     (`var (a,\n b)`): `b` and everything after it lose the line.
+
+### Benchmark (MB/s, median of 7 in-process passes, 3 rounds alternating)
+
+| corpus | bytes | Go | Rust (default, std only) | Rust `--features simd` |
+|---|---:|---|---|---|
+| C#: dotnet/runtime, 21,036 files | 279 MB | 192.5 / 203.9 / 201.5 | 105.5 / 104.5 / 108.0 | 245.4 / 257.7 / 271.9 |
+| Swift: swift-syntax, 783 files | 10.6 MB | 216.8 / 221.8 / 240.8 | 286.6 / 313.2 / 312.4 | 329.2 / 313.7 |
+| PHP: symfony, 13,277 files | 97 MB | 297.1 / 280.7 / 296.2 | 349.9 / 310.1 / 350.8 | 402.9 / 390.5 |
+
+Both sides found the same symbol counts in every run. **C# without `simd` is
+about 0.5× Go.** The C# sources are dominated by long `///` doc-comment
+lines, and the std-only `index_byte` (`iter().position`, which does not
+vectorize) loses to Go's assembly `IndexByte` there. Inlining
+`cs_string_scanner` gained only ~10%. With `memchr`, C# is 1.2–1.35× Go,
+Swift 1.3–1.5×, PHP 1.3–1.4×. The spike found no gain from `simd` on Go,
+Python and TS; for C# it is the difference between 0.5× and 1.3×.
+**Recommendation: make `simd` (memchr) the default before the parsers go
+live.** That is a lexkit/Cargo change, so I left it to whoever owns the
+shared crate.

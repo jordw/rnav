@@ -1,6 +1,7 @@
 //! SymbolInfo and the handwritten_adapt.go adapters, plus Parse/ParseBytes
 //! dispatch (langs.go) for the ported languages.
 
+use crate::{csharp, php, swift};
 use crate::{erb, ruby};
 use crate::{go, python, ts};
 use crate::{java, kotlin, scala};
@@ -113,6 +114,9 @@ pub enum Lang {
     Scala,
     Lua,
     Yaml,
+    CSharp,
+    Swift,
+    Php,
 }
 
 pub fn lang_for_path(path: &str) -> Option<Lang> {
@@ -133,6 +137,9 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
         ".scala" | ".sc" => Some(Lang::Scala),
         ".lua" => Some(Lang::Lua),
         ".yml" | ".yaml" => Some(Lang::Yaml),
+        ".cs" => Some(Lang::CSharp),
+        ".swift" => Some(Lang::Swift),
+        ".php" => Some(Lang::Php),
         _ => None,
     }
 }
@@ -151,6 +158,9 @@ pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
         Lang::Scala => to_symbol_info(src, scala::parse_scala(src).symbols),
         Lang::Lua => to_symbol_info(src, lua::parse_lua(src).symbols),
         Lang::Yaml => to_symbol_info(src, yaml_raw(yaml::parse_yaml(src))),
+        Lang::CSharp => to_symbol_info(src, csharp::parse_csharp(src).symbols),
+        Lang::Swift => to_symbol_info(src, swift::parse_swift(src).symbols),
+        Lang::Php => to_symbol_info(src, php::parse_php(src).symbols),
     });
     r.unwrap_or_default()
 }
