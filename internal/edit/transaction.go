@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 
 	"github.com/jordw/rnav/internal/atomic"
@@ -82,7 +83,11 @@ func (t *Transaction) Commit() error {
 
 	for file, edits := range grouped {
 		// Sort in reverse order by StartByte (last first) to preserve offsets.
-		sort.Slice(edits, func(i, j int) bool {
+		// At one offset the later-added edit is spliced first, so insertions
+		// there land in the order they were added (and deterministically:
+		// sort.Slice is not stable).
+		slices.Reverse(edits)
+		sort.SliceStable(edits, func(i, j int) bool {
 			return edits[i].StartByte > edits[j].StartByte
 		})
 
