@@ -38,11 +38,19 @@ func ReadHeaderBytes(data []byte) (*Header, error) {
 		FileTableOff: binary.LittleEndian.Uint64(data[28:36]),
 		PostingOff:   binary.LittleEndian.Uint64(data[36:44]),
 	}
+	if h.Version != 2 && h.Version != currentVersion {
+		return nil, fmt.Errorf("unsupported trigram index version: %d", h.Version)
+	}
 	if h.Version >= 3 && len(data) >= headerSize {
 		h.NumSymbols = binary.LittleEndian.Uint32(data[44:48])
 		h.SymbolOff = binary.LittleEndian.Uint64(data[48:56])
 		h.NamePostOff = binary.LittleEndian.Uint64(data[56:64])
 		h.NumNameKeys = binary.LittleEndian.Uint32(data[64:68])
+	}
+	// Callers slice data by these offsets: a truncated or scribbled index
+	// must fail here, not panic there.
+	if err := validateHeaderLayout(h, uint64(len(data))); err != nil {
+		return nil, err
 	}
 	return h, nil
 }

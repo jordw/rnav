@@ -148,3 +148,12 @@ func goodIndexBytes(t *testing.T) []byte {
 	}
 	return data
 }
+
+// A corrupt posting count can't make DecodePosting allocate past what the
+// posting bytes could hold (every varint is at least one byte).
+func TestDecodePosting_CorruptCountIsBounded(t *testing.T) {
+	got := DecodePosting([]byte{1, 1, 1}, 0, 1<<31)
+	if len(got) != 3 || cap(got) > 3 {
+		t.Fatalf("DecodePosting = %v (cap %d), want 3 ids, cap 3", got, cap(got))
+	}
+}
