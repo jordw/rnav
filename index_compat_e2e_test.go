@@ -50,6 +50,23 @@ func TestIndex_IncompatibleOrCorruptIsRebuilt(t *testing.T) {
 			return b
 		}
 	}
+	// The files beside the index: garbage there is ignored or forces a rebuild.
+	for _, aux := range []struct{ name, body string }{
+		{"trigram.dirty", "\x00\xff garbage\n../../../etc/passwd\n\n" + strings.Repeat("x", 5000) + "\npkg/f007.go\n"},
+		{"extractor-version", "\xff\xfe999"},
+		{".walk.stamp", "not a time"},
+	} {
+		t.Run("garbage "+aux.name, func(t *testing.T) {
+			if err := os.WriteFile(filepath.Join(dirs[0], aux.name), []byte(aux.body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			for i, q := range queries {
+				if code, out := r.rnav("", q...); code != 0 || out != baseline[i] {
+					t.Errorf("rnav %v with a garbage %s: exit %d\n%s\nwant:\n%s", q, aux.name, code, out, baseline[i])
+				}
+			}
+		})
+	}
 	for _, tc := range []struct {
 		name   string
 		mutate func([]byte) []byte
