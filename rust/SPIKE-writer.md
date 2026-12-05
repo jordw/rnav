@@ -174,6 +174,15 @@ Now asserts that Rust runs Go's `__ensure-index` zero times in every phase
 stale and under a concurrent writer). Passed with `--races 3` (default steps)
 and, in the old shape, with `--go-writer --races 1`.
 
+### `files` output (`scripts/rsdiff`, Rust writer active)
+
+kubernetes, common + kubernetes lists: **100/100 identical** with separate
+homes and **100/100** with one shared home (Go and Rust writing the same
+index). The randomized kubernetes run and the vscode runs that followed were
+stopped part-way by the host's memory pressure (3 GB VM, 2 corpora
+resident); they were not re-run. On CI corpora, see below (rsdiff 351
+commands, 0 diffs).
+
 ### CI (`scripts/rs-ci-diff`)
 
 Step 2 now checks the generated lowercase table is current, runs
