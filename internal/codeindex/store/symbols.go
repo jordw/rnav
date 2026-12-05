@@ -183,6 +183,16 @@ func HasSymbolIndex(rnavDir string) bool {
 	return h.Version >= 3 && h.NumSymbols > 0
 }
 
+// HasCompleteSymbols reports whether rnavDir holds a valid index of the
+// current format whose symbol table is complete (FlagSymbolsComplete), even
+// if it is empty. It is the index half of the trust rule: an index without
+// the flag (none, another format, a trigram-only build) is rebuilt, not
+// ticked.
+func HasCompleteSymbols(rnavDir string) bool {
+	h, err := ReadHeader(rnavDir)
+	return err == nil && h.SymbolsComplete()
+}
+
 // cachedSymbolIndex holds the lightweight symbol-only ondemand.
 // This avoids loading the full trigram index (which can be 200MB+)
 // when only symbol lookups are needed.

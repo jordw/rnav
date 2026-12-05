@@ -234,7 +234,7 @@ func dedupStrings(in []string) []string {
 }
 
 // stampMtime updates the git mtime in the index header without rebuilding.
-// This is a 68-byte read + write — effectively free.
+// This is a header-sized read + write — effectively free.
 func stampMtime(root, rnavDir string) {
 	path := filepath.Join(rnavDir, TrigramFile)
 	f, err := os.OpenFile(path, os.O_RDWR, 0)

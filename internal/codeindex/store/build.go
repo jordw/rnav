@@ -178,8 +178,10 @@ func buildFullFromWalk(root, rnavDir string, walkFn func(root string, fn func(pa
 			continue
 		}
 		// Reuse old data if mtime matches — skip trigram/symbol extraction.
-		// Only reuse symbols if the old index actually had them (prior trigram-only builds can leave gaps).
-		hasOldSyms := old != nil && old.Header.NumSymbols > 0
+		// Only reuse symbols if the old index's symbol table is complete (a
+		// trigram-only build has none for its files, even if a patch since
+		// added some).
+		hasOldSyms := old != nil && old.Header.SymbolsComplete()
 		if od, ok := oldByPath[rel]; ok && od.entry.Mtime == info.ModTime().UnixNano() && len(od.tris) > 0 && (hasOldSyms || extractSymbols == nil) {
 			fr := fileResult{
 				entry: FileEntry{Path: rel, Mtime: info.ModTime().UnixNano(), Size: info.Size()},
@@ -194,7 +196,7 @@ func buildFullFromWalk(root, rnavDir string, walkFn func(root string, fn func(pa
 	total = len(needIndex) + len(reused)
 
 	// Fast path: nothing changed — skip rebuild entirely.
-	if len(needIndex) == 0 && old != nil && old.Header.NumSymbols > 0 {
+	if len(needIndex) == 0 && old != nil && old.Header.SymbolsComplete() {
 		staleness.OpenTracker(rnavDir, DirtyTrackerName).Clear()
 		return nil
 	}
@@ -301,6 +303,11 @@ func buildFullFromWalk(root, rnavDir string, walkFn func(root string, fn func(pa
 		Symbols:      allSymbols,
 		NamePosts:    namePosts,
 		NamePostings: namePostData,
+	}
+	if extractSymbols != nil {
+		// Every file went through the extractor: the symbol table is
+		// complete, however many symbols it holds (none, in a repo of text).
+		d.Header.Flags |= FlagSymbolsComplete
 	}
 	if err := atomicio.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal()); err != nil {
 		return fmt.Errorf("writing index: %w", err)

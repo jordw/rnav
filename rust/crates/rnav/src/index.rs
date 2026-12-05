@@ -4,7 +4,8 @@
 //!
 //! One shared index (rust/README.md, "One index"): Go and Rust use the same
 //! index dir, the same `extractor-version` stamp (Go's `indexStamp()`), the
-//! same trust rule (stamp matches and `HasSymbolIndex`, i.e. NumSymbols > 0)
+//! same trust rule (stamp matches and `HasCompleteSymbols`, i.e. the header's
+//! FlagSymbolsComplete)
 //! and the same lock files. The index holds every file's symbols, and this
 //! build's symbol extractor does not yet cover all of Go's languages, so
 //! Rust only *reads* the shared index: whenever it would have to write (a
@@ -25,9 +26,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const TRIGRAM_FILE: &str = "trigram.idx";
 const MAGIC: &[u8; 8] = b"RNAVTRI\0";
-const CURRENT_VERSION: u32 = 3;
+const CURRENT_VERSION: u32 = 4;
 const V2_HEADER: usize = 44;
-const HEADER: usize = 68;
+const HEADER: usize = 72;
+/// Go's store.FlagSymbolsComplete: the symbol table covers every file (the
+/// extractor ran over all of them), even when it is empty. Never set by this
+/// trigram-only writer, as by Go's extractor-less builds.
+pub const FLAG_SYMBOLS_COMPLETE: u32 = 1;
 /// Go's codeindex.ExtractorVersion: the symbol extractors that filled an
 /// index. Shared, not Rust's own: a Rust-written index must be one Go trusts
 /// (tests::stamp_matches_go checks it against the Go source).
@@ -70,6 +75,7 @@ pub struct Header {
     pub symbol_off: u64,
     pub name_post_off: u64,
     pub num_name_keys: u32,
+    pub flags: u32,
 }
 
 fn u32le(d: &[u8], o: usize) -> u32 {
@@ -98,12 +104,14 @@ pub fn read_header_bytes(data: &[u8]) -> Option<Header> {
         symbol_off: 0,
         name_post_off: 0,
         num_name_keys: 0,
+        flags: 0,
     };
     if data.len() >= HEADER {
         h.num_symbols = u32le(data, 44);
         h.symbol_off = u64le(data, 48);
         h.name_post_off = u64le(data, 56);
         h.num_name_keys = u32le(data, 64);
+        h.flags = u32le(data, 68);
     }
     validate(&h, data.len() as u64).then_some(h)
 }
@@ -162,12 +170,14 @@ pub fn read_header(rnav_dir: &Path) -> Option<Header> {
         symbol_off: 0,
         name_post_off: 0,
         num_name_keys: 0,
+        flags: 0,
     };
     if n >= HEADER {
         h.num_symbols = u32le(&buf, 44);
         h.symbol_off = u64le(&buf, 48);
         h.name_post_off = u64le(&buf, 56);
         h.num_name_keys = u32le(&buf, 64);
+        h.flags = u32le(&buf, 68);
     }
     validate(&h, size).then_some(h)
 }
@@ -224,6 +234,7 @@ pub fn load_file_table(rnav_dir: &Path) -> Option<Vec<FileEntry>> {
         symbol_off: 0,
         name_post_off: 0,
         num_name_keys: 0,
+        flags: 0,
     };
     if !validate(&h, size) {
         return None;
@@ -312,6 +323,7 @@ fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[Trig
     b.extend_from_slice(&0u32.to_le_bytes()); // numSymbols
     b.extend_from_slice(&[0u8; 16]); // symbolOff, namePostOff
     b.extend_from_slice(&0u32.to_le_bytes()); // numNameKeys
+    b.extend_from_slice(&0u32.to_le_bytes()); // flags: no FlagSymbolsComplete
     let fto = b.len() as u64;
     for f in files {
         b.extend_from_slice(&(f.path.len() as u16).to_le_bytes());
@@ -466,7 +478,7 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path) -> bool {
         }
         need.push(Need { rel, mtime: mt, size: md.len() as i64 });
     }
-    // (Go's "nothing changed" fast path needs NumSymbols > 0: never taken here.)
+    // (Go's "nothing changed" fast path needs FlagSymbolsComplete: never taken here.)
     let workers = walk::num_cpu().max(8);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let fresh = std::sync::Mutex::new(Vec::with_capacity(need.len()));
@@ -1012,17 +1024,17 @@ fn incremental_tick(root: &Path, rnav_dir: &Path) {
     }
 }
 
-/// store.HasSymbolIndex: a v3 header with symbols.
-pub fn has_symbol_index(rnav_dir: &Path) -> bool {
-    // read_header only accepts the current version (3), so this is Go's
-    // `h.Version >= 3 && h.NumSymbols > 0`.
-    read_header(rnav_dir).is_some_and(|h| h.num_symbols > 0)
+/// store.HasCompleteSymbols: a valid header with FlagSymbolsComplete, however
+/// many symbols (none, in a repo of only text).
+pub fn has_complete_symbols(rnav_dir: &Path) -> bool {
+    read_header(rnav_dir).is_some_and(|h| h.flags & FLAG_SYMBOLS_COMPLETE != 0)
 }
 
 /// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
 /// tick it) rather than rebuild it.
 pub fn trusted(rnav_dir: &Path) -> bool {
-    fs::read(rnav_dir.join(STAMP_FILE)).is_ok_and(|got| got == index_stamp().as_bytes()) && has_symbol_index(rnav_dir)
+    fs::read(rnav_dir.join(STAMP_FILE)).is_ok_and(|got| got == index_stamp().as_bytes())
+        && has_complete_symbols(rnav_dir)
 }
 
 /// codeindex.EnsureFreshTrigram for a reader: nothing to do when the index is
@@ -1059,7 +1071,7 @@ fn ensure_fresh_go() {
 fn ensure_fresh_native(root: &Path, rnav_dir: &Path) {
     let stamp = rnav_dir.join(STAMP_FILE);
     if !trusted(rnav_dir) {
-        if has_symbol_index(rnav_dir) {
+        if has_complete_symbols(rnav_dir) {
             let _ = fs::remove_file(rnav_dir.join(TRIGRAM_FILE));
         }
         if build_full_from_walk(root, rnav_dir) {
@@ -1090,6 +1102,19 @@ mod tests {
         assert!(fmt.contains(&format!("currentVersion = {CURRENT_VERSION}")), "store's format version changed");
         let lock = fs::read_to_string(top.join("internal/codeindex/store/tick_lock.go")).unwrap();
         assert!(lock.contains(&format!("TickLockFile = \"{TICK_LOCK_FILE}\"")));
-        assert_eq!(index_stamp(), "format 3 extractor 3\n");
+        assert!(fmt.contains("v2HeaderSize + 4 + 8 + 8 + 4 + 4 //"), "store's header size changed: update HEADER");
+        assert_eq!(HEADER, 44 + 4 + 8 + 8 + 4 + 4);
+        assert!(fmt.contains(&format!("const FlagSymbolsComplete uint32 = {FLAG_SYMBOLS_COMPLETE}")));
+        // The trust rule (`trusted`): stamp and HasCompleteSymbols, nothing else.
+        assert!(ci.contains(
+            "if got, _ := os.ReadFile(stamp); !store.HasCompleteSymbols(rnavDir) || string(got) != indexStamp() {"
+        ));
+        let syms = fs::read_to_string(top.join("internal/codeindex/store/symbols.go")).unwrap();
+        assert!(syms.contains(
+            "func HasCompleteSymbols(rnavDir string) bool {\n\th, err := ReadHeader(rnavDir)\n\treturn err == nil && h.SymbolsComplete()\n}"
+        ));
+        assert!(fmt.contains("func (h Header) SymbolsComplete() bool { return h.Flags&FlagSymbolsComplete != 0 }"));
+        assert!(fmt.contains("binary.LittleEndian.Uint32(buf[68:72])"), "flags are no longer at 68..72");
+        assert_eq!(index_stamp(), "format 4 extractor 3\n");
     }
 }

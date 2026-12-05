@@ -59,12 +59,18 @@ func PatchDirtyFiles(root, rnavDir string, dirty []string, extractSymbols Symbol
 		Trigrams: entries,
 		Postings: postings,
 	}
-	if syms, namePosts, namePostings := rebuildSymbolTable(rnavDir, old, files, dirtySet, patches, newByPath); syms != nil {
+	syms, namePosts, namePostings, kept := rebuildSymbolTable(rnavDir, old, files, dirtySet, patches, newByPath)
+	if syms != nil {
 		d.Symbols = syms
 		d.NamePosts = namePosts
 		d.NamePostings = namePostings
 		d.Header.NumSymbols = uint32(len(syms))
 		d.Header.NumNameKeys = uint32(len(namePosts))
+	}
+	// Still complete only if it was, its table carried over, and the files
+	// rewritten here were re-extracted.
+	if kept && extractSymbols != nil && old.Header.SymbolsComplete() {
+		d.Header.Flags |= FlagSymbolsComplete
 	}
 	atomicio.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal())
 	InvalidateSymbolCache()
@@ -184,18 +190,25 @@ func rebuildTrigramMap(old *Snapshot, dirtySet map[string]bool, oldIDToNewID map
 // (they're stale); if an extractor ran during collectPatches, the
 // fresh symbols are merged back in with their new FileIDs.
 //
-// Returns (nil, nil, nil) when the old index had no symbols — ticks
-// are coverage-preserving, never coverage-initiating. Starting a
-// symbol table from a patch is the full-index path's job.
-func rebuildSymbolTable(rnavDir string, old *Snapshot, files []FileEntry, dirtySet map[string]bool, patches []patchEntry, newByPath map[string]uint32) ([]SymbolEntry, []NamePostEntry, []byte) {
-	if old.Header.NumSymbols == 0 {
-		return nil, nil, nil
+// kept is false, with nil tables, when the old symbol table could not be
+// carried over: it could not be loaded, or the old index had no symbols and
+// is not complete (a trigram-only build) — ticks are coverage-preserving,
+// never coverage-initiating, and starting a symbol table from a patch is
+// the full-index path's job. A complete index with no symbols (the
+// extractor found none) carries over as an empty table, to which the
+// patch's fresh symbols are added. kept with nil tables: an empty table.
+func rebuildSymbolTable(rnavDir string, old *Snapshot, files []FileEntry, dirtySet map[string]bool, patches []patchEntry, newByPath map[string]uint32) (syms []SymbolEntry, namePosts []NamePostEntry, namePostings []byte, kept bool) {
+	var remapped []SymbolEntry
+	switch {
+	case old.Header.NumSymbols > 0:
+		full := loadIndex(rnavDir)
+		if full == nil || len(full.Symbols) == 0 {
+			return nil, nil, nil, false
+		}
+		remapped = remapSymbols(full.Symbols, full.Files, files, dirtySet)
+	case !old.Header.SymbolsComplete():
+		return nil, nil, nil, false
 	}
-	full := loadIndex(rnavDir)
-	if full == nil || len(full.Symbols) == 0 {
-		return nil, nil, nil
-	}
-	remapped := remapSymbols(full.Symbols, full.Files, files, dirtySet)
 	for _, p := range patches {
 		if len(p.syms) == 0 {
 			continue
@@ -210,10 +223,10 @@ func rebuildSymbolTable(rnavDir string, old *Snapshot, files []FileEntry, dirtyS
 		}
 	}
 	if len(remapped) == 0 {
-		return nil, nil, nil
+		return nil, nil, nil, true
 	}
-	namePostings, namePosts := BuildNamePostings(remapped)
-	return remapped, namePosts, namePostings
+	namePostings, namePosts = BuildNamePostings(remapped)
+	return remapped, namePosts, namePostings, true
 }
 
 // remapSymbols translates symbol FileIDs from oldFiles to newFiles.

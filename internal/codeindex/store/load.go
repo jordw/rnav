@@ -49,6 +49,7 @@ func ReadHeaderBytes(data []byte) (*Header, error) {
 		h.SymbolOff = binary.LittleEndian.Uint64(data[48:56])
 		h.NamePostOff = binary.LittleEndian.Uint64(data[56:64])
 		h.NumNameKeys = binary.LittleEndian.Uint32(data[64:68])
+		h.Flags = binary.LittleEndian.Uint32(data[68:72])
 	}
 	// Callers slice data by these offsets: a truncated or scribbled index
 	// must fail here, not panic there.

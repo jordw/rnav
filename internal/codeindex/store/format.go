@@ -96,6 +96,7 @@ func ReadHeader(rnavDir string) (*Header, error) {
 		h.SymbolOff = binary.LittleEndian.Uint64(buf[48:56])
 		h.NamePostOff = binary.LittleEndian.Uint64(buf[56:64])
 		h.NumNameKeys = binary.LittleEndian.Uint32(buf[64:68])
+		h.Flags = binary.LittleEndian.Uint32(buf[68:72])
 	}
 	// A header whose offsets don't fit the file (a truncated or scribbled
 	// index) is no index: HasSymbolIndex then reports false and the next
@@ -107,17 +108,18 @@ func ReadHeader(rnavDir string) (*Header, error) {
 }
 
 const (
+	// version4: adds the flags word (FlagSymbolsComplete).
 	// version3: adds symbol table and name postings for direct symbol lookup.
 	// version2: trigrams extracted from lowercased content. Version 1 used raw bytes.
 	//
 	// Every reader accepts exactly currentVersion: an index written by any
 	// other rnav (older or newer) is rejected, never misread, and rebuilt
 	// (codeindex.EnsureFreshTrigram). Bump it on any layout change.
-	currentVersion = 3
+	currentVersion = 4
 	// FormatVersion is currentVersion, for the index stamp (codeindex).
 	FormatVersion = currentVersion
-	v2HeaderSize  = 8 + 4 + 4 + 4 + 8 + 8 + 8    // 44 bytes (v2 compat)
-	headerSize    = v2HeaderSize + 4 + 8 + 8 + 4 // + numSymbols + symbolOff + namePostOff + numNameKeys = 68
+	v2HeaderSize  = 8 + 4 + 4 + 4 + 8 + 8 + 8        // 44 bytes (v2 compat)
+	headerSize    = v2HeaderSize + 4 + 8 + 8 + 4 + 4 // + numSymbols + symbolOff + namePostOff + numNameKeys + flags = 72
 )
 
 // Header is the fixed-size file header.
@@ -133,7 +135,21 @@ type Header struct {
 	SymbolOff   uint64 // offset of symbol table
 	NamePostOff uint64 // offset of name posting lists
 	NumNameKeys uint32 // number of name posting entries
+	// v4 field
+	Flags uint32 // FlagSymbolsComplete
 }
+
+// FlagSymbolsComplete marks an index whose symbol table covers every file:
+// a full build ran the symbol extractor over all of them, and every patch
+// since re-extracted what it rewrote. Without it, NumSymbols == 0 could mean
+// either "the extractor found nothing" (a repo of only .md/.txt) or "no
+// extractor ran" (a trigram-only build, whose symbol table a tick must never
+// start: it would cover only the patched files). Only a complete index is
+// trusted and ticked (codeindex.EnsureFreshTrigram).
+const FlagSymbolsComplete uint32 = 1
+
+// SymbolsComplete reports whether FlagSymbolsComplete is set.
+func (h Header) SymbolsComplete() bool { return h.Flags&FlagSymbolsComplete != 0 }
 
 // FileEntry is a file in the file table.
 type FileEntry struct {
@@ -248,6 +264,7 @@ func (d *Snapshot) Marshal() []byte {
 	namePostOffPos := buf.Len()
 	binary.Write(&buf, binary.LittleEndian, uint64(0))
 	binary.Write(&buf, binary.LittleEndian, d.Header.NumNameKeys)
+	binary.Write(&buf, binary.LittleEndian, d.Header.Flags)
 
 	// File table
 	fileTableOff := uint64(buf.Len())
@@ -549,6 +566,7 @@ func Unmarshal(data []byte) (*Snapshot, error) {
 		d.Header.SymbolOff = binary.LittleEndian.Uint64(data[48:56])
 		d.Header.NamePostOff = binary.LittleEndian.Uint64(data[56:64])
 		d.Header.NumNameKeys = binary.LittleEndian.Uint32(data[64:68])
+		d.Header.Flags = binary.LittleEndian.Uint32(data[68:72])
 	}
 	if err := validateHeaderLayout(&d.Header, uint64(len(data))); err != nil {
 		return nil, err
@@ -635,6 +653,7 @@ func UnmarshalTrigrams(data []byte) (*Snapshot, error) {
 		d.Header.SymbolOff = binary.LittleEndian.Uint64(data[48:56])
 		d.Header.NamePostOff = binary.LittleEndian.Uint64(data[56:64])
 		d.Header.NumNameKeys = binary.LittleEndian.Uint32(data[64:68])
+		d.Header.Flags = binary.LittleEndian.Uint32(data[68:72])
 	}
 	if err := validateHeaderLayout(&d.Header, uint64(len(data))); err != nil {
 		return nil, err

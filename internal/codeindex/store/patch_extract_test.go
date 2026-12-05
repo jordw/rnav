@@ -208,3 +208,90 @@ func TestPatchSymbols_NilExtractorPreservesDropBehavior(t *testing.T) {
 		t.Errorf("nil-extractor: bar present (%d hits) — nil extractor should NOT re-extract", len(got))
 	}
 }
+
+// TestSymbolsComplete_Flag pins FlagSymbolsComplete, which tells "the
+// extractor found no symbols" apart from "no extractor ran": a full build with
+// the extractor sets it even with zero symbols, and a tick of such an index
+// starts its symbol table with the first file that has symbols. A build or
+// tick without the extractor leaves it clear, and a tick never starts a
+// symbol table for an index without it.
+func TestSymbolsComplete_Flag(t *testing.T) {
+	header := func(rnavDir string) *Header {
+		t.Helper()
+		h, err := ReadHeader(rnavDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	text := map[string]string{"README.md": "just text\n", "notes.txt": "more text\n"}
+
+	t.Run("text-only repo, with extractor", func(t *testing.T) {
+		root, rnavDir := newPatchTestRepo(t, text)
+		if h := header(rnavDir); h.NumSymbols != 0 || !h.SymbolsComplete() || !HasCompleteSymbols(rnavDir) || HasSymbolIndex(rnavDir) {
+			t.Fatalf("after build: %+v; want 0 symbols, complete", h)
+		}
+		// An edit keeps it complete.
+		if err := os.WriteFile(filepath.Join(root, "notes.txt"), []byte("changed text\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		bumpGitIndex(t, root, "1")
+		IncrementalTick(root, rnavDir, testWalkFn(), testExtractSymbols)
+		if h := header(rnavDir); h.NumSymbols != 0 || !h.SymbolsComplete() {
+			t.Fatalf("after a text edit: %+v; want 0 symbols, complete", h)
+		}
+		// The first source file: the tick adds its symbols.
+		if err := os.WriteFile(filepath.Join(root, "a.go"), []byte("package a\nfunc first() {}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		bumpGitIndex(t, root, "22")
+		IncrementalTick(root, rnavDir, testWalkFn(), testExtractSymbols)
+		if h := header(rnavDir); h.NumSymbols != 1 || !h.SymbolsComplete() {
+			t.Fatalf("after adding a.go: %+v; want 1 symbol, complete", h)
+		}
+		if got := QuerySymbolsByName(loadIndex(rnavDir), "first"); len(got) != 1 {
+			t.Fatalf("first: %+v", got)
+		}
+		// A tick without the extractor clears the flag: what it rewrote was
+		// not re-extracted.
+		if err := os.WriteFile(filepath.Join(root, "notes.txt"), []byte("again\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		bumpGitIndex(t, root, "333")
+		IncrementalTick(root, rnavDir, testWalkFn(), nil)
+		if h := header(rnavDir); h.SymbolsComplete() || HasCompleteSymbols(rnavDir) {
+			t.Fatalf("after a tick without extractor: %+v; want not complete", h)
+		}
+	})
+
+	t.Run("trigram-only build", func(t *testing.T) {
+		root, rnavDir := newPatchTestRepo(t, nil)
+		if err := os.WriteFile(filepath.Join(root, "a.go"), []byte("package a\nfunc foo() {}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := BuildFullFromWalk(root, rnavDir, testWalkFn(), nil); err != nil {
+			t.Fatal(err)
+		}
+		if h := header(rnavDir); h.NumSymbols != 0 || h.SymbolsComplete() || HasCompleteSymbols(rnavDir) {
+			t.Fatalf("trigram-only build: %+v; want 0 symbols, not complete", h)
+		}
+		// A tick with the extractor must not start a symbol table that
+		// would cover only the files it patched.
+		if err := os.WriteFile(filepath.Join(root, "b.go"), []byte("package a\nfunc bar() {}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		bumpGitIndex(t, root, "4444")
+		IncrementalTick(root, rnavDir, testWalkFn(), testExtractSymbols)
+		if h := header(rnavDir); h.NumSymbols != 0 || h.SymbolsComplete() {
+			t.Fatalf("tick of a trigram-only index: %+v; want still 0 symbols, not complete", h)
+		}
+		// A full build with the extractor over it re-extracts every file
+		// (no reuse from an incomplete table) and marks it complete.
+		if err := BuildFullFromWalk(root, rnavDir, testWalkFn(), nil, testExtractSymbols); err != nil {
+			t.Fatal(err)
+		}
+		if h := header(rnavDir); h.NumSymbols != 2 || !h.SymbolsComplete() {
+			t.Fatalf("full build over it: %+v; want 2 symbols, complete", h)
+		}
+	})
+}
