@@ -4,7 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
+
+	"github.com/jordw/rnav/internal/atomic"
 )
 
 // pendingEdit represents a queued edit that has not yet been applied.
@@ -201,7 +204,7 @@ func (t *Transaction) Commit() error {
 			os.Remove(backupFile.Name())
 			return rollback(fmt.Errorf("transaction: chmod temp for %s: %w", file, err))
 		}
-		if err := os.Rename(tmpFile.Name(), file); err != nil {
+		if err := atomic.Rename(tmpFile.Name(), file); err != nil {
 			os.Remove(tmpFile.Name())
 			os.Remove(backupFile.Name())
 			return rollback(fmt.Errorf("transaction: rename temp to %s: %w", file, err))
@@ -223,8 +226,13 @@ func (t *Transaction) Commit() error {
 // syncDir flushes a directory's entries to disk so a completed rename
 // survives a crash. Best-effort: some platforms/filesystems do not permit
 // fsync on a directory handle, and a failure here only weakens durability,
-// not correctness, so the error is intentionally ignored.
+// not correctness, so the error is intentionally ignored. On Windows it
+// is a no-op: a directory handle cannot be flushed there, and NTFS
+// journals the rename itself.
 func syncDir(dir string) {
+	if runtime.GOOS == "windows" {
+		return
+	}
 	d, err := os.Open(dir)
 	if err != nil {
 		return
