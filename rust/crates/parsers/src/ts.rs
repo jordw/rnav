@@ -109,14 +109,37 @@ struct P<'a> {
 fn is_class_modifier(word: &[u8]) -> bool {
     matches!(
         word,
-        b"static" | b"public" | b"private" | b"protected" | b"readonly" | b"override" | b"async" | b"abstract" | b"declare" | b"get" | b"set"
+        b"static"
+            | b"public"
+            | b"private"
+            | b"protected"
+            | b"readonly"
+            | b"override"
+            | b"async"
+            | b"abstract"
+            | b"declare"
+            | b"get"
+            | b"set"
     )
 }
 
 fn operand_after_word(word: &[u8]) -> bool {
     matches!(
         word,
-        b"return" | b"typeof" | b"void" | b"delete" | b"throw" | b"new" | b"in" | b"of" | b"instanceof" | b"yield" | b"await" | b"case" | b"else" | b"do"
+        b"return"
+            | b"typeof"
+            | b"void"
+            | b"delete"
+            | b"throw"
+            | b"new"
+            | b"in"
+            | b"of"
+            | b"instanceof"
+            | b"yield"
+            | b"await"
+            | b"case"
+            | b"else"
+            | b"do"
     )
 }
 
@@ -181,7 +204,8 @@ fn params_then_arrow(src: &[u8], mut i: usize) -> bool {
                 depth -= 1;
                 if depth == 0 {
                     let k = skip_space(src, i + 1);
-                    return k < src.len() && (src[k] == b':' || src[k] == b'=' && k + 1 < src.len() && src[k + 1] == b'>');
+                    return k < src.len()
+                        && (src[k] == b':' || src[k] == b'=' && k + 1 < src.len() && src[k + 1] == b'>');
                 }
             }
             _ => {}
@@ -368,13 +392,34 @@ impl<'a> P<'a> {
         if self.var_sym >= 0
             && matches!(
                 word,
-                b"class" | b"interface" | b"enum" | b"namespace" | b"module" | b"type" | b"import" | b"export" | b"const" | b"let" | b"var" | b"if" | b"else" | b"for" | b"while" | b"do" | b"switch" | b"try" | b"return" | b"throw"
-            ) {
-                self.var_sym = -1;
-            }
+                b"class"
+                    | b"interface"
+                    | b"enum"
+                    | b"namespace"
+                    | b"module"
+                    | b"type"
+                    | b"import"
+                    | b"export"
+                    | b"const"
+                    | b"let"
+                    | b"var"
+                    | b"if"
+                    | b"else"
+                    | b"for"
+                    | b"while"
+                    | b"do"
+                    | b"switch"
+                    | b"try"
+                    | b"return"
+                    | b"throw"
+            )
+        {
+            self.var_sym = -1;
+        }
         if !self.decl_kind.is_empty() && self.decl_depth == 0 {
             match word {
-                b"interface" | b"enum" | b"export" | b"const" | b"let" | b"var" | b"if" | b"else" | b"for" | b"while" | b"do" | b"switch" | b"try" | b"return" | b"throw" => {
+                b"interface" | b"enum" | b"export" | b"const" | b"let" | b"var" | b"if" | b"else" | b"for"
+                | b"while" | b"do" | b"switch" | b"try" | b"return" | b"throw" => {
                     self.decl_kind = "";
                 }
                 b"import" => {
@@ -458,7 +503,17 @@ impl<'a> P<'a> {
 
         self.regex_ok = matches!(
             word,
-            b"return" | b"typeof" | b"void" | b"delete" | b"throw" | b"new" | b"in" | b"of" | b"instanceof" | b"yield" | b"await"
+            b"return"
+                | b"typeof"
+                | b"void"
+                | b"delete"
+                | b"throw"
+                | b"new"
+                | b"in"
+                | b"of"
+                | b"instanceof"
+                | b"yield"
+                | b"await"
         );
         self.member_start = false;
     }
@@ -897,14 +952,13 @@ impl<'a> P<'a> {
                     self.decl_kind = "";
                 }
             }
-            b','
-                if self.decl_depth == 0 && self.s.pos >= self.decl_angle_end => {
-                    self.s.pos += 1;
-                    self.parse_declarator(self.s.line, false);
-                    self.member_start = false;
-                    self.regex_ok = true;
-                    return true;
-                }
+            b',' if self.decl_depth == 0 && self.s.pos >= self.decl_angle_end => {
+                self.s.pos += 1;
+                self.parse_declarator(self.s.line, false);
+                self.member_start = false;
+                self.regex_ok = true;
+                return true;
+            }
             _ => {}
         }
         false
@@ -1381,10 +1435,9 @@ impl<'a> P<'a> {
                 }
                 b'[' => in_class = true,
                 b']' => in_class = false,
-                b'/'
-                    if !in_class => {
-                        return true;
-                    }
+                b'/' if !in_class => {
+                    return true;
+                }
                 _ => {}
             }
             i += 1;

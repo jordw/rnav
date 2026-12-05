@@ -17,7 +17,8 @@ pub fn is_print(r: char) -> bool {
         } else {
             std::cmp::Ordering::Equal
         }
-    }).is_err()
+    })
+    .is_err()
 }
 
 /// Decode one rune like Go's utf8.DecodeRune: (rune, width); invalid → (None, 1).

@@ -89,12 +89,7 @@ fn dump(out: &mut Vec<u8>, path: &str, src: &[u8]) {
 /// `${`, JSX, patterns) as deep as the input nests. Run on a thread with the
 /// same budget so deep input degrades like Go instead of aborting at 8 MiB.
 fn main() {
-    std::thread::Builder::new()
-        .stack_size(1 << 30)
-        .spawn(real_main)
-        .unwrap()
-        .join()
-        .unwrap();
+    std::thread::Builder::new().stack_size(1 << 30).spawn(real_main).unwrap().join().unwrap();
 }
 
 fn real_main() {
@@ -114,12 +109,8 @@ fn real_main() {
         std::panic::set_hook(Box::new(|_| {}));
     }
     let stdin = std::io::stdin();
-    let paths: Vec<String> = stdin
-        .lock()
-        .lines()
-        .map(|l| l.unwrap())
-        .filter(|p| !p.is_empty() && lang_for_path(p).is_some())
-        .collect();
+    let paths: Vec<String> =
+        stdin.lock().lines().map(|l| l.unwrap()).filter(|p| !p.is_empty() && lang_for_path(p).is_some()).collect();
     let stdout = std::io::stdout();
     let mut w = std::io::BufWriter::with_capacity(1 << 16, stdout.lock());
     if bench > 0 {

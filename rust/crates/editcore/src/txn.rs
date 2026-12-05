@@ -140,10 +140,8 @@ fn lock_files(files: &[String]) -> Vec<File> {
     if fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).is_err() {
         return Vec::new();
     }
-    let mut keys: Vec<String> = files
-        .iter()
-        .map(|f| if gostr::is_abs(f) { gostr::clean(f) } else { f.clone() })
-        .collect();
+    let mut keys: Vec<String> =
+        files.iter().map(|f| if gostr::is_abs(f) { gostr::clean(f) } else { f.clone() }).collect();
     keys.sort();
     keys.dedup();
     let mut held = Vec::new();
@@ -177,9 +175,16 @@ fn restore_backups(cause: String, completed: &[Written]) -> String {
                 continue;
             }
         };
-        let r = OpenOptions::new().write(true).create(true).truncate(true).mode(w.mode).open(&w.file).and_then(|mut f| f.write_all(&orig));
+        let r = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(w.mode)
+            .open(&w.file)
+            .and_then(|mut f| f.write_all(&orig));
         if let Err(e) = r {
-            failed += &format!("; restore {}: {} (original kept in {})", w.file, go_path_err("open", &w.file, &e), w.backup);
+            failed +=
+                &format!("; restore {}: {} (original kept in {})", w.file, go_path_err("open", &w.file, &e), w.backup);
             continue;
         }
         let _ = fs::remove_file(&w.backup);
@@ -268,7 +273,8 @@ impl Transaction {
         let mut results: Vec<(String, Res)> = Vec::new();
         for file in &order {
             let edits = grouped.get_mut(file).unwrap();
-            let data = fs::read(file).map_err(|e| format!("transaction: read {file}: {}", go_path_err("open", file, &e)))?;
+            let data =
+                fs::read(file).map_err(|e| format!("transaction: read {file}: {}", go_path_err("open", file, &e)))?;
             let got = hash_bytes(&data);
             for e in edits.iter() {
                 if !e.expect_hash.is_empty() && e.expect_hash != got {
@@ -279,7 +285,8 @@ impl Transaction {
             let es: Vec<(u32, u32, Vec<u8>, bool)> =
                 edits.iter().map(|e| (e.start, e.end, with_line_ending(&e.repl, eol), e.close_gap)).collect();
             let data = splice_file(file, data, &es)?;
-            let md = fs::metadata(file).map_err(|e| format!("transaction: stat {file}: {}", go_path_err("stat", file, &e)))?;
+            let md = fs::metadata(file)
+                .map_err(|e| format!("transaction: stat {file}: {}", go_path_err("stat", file, &e)))?;
             results.push((file.clone(), Res { data, mode: md.mode() & 0o777, orig_hash: got }));
         }
 
@@ -308,38 +315,56 @@ impl Transaction {
             let (mut bf, bname) = match create_temp(&dir, ".rnav-backup-") {
                 Ok(x) => x,
                 Err(e) => {
-                    return Err(restore_backups(format!("transaction: create backup for {file}: {}", go_errno_text(&e)), &completed))
+                    return Err(restore_backups(
+                        format!("transaction: create backup for {file}: {}", go_errno_text(&e)),
+                        &completed,
+                    ))
                 }
             };
             if let Err(e) = bf.write_all(&orig).and_then(|_| bf.sync_all()) {
                 drop(bf);
                 let _ = fs::remove_file(&bname);
-                return Err(restore_backups(format!("transaction: write backup for {file}: {}", go_errno_text(&e)), &completed));
+                return Err(restore_backups(
+                    format!("transaction: write backup for {file}: {}", go_errno_text(&e)),
+                    &completed,
+                ));
             }
             drop(bf);
             let (mut tf, tname) = match create_temp(&dir, ".rnav-edit-") {
                 Ok(x) => x,
                 Err(e) => {
                     let _ = fs::remove_file(&bname);
-                    return Err(restore_backups(format!("transaction: create temp for {file}: {}", go_errno_text(&e)), &completed));
+                    return Err(restore_backups(
+                        format!("transaction: create temp for {file}: {}", go_errno_text(&e)),
+                        &completed,
+                    ));
                 }
             };
             if let Err(e) = tf.write_all(&res.data).and_then(|_| tf.sync_all()) {
                 drop(tf);
                 let _ = fs::remove_file(&tname);
                 let _ = fs::remove_file(&bname);
-                return Err(restore_backups(format!("transaction: write temp for {file}: {}", go_errno_text(&e)), &completed));
+                return Err(restore_backups(
+                    format!("transaction: write temp for {file}: {}", go_errno_text(&e)),
+                    &completed,
+                ));
             }
             drop(tf);
             if let Err(e) = fs::set_permissions(&tname, fs::Permissions::from_mode(res.mode)) {
                 let _ = fs::remove_file(&tname);
                 let _ = fs::remove_file(&bname);
-                return Err(restore_backups(format!("transaction: chmod temp for {file}: {}", go_errno_text(&e)), &completed));
+                return Err(restore_backups(
+                    format!("transaction: chmod temp for {file}: {}", go_errno_text(&e)),
+                    &completed,
+                ));
             }
             if let Err(e) = fs::rename(&tname, file) {
                 let _ = fs::remove_file(&tname);
                 let _ = fs::remove_file(&bname);
-                return Err(restore_backups(format!("transaction: rename temp to {file}: {}", go_errno_text(&e)), &completed));
+                return Err(restore_backups(
+                    format!("transaction: rename temp to {file}: {}", go_errno_text(&e)),
+                    &completed,
+                ));
             }
             sync_dir(&dir);
             completed.push(Written { file: file.clone(), backup: bname, mode: res.mode });

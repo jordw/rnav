@@ -35,12 +35,19 @@ fn main() {
                 let es: Vec<splice::Edit> = (0..n)
                     .map(|i| {
                         let g = &f[3 + 4 * i..];
-                        splice::Edit { start: num(g[0]), stop: num(g[1]), repl: List::from(unhex(g[2])), close_gap: g[3] == "1" }
+                        splice::Edit {
+                            start: num(g[0]),
+                            stop: num(g[1]),
+                            repl: List::from(unhex(g[2])),
+                            close_gap: g[3] == "1",
+                        }
                     })
                     .collect();
                 match splice::splice(List::from(data), List::from(es)) {
                     Ok(v) => writeln!(out, "OK {}", hx(&v.iter().copied().collect::<Vec<u8>>())),
-                    Err(splice::SpliceError::OutOfRange { start, stop, len }) => writeln!(out, "RANGE {start} {stop} {len}"),
+                    Err(splice::SpliceError::OutOfRange { start, stop, len }) => {
+                        writeln!(out, "RANGE {start} {stop} {len}")
+                    }
                     Err(splice::SpliceError::Overlap { start, stop, next_start, next_stop }) => {
                         writeln!(out, "OVERLAP {start} {stop} {next_start} {next_stop}")
                     }
@@ -49,7 +56,8 @@ fn main() {
             }
             "M" => {
                 let m = unhex(f[1]);
-                let classes: Vec<String> = if f[2] == "-" { Vec::new() } else { f[2].split(',').map(String::from).collect() };
+                let classes: Vec<String> =
+                    if f[2] == "-" { Vec::new() } else { f[2].split(',').map(String::from).collect() };
                 let s = match mask::check_mask(List::from(m.clone()), List::from(classes)) {
                     None => "NONE".to_string(),
                     Some(mask::MaskError::BadChar { pos }) => format!("BADCHAR {pos}"),
@@ -63,10 +71,16 @@ fn main() {
                 let hs: Vec<fingerprint::FpHunk> = (0..n)
                     .map(|i| {
                         let g = &f[2 + 4 * i..];
-                        fingerprint::FpHunk { file: List::from(unhex(g[0])), offset: num(g[1]), len: num(g[2]), repl: List::from(unhex(g[3])) }
+                        fingerprint::FpHunk {
+                            file: List::from(unhex(g[0])),
+                            offset: num(g[1]),
+                            len: num(g[2]),
+                            repl: List::from(unhex(g[3])),
+                        }
                     })
                     .collect();
-                writeln!(out, "{}", hx(&fingerprint::preimage(List::from(hs)).iter().copied().collect::<Vec<u8>>())).unwrap();
+                writeln!(out, "{}", hx(&fingerprint::preimage(List::from(hs)).iter().copied().collect::<Vec<u8>>()))
+                    .unwrap();
             }
             _ => panic!("bad line"),
         }

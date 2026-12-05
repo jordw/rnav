@@ -85,10 +85,16 @@ pub fn parse_edits(s: &[u8]) -> Result<Vec<Edit>, Vec<u8>> {
             old: lines[start..sep].join(&b'\n'),
             new: lines[sep + 1..end].join(&b'\n'),
             drop_line: end == sep + 1,
-            scope: if !label.is_empty() && label != b"old" { String::from_utf8_lossy(label).into_owned() } else { String::new() },
+            scope: if !label.is_empty() && label != b"old" {
+                String::from_utf8_lossy(label).into_owned()
+            } else {
+                String::new()
+            },
         };
         if e.old.is_empty() {
-            return Err(format!("edits: block at line {} has an empty old section — nothing to find", i + 1).into_bytes());
+            return Err(
+                format!("edits: block at line {} has an empty old section — nothing to find", i + 1).into_bytes()
+            );
         }
         edits.push(e);
         i = end + 1;
@@ -207,7 +213,9 @@ fn norm_scope(root: &str, scope: &str) -> String {
         if md.file_type().is_symlink() {
             if let Ok(target) = fs::canonicalize(&abs) {
                 let target = target.to_string_lossy().into_owned();
-                let real_root = fs::canonicalize(root).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| root.to_string());
+                let real_root = fs::canonicalize(root)
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_else(|_| root.to_string());
                 if let Some(r) = gostr::rel(&real_root, &target) {
                     if !r.starts_with("..") {
                         s = r;
@@ -273,7 +281,12 @@ fn replace_every(data: &[u8], old: &[u8], repl: &[u8], drop_line: bool) -> Optio
         }
         out.extend_from_slice(&data[off..pos]);
         out.extend_from_slice(repl);
-        if drop_line && repl.is_empty() && (pos == 0 || data[pos - 1] == b'\n') && end < data.len() && data[end] == b'\n' {
+        if drop_line
+            && repl.is_empty()
+            && (pos == 0 || data[pos - 1] == b'\n')
+            && end < data.len()
+            && data[end] == b'\n'
+        {
             end += 1;
         }
         off = end;

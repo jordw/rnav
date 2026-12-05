@@ -98,7 +98,8 @@ fn match_pattern(path: &str, pattern: &str, anchored: bool) -> bool {
         let prefix = pattern[..i].strip_suffix('/').unwrap_or(&pattern[..i]);
         let suffix_raw = &pattern[i + 2..];
         let suffix = suffix_raw.strip_prefix('/').unwrap_or(suffix_raw);
-        if !prefix.is_empty() && !(path.starts_with(prefix) && path[prefix.len()..].starts_with('/')) && path != prefix {
+        if !prefix.is_empty() && !(path.starts_with(prefix) && path[prefix.len()..].starts_with('/')) && path != prefix
+        {
             return false;
         }
         if suffix.is_empty() {
@@ -157,7 +158,8 @@ impl Matcher {
                 if p.dir_only && !is_dir {
                     continue;
                 }
-                let hit = if self.compiled { match_compiled(sub, p) } else { match_pattern(sub, &p.pattern, p.anchored) };
+                let hit =
+                    if self.compiled { match_compiled(sub, p) } else { match_pattern(sub, &p.pattern, p.anchored) };
                 if hit {
                     ignored = !p.negated;
                 }

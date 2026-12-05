@@ -106,7 +106,7 @@ fn go_lower_rune(c: char) -> char {
     // unicode.ToLower is a single-rune mapping; Rust's may expand (İ -> i̇).
     // Go maps İ (U+0130) to 'i'; for other expansions take the first rune.
     let mut it = c.to_lowercase();
-    
+
     it.next().unwrap_or(c)
 }
 
@@ -121,23 +121,21 @@ pub fn quote(s: &[u8]) -> String {
             None => {
                 out.push_str(&format!("\\x{:02x}", s[i]));
             }
-            Some(c) => {
-                match c {
-                    '"' => out.push_str("\\\""),
-                    '\\' => out.push_str("\\\\"),
-                    '\u{07}' => out.push_str("\\a"),
-                    '\u{08}' => out.push_str("\\b"),
-                    '\u{0C}' => out.push_str("\\f"),
-                    '\n' => out.push_str("\\n"),
-                    '\r' => out.push_str("\\r"),
-                    '\t' => out.push_str("\\t"),
-                    '\u{0B}' => out.push_str("\\v"),
-                    c if is_print(c) => out.push(c),
-                    c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\x{:02x}", c as u32)),
-                    c if (c as u32) < 0x10000 => out.push_str(&format!("\\u{:04x}", c as u32)),
-                    c => out.push_str(&format!("\\U{:08x}", c as u32)),
-                }
-            }
+            Some(c) => match c {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                '\u{07}' => out.push_str("\\a"),
+                '\u{08}' => out.push_str("\\b"),
+                '\u{0C}' => out.push_str("\\f"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                '\u{0B}' => out.push_str("\\v"),
+                c if is_print(c) => out.push(c),
+                c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\x{:02x}", c as u32)),
+                c if (c as u32) < 0x10000 => out.push_str(&format!("\\u{:04x}", c as u32)),
+                c => out.push_str(&format!("\\U{:08x}", c as u32)),
+            },
         }
         i += w;
     }

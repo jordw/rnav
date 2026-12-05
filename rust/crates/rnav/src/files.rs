@@ -238,7 +238,7 @@ fn take_scope(root: &str, args: Vec<Arg>) -> (Vec<Arg>, Arg) {
             }
         }
     }
-    (rest, scopes.join(&b',')) 
+    (rest, scopes.join(&b','))
 }
 
 /// plan.normScope (without the cache).
@@ -257,7 +257,8 @@ fn norm_scope(root: &str, scope: &str) -> String {
     if let Ok(md) = std::fs::symlink_metadata(&abs) {
         if md.file_type().is_symlink() {
             if let Ok(target) = std::fs::canonicalize(&abs) {
-                let real_root = std::fs::canonicalize(root).map(|p| p.to_string_lossy().into_owned()).unwrap_or(root.to_string());
+                let real_root =
+                    std::fs::canonicalize(root).map(|p| p.to_string_lossy().into_owned()).unwrap_or(root.to_string());
                 if let Some(r) = rel(&real_root, &target.to_string_lossy()) {
                     if !r.starts_with("..") {
                         s = r;
@@ -315,7 +316,8 @@ pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
     };
     let h = sha2::Sha256::digest(abs.as_os_str().as_bytes());
     let hexs: String = h.iter().map(|b| format!("{:02x}", b)).collect();
-    let key = format!("{}_{}", &hexs[..12], abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or("/".into()));
+    let key =
+        format!("{}_{}", &hexs[..12], abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or("/".into()));
     let dir = base.join("repos").join(key);
     if !writable_dir(&dir) {
         return repo_rnav_dir(&abs);
@@ -325,7 +327,8 @@ pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
         let mut b = abs.as_os_str().as_bytes().to_vec();
         b.push(b'\n');
         use std::os::unix::fs::OpenOptionsExt;
-        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&crumb) {
+        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&crumb)
+        {
             let _ = f.write_all(&b);
         }
     }
@@ -357,7 +360,6 @@ fn writable_dir(dir: &Path) -> bool {
 fn is_glob(p: &[u8]) -> bool {
     p.windows(2).any(|w| w == b"**" || w == b"*/")
 }
-
 
 /// search.MatchGlob.
 fn match_glob(pattern: &[u8], rel: &str) -> bool {
@@ -436,7 +438,9 @@ fn content_filter<'a>(rnav_dir: &Path, root: &'a Path, pattern: &[u8]) -> Option
 fn fulltext(root: &Path, rnav_dir: &Path, pattern: &[u8]) -> Vec<LineMatch> {
     let pred = content_filter(rnav_dir, root, pattern);
     let mut out = Vec::new();
-    let finder = (!pattern.is_empty()).then(|| regex::bytes::Regex::new(&regex::escape(&String::from_utf8_lossy(pattern))).ok()).flatten();
+    let finder = (!pattern.is_empty())
+        .then(|| regex::bytes::Regex::new(&regex::escape(&String::from_utf8_lossy(pattern))).ok())
+        .flatten();
     let has = |d: &[u8]| -> bool {
         match &finder {
             // A literal regex is a memmem search; only valid for UTF-8 patterns.
@@ -520,7 +524,14 @@ fn word_only(lines: Vec<LineMatch>, pattern: &[u8]) -> Vec<LineMatch> {
 }
 
 /// searchLines.
-fn search_lines(root: &Path, rnav_dir: &Path, patterns: &[Arg], regex: bool, word: bool, o: &mut Out) -> Result<(Vec<LineMatch>, String), Exit> {
+fn search_lines(
+    root: &Path,
+    rnav_dir: &Path,
+    patterns: &[Arg],
+    regex: bool,
+    word: bool,
+    o: &mut Out,
+) -> Result<(Vec<LineMatch>, String), Exit> {
     let mut mode = String::from("fulltext");
     let mut all = Vec::new();
     if regex {
@@ -607,7 +618,8 @@ fn loop_at(or: &Oracle, rel: &str, line: i64, text: &[u8], cols: &[regex::bytes:
     let hay = goregex::go_lossy(text);
     for re in cols {
         for m in re.find_iter(&hay) {
-            let start = if hay.len() == text.len() { m.start() } else { goregex::lossy_offset_to_orig(text, m.start()) };
+            let start =
+                if hay.len() == text.len() { m.start() } else { goregex::lossy_offset_to_orig(text, m.start()) };
             cs.push(start as i64 + 1);
         }
     }
@@ -630,7 +642,9 @@ fn regex_hint(root: &Path, patterns: &[Arg]) -> Vec<u8> {
             Ok(rx) => regex_search(root, &rx, std::str::from_utf8(&re).unwrap()).len() as i64,
             Err(_) => -1,
         };
-        b.extend_from_slice(format!("  note: files matches literally, and {} looks like a regex.", quote(p)).as_bytes());
+        b.extend_from_slice(
+            format!("  note: files matches literally, and {} looks like a regex.", quote(p)).as_bytes(),
+        );
         if n > 0 {
             b.extend_from_slice(format!(" As a regex it matches {} line(s): rnav files --regex ", n).as_bytes());
             b.extend_from_slice(&shell_quote(&re));
@@ -705,7 +719,11 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         match std::str::from_utf8(&context_str).ok().and_then(atoi) {
             Some(n) if n >= 0 => context_n = n,
             _ => {
-                return Err(die(o, &format!("rnav files: --context wants a non-negative line count, got {}\n", quote(&context_str)), 2));
+                return Err(die(
+                    o,
+                    &format!("rnav files: --context wants a non-negative line count, got {}\n", quote(&context_str)),
+                    2,
+                ));
             }
         }
     }
@@ -720,7 +738,8 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
 
     if patterns.len() == 1 && !regex && is_glob(&patterns[0]) {
         let pattern = &patterns[0];
-        let mut matches: Vec<String> = Walker::new(&root).collect().into_iter().filter(|r| match_glob(pattern, r)).collect();
+        let mut matches: Vec<String> =
+            Walker::new(&root).collect().into_iter().filter(|r| match_glob(pattern, r)).collect();
         if !scope.is_empty() {
             matches.retain(|m| in_scope(m, &root_s, &String::from_utf8_lossy(&scope), &mut scope_cache));
         }
@@ -888,14 +907,20 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         tw.write(&row);
     }
     o.stdout.extend_from_slice(&tw.finish());
-    let more = if lines.len() > CAP { format!(" (showing first {} — narrow the pattern for the rest)", CAP) } else { String::new() };
+    let more = if lines.len() > CAP {
+        format!(" (showing first {} — narrow the pattern for the rest)", CAP)
+    } else {
+        String::new()
+    };
     o.stderr.extend_from_slice(format!("\n{} matches in {} files (", lines.len(), nfiles).as_bytes());
     o.stderr.extend_from_slice(&mode);
     o.stderr.extend_from_slice(b": ");
     o.stderr.extend_from_slice(&label);
     o.stderr.extend_from_slice(format!("){}\n", more).as_bytes());
     if in_loop && n_all > lines.len() {
-        o.stderr.extend_from_slice(format!("  {} more match(es) outside loops hidden by --in-loop\n", n_all - lines.len()).as_bytes());
+        o.stderr.extend_from_slice(
+            format!("  {} more match(es) outside loops hidden by --in-loop\n", n_all - lines.len()).as_bytes(),
+        );
     }
     if n_all == 0 && !regex {
         let h = regex_hint(&root, &patterns);
@@ -909,7 +934,15 @@ fn split_lines_go(data: &[u8]) -> Vec<&[u8]> {
 }
 
 /// dispatch.filesContext.
-fn files_context(root: &Path, oracle: &Oracle, lines: &[LineMatch], n: i64, label: &[u8], mode: &[u8], o: &mut Out) -> Result<(), Exit> {
+fn files_context(
+    root: &Path,
+    oracle: &Oracle,
+    lines: &[LineMatch],
+    n: i64,
+    label: &[u8],
+    mode: &[u8],
+    o: &mut Out,
+) -> Result<(), Exit> {
     const REGION_CAP: usize = 20;
     let mut by_file: HashMap<&str, Vec<i64>> = HashMap::new();
     let mut order: Vec<&str> = Vec::new();
@@ -997,8 +1030,14 @@ fn files_context(root: &Path, oracle: &Oracle, lines: &[LineMatch], n: i64, labe
             }
         }
     }
-    let more = if suppressed > 0 { format!(" — {} more region(s) suppressed, narrow the pattern", suppressed) } else { String::new() };
-    o.stderr.extend_from_slice(format!("\n{} regions (±{} lines), {} matches in {} files (", shown, n, lines.len(), order.len()).as_bytes());
+    let more = if suppressed > 0 {
+        format!(" — {} more region(s) suppressed, narrow the pattern", suppressed)
+    } else {
+        String::new()
+    };
+    o.stderr.extend_from_slice(
+        format!("\n{} regions (±{} lines), {} matches in {} files (", shown, n, lines.len(), order.len()).as_bytes(),
+    );
     o.stderr.extend_from_slice(mode);
     o.stderr.extend_from_slice(format!(": {}){}\n", quote(label), more).as_bytes());
     Ok(())

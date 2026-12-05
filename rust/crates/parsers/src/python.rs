@@ -90,7 +90,9 @@ impl<'a> PyParser<'a> {
                     self.s.pos += 1;
                 }
             } else if c.is_ascii_digit() {
-                while !self.s.eof() && (self.s.peek().is_ascii_digit() || self.s.peek() == b'.' || self.s.peek() == b'_') {
+                while !self.s.eof()
+                    && (self.s.peek().is_ascii_digit() || self.s.peek() == b'.' || self.s.peek() == b'_')
+                {
                     self.s.pos += 1;
                 }
             } else {

@@ -367,7 +367,14 @@ fn git_index_mtime(root: &Path) -> i64 {
 fn lock_file(rnav_dir: &Path, blocking: bool) -> Option<fs::File> {
     fs::create_dir_all(rnav_dir).ok()?;
     use std::os::unix::fs::OpenOptionsExt;
-    let f = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).mode(0o600).open(rnav_dir.join(TICK_LOCK_FILE)).ok()?;
+    let f = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .open(rnav_dir.join(TICK_LOCK_FILE))
+        .ok()?;
     if blocking {
         f.lock().ok()?;
     } else {
@@ -387,12 +394,8 @@ fn tracker_clear(rnav_dir: &Path) {
 fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
     let Ok(data) = fs::read(tracker_path(rnav_dir)) else { return Vec::new() };
     let text = String::from_utf8_lossy(&data);
-    let mut set: Vec<String> = text
-        .split('\n')
-        .map(|l| l.trim())
-        .filter(|l| !l.is_empty() && *l != "1")
-        .map(|s| s.to_string())
-        .collect();
+    let mut set: Vec<String> =
+        text.split('\n').map(|l| l.trim()).filter(|l| !l.is_empty() && *l != "1").map(|s| s.to_string()).collect();
     set.sort();
     set.dedup();
     set
@@ -480,7 +483,11 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path) -> bool {
                     }
                     let n = &need[i];
                     let Ok(data) = fs::read(root.join(&n.rel)) else { continue };
-                    let tris = if walk::is_binary(&data) { Vec::new() } else { extract_trigrams(&data, &mut seen, &mut dirty) };
+                    let tris = if walk::is_binary(&data) {
+                        Vec::new()
+                    } else {
+                        extract_trigrams(&data, &mut seen, &mut dirty)
+                    };
                     local.push((FileEntry { path: n.rel.clone(), mtime: n.mtime, size: n.size }, tris));
                 }
                 fresh.lock().unwrap().extend(local);
@@ -658,7 +665,10 @@ fn staleness(root: &Path, rnav_dir: &Path) -> bool {
 fn stamp_walk(rnav_dir: &Path) {
     let p = rnav_dir.join(WALK_STAMP_FILE);
     let now = SystemTime::now();
-    let ok = fs::File::options().write(true).open(&p).and_then(|f| f.set_times(fs::FileTimes::new().set_accessed(now).set_modified(now)));
+    let ok = fs::File::options()
+        .write(true)
+        .open(&p)
+        .and_then(|f| f.set_times(fs::FileTimes::new().set_accessed(now).set_modified(now)));
     if ok.is_err() {
         use std::os::unix::fs::OpenOptionsExt;
         let _ = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&p);
@@ -856,7 +866,14 @@ fn path_join(dir: &str, name: &str) -> String {
     }
 }
 
-fn scan_new_dir(root: &Path, dir: &str, indexed: &HashSet<&str>, skip: &dyn Fn(&str) -> bool, out: &mut Vec<String>, watch: &mut HashSet<String>) {
+fn scan_new_dir(
+    root: &Path,
+    dir: &str,
+    indexed: &HashSet<&str>,
+    skip: &dyn Fn(&str) -> bool,
+    out: &mut Vec<String>,
+    watch: &mut HashSet<String>,
+) {
     let Ok(rd) = fs::read_dir(root.join(dir)) else { return };
     watch.insert(dir.to_string());
     for e in rd.flatten() {

@@ -194,7 +194,13 @@ fn env_and_cwd_pass_through() {
 fn go_binary_from_env_when_not_next_to_rnav() {
     let inst = Install::new("env-go", false);
     let probe = probe_bin();
-    let out = run(&inst.rnav(), &[os("version")], None, &inst.dir, &[("RNAV_GO", probe.to_str().unwrap()), ("PROBE_EXIT", "3")]);
+    let out = run(
+        &inst.rnav(),
+        &[os("version")],
+        None,
+        &inst.dir,
+        &[("RNAV_GO", probe.to_str().unwrap()), ("PROBE_EXIT", "3")],
+    );
     assert_eq!(out.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&out.stdout).contains(&format!("arg {}", hex(&arg_bytes("version")))));
 }
@@ -202,7 +208,8 @@ fn go_binary_from_env_when_not_next_to_rnav() {
 #[test]
 fn next_to_rnav_wins_over_env() {
     let inst = Install::new("next-wins", true);
-    let out = run(&inst.rnav(), &[os("x")], None, &inst.dir, &[("RNAV_GO", "/nonexistent/rnav-go"), ("PROBE_EXIT", "7")]);
+    let out =
+        run(&inst.rnav(), &[os("x")], None, &inst.dir, &[("RNAV_GO", "/nonexistent/rnav-go"), ("PROBE_EXIT", "7")]);
     assert_eq!(out.status.code(), Some(7));
 }
 
@@ -240,7 +247,13 @@ fn rnav_as_its_own_go_binary_is_refused() {
 fn native_switch_ignores_unported_commands() {
     let inst = Install::new("native", true);
     // `orient` has no native implementation: handed over even when listed.
-    let out = run(&inst.rnav(), &[os("orient"), os("x")], None, &inst.dir, &[("RNAV_RS_NATIVE", "orient,files"), ("PROBE_EXIT", "5")]);
+    let out = run(
+        &inst.rnav(),
+        &[os("orient"), os("x")],
+        None,
+        &inst.dir,
+        &[("RNAV_RS_NATIVE", "orient,files"), ("PROBE_EXIT", "5")],
+    );
     assert_eq!(out.status.code(), Some(5));
 }
 

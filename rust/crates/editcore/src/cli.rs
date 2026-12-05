@@ -349,9 +349,9 @@ fn check_symbol_scope(root: &str, scope: &str) -> bool {
 }
 
 const PARSEABLE: &[&str] = &[
-    ".go", ".py", ".pyi", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".rs", ".java", ".rb", ".c", ".h",
-    ".cpp", ".cc", ".hpp", ".cxx", ".hxx", ".hh", ".cs", ".kt", ".kts", ".swift", ".php", ".scala", ".sc", ".lua", ".zig",
-    ".yml", ".yaml", ".erb",
+    ".go", ".py", ".pyi", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".rs", ".java", ".rb", ".c",
+    ".h", ".cpp", ".cc", ".hpp", ".cxx", ".hxx", ".hh", ".cs", ".kt", ".kts", ".swift", ".php", ".scala", ".sc",
+    ".lua", ".zig", ".yml", ".yaml", ".erb",
 ];
 
 /// ondemand.Parseable: a file whose report would name symbols.
@@ -623,8 +623,12 @@ fn run_replace_batch(cmd: &str, edits: &[Edit], scope: &str, root: &str, apply: 
         need_no_symbols(&r.file);
         eout!("edit {}: {}× {}:{}\n", k + 1, r.count, plan::rel_path(&r.file, root), r.line);
     }
-    let multi: Vec<String> =
-        res.iter().enumerate().filter(|(_, r)| r.count > 1).map(|(k, r)| format!("edit {} ({}×)", k + 1, r.count)).collect();
+    let multi: Vec<String> = res
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.count > 1)
+        .map(|(k, r)| format!("edit {} ({}×)", k + 1, r.count))
+        .collect();
     if !multi.is_empty() && !all {
         let msg = format!(
             "{} matched more than one site. Widen its old text until it is unique, or pass --all to replace every match",
@@ -674,11 +678,9 @@ fn replace_range(file: &str, lo: i64, hi: i64, new: &[u8]) -> Result<Plan, Strin
     }
     let data = fs::read(file).map_err(|e| crate::txn::go_path_err("open", file, &e))?;
     let Some((start, end)) = range_span(&data, lo as usize, hi as usize) else {
-        let n = data.iter().filter(|&&c| c == b'\n').count() + usize::from(!data.is_empty() && *data.last().unwrap() != b'\n');
-        return Err(format!(
-            "replace: line range {lo}-{hi} is out of bounds ({} has {n} line(s))",
-            gostr::base(file)
-        ));
+        let n = data.iter().filter(|&&c| c == b'\n').count()
+            + usize::from(!data.is_empty() && *data.last().unwrap() != b'\n');
+        return Err(format!("replace: line range {lo}-{hi} is out of bounds ({} has {n} line(s))", gostr::base(file)));
     };
     let mut repl = new.to_vec();
     if !repl.is_empty() && end > 0 && data[end - 1] == b'\n' && !repl.ends_with(b"\n") {

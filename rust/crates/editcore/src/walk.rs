@@ -13,8 +13,26 @@ use std::sync::Mutex;
 
 const ALWAYS_IGNORE: &[&str] = &[".git", ".rnav", ".claude"];
 const DEFAULT_IGNORE: &[&str] = &[
-    ".git", ".claude", "node_modules", "vendor", "__pycache__", ".venv", "venv", "target", "build", "dist",
-    ".next", ".idea", ".vscode", "bin", "obj", ".luarocks", "zig-cache", "zig-out", ".zig-cache", ".bundle",
+    ".git",
+    ".claude",
+    "node_modules",
+    "vendor",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "target",
+    "build",
+    "dist",
+    ".next",
+    ".idea",
+    ".vscode",
+    "bin",
+    "obj",
+    ".luarocks",
+    "zig-cache",
+    "zig-out",
+    ".zig-cache",
+    ".bundle",
 ];
 const MAX_SIZE: u64 = 1 << 20;
 

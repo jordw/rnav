@@ -46,7 +46,17 @@ pub(crate) fn go(mut out: List<u8>, x: List<FpHunk>) -> List<u8> {
             return out;
         } else {
             let head = x[i].clone();
-            (out, i) = (out.append(head.file).push(0).append(decimal(head.offset)).push(0).append(decimal(head.len)).push(0).append(head.repl).push(0), i + 1);
+            (out, i) = (
+                out.append(head.file)
+                    .push(0)
+                    .append(decimal(head.offset))
+                    .push(0)
+                    .append(decimal(head.len))
+                    .push(0)
+                    .append(head.repl)
+                    .push(0),
+                i + 1,
+            );
             continue;
         }
     }

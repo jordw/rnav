@@ -1,7 +1,6 @@
 //! Port of internal/codeindex/store's per-file `ExtractTrigrams` (2 MiB
 //! bitset, ASCII case-folded). `BuildPostings` lives in index.rs.
 
-
 pub const BITSET_BYTES: usize = (1 << 24) / 8;
 
 /// Unique trigrams of `data` (ASCII-lowercased), as u32 = b0<<16|b1<<8|b2,
@@ -13,7 +12,11 @@ pub fn extract_trigrams(data: &[u8], seen: &mut [u8], dirty: &mut Vec<u32>) -> V
     dirty.clear();
     #[inline(always)]
     fn fold(b: u8) -> u8 {
-        if b.is_ascii_uppercase() { b | 0x20 } else { b }
+        if b.is_ascii_uppercase() {
+            b | 0x20
+        } else {
+            b
+        }
     }
     let mut b0 = fold(data[0]) as u32;
     let mut b1 = fold(data[1]) as u32;

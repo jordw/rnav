@@ -4,7 +4,6 @@
 //! for testing) run here; every other invocation is handed to the Go binary
 //! `rnav-go` unchanged. Natively implemented so far, and switched off by
 //! default: `files` (rust/SPIKE-files.md).
-mod handoff;
 #[cfg(unix)]
 mod files;
 #[cfg(unix)]
@@ -15,6 +14,7 @@ mod gocompat;
 mod gomatch;
 #[cfg(unix)]
 mod goregex;
+mod handoff;
 #[cfg(unix)]
 mod index;
 #[cfg(unix)]
@@ -30,9 +30,7 @@ fn main() {
     // Raw argv: Go's os.Args are bytes, std::env::args() would panic on
     // non-UTF-8, and the hand-off must pass them through unchanged.
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    let native = args
-        .first()
-        .is_some_and(|c| handoff::is_native(c, std::env::var_os(handoff::NATIVE_ENV).as_deref()));
+    let native = args.first().is_some_and(|c| handoff::is_native(c, std::env::var_os(handoff::NATIVE_ENV).as_deref()));
     if !native {
         handoff::hand_off(&args);
     }

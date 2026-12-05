@@ -45,13 +45,17 @@ pub(crate) fn count_code(classes: List<String>) -> Nat {
 
 /// Lean: `RnavCore.Mask.checkMask` (RnavCore/Mask.lean:41)
 pub fn check_mask(mask: List<u8>, classes: List<String>) -> Option<MaskError> {
-    if mask.is_empty() { None } else {
+    if mask.is_empty() {
+        None
+    } else {
         let x7 = first_bad(mask.clone(), Nat::from(0));
         match x7 {
             None => {
                 let x8 = classes.length();
                 let x9 = mask.length();
-                if x8 < x9 { Some(MaskError::TooLong { votes: x9, cands: x8 }) } else {
+                if x8 < x9 {
+                    Some(MaskError::TooLong { votes: x9, cands: x8 })
+                } else {
                     let n_code = count_code(classes);
                     if x9 < n_code { Some(MaskError::ShortOfCode { votes: x9, n_code }) } else { None }
                 }
