@@ -20,7 +20,7 @@ rnav refs <Symbol> --ballot          # the vote wire format
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
-repo-relative paths like the text output (docs/json.md has the fields).
+repo-relative paths like the text output (https://github.com/jordw/rnav/blob/main/docs/json.md has the fields).
 
 **Every hit is an address.** Each line carries its enclosing symbol,
 `core/vq.c:616 [vq_engine_auto_gain_mode]`, so the next command is

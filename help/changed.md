@@ -16,4 +16,4 @@ address. A pure line shift isn't a change; a class isn't `~` just because a
 method is. Files rnav can't parse are listed with their line counts. Paths are
 repo-relative, like every rnav command's output; `--in` is relative to where
 you stand. `--json` prints one object per changed file, one per line
-(docs/json.md).
+(https://github.com/jordw/rnav/blob/main/docs/json.md).
