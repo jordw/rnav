@@ -10,6 +10,7 @@
 package codeindex
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -83,6 +84,16 @@ var trigramOnce sync.Map // rnavDir -> *sync.Once
 //	3: Ruby "declared" symbols (leading symbol args of class-body calls).
 const ExtractorVersion = "3"
 
+// indexStamp is what the index dir's "extractor-version" file must hold for an
+// existing index to be trusted and patched incrementally: the on-disk format
+// and the extractors that filled it. Anything else (no stamp, an older rnav's
+// stamp, a newer one's) means the index was written by another rnav, so it is
+// dropped and rebuilt. The store's readers also reject any other format
+// version, so an index swapped in underneath us is never misread either.
+func indexStamp() string {
+	return fmt.Sprintf("format %d extractor %s\n", store.FormatVersion, ExtractorVersion)
+}
+
 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
 	v, _ := trigramOnce.LoadOrStore(rnavDir, &sync.Once{})
 	v.(*sync.Once).Do(func() {
@@ -91,14 +102,14 @@ func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
 		// incrementally reconcile. (Tick only patches an existing index, so the
 		// first build must be full.)
 		stamp := filepath.Join(rnavDir, "extractor-version")
-		if got, _ := os.ReadFile(stamp); !store.HasSymbolIndex(rnavDir) || string(got) != ExtractorVersion {
+		if got, _ := os.ReadFile(stamp); !store.HasSymbolIndex(rnavDir) || string(got) != indexStamp() {
 			// A full build still reuses entries whose mtime is unchanged, so
 			// an outdated index is dropped first to force re-extraction.
 			if store.HasSymbolIndex(rnavDir) {
 				_ = os.Remove(filepath.Join(rnavDir, store.TrigramFile))
 			}
 			if store.BuildFullFromWalk(root, rnavDir, walk.RepoFiles, nil, extractor) == nil {
-				_ = os.WriteFile(stamp, []byte(ExtractorVersion), 0o644)
+				_ = os.WriteFile(stamp, []byte(indexStamp()), 0o644)
 			}
 			return
 		}

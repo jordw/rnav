@@ -30,6 +30,9 @@ func ReadHeaderBytes(data []byte) (*Header, error) {
 	if !bytes.Equal(data[:len(magic)], magic[:]) {
 		return nil, fmt.Errorf("bad magic")
 	}
+	if v := binary.LittleEndian.Uint32(data[8:12]); v != currentVersion {
+		return nil, fmt.Errorf("unsupported trigram index version: %d", v)
+	}
 	h := &Header{
 		Version:      binary.LittleEndian.Uint32(data[8:12]),
 		NumFiles:     binary.LittleEndian.Uint32(data[12:16]),
