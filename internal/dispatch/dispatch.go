@@ -380,7 +380,7 @@ func runFocus(args []string) {
 // a batch and exits non-zero at the end, so one bad address in a multi-target
 // read doesn't cost you the regions that did resolve.
 func focusTarget(ctx context.Context, od *ondemand.OnDemand, root, target string, pad int) bool {
-	file, rest, hasColon := strings.Cut(target, ":")
+	file, rest, hasColon := cutAddr(target)
 	switch {
 	case !hasColon:
 		// A file path → outline it; otherwise a bare symbol name → resolve it.
@@ -1359,14 +1359,29 @@ func rebaseArgFrom(root, cwd, arg string) string {
 	if r, ok := rebase(arg); ok {
 		return r
 	}
-	vol := len(filepath.VolumeName(arg))
-	if i := strings.Index(arg[vol:], ":"); i > 0 {
-		i += vol
-		if r, ok := rebase(arg[:i]); ok {
-			return r + arg[i:]
+	if file, rest, ok := cutAddr(arg); ok && file != "" {
+		if r, ok := rebase(file); ok {
+			return r + ":" + rest
 		}
 	}
 	return arg
+}
+
+// cutAddr splits an address at the colon that ends its file part — file:Symbol,
+// file:N, file:a-b — stepping over a Windows drive letter, so an absolute path
+// outside the repo (C:\other\x.go:Sym, C:/other/x.go:Sym) keeps its drive.
+// found is false when there is no address part.
+func cutAddr(s string) (file, rest string, found bool) {
+	skip := 0
+	if len(s) >= 3 && s[1] == ':' && (s[2] == '\\' || s[2] == '/') &&
+		('a' <= s[0] && s[0] <= 'z' || 'A' <= s[0] && s[0] <= 'Z') {
+		skip = 2
+	}
+	i := strings.IndexByte(s[skip:], ':')
+	if i < 0 {
+		return s, "", false
+	}
+	return s[:skip+i], s[skip+i+1:], true
 }
 
 // chdirRoot moves into the repo root once a command's path arguments have been

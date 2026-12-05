@@ -38,7 +38,7 @@ func (a editAddr) String() string {
 // resolveEditAddr resolves file, file:N or file:Symbol (repo-relative or
 // absolute). An ambiguous symbol name prints the candidates.
 func resolveEditAddr(root, addr string) (editAddr, error) {
-	file, rest, _ := strings.Cut(addr, ":")
+	file, rest, _ := cutAddr(addr)
 	a := editAddr{file: resolveFile(root, file)}
 	a.rel = relPath(a.file, root)
 	if fi, err := os.Stat(a.file); err != nil || fi.IsDir() {
@@ -66,7 +66,7 @@ func resolveEditAddr(root, addr string) (editAddr, error) {
 // symbolScope reports whether a replace scope is file:Symbol (not a file, a
 // directory, a line or a line range) and resolves it.
 func symbolScope(root, scope string) (editAddr, bool) {
-	file, rest, ok := strings.Cut(scope, ":")
+	file, rest, ok := cutAddr(scope)
 	if !ok || rest == "" || strings.Contains(scope, ",") || isLineNumber(rest) || isLineRange(rest) {
 		return editAddr{}, false
 	}
