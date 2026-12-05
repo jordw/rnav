@@ -63,6 +63,10 @@ jobs:
             echo "gofmt needed on:"; echo "$unformatted"
             exit 1
           fi
+      # experiments/ is its own module (it measures rnav, it isn't rnav).
+      - name: experiments module
+        working-directory: experiments
+        run: go vet ./... && go test -count=1 ./...
       - name: Build and vet every target
         run: |
           set -e

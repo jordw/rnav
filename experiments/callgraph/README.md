@@ -19,7 +19,8 @@ no type resolution, show the function a call really reaches?
 ```
 cd ~/.cache/rnav-eval-corpus/kubernetes
 gotruth ./pkg/kubelet/... ./pkg/controller/... ./pkg/scheduler/... ./pkg/proxy/... > truth.jsonl
-go run ./experiments/callgraph/score truth ~/.cache/rnav-eval-corpus/kubernetes truth.jsonl
+# score lives in rnav's experiments module (experiments/go.mod):
+(cd <rnav>/experiments && go run ./callgraph/score truth ~/.cache/rnav-eval-corpus/kubernetes "$OLDPWD/truth.jsonl")
 ```
 
 ## Results (2026-10-14)

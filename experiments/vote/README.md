@@ -3,7 +3,7 @@
 This harness tests rnav's central bet (DESIGN.md §6, §11.1): that an agent can recover the correct set of sites for a rename by voting `1/0/?` over a list of candidate hunks, without a binding graph. It is not an rnav command. It shells out to `git` to find candidates and make a disposable worktree, and to the project's build to score the result.
 
 ```
-go build -o /tmp/vote ./experiments/vote
+cd experiments && go build -o /tmp/vote ./vote   # its own module (experiments/go.mod)
 ```
 
 ## The build is the oracle
