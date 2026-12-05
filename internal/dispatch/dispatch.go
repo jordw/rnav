@@ -672,10 +672,7 @@ func runPlan(args []string) {
 	// verify — with no flag from the agent — that the tree hasn't moved since this
 	// vote (DESIGN.md §5.2, the safe-by-default stale-plan guard). Best-effort: if
 	// it isn't recorded, commit asks for a re-plan, never applies a stale vote.
-	if fp := pl.Fingerprint(); fp != "" {
-		plancache.Write(ondemand.HomeRnavDir(root),
-			plancache.Key("rename", oldName, newName, scope, round, substring), fp)
-	}
+	recordPlan(root, plancache.Key("rename", oldName, newName, scope, round, substring), pl)
 	fmt.Fprintf(os.Stderr,
 		"\nplan %s — %d candidate hunks (rename %s -> %s%s)%s. Vote a bit-vector, then:\n  rnav commit rename %s --to %s%s <mask> --verify\n",
 		handle(pl.Intent), len(pl.Hunks), oldName, newName, flags, wider, oldName, newName, flags)
@@ -848,10 +845,7 @@ func runCommit(args []string) {
 		}
 		if defs := definitionSites(root, oldName, pl); len(defs) > 1 && !force && !substring {
 			renderBallot(pl, root)
-			if fp := pl.Fingerprint(); fp != "" {
-				plancache.Write(ondemand.HomeRnavDir(root),
-					plancache.Key("rename", oldName, newName, scope, round, substring), fp)
-			}
+			recordPlan(root, plancache.Key("rename", oldName, newName, scope, round, substring), pl)
 			fmt.Fprintf(os.Stderr,
 				"\nrnav commit: nothing applied — %s has %d definitions (%s), so --code can't tell which one you mean.\n"+
 					"  One symbol (prototype + body, interface + implementations)?  rnav commit rename %s --to %s%s --code --force --verify\n"+
@@ -864,10 +858,7 @@ func runCommit(args []string) {
 			// The comment/string split may itself be wrong here; a blind accept
 			// would rename half the sites and report success. Make the agent vote.
 			renderBallot(pl, root)
-			if fp := pl.Fingerprint(); fp != "" {
-				plancache.Write(ondemand.HomeRnavDir(root),
-					plancache.Key("rename", oldName, newName, scope, round, substring), fp)
-			}
+			recordPlan(root, plancache.Key("rename", oldName, newName, scope, round, substring), pl)
 			fmt.Fprintf(os.Stderr,
 				"\nrnav commit: nothing applied — %s may be mislabelled code (%s), so --code won't guess.\n"+
 					"  Vote the ballot above (1 renames, 0 skips):  rnav commit rename %s --to %s%s <mask> --verify\n",
@@ -1004,10 +995,7 @@ func runPlanDrop(args []string) {
 		warnGenerated(root, "plan touches", planFiles(pl))
 		// Same stale-plan guard as rename (DESIGN.md §5.2): record the ballot
 		// fingerprint so a partial-vote commit refuses if the tree moved.
-		if fp := pl.Fingerprint(); fp != "" {
-			plancache.Write(ondemand.HomeRnavDir(root),
-				plancache.Key("drop", m, "", scope, "", false), fp)
-		}
+		recordPlan(root, plancache.Key("drop", m, "", scope, "", false), pl)
 		fmt.Fprintf(os.Stderr,
 			"\nplan %s — %d candidate hunks (drop --match %q%s). Accepting a hunk deletes its whole line(s). Vote a bit-vector, then:\n  rnav commit drop --match %q%s <mask> --verify\n",
 			handle(pl.Intent), len(pl.Hunks), m, inNote(scope), m, inNote(scope))
@@ -1958,5 +1946,21 @@ func doubtReason(doubt []plan.Hunk) string {
 		return "inside a string/comment that never closes"
 	default:
 		return "on a line that also has a code occurrence"
+	}
+}
+
+// recordPlan caches pl's ballot fingerprint under key so a later partial-vote
+// commit can check the tree hasn't moved. If the cache can't be written, say so
+// now: otherwise commit's "no fresh plan" is a mystery, and re-planning fails
+// the same way.
+func recordPlan(root, key string, pl *plan.Plan) {
+	fp := pl.Fingerprint()
+	if fp == "" {
+		return
+	}
+	dir := ondemand.HomeRnavDir(root)
+	if err := plancache.Write(dir, key, fp); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: couldn't record this plan in %s (%v): a partial-vote commit won't find it and will say \"no fresh plan\". "+
+			"Make that dir writable or set RNAV_HOME to one that is (or commit with --force to skip the freshness check).\n", dir, err)
 	}
 }

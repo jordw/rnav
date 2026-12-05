@@ -60,12 +60,14 @@ func Key(kind, oldName, newName, scope, round string, substring bool) string {
 func plansDir(rnavDir string) string      { return filepath.Join(rnavDir, "plans") }
 func entryPath(rnavDir, key string) string { return filepath.Join(plansDir(rnavDir), key) }
 
-// Write records fingerprint for key and sweeps expired entries. Best-effort: a
-// failure to persist just means commit will ask for a re-plan, never a wrong
-// edit, so the error is intentionally not surfaced.
-func Write(rnavDir, key, fingerprint string) {
-	_ = atomic.WriteFile(entryPath(rnavDir, key), []byte(fingerprint))
+// Write records fingerprint for key and sweeps expired entries. A failure never
+// risks a wrong edit — commit just finds no plan and asks for a re-plan — but
+// that re-plan fails the same way, so the error is returned for the caller to
+// report.
+func Write(rnavDir, key, fingerprint string) error {
+	err := atomic.WriteFile(entryPath(rnavDir, key), []byte(fingerprint))
 	sweep(rnavDir)
+	return err
 }
 
 // Lookup returns the recorded fingerprint for key, or ok=false if there is none

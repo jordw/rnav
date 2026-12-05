@@ -42,7 +42,9 @@ func TestWriteLookupConsume(t *testing.T) {
 		t.Fatal("lookup hit before any write")
 	}
 
-	Write(dir, key, "abc123")
+	if err := Write(dir, key, "abc123"); err != nil {
+		t.Fatal(err)
+	}
 	got, ok := Lookup(dir, key)
 	if !ok || got != "abc123" {
 		t.Fatalf("lookup after write = %q,%v, want abc123,true", got, ok)
@@ -90,5 +92,16 @@ func TestWrite_SweepsExpiredSiblings(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(filepath.Join(dir, "plans")); len(entries) != 1 {
 		t.Errorf("plans dir has %d entries, want 1 (only the fresh one)", len(entries))
+	}
+}
+
+func TestWrite_ReportsFailure(t *testing.T) {
+	dir := t.TempDir()
+	// A regular file where the plans directory belongs: the write can't land.
+	if err := os.WriteFile(filepath.Join(dir, "plans"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(dir, Key("rename", "a", "b", "", "", false), "fp"); err == nil {
+		t.Error("Write into an unwritable cache returned no error")
 	}
 }
