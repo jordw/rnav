@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 )
@@ -29,7 +31,11 @@ func TestReadLocked_HoldsCommitLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sum := sha256.Sum256([]byte(real))
+	key := real
+	if runtime.GOOS == "darwin" {
+		key = strings.ToLower(key) // lockFiles' key on a case-insensitive file system
+	}
+	sum := sha256.Sum256([]byte(key))
 	lockPath := filepath.Join(os.TempDir(), fmt.Sprintf("rnav-locks-%d", os.Getuid()), hex.EncodeToString(sum[:12])+".lock")
 
 	held := false
