@@ -4,30 +4,20 @@
 //! for testing) run here; every other invocation is handed to the Go binary
 //! `rnav-go` unchanged. Natively implemented so far, and switched off by
 //! default: `files` (rust/SPIKE-files.md).
-#[cfg(unix)]
 mod extract;
-#[cfg(unix)]
 mod files;
-#[cfg(unix)]
+mod fsx;
 mod gitignore;
-#[cfg(unix)]
 mod gocompat;
-#[cfg(unix)]
 mod golower_table;
-#[cfg(unix)]
 mod gomatch;
-#[cfg(unix)]
+mod gopath;
 mod goregex;
 mod handoff;
-#[cfg(unix)]
 mod index;
-#[cfg(unix)]
 mod oracle;
-#[cfg(unix)]
 mod tabwriter;
-#[cfg(unix)]
 mod trigram;
-#[cfg(unix)]
 mod walk;
 
 fn main() {
@@ -38,17 +28,25 @@ fn main() {
     if !native {
         handoff::hand_off(&args);
     }
-    #[cfg(unix)]
     native_main(args);
-    #[cfg(not(unix))]
-    unreachable!("no native commands on this platform");
 }
 
-#[cfg(unix)]
+/// argv as Go's os.Args: the raw bytes on Unix; on Windows the UTF-16
+/// command line decoded to UTF-8, unpaired surrogates as U+FFFD.
+fn go_arg(a: std::ffi::OsString) -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        a.into_vec()
+    }
+    #[cfg(not(unix))]
+    {
+        a.to_string_lossy().into_owned().into_bytes()
+    }
+}
+
 fn native_main(args: Vec<std::ffi::OsString>) -> ! {
-    use std::io::Write;
-    use std::os::unix::ffi::OsStringExt;
-    let raw: Vec<Vec<u8>> = args.into_iter().map(|a| a.into_vec()).collect();
+    let raw: Vec<Vec<u8>> = args.into_iter().map(go_arg).collect();
     extract::install_panic_hook();
     let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
     let code = match raw[0].as_slice() {
@@ -59,8 +57,17 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
         // Test hook for scripts/rsdiff-index: a full trigram-only build into a
         // scratch dir, as Go's tools/rsoracle -index (no symbols).
         b"__build-index" if raw.len() == 3 => {
-            use std::os::unix::ffi::OsStrExt;
-            let p = |b: &[u8]| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b));
+            let p = |b: &[u8]| -> std::path::PathBuf {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::ffi::OsStrExt;
+                    std::ffi::OsStr::from_bytes(b).into()
+                }
+                #[cfg(not(unix))]
+                {
+                    String::from_utf8_lossy(b).into_owned().into()
+                }
+            };
             match index::build_full_from_walk(&p(&raw[1]), &p(&raw[2]), None) {
                 Ok(true) => 0,
                 _ => 1,
@@ -76,7 +83,26 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
             2
         }
     };
-    let _ = std::io::stdout().lock().write_all(&o.stdout);
-    let _ = std::io::stderr().lock().write_all(&o.stderr);
+    write_out(std::io::stdout(), &o.stdout);
+    write_out(std::io::stderr(), &o.stderr);
     std::process::exit(code);
+}
+
+/// Writes one stream's bytes as Go's os.File does. A Windows console takes
+/// UTF-16 only: Go decodes rune by rune (each byte of an invalid sequence one
+/// U+FFFD), where Rust's console writer would refuse the bytes outright.
+fn write_out<W: std::io::Write + std::io::IsTerminal>(w: W, data: &[u8]) {
+    let mut w = w;
+    if cfg!(windows) && w.is_terminal() && std::str::from_utf8(data).is_err() {
+        let mut s = String::with_capacity(data.len());
+        let mut b = data;
+        while !b.is_empty() {
+            let (c, n) = gocompat::decode_rune(b);
+            s.push(c.unwrap_or('\u{FFFD}'));
+            b = &b[n..];
+        }
+        let _ = w.write_all(s.as_bytes());
+        return;
+    }
+    let _ = w.write_all(data);
 }

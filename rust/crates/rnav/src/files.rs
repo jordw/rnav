@@ -3,6 +3,7 @@
 //! calls. Structure and names follow the Go code so the two read side by side.
 
 use crate::gocompat::{atoi, json_string, quote, shell_quote, to_lower, trim_space};
+use crate::gopath::{self, OS};
 use crate::goregex;
 use crate::index;
 use crate::oracle::{Loop, Oracle};
@@ -10,7 +11,6 @@ use crate::tabwriter::TabWriter;
 use crate::walk::{self, Walker};
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 const CAP: usize = 100;
@@ -104,82 +104,31 @@ fn check_flags(args: &[Arg], o: &mut Out) -> Result<(), Exit> {
     Ok(())
 }
 
-/// os.Getwd: $PWD when it names the same directory as ".".
+/// os.Getwd (gopath::getwd).
 fn getwd() -> std::io::Result<PathBuf> {
-    use std::os::unix::fs::MetadataExt;
-    let dot = std::fs::metadata(".")?;
-    if let Some(pwd) = std::env::var_os("PWD") {
-        let p = PathBuf::from(&pwd);
-        if p.is_absolute() {
-            if let Ok(m) = std::fs::metadata(&p) {
-                if m.dev() == dot.dev() && m.ino() == dot.ino() {
-                    return Ok(p);
-                }
-            }
-        }
-    }
-    std::env::current_dir()
+    gopath::getwd()
 }
 
+/// dispatch.repoRoot: the nearest ancestor holding a .git entry (filepath.Dir
+/// steps, so `C:\` and `\\host\share` end the walk as in Go).
 fn repo_root(dir: &Path) -> PathBuf {
-    let mut d = dir.to_path_buf();
+    let start = gopath::path_string(dir);
+    let mut d = start.clone();
     loop {
-        if std::fs::symlink_metadata(d.join(".git")).is_ok() {
-            return d;
+        if std::fs::symlink_metadata(OS.join(&[&d, ".git"])).is_ok() {
+            return PathBuf::from(d);
         }
-        match d.parent() {
-            Some(p) if p != d => d = p.to_path_buf(),
-            _ => return dir.to_path_buf(),
+        let parent = OS.dir(&d);
+        if parent == d {
+            return dir.to_path_buf();
         }
+        d = parent;
     }
 }
 
-/// filepath.Clean for absolute/relative unix paths.
-pub fn clean(p: &str) -> String {
-    if p.is_empty() {
-        return ".".into();
-    }
-    let rooted = p.starts_with('/');
-    let mut parts: Vec<&str> = Vec::new();
-    for seg in p.split('/') {
-        match seg {
-            "" | "." => {}
-            ".." => {
-                if parts.last().is_some_and(|l| *l != "..") {
-                    parts.pop();
-                } else if !rooted {
-                    parts.push("..");
-                }
-            }
-            s => parts.push(s),
-        }
-    }
-    let j = parts.join("/");
-    if rooted {
-        format!("/{}", j)
-    } else if j.is_empty() {
-        ".".into()
-    } else {
-        j
-    }
-}
-
-/// filepath.Rel for clean absolute paths (both abs). None when impossible.
+/// rpath.Rel (filepath.Rel in slash form). None where Go errs.
 fn rel(root: &str, target: &str) -> Option<String> {
-    let base = clean(root);
-    let targ = clean(target);
-    if base == targ {
-        return Some(".".into());
-    }
-    let b: Vec<&str> = if base == "/" { vec![] } else { base[1..].split('/').collect() };
-    let t: Vec<&str> = if targ == "/" { vec![] } else { targ[1..].split('/').collect() };
-    let mut i = 0;
-    while i < b.len() && i < t.len() && b[i] == t[i] {
-        i += 1;
-    }
-    let mut parts: Vec<&str> = vec![".."; b.len() - i];
-    parts.extend_from_slice(&t[i..]);
-    Some(parts.join("/"))
+    OS.rpath_rel(root, target)
 }
 
 fn path_base(p: &str) -> &str {
@@ -193,11 +142,24 @@ fn path_base(p: &str) -> &str {
     }
 }
 
+/// cutAddr: the colon that ends an address's file part, stepping over a
+/// drive letter (`C:\x.go:Sym`, `C:/x.go:Sym`) on every OS, as Go does.
+fn cut_addr(s: &str) -> Option<(&str, &str)> {
+    let b = s.as_bytes();
+    let skip = if b.len() >= 3 && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/') && b[0].is_ascii_alphabetic() {
+        2
+    } else {
+        0
+    };
+    let i = s[skip..].find(':')?;
+    Some((&s[..skip + i], &s[skip + i + 1..]))
+}
+
 /// rebaseArgFrom(root, cwd, arg).
 fn rebase_arg(root: &str, cwd: &str, arg: &str) -> String {
     let rebase = |p: &str| -> Option<String> {
-        let abs = if p.starts_with('/') { p.to_string() } else { format!("{}/{}", cwd, p) };
-        let abs = clean(&abs);
+        let p = OS.from_user(p);
+        let abs = if OS.is_abs(&p) { p } else { OS.join(&[cwd, &p]) };
         std::fs::symlink_metadata(&abs).ok()?;
         let r = rel(root, &abs)?;
         if r == ".." || r.starts_with("../") {
@@ -211,7 +173,7 @@ fn rebase_arg(root: &str, cwd: &str, arg: &str) -> String {
     if let Some(r) = rebase(arg) {
         return r;
     }
-    if let Some((file, rest)) = arg.split_once(':') {
+    if let Some((file, rest)) = cut_addr(arg) {
         if !file.is_empty() {
             if let Some(r) = rebase(file) {
                 return format!("{}:{}", r, rest);
@@ -223,7 +185,7 @@ fn rebase_arg(root: &str, cwd: &str, arg: &str) -> String {
 
 fn take_scope(root: &str, args: Vec<Arg>) -> (Vec<Arg>, Arg) {
     let (rest, vals) = take_flag_values(args, "--in");
-    let cwd = getwd().map(|p| p.to_string_lossy().into_owned());
+    let cwd = getwd().map(|p| gopath::path_string(&p));
     let mut scopes: Vec<Arg> = Vec::new();
     for v in vals {
         for s in v.split(|&b| b == b',') {
@@ -243,9 +205,9 @@ fn take_scope(root: &str, args: Vec<Arg>) -> (Vec<Arg>, Arg) {
 
 /// plan.normScope (without the cache).
 fn norm_scope(root: &str, scope: &str) -> String {
-    let mut s = clean(scope);
-    let abs = if !s.starts_with('/') {
-        clean(&format!("{}/{}", root, s))
+    let mut s = OS.clean(&OS.from_user(scope));
+    let abs = if !OS.is_abs(&s) {
+        OS.join(&[root, &s])
     } else {
         if let Some(r) = rel(root, &s) {
             if !r.starts_with("..") {
@@ -254,20 +216,17 @@ fn norm_scope(root: &str, scope: &str) -> String {
         }
         s.clone()
     };
-    if let Ok(md) = std::fs::symlink_metadata(&abs) {
-        if md.file_type().is_symlink() {
-            if let Ok(target) = std::fs::canonicalize(&abs) {
-                let real_root =
-                    std::fs::canonicalize(root).map(|p| p.to_string_lossy().into_owned()).unwrap_or(root.to_string());
-                if let Some(r) = rel(&real_root, &target.to_string_lossy()) {
-                    if !r.starts_with("..") {
-                        s = r;
-                    }
+    if gopath::lstat_kind(&abs).is_ok_and(|k| k == gopath::LKind::Symlink) {
+        if let Some(target) = gopath::eval_symlinks(&abs) {
+            let real_root = gopath::eval_symlinks(root).unwrap_or(root.to_string());
+            if let Some(r) = rel(&real_root, &target) {
+                if !r.starts_with("..") {
+                    s = r;
                 }
             }
         }
     }
-    finish_norm_scope(s)
+    finish_norm_scope(OS.to_slash(&s))
 }
 
 fn finish_norm_scope(s: String) -> String {
@@ -295,54 +254,97 @@ fn in_scope(rel: &str, root: &str, scope: &str, cache: &mut HashMap<String, Stri
 
 // --------------------------------------------------------------- rnav dir
 
-/// ondemand.NormalizeRoot.
+/// ondemand.NormalizeRoot: Abs, then EvalSymlinks (Go's, not realpath:
+/// macOS keeps the spelling, Windows gets no `\\?\` prefix), else Clean(abs).
 fn normalize_root(root: &Path) -> PathBuf {
-    match std::fs::canonicalize(root) {
-        Ok(p) => p,
-        Err(_) => PathBuf::from(clean(&root.to_string_lossy())),
-    }
+    let r = gopath::path_string(root);
+    let r = if r.is_empty() { ".".to_string() } else { r };
+    let abs = gopath::abs(&r).unwrap_or(r);
+    PathBuf::from(gopath::eval_symlinks(&abs).map(|p| OS.clean(&p)).unwrap_or_else(|| OS.clean(&abs)))
 }
 
 /// ondemand.HomeRnavDir.
 pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
     use sha2::Digest;
-    let abs = std::fs::canonicalize(repo_root).unwrap_or(repo_root.to_path_buf());
+    #[cfg(unix)]
+    if repo_root.to_str().is_none() {
+        return home_rnav_dir_bytes(repo_root);
+    }
+    let r = gopath::path_string(repo_root);
+    let mut abs = gopath::abs(&r).unwrap_or(r);
+    if let Some(res) = gopath::eval_symlinks(&abs) {
+        abs = res;
+    }
     let base = match std::env::var_os("RNAV_HOME").filter(|v| !v.is_empty()) {
-        Some(b) => PathBuf::from(b),
-        None => match std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-            Some(h) => PathBuf::from(h).join(".rnav"),
+        Some(b) => gopath::path_string(Path::new(&b)),
+        None => match gopath::user_home_dir() {
+            Some(h) => OS.join(&[&h, ".rnav"]),
             None => return repo_rnav_dir(&abs),
         },
     };
-    let h = sha2::Sha256::digest(abs.as_os_str().as_bytes());
+    let h = sha2::Sha256::digest(abs.as_bytes());
     let hexs: String = h.iter().map(|b| format!("{:02x}", b)).collect();
-    let key =
-        format!("{}_{}", &hexs[..12], abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or("/".into()));
-    let dir = base.join("repos").join(key);
+    let key = format!("{}_{}", &hexs[..12], OS.base(&abs));
+    let dir = PathBuf::from(OS.join(&[&base, "repos", &key]));
     if !writable_dir(&dir) {
         return repo_rnav_dir(&abs);
     }
     let crumb = dir.join("root.txt");
     if std::fs::metadata(&crumb).is_err() {
-        let mut b = abs.as_os_str().as_bytes().to_vec();
+        let mut b = abs.as_bytes().to_vec();
         b.push(b'\n');
-        use std::os::unix::fs::OpenOptionsExt;
-        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&crumb)
-        {
+        if let Ok(mut f) = crate::fsx::create_private(&crumb, true) {
             let _ = f.write_all(&b);
         }
     }
     dir
 }
 
-fn repo_rnav_dir(abs: &Path) -> PathBuf {
-    let d = abs.join(".rnav");
-    let _ = std::fs::create_dir_all(&d);
+/// HomeRnavDir for a root that is not UTF-8 (Unix): the key hashes the raw
+/// bytes, as Go's string does. realpath stands in for EvalSymlinks (the
+/// same on Linux; such a root is rare, and its writes go to Go anyway).
+#[cfg(unix)]
+fn home_rnav_dir_bytes(repo_root: &Path) -> PathBuf {
+    use sha2::Digest;
+    use std::os::unix::ffi::OsStrExt;
+    crate::walk::note_non_utf8();
+    let abs = std::fs::canonicalize(repo_root).unwrap_or(repo_root.to_path_buf());
+    let base = match std::env::var_os("RNAV_HOME").filter(|v| !v.is_empty()) {
+        Some(b) => PathBuf::from(b),
+        None => match std::env::var_os("HOME").filter(|v| !v.is_empty()) {
+            Some(h) => PathBuf::from(h).join(".rnav"),
+            None => return abs.join(".rnav"),
+        },
+    };
+    let h = sha2::Sha256::digest(abs.as_os_str().as_bytes());
+    let hexs: String = h.iter().map(|b| format!("{:02x}", b)).collect();
+    let mut key = format!("{}_", &hexs[..12]).into_bytes();
+    key.extend_from_slice(abs.file_name().map(|n| n.as_bytes()).unwrap_or(b"/"));
+    let dir = base.join("repos").join(std::ffi::OsStr::from_bytes(&key));
+    if !writable_dir(&dir) {
+        let d = abs.join(".rnav");
+        let _ = crate::fsx::mkdir_all_private(&d);
+        return d;
+    }
+    let crumb = dir.join("root.txt");
+    if std::fs::metadata(&crumb).is_err() {
+        let mut b = abs.as_os_str().as_bytes().to_vec();
+        b.push(b'\n');
+        if let Ok(mut f) = crate::fsx::create_private(&crumb, true) {
+            let _ = f.write_all(&b);
+        }
+    }
+    dir
+}
+
+fn repo_rnav_dir(abs: &str) -> PathBuf {
+    let d = PathBuf::from(OS.join(&[abs, ".rnav"]));
+    let _ = crate::fsx::mkdir_all_private(&d);
     d
 }
 
 fn writable_dir(dir: &Path) -> bool {
-    if std::fs::create_dir_all(dir).is_err() {
+    if crate::fsx::mkdir_all_private(dir).is_err() {
         return false;
     }
     let probe = dir.join(format!(".probe-{}", std::process::id()));
@@ -565,7 +567,9 @@ fn search_lines(
     if patterns.len() > 1 {
         mode.push_str(", any of");
     }
-    all.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
+    // Go sorts its absolute OS paths: on Windows `\\` orders after digits,
+    // `:`…`@` and capitals, where `/` orders before them.
+    all.sort_by(|a, b| gopath::os_path_cmp(&a.path, &b.path).then(a.line.cmp(&b.line)));
     all.dedup_by(|b, a| a.path == b.path && a.line == b.line);
     Ok((all, mode))
 }
@@ -736,14 +740,17 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
     let patterns = args;
     let mut scope_cache = HashMap::new();
 
-    if patterns.len() == 1 && !regex && is_glob(&patterns[0]) {
-        let pattern = &patterns[0];
+    // A path glob is slash-form; on Windows `internal\\**\\*.go` means the same.
+    let glob_pat = OS.from_user(&String::from_utf8_lossy(&patterns[0])).into_bytes();
+    let glob_pat = if OS.windows { glob_pat } else { patterns[0].clone() };
+    if patterns.len() == 1 && !regex && is_glob(&glob_pat) {
+        let pattern = &glob_pat;
         let mut matches: Vec<String> =
             Walker::new(&root).collect().into_iter().filter(|r| match_glob(pattern, r)).collect();
         if !scope.is_empty() {
             matches.retain(|m| in_scope(m, &root_s, &String::from_utf8_lossy(&scope), &mut scope_cache));
         }
-        matches.sort();
+        matches.sort_by(|a, b| gopath::os_path_cmp(a, b));
         if as_json {
             let mut j = Vec::new();
             j.extend_from_slice(b"{\"files\":[");
@@ -1010,7 +1017,11 @@ fn files_context(
             let d = match &data {
                 Ok(d) => d,
                 Err(e) => {
-                    let msg = format!("rnav focus: open {}: {}\n", root.join(path).display(), go_errno(e));
+                    let msg = format!(
+                        "rnav focus: open {}: {}\n",
+                        OS.rpath_abs(&gopath::path_string(root), path),
+                        go_errno(e)
+                    );
                     return Err(die(o, &msg, 1));
                 }
             };
@@ -1044,11 +1055,7 @@ fn files_context(
 }
 
 fn go_errno(e: &std::io::Error) -> String {
-    match e.kind() {
-        std::io::ErrorKind::NotFound => "no such file or directory".into(),
-        std::io::ErrorKind::PermissionDenied => "permission denied".into(),
-        _ => e.to_string(),
-    }
+    gopath::errno_text(e)
 }
 
 /// `__ensure-index` (Go's dispatch.EnsureIndex): build or refresh the index

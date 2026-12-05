@@ -21,7 +21,6 @@ use crate::walk::{self, IgnoreFilter, Walker};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -86,7 +85,7 @@ fn u64le(d: &[u8], o: usize) -> u64 {
 }
 
 pub fn mtime_nanos(md: &fs::Metadata) -> i64 {
-    md.mtime() * 1_000_000_000 + md.mtime_nsec()
+    crate::fsx::mtime_nanos(md)
 }
 
 /// ReadHeaderBytes + validateHeaderLayout.
@@ -475,18 +474,17 @@ fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[Trig
 /// atomic.WriteFile: temp file in the same dir, fsync, rename.
 fn atomic_write(path: &Path, body: &[u8]) -> std::io::Result<()> {
     let dir = path.parent().unwrap();
-    fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+    crate::fsx::mkdir_all_private(dir)?;
     let base = path.file_name().unwrap().to_string_lossy();
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let tmp = dir.join(format!("{}.{}{}.tmp", base, std::process::id(), nonce % 1_000_000_007));
     let res = (|| {
         let mut f = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+        crate::fsx::chmod_private(&tmp);
         f.write_all(body)?;
         f.sync_all()?;
         drop(f);
-        fs::rename(&tmp, path)
+        crate::fsx::rename(&tmp, path)
     })();
     if res.is_err() {
         let _ = fs::remove_file(&tmp);
@@ -498,18 +496,10 @@ fn git_index_mtime(root: &Path) -> i64 {
     fs::metadata(root.join(".git").join("index")).map(|m| mtime_nanos(&m)).unwrap_or(0)
 }
 
-use std::os::unix::fs::DirBuilderExt;
-
 fn lock_file(rnav_dir: &Path, blocking: bool) -> Option<fs::File> {
     // os.MkdirAll(rnavDir, 0o700)
-    fs::DirBuilder::new().recursive(true).mode(0o700).create(rnav_dir).ok()?;
-    use std::os::unix::fs::OpenOptionsExt;
-    let f = fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .mode(0o600)
+    crate::fsx::mkdir_all_private(rnav_dir).ok()?;
+    let f = crate::fsx::with_mode(fs::OpenOptions::new().read(true).write(true).create(true).truncate(false), 0o600)
         .open(rnav_dir.join(TICK_LOCK_FILE))
         .ok()?;
     if blocking {
@@ -554,9 +544,10 @@ fn tracker_mark(rnav_dir: &Path, paths: &[String]) {
     if s.is_empty() {
         return;
     }
-    let _ = fs::DirBuilder::new().recursive(true).mode(0o700).create(rnav_dir);
-    use std::os::unix::fs::OpenOptionsExt;
-    if let Ok(mut f) = fs::OpenOptions::new().append(true).create(true).mode(0o600).open(tracker_path(rnav_dir)) {
+    let _ = crate::fsx::mkdir_all_private(rnav_dir);
+    if let Ok(mut f) =
+        crate::fsx::with_mode(fs::OpenOptions::new().append(true).create(true), 0o600).open(tracker_path(rnav_dir))
+    {
         let _ = f.write_all(s.as_bytes());
     }
 }
@@ -866,8 +857,7 @@ pub fn query(rnav_dir: &Path, tris: &[u32]) -> Option<Vec<String>> {
     if size < V2_HEADER as u64 {
         return None;
     }
-    // SAFETY: read-only map of a file rnav replaces only by rename.
-    let data = unsafe { memmap2::Mmap::map(&f) }.ok()?;
+    let data = crate::fsx::map_read(&f).ok()?;
     let h = read_header_bytes(&data)?;
     if h.num_trigrams == 0 {
         return None;
@@ -964,8 +954,7 @@ fn stamp_walk(rnav_dir: &Path) {
         .open(&p)
         .and_then(|f| f.set_times(fs::FileTimes::new().set_accessed(now).set_modified(now)));
     if ok.is_err() {
-        use std::os::unix::fs::OpenOptionsExt;
-        let _ = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&p);
+        let _ = crate::fsx::create_private(&p, true);
     }
 }
 
@@ -993,12 +982,11 @@ fn record_walk(rnav_dir: &Path, start: i64, watch: &[String]) {
 
 fn stamp_mtime(root: &Path, rnav_dir: &Path) {
     let Ok(f) = fs::OpenOptions::new().read(true).write(true).open(rnav_dir.join(TRIGRAM_FILE)) else { return };
-    use std::os::unix::fs::FileExt;
     let mut buf = [0u8; HEADER];
-    if f.read_exact_at(&mut buf, 0).is_err() {
+    if crate::fsx::read_exact_at(&f, &mut buf, 0).is_err() {
         return;
     }
-    let _ = f.write_all_at(&git_index_mtime(root).to_le_bytes(), 20);
+    let _ = crate::fsx::write_all_at(&f, &git_index_mtime(root).to_le_bytes(), 20);
 }
 
 fn now_nanos() -> i64 {
@@ -1015,7 +1003,7 @@ struct Diff {
 fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
     let files = {
         let f = fs::File::open(rnav_dir.join(TRIGRAM_FILE)).ok()?;
-        let data = unsafe { memmap2::Mmap::map(&f) }.ok()?;
+        let data = crate::fsx::map_read(&f).ok()?;
         let h = read_header_bytes(&data)?;
         if h.num_files == 0 {
             return None;
@@ -1450,9 +1438,8 @@ pub fn ensure_fresh_native(root: &Path, rnav_dir: &Path) -> Result<(), NeedGo> {
             let _ = fs::remove_file(rnav_dir.join(TRIGRAM_FILE));
         }
         if build_full_from_walk(root, rnav_dir, Some(crate::extract::index_extract))? {
-            use std::os::unix::fs::OpenOptionsExt;
             // os.WriteFile(stamp, ..., 0o644)
-            if let Ok(mut f) = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o644).open(&stamp) {
+            if let Ok(mut f) = crate::fsx::create_mode(&stamp, 0o644, true) {
                 let _ = f.write_all(index_stamp().as_bytes());
             }
         }

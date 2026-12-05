@@ -9,9 +9,11 @@ description = "rnav, Rust front end: native commands plus the hand-off to the Go
 name = "rnav"
 path = "src/main.rs"
 
-# The native commands are Unix-only for now (the hand-off itself is portable).
-[target.'cfg(unix)'.dependencies]
+[dependencies]
 regex = "1"
-memmap2 = "0.9"
 sha2 = "0.10"
 parsers = { path = "../parsers" }
+
+# The index is mapped on Unix and read on Windows (src/fsx.rs).
+[target.'cfg(unix)'.dependencies]
+memmap2 = "0.9"
