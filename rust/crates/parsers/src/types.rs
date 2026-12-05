@@ -2,6 +2,7 @@
 //! dispatch (langs.go) for the ported languages.
 
 use crate::{go, python, ts};
+use crate::{lua, yaml};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SymbolInfo {
@@ -103,6 +104,8 @@ pub enum Lang {
     Python,
     TS,
     TSX,
+    Lua,
+    Yaml,
 }
 
 pub fn lang_for_path(path: &str) -> Option<Lang> {
@@ -116,6 +119,8 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
         ".py" | ".pyi" => Some(Lang::Python),
         ".ts" | ".mts" | ".cts" => Some(Lang::TS),
         ".tsx" | ".js" | ".jsx" | ".mjs" | ".cjs" => Some(Lang::TSX),
+        ".lua" => Some(Lang::Lua),
+        ".yml" | ".yaml" => Some(Lang::Yaml),
         _ => None,
     }
 }
@@ -127,8 +132,24 @@ pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
         Lang::Python => to_symbol_info(src, python::parse_python(src).symbols),
         Lang::TS => to_symbol_info(src, ts::parse_ts(src).symbols),
         Lang::TSX => to_symbol_info(src, ts::parse_tsx(src).symbols),
+        Lang::Lua => to_symbol_info(src, lua::parse_lua(src).symbols),
+        Lang::Yaml => to_symbol_info(src, yaml_raw(yaml::parse_yaml(src))),
     });
     r.unwrap_or_default()
+}
+
+/// yamlToSymbolInfo's lineSpanSymbol: ParentIndex -1, no receiver.
+fn yaml_raw(syms: Vec<yaml::YamlSymbol>) -> Vec<RawSym> {
+    syms.into_iter()
+        .map(|s| RawSym {
+            typ: s.typ,
+            name: s.name,
+            start_line: s.start_line,
+            end_line: s.end_line,
+            parent: -1,
+            receiver: Vec::new(),
+        })
+        .collect()
 }
 
 /// Parse (langs.go): dispatch by extension.

@@ -178,3 +178,149 @@ cold-index CPU, so this speedup is worth about 2–5% end to end.
 - No `perf` profile of the Rust side, and no attempt to tune it.
 - The Rust library has no `cargo test`; `diff.sh` is the test and needs Go.
 - Corpora were shallow clones in /tmp/spikeB, deleted at the end.
+
+## Step 1e: Lua (parse_lua.go → lua.rs)
+
+Agent: rw sub-agent of rnav-misty-horse-mlv9b3, 2026-12-05, same host type
+(2-vCPU arm64), Go 1.24.4, Rust 1.100.1. Lua and YAML were ported in one
+session; times are VM clock (`date -u`).
+
+| phase | start | end |
+|---|---|---|
+| read README, this log, both parsers, lexkit, adapters | 19:27:53 | ~19:29 |
+| lua.rs + yaml.rs, dispatch, symdump (Go and Rust), diff.sh, fixturecorpus exts | ~19:29 | 19:30:38 |
+| fixtures (16,555 inputs per language): 0 diffs on the first run | 19:30:38 | 19:30:42 |
+| real repos, real-file mutants, CRLF/tab transforms: 0 diffs | 19:30:42 | ~19:32 |
+| coverage, targeted inputs, seeded-bug checks | ~19:32 | ~19:37 |
+| fmt/clippy/test, benchmark, YAML fast path, final sweep, rs-ci-diff | ~19:37 | 19:41 |
+
+Port time for both parsers, to the first zero-diff run: about **2 minutes**.
+The session took about 15 minutes in all, tail included.
+
+- **Lines.** parse_lua.go has 363 code lines (447 in all). lua.rs has 323
+  (349). The Go has three copies of the same token loop (`run`,
+  `skipFunctionBody`, and part of `luaStringScanner`). The Rust shares one
+  `step()` between `run` and `skipFunctionBody`, and the control flow stays
+  the same. lexkit gained nothing: `ScopeStack.Any` is inlined as an
+  iterator over `entries`.
+- **Zero diffs** (final sweep, 19:39:46) on 44,002 `.lua` inputs:
+  - neovim, kong and awesome (3,058 files, shallow clones);
+  - 16,555 fixtures (every test literal plus mutants);
+  - 21,329 mutants of 3,047 real files;
+  - a CRLF copy of every real file;
+  - the targeted inputs.
+
+  That is 76,152 symbols and 68,557 imports. The imports come from the raw
+  parser and are compared too.
+- **Diff classes found:** none. The parser does not recurse, so the
+  stack-depth class does not apply.
+- **Coverage** (`go build -cover` symdump over the whole corpus): 100% of
+  reachable blocks once the targeted inputs (`luacomments.lua`,
+  `luaedge.lua`) were added. Before them it was 94.7–100% per function. Two
+  blocks cannot be reached, because every caller already checks the
+  condition:
+  - `scanLuaLongString`'s `Peek() != '['` early return;
+  - `scanStringLiteral`'s EOF return.
+- **Seeded bugs.** The CI-sized corpus (fixtures plus targeted) catches:
+  - `until` no longer closing a skipped body (1 file);
+  - `receiver = name` dropped (33 files);
+  - the newline stop in `scanStringLiteral` removed (1 file).
+
+  One mutant survives and is equivalent: dropping `s.Pos = save` after a
+  failed long bracket in `skipWSAndComments`. `scanLuaLongString` already
+  rewinds to the same position.
+- **Go bug, matched and logged:** `blockDepth` (if/do/repeat) is shared with
+  the function stack. A file-scope function inside a top-level block (`if jit
+  then function f() … end end`) has its own `end` taken by the block, so `f`
+  ends at the block's `end` line. `testdata/targeted/luablockend.lua` pins
+  this.
+
+  Other kept quirks:
+  - `require(` followed by a newline records no import
+    (`skipWSAndComments` does not cross newlines).
+  - Import paths keep their escapes raw (`m.c\'x`).
+- **Benchmark** (symdump `-bench 7`, 3 alternating rounds, median per round):
+  neovim+kong+awesome, 3,058 files, 29.7 MB. Go 264.6 / 263.0 / 273.9 MB/s,
+  Rust 318.4 / 328.8 / 316.3 MB/s: **1.15–1.25×**. Symbol counts are
+  identical (9,787).
+
+## Step 1e: YAML (parse_yaml.go → yaml.rs)
+
+Same session as Lua (above).
+
+- **Lines.** parse_yaml.go has 313 code lines (382 in all). yaml.rs has 403
+  (438).
+  - Go strings become byte slices.
+  - `strings.TrimSpace` is `go::trim_space` (Unicode-aware), behind an ASCII
+    fast path like Go's own.
+  - `TrimLeft(" \t")`, `IndexAny(" \t")` and `TrimRight("\r")` are
+    byte-level, as they are in Go for ASCII cutsets. ASCII bytes are never
+    part of a multi-byte rune, even in invalid UTF-8.
+  - The `#n` counter map is a `HashMap`. Output order follows the nodes, not
+    the map, so Go's map order never shows.
+- **Zero diffs** (final sweep) on 67,035 `.yaml`/`.yml` inputs, 886,533
+  symbols:
+  - kubernetes, ansible community.general, helm/charts, plus the YAML in
+    neovim, kong and awesome (their GitHub workflows among them): 12,628
+    files in all;
+  - 16,555 fixtures;
+  - 31,535 mutants of 6,307 real files;
+  - CRLF and tab-indent copies of every 4th real file;
+  - the targeted inputs.
+- **Odd YAML, covered by `testdata/targeted/odd.yaml`, `crlf.yml` and
+  `yamledge.yaml`:**
+  - anchors, aliases, `<<` merge keys and tags;
+  - `%YAML` directives;
+  - quoted keys with `''` and `\"` escapes;
+  - flow maps and sequences, and quoted scalars, that span lines;
+  - `|` and `>-` block scalars containing `key:` and `- key:` lines;
+  - nested `- -` sequences;
+  - named, id-labelled, anchored and unlabelled items, and duplicate names
+    (`#2`);
+  - multi-document streams (`---`, `...`, `--- # c`);
+  - tab indents;
+  - URL values with colons, `#` inside and before keys, and `? ` complex
+    keys;
+  - an unclosed flow collection at EOF;
+  - CRLF, including `\r\r` line ends;
+  - VT and NBSP between a quoted key and its colon.
+- **Diff classes found:** none.
+- **Coverage:** 100% of parse_yaml.go statements under the real corpora and
+  fixtures, before any targeted input.
+- **Seeded bugs.** Statement coverage was not enough: 3 of 6 seeded bugs
+  first survived the CI-sized corpus at 100% coverage:
+  - `trim_space` in place of `TrimLeft(" \t")` after a quoted key;
+  - `:` dropped from yamlScanFlow's quote-start set;
+  - only one trailing `\r` trimmed.
+
+  `yamledge.yaml` was written to kill them, and the CI corpus now catches
+  all 6. The other three were caught from the start:
+  - the `open` check in `pop` (2 files);
+  - the `''` escape step in yamlQuoteEnd (1 file);
+  - the item depth bound (12 files).
+- **Go behaviour kept** (not bugs, but worth knowing for `rnav set`):
+  - a tab counts as one indent column, like a space;
+  - a key line ending `:\r` that survives the CR trim is not a key;
+  - labels unescape only `''` and `\"`.
+- **Benchmark:** kubernetes, 6,764 files, 11.3 MB.
+  - Straight port: Go 84.2 / 91.0 / 88.7 MB/s against Rust 83.8 / 84.3 /
+    84.8 MB/s, **about 0.95×**.
+  - With the ASCII TrimSpace fast path and one key clone fewer: Go 81.6 /
+    83.4 against Rust 86.2 / 95.6, **about 1.05–1.15×**.
+  - The rest is per-node allocation: owned keys and labels, and the
+    qualified names. The parser is line-based and allocation-bound, unlike
+    the byte state machines. Not tuned further.
+- **Shared-file edits** (all additive):
+  - `lib.rs`: 2 lines.
+  - `types.rs`: 2 `Lang` variants, 2 extension arms, 2 parse arms and the
+    `yaml_raw` adapter.
+  - Rust symdump: Lua import arm and bench keys.
+  - Go `cmd/symdump`: `lang()` cases and Lua imports.
+  - Go `cmd/fixturecorpus`: `exts = append(exts, ".lua", ".yaml")`.
+  - `diff.sh`: `lua`/`yaml` selectors. Its `all)` regex line was extended
+    in place, which is the one spot where parallel agents' edits will touch
+    the same line.
+
+  `scripts/rs-ci-diff` needed no change: it runs `diff.sh all` on the
+  fixtures and targeted dirs, so CI now diffs Lua and YAML too (99,350
+  inputs, 0 diffs).

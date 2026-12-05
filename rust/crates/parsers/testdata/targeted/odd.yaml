@@ -1,0 +1,45 @@
+%YAML 1.2
+---
+anchors:
+  base: &base
+    image: nginx
+  derived:
+    <<: *base
+    tag: !!str 1.0
+"quoted key": v
+'single ''q''' : v
+flow: {a: 1, b: [x,
+  y], c: "multi
+  line"}
+block: |
+  not: a key
+    - nor: this
+folded: >-
+  text
+# comment
+list:
+- name: first
+  image: a
+- id: second
+  name: "renamed \" x"
+-   name: third # c
+    sub:
+      deep:
+        deeper: 1
+- - nested: seq
+- just a scalar
+- &anchor
+  name: anchored
+...
+---
+list:
+	- name: tabbed
+list: dup
+key with spaces: v
+url: http://x:80
+a#b: c
+d #e: f
+? complex
+: value
+--- # doc
+last: [unclosed

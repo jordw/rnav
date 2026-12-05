@@ -1,0 +1,13 @@
+jobs:
+  build:
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run
+        run: |
+          echo hi
+          key: not
+      - id: noname
+        with:
+          x: 1
+
