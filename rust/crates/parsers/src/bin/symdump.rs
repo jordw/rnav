@@ -85,7 +85,19 @@ fn dump(out: &mut Vec<u8>, path: &str, src: &[u8]) {
     out.push(b'\n');
 }
 
+/// Go grows goroutine stacks up to 1 GiB; the TS parser recurses (template
+/// `${`, JSX, patterns) as deep as the input nests. Run on a thread with the
+/// same budget so deep input degrades like Go instead of aborting at 8 MiB.
 fn main() {
+    std::thread::Builder::new()
+        .stack_size(1 << 30)
+        .spawn(real_main)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn real_main() {
     let args: Vec<String> = std::env::args().collect();
     let mut bench = 0usize;
     let mut i = 1;
