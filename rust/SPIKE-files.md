@@ -1,7 +1,7 @@
 # Rust spike A: workspace, differential harness, `files` end to end
 
 Owner area: `rust/Cargo.toml` (workspace, `members = ["crates/*"]`) and
-`rust/crates/rnav` (binary `rnav-rs`). Oracle: the Go `rnav` built from this
+`rust/crates/rnav` (binary `rnav-rs` in the spike, `rnav` since step 0). Oracle: the Go `rnav` built from this
 repo. Bar: byte-identical stdout, stderr and exit code.
 
 Host: shared 2-vCPU arm64 VM, 3 GB RAM, Go 1.24.4, Rust 1.100.1 (release,
@@ -59,10 +59,10 @@ LTO, codegen-units 1, panic=abort). Timestamps are the VM's `date -u`.
 **Index format: kept Go's.** A Rust-built `trigram.idx` is byte-identical to
 Go's `BuildFullFromWalk` with a nil symbol extractor (`scripts/rsdiff-index`:
 identical on rnav 1.57 MB, kubernetes 37.1 MB, vscode 37.5 MB). The symbol and
-name-posting sections are written empty. The Rust binary stamps its own
-`extractor-version`, and decides "rebuild" by header validity rather than
-Go's `NumSymbols > 0`: a trigram-only index always has 0 symbols, so Go's rule
-would rebuild it on every command. Neither change affects output.
+name-posting sections are written empty. In the spike the Rust binary stamped its own
+`extractor-version` and decided "rebuild" by header validity rather than
+Go's `NumSymbols > 0`. **Superseded in step 0** (rust/README.md, "One index"):
+Rust now uses Go's stamp and rule and hands every index write to Go.
 
 ### Not ported (stubbed): symbols and loops
 
@@ -72,7 +72,7 @@ Parsers belong to another agent (rust/crates/parsers). Instead of excluding
 those lines from the diff, the harness keeps them in: `go run ./tools/rsoracle
 <repo> <dir>` writes one small sidecar per source file with Go's
 `GetSymbolsByFile` result (in Go's order) and `loops.Analyze` spans, and
-`rnav-rs` reads it via `RNAV_RS_ORACLE` (`oracle.rs`, a clear TODO). So
+the Rust `rnav` reads it via `RNAV_RS_ORACLE` (`oracle.rs`, a clear TODO). So
 **every output line is diffed**, annotations included; the parse itself is the
 one thing not exercised. Without `RNAV_RS_ORACLE` the annotations are just
 absent. When rust/crates/parsers lands, `oracle.rs` is the one seam to swap.
@@ -186,7 +186,7 @@ Peak RSS, cold: Go 700 MB, Rust 383 MB. Warm: Go 12–42 MB, Rust 12–33 MB.
 Peak RSS, cold: Go 758 MB, Rust 382 MB.
 
 **Cold index build alone, equal work** (trigram-only full build, no symbols on
-either side: `tools/rsoracle -index` vs `rnav-rs __build-index`, median of 5,
+either side: `tools/rsoracle -index` vs `rnav __build-index` (with `RNAV_RS_NATIVE=__build-index`), median of 5,
 same map-inversion algorithm, byte-identical output):
 
 | corpus | Go | Rust | Go/Rust | peak RSS Go/Rust |
@@ -278,10 +278,10 @@ where "faithful port" is a proof question, not a diff question.
 ## Reproduce
 
 ```
-cd rust && cargo build --release
+cd rust && cargo build --release      # the Rust binary is rust/target/release/rnav
 scripts/rsdiff-index <corpus>                                   # index bytes
 scripts/rsdiff <corpus> rust/rsdiff/common.txt rust/rsdiff/<corpus>.txt
 rust/rsdiff/mkcorpus.sh /tmp/synth && scripts/rsdiff /tmp/synth rust/rsdiff/synthetic.txt
 python3 rust/rsdiff/gen_random.py <corpus> 150 1 > /tmp/r.txt && scripts/rsdiff <corpus> /tmp/r.txt
-python3 rust/bench_files.py <corpus> 5 <go-rnav> rust/target/release/rnav-rs <oracle-dir> -- files X ';;' files Y
+python3 rust/bench_files.py <corpus> 5 <go-rnav> rust/target/release/rnav <oracle-dir> -- files X ';;' files Y
 ```

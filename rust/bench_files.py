@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Benchmark `files`, Go rnav vs rnav-rs (rust/SPIKE-files.md).
+"""Benchmark `files`, Go rnav vs the Rust rnav with `files` switched on natively
+(RNAV_RS_NATIVE=files; rust/SPIKE-files.md). Since step 0 the Rust binary hands
+index writes to the Go binary (rust/README.md), so its cold numbers include Go's build.
 
     python3 rust/bench_files.py <corpus> <rounds> <go-bin> <rs-bin> <oracle-dir> -- <query args>...
 
@@ -26,7 +28,8 @@ if cur:
     queries.append(cur)
 
 tmp = tempfile.mkdtemp(prefix="benchfiles-")
-variants = [("go", gobin, {}), ("rs+oracle", rsbin, {"RNAV_RS_ORACLE": oracle}), ("rs", rsbin, {})]
+rsenv = {"RNAV_RS_NATIVE": "files", "RNAV_GO": os.path.abspath(gobin)}
+variants = [("go", gobin, {}), ("rs+oracle", rsbin, dict(rsenv, RNAV_RS_ORACLE=oracle)), ("rs", rsbin, rsenv)]
 
 
 def run(binary, args, env_extra, home):

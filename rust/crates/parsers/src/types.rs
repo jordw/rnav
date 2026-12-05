@@ -107,9 +107,9 @@ pub enum Lang {
 
 pub fn lang_for_path(path: &str) -> Option<Lang> {
     let base = path.rsplit('/').next().unwrap_or(path);
-    let ext = match base.rfind('.') {
-        Some(i) => base[i..].to_ascii_lowercase(),
-        None => return None,
+    let ext = {
+        let i = base.rfind('.')?;
+        base[i..].to_ascii_lowercase()
     };
     match ext.as_str() {
         ".go" => Some(Lang::Go),

@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""rs-shared-index: Go and Rust rnav on ONE index (rust/README.md, "One index").
+
+    scripts/rs-shared-index [--go <rnav-go>] [--rs <rust rnav>] [--races N]
+
+Builds a throwaway git repo from this repository's HEAD (git archive), then:
+
+1. alternate: Go and Rust `files` commands (Rust native, RNAV_RS_NATIVE=files)
+   take turns on one RNAV_HOME, with edits in between (modify, add, delete,
+   commit, a burst of files), the tick's walk TTL aged each time. Every
+   output must equal Go's on a private, freshly built index, Rust's and Go's
+   must equal each other, and the index must never be rebuilt (the
+   extractor-version stamp is only written by a full build) nor lose its
+   symbols.
+2. race: N rounds of 4 Go + 4 Rust processes started together on one index:
+   cold (no index), stale (edits past the TTL), and against a concurrent
+   writer flipping a file between two versions. Every output must be one a
+   quiet run gives (no torn read), and afterwards the index must be trusted
+   (stamp + symbols), answer `files` and `orient` like a fresh one, and
+   never have been rebuilt after the cold start.
+
+Unix only (native `files` is). Exit 0 when everything matched.
+"""
+import argparse, os, random, shutil, subprocess, sys, tempfile, threading, time
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def sh(args, **kw):
+    return subprocess.run(args, check=True, capture_output=True, **kw)
+
+
+class Repo:
+    def __init__(self, tmp, go, rs, rsoracle):
+        self.tmp, self.go, self.rs, self.rsoracle = tmp, go, rs, rsoracle
+        self.root = os.path.join(tmp, "repo")
+        os.makedirs(self.root)
+        arch = sh(["git", "archive", "--format=tar", "HEAD"], cwd=HERE).stdout
+        subprocess.run(["tar", "-x", "-C", self.root], input=arch, check=True)
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "init")
+        self.home = os.path.join(tmp, "home-shared")
+        self.oracle = os.path.join(tmp, "oracle")
+        self.refresh_oracle()
+
+    def git(self, *a):
+        sh(["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "core.autocrlf=false", *a], cwd=self.root)
+
+    def refresh_oracle(self):
+        # Rust's `files` takes [Symbol] annotations from Go's parse of the
+        # tree as it is now (rust/SPIKE-files.md): regenerate after each edit.
+        shutil.rmtree(self.oracle, ignore_errors=True)
+        sh([self.rsoracle, self.root, self.oracle])
+
+    def run(self, which, args, home=None):
+        env = dict(os.environ, RNAV_HOME=home or self.home, RNAV_GO=self.go, RNAV_VERIFY_CMD="")
+        if which == "rs":
+            env.update(RNAV_RS_NATIVE="files", RNAV_RS_ORACLE=self.oracle)
+            exe = self.rs
+        else:
+            exe = self.go
+        p = subprocess.run([exe, *args], cwd=self.root, env=env, capture_output=True)
+        return (p.returncode, p.stdout, p.stderr)
+
+    def index_dir(self, home=None):
+        base = os.path.join(home or self.home, "repos")
+        dirs = os.listdir(base) if os.path.isdir(base) else []
+        if len(dirs) != 1:
+            return None
+        return os.path.join(base, dirs[0])
+
+    def stamp_id(self):
+        d = self.index_dir()
+        try:
+            st = os.stat(os.path.join(d, "extractor-version"))
+        except (OSError, TypeError):
+            return None
+        return (st.st_ino, st.st_mtime_ns)
+
+    def symbols(self):
+        d = self.index_dir()
+        try:
+            with open(os.path.join(d, "trigram.idx"), "rb") as f:
+                h = f.read(68)
+        except (OSError, TypeError):
+            return -1
+        if len(h) < 68 or h[:8] != b"RNAVTRI\0":
+            return -1
+        return int.from_bytes(h[44:48], "little")
+
+    def trusted(self):
+        d = self.index_dir()
+        try:
+            with open(os.path.join(d, "extractor-version"), "rb") as f:
+                stamp = f.read()
+        except (OSError, TypeError):
+            return False
+        return stamp == b"format 3 extractor 3\n" and self.symbols() > 0
+
+    def age_walk_stamp(self, home=None):
+        d = self.index_dir(home)
+        if d:
+            p = os.path.join(d, ".walk.stamp")
+            if os.path.exists(p):
+                t = time.time() - 60
+                os.utime(p, (t, t))
+
+    def write(self, rel, text):
+        p = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        # The temp file lives outside the tree (same filesystem), so no
+        # reader ever lists a half-written or vanishing file.
+        tmp = os.path.join(self.tmp, "write.%d.%d.tmp" % (os.getpid(), threading.get_ident()))
+        with open(tmp, "w") as f:
+            f.write(text)
+        os.replace(tmp, p)
+
+    def reference(self, args):
+        """Go on a private home, built from scratch for this one query."""
+        home = tempfile.mkdtemp(dir=self.tmp, prefix="home-ref-")
+        try:
+            return self.run("go", args, home=home)
+        finally:
+            shutil.rmtree(home, ignore_errors=True)
+
+
+FAILS = []
+
+
+def fail(msg):
+    FAILS.append(msg)
+    print("FAIL:", msg)
+
+
+def show(r):
+    return "exit %d, %d bytes out, %d bytes err: %r" % (r[0], len(r[1]), len(r[2]), (r[1] + r[2])[:300])
+
+
+QUERIES = [
+    ["files", "EnsureFreshTrigram"],
+    ["files", "zzmarker"],
+    ["files", "--regex", "zz[a-z]+_[0-9]+"],
+    ["files", "func (o *OnDemand)", "--json"],
+    ["files", "zzmarker", "--context", "1", "--in", "internal"],
+]
+
+
+def alternate(repo, rng, steps):
+    print("== alternate: %d steps, Go and Rust taking turns on one index" % steps)
+    edits = [
+        lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
+        lambda i: repo.write("scripts/zz_new_%d.py" % i, "def zzpy_%d():\n    return 'zzmarker'\n" % i),
+        lambda i: os.path.exists(os.path.join(repo.root, "scripts/zz_new_%d.py" % (i - 1))) and os.remove(os.path.join(repo.root, "scripts/zz_new_%d.py" % (i - 1))),
+        lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md")).read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
+        lambda i: [repo.write("newdir%d/f%d.ts" % (i, k), "export function zzts_%d_%d() { return 'zzmarker' }\n" % (i, k)) for k in range(30)],
+        lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),
+    ]
+    stamp0 = None
+    for i in range(steps):
+        if i > 0:
+            edits[(i - 1) % len(edits)](i)
+            repo.refresh_oracle()
+            repo.age_walk_stamp()
+        first, second = ("go", "rs") if i % 2 == 0 else ("rs", "go")
+        q = QUERIES[i % len(QUERIES)]
+        a = repo.run(first, q)
+        b = repo.run(second, q)
+        ref = repo.reference(q)
+        if i == 0:
+            stamp0 = repo.stamp_id()
+            if stamp0 is None:
+                fail("no index after the first command")
+        if a != ref:
+            fail("step %d %s %s differs from a fresh Go index:\n  got %s\n  want %s" % (i, first, q, show(a), show(ref)))
+        if b != a:
+            fail("step %d: %s after %s differs on %s:\n  %s\n  %s" % (i, second, first, q, show(b), show(a)))
+        if repo.stamp_id() != stamp0:
+            fail("step %d: the shared index was rebuilt (stamp rewritten) by %s/%s" % (i, first, second))
+        if not repo.trusted():
+            fail("step %d: index not trusted by Go's rule (stamp %r, symbols %d)" % (i, open(os.path.join(repo.index_dir(), "extractor-version"), "rb").read(), repo.symbols()))
+    print("   %d steps, %d commands" % (steps, steps * 2))
+
+
+def race_round(repo, rng, kind, nproc=8):
+    if kind == "cold":
+        shutil.rmtree(repo.home, ignore_errors=True)
+    q = rng.choice(QUERIES[:3] + QUERIES[4:])
+    results = [None] * nproc
+    writer_stop = threading.Event()
+    states = None
+    target = "internal/zz_flip.go"
+    if kind == "writer":
+        states = ["package internal\n\n// zzmarker flip A\nfunc zzFlip_1() {}\n",
+                  "package internal\n\n// zzmarker flip B\nfunc zzFlip_2() {}\nfunc zzFlip_3() {}\n"]
+        repo.write(target, states[0])
+        repo.refresh_oracle()
+
+        def writer():
+            k = 0
+            while not writer_stop.is_set():
+                k ^= 1
+                repo.write(target, states[k])
+                time.sleep(0.002)
+        wt = threading.Thread(target=writer)
+    if kind == "stale":
+        i = rng.randrange(10**6)
+        repo.write("internal/zz_stale_%d.go" % i, "package internal\n\n// zzmarker stale\nfunc zzStale_%d() {}\n" % i)
+        repo.write("docs/zz_%d.md" % i, "zzmarker zzdoc_%d\n" % i)
+        repo.refresh_oracle()
+        repo.age_walk_stamp()
+
+    stamp_before = repo.stamp_id()
+    order = ["go", "rs"] * (nproc // 2)
+    rng.shuffle(order)
+
+    def one(k):
+        results[k] = (order[k], repo.run(order[k], q))
+    ts = [threading.Thread(target=one, args=(k,)) for k in range(nproc)]
+    if kind == "writer":
+        wt.start()
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    if kind == "writer":
+        writer_stop.set()
+        wt.join()
+
+    # What a quiet run gives, for every state the tree went through.
+    allowed = []
+    if kind == "writer":
+        for s in states:
+            repo.write(target, s)
+            repo.refresh_oracle()
+            allowed.append(repo.reference(q))
+    else:
+        allowed.append(repo.reference(q))
+    for who, r in results:
+        if r[0] != 0 or (kind != "writer" and r not in allowed):
+            fail("race %s: %s %s: %s\n  want %s" % (kind, who, q, show(r), show(allowed[0])))
+        elif kind == "writer" and r not in allowed:
+            # Rust's annotations come from a sidecar regenerated outside the
+            # race, so compare Rust on the hit lines alone; Go must match exactly.
+            if who == "go" or not any(strip_ann(r[1]) == strip_ann(a[1]) for a in allowed):
+                fail("race writer: %s %s: torn read? %s" % (who, q, show(r)))
+    if kind != "cold" and repo.stamp_id() != stamp_before:
+        fail("race %s: the index was rebuilt during the race" % kind)
+    if not repo.trusted():
+        fail("race %s: index not trusted afterwards" % kind)
+    # After the race: both binaries answer like a fresh index, symbols included.
+    repo.refresh_oracle()
+    repo.age_walk_stamp()
+    for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+        want = repo.reference(qq)
+        for who in ("go", "rs"):
+            got = repo.run(who, qq)
+            if got != want:
+                fail("after race %s: %s %s: %s\n  want %s" % (kind, who, qq, show(got), show(want)))
+
+
+def strip_ann(out):
+    import re
+    return re.sub(rb" ?\[[^\]\n]*\]", b"", out)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--go")
+    ap.add_argument("--rs", default=os.path.join(HERE, "rust/target/release/rnav"))
+    ap.add_argument("--races", type=int, default=3)
+    ap.add_argument("--steps", type=int, default=18)
+    ap.add_argument("--seed", type=int, default=1)
+    a = ap.parse_args()
+    tmp = tempfile.mkdtemp(prefix="rs-shared-index-")
+    go = a.go
+    if not go:
+        go = os.path.join(tmp, "rnav-go")
+        sh(["go", "build", "-o", go, "."], cwd=HERE)
+    go = os.path.abspath(go)
+    rsoracle = os.path.join(tmp, "rsoracle")
+    sh(["go", "build", "-o", rsoracle, "./tools/rsoracle"], cwd=HERE)
+    rng = random.Random(a.seed)
+    repo = Repo(tmp, go, os.path.abspath(a.rs), rsoracle)
+    t0 = time.time()
+    alternate(repo, rng, a.steps)
+    for r in range(a.races):
+        for kind in ("cold", "stale", "writer"):
+            print("== race %d: %s, 4 Go + 4 Rust" % (r + 1, kind))
+            race_round(repo, rng, kind)
+    print("rs-shared-index: %s in %.1fs (%d failures)" % ("OK" if not FAILS else "FAILED", time.time() - t0, len(FAILS)))
+    if not FAILS:
+        shutil.rmtree(tmp, ignore_errors=True)
+    else:
+        print("kept", tmp)
+    sys.exit(1 if FAILS else 0)
+
+
+if __name__ == "__main__":
+    main()

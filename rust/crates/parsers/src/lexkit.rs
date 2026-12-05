@@ -35,15 +35,13 @@ fn index_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
     let first = needle[0];
     let mut i = 0;
     while i + needle.len() <= hay.len() {
-        match index_byte(&hay[i..=hay.len() - needle.len()], first) {
-            None => return None,
-            Some(off) => {
-                i += off;
-                if &hay[i..i + needle.len()] == needle {
-                    return Some(i);
-                }
-                i += 1;
+        {
+            let off = index_byte(&hay[i..=hay.len() - needle.len()], first)?;
+            i += off;
+            if &hay[i..i + needle.len()] == needle {
+                return Some(i);
             }
+            i += 1;
         }
     }
     None
@@ -370,5 +368,11 @@ impl<T: Copy> ScopeStack<T> {
             }
         }
         -1
+    }
+}
+
+impl<T: Copy> Default for ScopeStack<T> {
+    fn default() -> Self {
+        Self::new()
     }
 }

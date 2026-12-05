@@ -9,7 +9,7 @@
 pub fn is_print(r: char) -> bool {
     let c = r as u32;
     let t = crate::isprint_table::NOT_PRINT;
-    match t.binary_search_by(|&(lo, hi)| {
+    t.binary_search_by(|&(lo, hi)| {
         if hi < c {
             std::cmp::Ordering::Less
         } else if lo > c {
@@ -17,10 +17,7 @@ pub fn is_print(r: char) -> bool {
         } else {
             std::cmp::Ordering::Equal
         }
-    }) {
-        Ok(_) => false,
-        Err(_) => true,
-    }
+    }).is_err()
 }
 
 /// Decode one rune like Go's utf8.DecodeRune: (rune, width); invalid → (None, 1).
@@ -182,9 +179,7 @@ pub fn clean(path: &str) -> String {
         dotdot = 1;
     }
     while r < n {
-        if p[r] == b'/' {
-            r += 1;
-        } else if p[r] == b'.' && (r + 1 == n || p[r + 1] == b'/') {
+        if p[r] == b'/' || (p[r] == b'.' && (r + 1 == n || p[r + 1] == b'/')) {
             r += 1;
         } else if p[r] == b'.' && p[r + 1] == b'.' && (r + 2 == n || p[r + 2] == b'/') {
             r += 2;

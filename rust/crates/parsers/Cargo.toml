@@ -19,8 +19,3 @@ path = "src/lib.rs"
 [[bin]]
 name = "symdump"
 path = "src/bin/symdump.rs"
-
-# Used when built standalone; a workspace root's profile wins otherwise.
-[profile.release]
-lto = true
-codegen-units = 1

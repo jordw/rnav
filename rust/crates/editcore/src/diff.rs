@@ -85,13 +85,10 @@ fn lcs_greedy(old: &[Line], new: &[Line]) -> Vec<Match> {
     }
     if prefix < m - suffix && prefix < n - suffix {
         let mut ni = prefix;
-        for oi in prefix..m - suffix {
-            for nj in ni..n - suffix {
-                if old[oi] == new[nj] {
-                    result.push(Match { old: oi, new: nj });
-                    ni = nj + 1;
-                    break;
-                }
+        for (oi, o) in old.iter().enumerate().take(m - suffix).skip(prefix) {
+            if let Some(k) = new[ni..n - suffix].iter().position(|x| x == o) {
+                result.push(Match { old: oi, new: ni + k });
+                ni += k + 1;
             }
         }
     }

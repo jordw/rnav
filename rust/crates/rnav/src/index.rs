@@ -1,16 +1,18 @@
 //! Port of internal/codeindex/store (trigram half) + staleness + the
 //! EnsureFreshTrigram facade: rnav's on-disk trigram index, **in Go's exact
-//! format v3** (header, file table, postings, trigram table; the symbol and
-//! name-posting sections are written empty because parsers are not ported).
+//! format v3**.
 //!
-//! A Rust-built `trigram.idx` is byte-identical to a Go build with a nil
-//! symbol extractor (checked by scripts/rsdiff-index). Readers accept Go's.
-//!
-//! Deviation (internal only, no output effect): Go decides "rebuild" with
-//! HasSymbolIndex (NumSymbols > 0). A trigram-only index always has 0
-//! symbols, so the Rust facade checks for a valid header instead, and stamps
-//! its own extractor-version string so neither binary trusts the other's
-//! index if pointed at the same dir.
+//! One shared index (rust/README.md, "One index"): Go and Rust use the same
+//! index dir, the same `extractor-version` stamp (Go's `indexStamp()`), the
+//! same trust rule (stamp matches and `HasSymbolIndex`, i.e. NumSymbols > 0)
+//! and the same lock files. The index holds every file's symbols, and this
+//! build's symbol extractor does not yet cover all of Go's languages, so
+//! Rust only *reads* the shared index: whenever it would have to write (a
+//! full build, or a tick past the read-only Staleness fast path) it runs
+//! `rnav-go __ensure-index`, which does exactly what the Go command would
+//! have done at that point, under Go's locks. When the Rust extractor matches
+//! Go's for every language, `NATIVE_WRITER` flips and the writer below (today
+//! trigram-only, as checked by scripts/rsdiff-index) gains the symbol half.
 
 use crate::trigram::extract_trigrams;
 use crate::walk::{self, IgnoreFilter, Walker};
@@ -26,7 +28,23 @@ const MAGIC: &[u8; 8] = b"RNAVTRI\0";
 const CURRENT_VERSION: u32 = 3;
 const V2_HEADER: usize = 44;
 const HEADER: usize = 68;
-const STAMP: &str = "format 3 extractor 3 rnav-rs-trigrams-only\n";
+/// Go's codeindex.ExtractorVersion: the symbol extractors that filled an
+/// index. Shared, not Rust's own: a Rust-written index must be one Go trusts
+/// (tests::stamp_matches_go checks it against the Go source).
+pub const EXTRACTOR_VERSION: &str = "3";
+/// Go's indexStamp(): "format <store.FormatVersion> extractor <ExtractorVersion>\n".
+pub fn index_stamp() -> String {
+    format!("format {CURRENT_VERSION} extractor {EXTRACTOR_VERSION}\n")
+}
+const STAMP_FILE: &str = "extractor-version";
+/// Whether this binary may write the shared index itself. Only once its
+/// symbol extractor equals Go's for every language (parsers diff on the
+/// corpora) and it writes the symbol sections: until then every write goes
+/// through `rnav-go __ensure-index`.
+const NATIVE_WRITER: bool = false;
+/// Go's store.TickLockFile: every index writer holds it (try-lock for a
+/// tick, blocking for a full build).
+pub const TICK_LOCK_FILE: &str = ".tick.lock";
 const WALK_STAMP_FILE: &str = ".walk.stamp";
 const WALK_STAMP_MAGIC: &str = "rnav-walk 1 ";
 const WALK_TTL: Duration = Duration::from_secs(3);
@@ -218,8 +236,7 @@ pub fn load_file_table(rnav_dir: &Path) -> Option<Vec<FileEntry>> {
 
 fn read_varint(d: &[u8]) -> (u32, usize) {
     let mut v = 0u32;
-    for i in 0..d.len().min(5) {
-        let b = d[i];
+    for (i, &b) in d.iter().take(5).enumerate() {
         v |= ((b & 0x7f) as u32) << (7 * i);
         if b < 0x80 {
             return (v, i + 1);
@@ -349,7 +366,8 @@ fn git_index_mtime(root: &Path) -> i64 {
 
 fn lock_file(rnav_dir: &Path, blocking: bool) -> Option<fs::File> {
     fs::create_dir_all(rnav_dir).ok()?;
-    let f = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(rnav_dir.join(".tick.lock")).ok()?;
+    use std::os::unix::fs::OpenOptionsExt;
+    let f = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).mode(0o600).open(rnav_dir.join(TICK_LOCK_FILE)).ok()?;
     if blocking {
         f.lock().ok()?;
     } else {
@@ -977,19 +995,84 @@ fn incremental_tick(root: &Path, rnav_dir: &Path) {
     }
 }
 
-/// codeindex.EnsureFreshTrigram (trigram-only; see module doc).
+/// store.HasSymbolIndex: a v3 header with symbols.
+pub fn has_symbol_index(rnav_dir: &Path) -> bool {
+    // read_header only accepts the current version (3), so this is Go's
+    // `h.Version >= 3 && h.NumSymbols > 0`.
+    read_header(rnav_dir).is_some_and(|h| h.num_symbols > 0)
+}
+
+/// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
+/// tick it) rather than rebuild it.
+pub fn trusted(rnav_dir: &Path) -> bool {
+    fs::read(rnav_dir.join(STAMP_FILE)).is_ok_and(|got| got == index_stamp().as_bytes()) && has_symbol_index(rnav_dir)
+}
+
+/// codeindex.EnsureFreshTrigram for a reader: nothing to do when the index is
+/// trusted and the read-only Staleness fast path says nothing moved (Go's
+/// IncrementalTick returns at the same point, before any lock or write);
+/// otherwise the write is Go's (module doc).
 pub fn ensure_fresh(root: &Path, rnav_dir: &Path) {
-    let stamp = rnav_dir.join("extractor-version");
-    let got = fs::read(&stamp).unwrap_or_default();
-    let has = read_header(rnav_dir).is_some();
-    if !has || got != STAMP.as_bytes() {
-        if has {
+    if trusted(rnav_dir) && !staleness(root, rnav_dir) {
+        return;
+    }
+    if NATIVE_WRITER {
+        ensure_fresh_native(root, rnav_dir);
+    } else {
+        ensure_fresh_go();
+    }
+}
+
+/// Runs `rnav-go __ensure-index` in this process's cwd and env, so Go finds
+/// the same repo root and RNAV_HOME. Like Go's own ensureIndex, a failure is
+/// not an error: search stays correct on a stale or missing index.
+fn ensure_fresh_go() {
+    let Ok(go) = crate::handoff::find_go() else { return };
+    let _ = std::process::Command::new(go)
+        .arg("__ensure-index")
+        .env("RNAV_FROM_RS", "1")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
+/// EnsureFreshTrigram's body, Go's rule exactly. Needs the full symbol
+/// extractor (NATIVE_WRITER); the writer here is still trigram-only.
+fn ensure_fresh_native(root: &Path, rnav_dir: &Path) {
+    let stamp = rnav_dir.join(STAMP_FILE);
+    if !trusted(rnav_dir) {
+        if has_symbol_index(rnav_dir) {
             let _ = fs::remove_file(rnav_dir.join(TRIGRAM_FILE));
         }
         if build_full_from_walk(root, rnav_dir) {
-            let _ = fs::write(&stamp, STAMP);
+            let _ = fs::write(&stamp, index_stamp());
         }
         return;
     }
     incremental_tick(root, rnav_dir);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The stamp and format are Go's, read from the Go source of this repo.
+    #[test]
+    fn stamp_matches_go() {
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let top = here.join("../../..");
+        let ci = fs::read_to_string(top.join("internal/codeindex/codeindex.go")).unwrap();
+        assert!(
+            ci.contains(&format!("const ExtractorVersion = \"{EXTRACTOR_VERSION}\"")),
+            "codeindex.ExtractorVersion changed: update EXTRACTOR_VERSION (and the Rust extractor)"
+        );
+        assert!(ci.contains("\"format %d extractor %s\\n\", store.FormatVersion, ExtractorVersion"));
+        let fmt = fs::read_to_string(top.join("internal/codeindex/store/format.go")).unwrap();
+        assert!(fmt.contains("FormatVersion = currentVersion"));
+        assert!(fmt.contains(&format!("currentVersion = {CURRENT_VERSION}")), "store's format version changed");
+        let lock = fs::read_to_string(top.join("internal/codeindex/store/tick_lock.go")).unwrap();
+        assert!(lock.contains(&format!("TickLockFile = \"{TICK_LOCK_FILE}\"")));
+        assert_eq!(index_stamp(), "format 3 extractor 3\n");
+    }
 }

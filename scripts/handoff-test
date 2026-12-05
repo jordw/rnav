@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# handoff-test: the Rust `rnav` handing over to the Go `rnav-go`, end to end
+# with the real Go binary (rust/README.md). Every case runs twice at the same
+# paths, on a fresh copy of the same repo and a fresh RNAV_HOME: once through
+# `rnav` (Rust, rnav-go next to it) and once with `rnav-go` directly. Stdout,
+# stderr, exit code and the repo's files afterwards must be identical.
+#
+#   scripts/handoff-test <rust rnav> <go rnav> [latency runs (default 50; 0: skip)]
+#
+# Runs on Linux, macOS and Windows (Git Bash). The pass-through bytes
+# themselves (argv, stdin, env, cwd) are checked by cargo test (tests/handoff.rs).
+set -uo pipefail
+[ $# -ge 2 ] || { sed -n 2,11p "$0"; exit 2; }
+rs_src=$1; go_src=$2; runs=${3:-50}
+exe=""; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) exe=.exe;; esac
+T=$(mktemp -d)
+bin=$T/bin; mkdir -p "$bin"
+cp "$rs_src" "$bin/rnav$exe"; cp "$go_src" "$bin/rnav-go$exe"
+RS=$bin/rnav$exe; GO=$bin/rnav-go$exe
+unset RNAV_GO RNAV_RS_NATIVE RNAV_VERIFY_CMD
+pass=0; failed=0
+
+mkrepo() {
+  rm -rf "$T/repo" "$T/home"; mkdir -p "$T/repo/sub" "$T/home"
+  printf 'alpha needle\nbeta\n' > "$T/repo/a.txt"
+  printf 'gamma\nneedle again\n' > "$T/repo/sub/b.md"
+  printf '\xe9t\xe9 needle latin1\n' > "$T/repo/latin1.txt"
+  (cd "$T/repo" && git init -q && git -c core.autocrlf=false add -A &&
+    git -c user.name=t -c user.email=t@t.invalid -c core.autocrlf=false commit -q -m init)
+}
+
+# snapshot <out>: what a run left behind (file names and contents).
+snapshot() {
+  (cd "$T/repo" && find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do
+    printf '== %s\n' "$f"; cat "$f"; done) > "$1"
+}
+
+# check <name> <shell snippet using $R for the binary>: run it both ways.
+check() {
+  local name=$1 snippet=$2 who
+  for who in rs go; do
+    mkrepo
+    if [ $who = rs ]; then R=$RS; else R=$GO; fi
+    (cd "$T/repo" && R=$R RNAV_HOME=$T/home bash -c "$snippet") >"$T/$who.out" 2>"$T/$who.err"
+    echo $? > "$T/$who.code"
+    snapshot "$T/$who.tree"
+  done
+  local what=""
+  for k in out err code tree; do cmp -s "$T/rs.$k" "$T/go.$k" || what="$what $k"; done
+  if [ -z "$what" ]; then
+    pass=$((pass+1)); printf 'ok    %-34s exit %s\n' "$name" "$(cat "$T/go.code")"
+  else
+    failed=$((failed+1)); echo "FAIL  $name: differs in$what"
+    for k in out err code; do
+      cmp -s "$T/rs.$k" "$T/go.$k" || diff -u --label go.$k --label rs.$k "$T/go.$k" "$T/rs.$k" | sed -n 3,12p | sed 's/^/      /'
+    done
+  fi
+}
+
+# expect_code <name> <code>: the last check's exit code (both sides equal).
+expect_code() {
+  local got; got=$(cat "$T/go.code")
+  if [ "$got" != "$2" ]; then failed=$((failed+1)); echo "FAIL  $1: exit $got, want $2"; fi
+}
+
+check "heredoc commit replace --verify" '"$R" commit replace --in a.txt --verify <<'"'"'EOF'"'"'
+<<<<<<< old
+alpha needle
+=======
+alpha pin
+>>>>>>> new
+EOF'
+expect_code "heredoc commit (no check to run)" 3
+check "heredoc commit replace" '"$R" commit replace --in a.txt <<'"'"'EOF'"'"'
+<<<<<<< old
+beta
+=======
+BETA
+>>>>>>> new
+EOF'
+expect_code "heredoc commit" 0
+check "piped stdin (--new @-)" 'printf "delta\n" | "$R" commit replace --in a.txt --old beta --new @-'
+check "piped stdin, plan" 'printf "<<<<<<< old\nbeta\n=======\nx\n>>>>>>> new\n" | "$R" plan replace --in a.txt'
+check "no stdin (/dev/null)" '"$R" files needle </dev/null'
+expect_code "files" 0
+check "stdin closed" '"$R" files needle <&-'
+check "no match" '"$R" commit replace --in a.txt --old nomatch --new x'
+expect_code "no match" 1
+check "bad flag" '"$R" files needle --bogus'
+expect_code "bad flag" 2
+check "unknown command" '"$R" frobnicate'
+expect_code "unknown command" 2
+check "no arguments" '"$R"'
+check "--help" '"$R" --help'
+check "help topic" '"$R" help search'
+check "version" '"$R" version'
+check "non-UTF-8 argv" '"$R" files $'"'"'\xe9t\xe9'"'"''
+check "non-UTF-8 argv, --old" '"$R" plan replace --in latin1.txt --old $'"'"'\xe9t\xe9'"'"' --new x'
+check "subdirectory cwd" 'cd sub && "$R" files needle --in ..'
+check "orient" '"$R" orient needle'
+
+# A terminal on stdin/stdout, where `script` can provide one.
+tty_cmd=""
+if command -v script >/dev/null 2>&1; then
+  if script -qec true /dev/null >/dev/null 2>&1; then tty_cmd='script -qec "$R files needle" /dev/null'
+  elif script -q /dev/null true >/dev/null 2>&1; then tty_cmd='script -q /dev/null "$R" files needle'
+  fi
+fi
+if [ -n "$tty_cmd" ]; then check "tty (script)" "$tty_cmd"; else echo "skip  tty: no usable script(1) here"; fi
+
+# The front end refuses clearly when the Go binary is missing.
+mv "$GO" "$T/elsewhere$exe"
+out=$("$RS" version 2>&1); code=$?
+if [ $code = 2 ] && [[ $out == *"cannot find the Go rnav binary"* ]]; then pass=$((pass+1)); echo "ok    missing rnav-go                    exit 2"
+else failed=$((failed+1)); echo "FAIL  missing rnav-go: exit $code: $out"; fi
+out=$(RNAV_GO=$T/elsewhere$exe "$RS" version 2>&1); code=$?
+if [ $code = 0 ] && [[ $out == rnav* ]]; then pass=$((pass+1)); echo "ok    RNAV_GO                            exit 0"
+else failed=$((failed+1)); echo "FAIL  RNAV_GO: exit $code: $out"; fi
+mv "$T/elsewhere$exe" "$GO"
+
+# Added latency: `rnav version` through the front end vs rnav-go directly.
+if [ "$runs" -gt 0 ]; then
+  py=$(command -v python3 || command -v python)
+  "$py" - "$RS" "$GO" "$runs" <<'EOF'
+import statistics, subprocess, sys, time
+rs, go, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+def t(b):
+    s = time.perf_counter(); subprocess.run([b, "version"], stdout=subprocess.DEVNULL, check=True); return (time.perf_counter() - s) * 1000
+ts = {"rs": [], "go": []}
+for _ in range(3): t(rs); t(go)  # warm the page cache
+for _ in range(n):
+    ts["go"].append(t(go)); ts["rs"].append(t(rs))
+g, r = statistics.median(ts["go"]), statistics.median(ts["rs"])
+print("latency: rnav-go version %.2f ms, rnav version %.2f ms (median of %d): hand-off adds %.2f ms" % (g, r, n, r - g))
+EOF
+fi
+
+rm -rf "$T"
+echo "handoff-test: $pass ok, $failed failed"
+[ $failed = 0 ]

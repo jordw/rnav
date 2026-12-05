@@ -128,7 +128,7 @@ pub fn compile(pat: &str) -> Result<Regex, String> {
     RegexBuilder::new(&translated)
         .size_limit(64 << 20)
         .build()
-        .map_err(|e| format!("error parsing regexp: (rnav-rs: no Go equivalent) {}", e.to_string().lines().last().unwrap_or("")))
+        .map_err(|e| format!("error parsing regexp: (rnav: no Go equivalent) {}", e.to_string().lines().last().unwrap_or("")))
 }
 
 fn is_word(c: char) -> bool {

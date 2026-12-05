@@ -55,7 +55,7 @@ impl TabWriter {
 
     fn write_padding(&mut self, textw: usize, cellw: usize) {
         if cellw > textw {
-            self.out.extend(std::iter::repeat(b' ').take(cellw - textw));
+            self.out.extend(std::iter::repeat_n(b' ', cellw - textw));
         }
     }
 

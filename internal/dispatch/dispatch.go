@@ -239,6 +239,18 @@ func ensureIndex(od *ondemand.OnDemand, root string) {
 	codeindex.EnsureFreshTrigram(root, od.RnavDir(), indexExtractor())
 }
 
+// EnsureIndex builds or refreshes the persistent index of the repo around the
+// working directory, exactly as an index-backed command does before it runs,
+// and prints nothing. It is the write half of the index for the Rust front end
+// (rust/README.md): Rust reads the shared index natively but hands every write
+// (full build, tick, patch) to this binary until its own symbol extractor
+// matches Go's for every language, so one writer, one lock protocol and one
+// set of symbols serve both.
+func EnsureIndex() {
+	root := mustWd("files")
+	ensureIndex(ondemand.NewOnDemand(root), root)
+}
+
 // resolveAddress prints the shortest unique, legible handle for a symbol
 // (docs/history.md §7): bare name if globally unique, else Receiver.name, else
 // path:name. Given an ambiguous bare name it prints one handle per match.

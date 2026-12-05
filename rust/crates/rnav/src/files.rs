@@ -396,22 +396,22 @@ fn memchr_find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     let last_start = hay.len() - needle.len();
     let mut i = 0;
     while i <= last_start {
-        match hay[i..=last_start].iter().position(|&b| b == first) {
-            None => return None,
-            Some(k) => {
-                let s = i + k;
-                if &hay[s..s + needle.len()] == needle {
-                    return Some(s);
-                }
-                i = s + 1;
+        {
+            let k = hay[i..=last_start].iter().position(|&b| b == first)?;
+            let s = i + k;
+            if &hay[s..s + needle.len()] == needle {
+                return Some(s);
             }
+            i = s + 1;
         }
     }
     None
 }
 
 /// codeindex.ContentFilter: None = read everything.
-fn content_filter<'a>(rnav_dir: &Path, root: &'a Path, pattern: &[u8]) -> Option<Box<dyn Fn(&str) -> bool + 'a>> {
+type PathFilter<'a> = Box<dyn Fn(&str) -> bool + 'a>;
+
+fn content_filter<'a>(rnav_dir: &Path, root: &'a Path, pattern: &[u8]) -> Option<PathFilter<'a>> {
     let tris = index::query_trigrams(&to_lower(pattern));
     if tris.is_empty() {
         return None;

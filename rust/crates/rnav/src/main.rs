@@ -1,38 +1,71 @@
-//! rnav-rs: Rust-port spike of rnav. Only `files` is ported (rust/SPIKE-files.md).
+//! rnav, the Rust front end (rust/README.md).
+//!
+//! Commands on the native allow-list (handoff::NATIVE, plus RNAV_RS_NATIVE
+//! for testing) run here; every other invocation is handed to the Go binary
+//! `rnav-go` unchanged. Natively implemented so far, and switched off by
+//! default: `files` (rust/SPIKE-files.md).
+mod handoff;
+#[cfg(unix)]
 mod files;
+#[cfg(unix)]
 mod gitignore;
+#[cfg(unix)]
 mod gocompat;
+#[cfg(unix)]
 mod gomatch;
+#[cfg(unix)]
 mod goregex;
+#[cfg(unix)]
 mod index;
+#[cfg(unix)]
 mod oracle;
+#[cfg(unix)]
 mod tabwriter;
+#[cfg(unix)]
 mod trigram;
+#[cfg(unix)]
 mod walk;
 
-use std::io::Write;
-
 fn main() {
-    use std::os::unix::ffi::OsStringExt;
-    // Go's os.Args are raw bytes; std::env::args() would panic on non-UTF-8.
-    let raw: Vec<Vec<u8>> = std::env::args_os().skip(1).map(|a| a.into_vec()).collect();
-    let args: Vec<String> = raw.iter().map(|a| String::from_utf8_lossy(a).into_owned()).collect();
-    if args.is_empty() {
-        eprintln!("rnav-rs: usage: rnav-rs files <pattern> … (only `files` is ported)");
-        std::process::exit(2);
+    // Raw argv: Go's os.Args are bytes, std::env::args() would panic on
+    // non-UTF-8, and the hand-off must pass them through unchanged.
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    let native = args
+        .first()
+        .is_some_and(|c| handoff::is_native(c, std::env::var_os(handoff::NATIVE_ENV).as_deref()));
+    if !native {
+        handoff::hand_off(&args);
     }
+    #[cfg(unix)]
+    native_main(args);
+    #[cfg(not(unix))]
+    unreachable!("no native commands on this platform");
+}
+
+#[cfg(unix)]
+fn native_main(args: Vec<std::ffi::OsString>) -> ! {
+    use std::io::Write;
+    use std::os::unix::ffi::OsStringExt;
+    let raw: Vec<Vec<u8>> = args.into_iter().map(|a| a.into_vec()).collect();
     let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
-    let code = match args[0].as_str() {
-        "files" => match files::run_files(raw[1..].to_vec(), &mut o) {
+    let code = match raw[0].as_slice() {
+        b"files" => match files::run_files(raw[1..].to_vec(), &mut o) {
             Ok(()) => 0,
             Err(files::Exit(c)) => c,
         },
-        // Test hook for scripts/rsdiff-index: a full trigram-only build.
-        "__build-index" if args.len() == 3 => {
-            if index::build_full_from_walk(std::path::Path::new(&args[1]), std::path::Path::new(&args[2])) { 0 } else { 1 }
+        // Test hook for scripts/rsdiff-index: a full trigram-only build into a
+        // scratch dir (never a shared index: it has no symbols).
+        b"__build-index" if raw.len() == 3 => {
+            let p = |b: &[u8]| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b));
+            use std::os::unix::ffi::OsStrExt;
+            if index::build_full_from_walk(&p(&raw[1]), &p(&raw[2])) {
+                0
+            } else {
+                1
+            }
         }
         other => {
-            eprintln!("rnav-rs: {:?} is not ported (only `files`)", other);
+            eprintln!("rnav: no native {:?}", String::from_utf8_lossy(other));
             2
         }
     };

@@ -3,13 +3,14 @@ name = "rnav"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Rust-port spike of rnav (files command); see rust/SPIKE-files.md"
+description = "rnav, Rust front end: native commands plus the hand-off to the Go rnav (rust/README.md)"
 
 [[bin]]
-name = "rnav-rs"
+name = "rnav"
 path = "src/main.rs"
 
-[dependencies]
+# The native commands are Unix-only for now (the hand-off itself is portable).
+[target.'cfg(unix)'.dependencies]
 regex = "1"
 memmap2 = "0.9"
 sha2 = "0.10"

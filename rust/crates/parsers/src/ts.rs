@@ -365,14 +365,13 @@ impl<'a> P<'a> {
         let kind = self.current_kind();
         let at_member = self.member_start;
 
-        if self.var_sym >= 0 {
-            if matches!(
+        if self.var_sym >= 0
+            && matches!(
                 word,
                 b"class" | b"interface" | b"enum" | b"namespace" | b"module" | b"type" | b"import" | b"export" | b"const" | b"let" | b"var" | b"if" | b"else" | b"for" | b"while" | b"do" | b"switch" | b"try" | b"return" | b"throw"
             ) {
                 self.var_sym = -1;
             }
-        }
         if !self.decl_kind.is_empty() && self.decl_depth == 0 {
             match word {
                 b"interface" | b"enum" | b"export" | b"const" | b"let" | b"var" | b"if" | b"else" | b"for" | b"while" | b"do" | b"switch" | b"try" | b"return" | b"throw" => {
@@ -898,15 +897,14 @@ impl<'a> P<'a> {
                     self.decl_kind = "";
                 }
             }
-            b',' => {
-                if self.decl_depth == 0 && self.s.pos >= self.decl_angle_end {
+            b','
+                if self.decl_depth == 0 && self.s.pos >= self.decl_angle_end => {
                     self.s.pos += 1;
                     self.parse_declarator(self.s.line, false);
                     self.member_start = false;
                     self.regex_ok = true;
                     return true;
                 }
-            }
             _ => {}
         }
         false
@@ -1383,11 +1381,10 @@ impl<'a> P<'a> {
                 }
                 b'[' => in_class = true,
                 b']' => in_class = false,
-                b'/' => {
-                    if !in_class {
+                b'/'
+                    if !in_class => {
                         return true;
                     }
-                }
                 _ => {}
             }
             i += 1;

@@ -11,7 +11,7 @@ fn esc(out: &mut Vec<u8>, s: &[u8]) {
         match c {
             b'"' => out.extend_from_slice(b"\\\""),
             b'\\' => out.extend_from_slice(b"\\\\"),
-            c if c < 0x20 || c >= 0x7f => out.extend_from_slice(format!("\\u{:04x}", c).as_bytes()),
+            c if !(0x20..0x7f).contains(&c) => out.extend_from_slice(format!("\\u{:04x}", c).as_bytes()),
             c => out.push(c),
         }
     }

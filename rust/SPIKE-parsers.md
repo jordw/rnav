@@ -78,6 +78,8 @@ lines in 3.0 minutes, plus 3.4 minutes of tail.
   flips, splices and insertions. With `-from <list>` it mutates real files
   instead.
 - `testdata/targeted/`: 15 small inputs written from the Go coverage report
+  (the invalid Go ones are stored as `*.go.in` so `gofmt -l .` in Go's CI
+  skips them; `scripts/rs-ci-diff` copies them back to `.go` before diffing)
   (see the tail section).
 - Go code changes: only the two new `cmd/` tools. No behaviour changes.
 

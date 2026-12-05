@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# rs-ci-diff: every Go-vs-Rust differential check that needs no big corpus
+# (rust/README.md, "Harnesses"). CI runs it on Linux; it is the local
+# pre-push check too. Needs go, cargo, python3 and git on PATH.
+#
+#   scripts/rs-ci-diff [scratch dir]
+#
+#   1. rsdiff: `files` natively in Rust vs Go on this repo's own tree
+#      (common + rnav lists), with separate and with one shared RNAV_HOME,
+#      and on the synthetic adversarial corpus (rust/rsdiff/mkcorpus.sh)
+#   2. rsdiff-index: trigram.idx bytes, Rust vs Go, on this repo
+#   3. parsers: Go cmd/symdump vs Rust symdump on the fixtures corpus (every
+#      string literal of the parser tests, plus mutants), the targeted
+#      inputs and this repo's own sources
+#   4. editcore: the generated core (core_diff.py) and `plan/commit replace`
+#      (oracle.py) at a CI-sized case count
+#   5. rs-shared-index: Go and Rust alternating and racing on one index
+# Env: RSDIFF_SEED (default 1) seeds 3 and 4; RS_CI_CASES scales 4.
+set -uo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+T=${1:-$(mktemp -d)}; mkdir -p "$T"
+seed=${RSDIFF_SEED:-1}; cases=${RS_CI_CASES:-1}
+fails=0
+step() { echo; echo "=== $*"; }
+bad() { echo "FAILED: $*"; fails=$((fails+1)); }
+
+cd "$here" || exit 2
+(cd rust && cargo build --release -q) || exit 1
+go build -o "$T/rnav-go" . || exit 1
+export RNAV_GO=$T/rnav-go RNAV_RS=$here/rust/target/release/rnav
+
+step "1. rsdiff on this repo, separate homes"
+RSDIFF_TMP=$T/rsdiff-sep scripts/rsdiff . rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (separate homes)"
+step "1. rsdiff on this repo, one shared home"
+RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-shared scripts/rsdiff . rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (shared home)"
+step "1. rsdiff on the synthetic corpus"
+rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_TMP=$T/rsdiff-synth scripts/rsdiff "$T/synth" rust/rsdiff/synthetic.txt || bad "rsdiff (synthetic)"
+
+step "2. rsdiff-index on this repo"
+scripts/rsdiff-index . || bad "rsdiff-index"
+
+step "3. parsers: fixtures corpus, targeted inputs, this repo"
+fx=$T/fixtures; rm -rf "$fx"; mkdir -p "$fx/targeted"
+go run ./internal/codeindex/ondemand/cmd/fixturecorpus -out "$fx/lits" -mutants 10 \
+  internal/codeindex/ondemand/*_test.go internal/lexkit/*_test.go >/dev/null || bad "fixturecorpus"
+for f in rust/crates/parsers/testdata/targeted/*; do
+  b=$(basename "$f"); cp "$f" "$fx/targeted/${b%.in}"   # *.go.in: kept out of gofmt's way
+done
+for dirs in "$fx/lits $fx/targeted" "internal rust tools scripts"; do
+  # shellcheck disable=SC2086
+  res=$(OUT=$T/parsers rust/crates/parsers/diff.sh all $dirs) || { bad "parsers diff.sh"; continue; }
+  echo "$res ($dirs)"
+  case $res in *" differing=0 "*) ;; *) bad "parsers: $res";; esac
+done
+
+step "4. editcore: generated core and replace path"
+go build -o "$T/coredump-go" ./tools/coredump || bad "build coredump"
+python3 rust/crates/editcore/difftest/core_diff.py "$T/coredump-go" rust/target/release/coredump \
+  -n $((20000 * cases)) --seed "$seed" || bad "editcore core_diff"
+python3 rust/crates/editcore/difftest/oracle.py --go "$T/rnav-go" --rust rust/target/release/rnav-replace \
+  --corpus internal docs -n $((300 * cases)) --seed "$seed" --scratch "$T/oracle" || bad "editcore oracle"
+
+step "5. one shared index: Go and Rust alternating and racing"
+scripts/rs-shared-index --go "$T/rnav-go" --races 2 --seed "$seed" || bad "rs-shared-index"
+
+echo
+if [ $fails = 0 ]; then echo "rs-ci-diff: all differential checks passed"; rm -rf "$T"; else echo "rs-ci-diff: $fails failed (scratch: $T)"; fi
+[ $fails = 0 ]

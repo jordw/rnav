@@ -106,8 +106,8 @@ fn go_lower_rune(c: char) -> char {
     // unicode.ToLower is a single-rune mapping; Rust's may expand (İ -> i̇).
     // Go maps İ (U+0130) to 'i'; for other expansions take the first rune.
     let mut it = c.to_lowercase();
-    let first = it.next().unwrap_or(c);
-    first
+    
+    it.next().unwrap_or(c)
 }
 
 /// strconv.Quote (as used by %q on a string).

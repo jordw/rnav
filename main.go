@@ -75,6 +75,14 @@ func main() {
 		os.Exit(runHelp(args[:1])) // rnav <command> --help
 	}
 
+	// The Rust front end's index writes (rust/README.md): `rnav-go
+	// __ensure-index` with RNAV_FROM_RS=1. Without that variable this stays an
+	// unknown command, as before.
+	if len(args) == 1 && args[0] == ensureIndexCmd && os.Getenv(fromRustEnv) == "1" {
+		dispatch.EnsureIndex()
+		return
+	}
+
 	cmd := cmdspec.Lookup(args[0])
 	if cmd == nil {
 		fmt.Fprintf(os.Stderr, "rnav: unknown command %q\n\n", args[0])
@@ -89,6 +97,12 @@ func main() {
 		os.Exit(2)
 	}
 }
+
+// The hidden entry the Rust front end calls for index writes (see main).
+const (
+	ensureIndexCmd = "__ensure-index"
+	fromRustEnv    = "RNAV_FROM_RS"
+)
 
 func readBuildInfo() (*debug.BuildInfo, bool) { return debug.ReadBuildInfo() }
 

@@ -1,0 +1,271 @@
+# rnav in Rust: the migration
+
+rnav is moving from Go to Rust **one command at a time**. Agents must see one
+tool, `rnav`, with identical behaviour throughout: same output bytes, same
+exit codes, same files written, same index. This directory is the Rust side.
+
+Status: **step 0, the frame.** The Rust binary hands every command to Go. No
+command runs natively in a release yet. The shipped binary is still the Go
+`rnav` built by `go install` and `release.yml`. Nothing users get has changed.
+
+The spikes that came before this are logged in `SPIKE-files.md` (`files`, the
+index and the harness), `SPIKE-parsers.md` (Go, Python and TS parsers) and
+`SPIKE-editcore.md` (the leanto-generated edit core and `replace`).
+
+## How the migration works
+
+### The hand-off
+
+The end state is two binaries side by side:
+
+- `rnav`: this Rust binary, the one agents call.
+- `rnav-go`: the Go rnav, unchanged apart from one hidden entry
+  (`__ensure-index`, see "One index").
+
+`rnav` checks argv[1] against its native allow-list. A listed command runs in
+Rust. Every other invocation is handed to `rnav-go` exactly as it came:
+
+| | Unix (Linux, macOS) | Windows |
+|---|---|---|
+| mechanism | `exec`: the Go process replaces the Rust one (same pid, same fds) | spawn, wait, exit with the child's code |
+| argv | raw bytes, non-UTF-8 included | WTF-16, unpaired surrogates included |
+| stdin / stdout / stderr | the same fds (pipe, file, tty, closed) | inherited handles; nothing is copied through rnav |
+| env, cwd | unchanged (`$PWD` included, which Go's `os.Getwd` reads) | unchanged |
+| exit code | Go's own | Go's own; rnav ignores Ctrl-C while it waits (after the spawn, so the child does not inherit that), and the child decides how to end |
+
+`rnav` finds the Go binary in this order:
+
+1. `rnav-go` (or `rnav-go.exe`) next to its own executable, with symlinks
+   resolved.
+2. `$RNAV_GO`.
+
+If neither exists, it exits 2 with a message that names every place it
+looked. It also refuses a "Go binary" that turns out to be itself, so a
+misinstall cannot exec in a loop.
+
+Cost: about **0.6 ms per call** on Linux arm64 (`rnav version` 1.82 ms
+against `rnav-go version` 1.23 ms, median of 200; `scripts/handoff-test`
+prints this on every run). On Windows the cost is a process spawn, which is
+larger, and CI prints that number too.
+
+Code: `crates/rnav/src/handoff.rs` and `src/main.rs`.
+
+### The allow-list
+
+- `handoff::NATIVE` lists the commands that run in Rust by default. It is
+  **empty**. Adding a name to it is the act of moving a command over, and
+  needs the zero-diff rule below.
+- `RNAV_RS_NATIVE=files,…` switches more commands on, for testing only. Names
+  this build has no native implementation of are ignored. `handoff::implemented()`
+  lists what exists: today `files` (plus the `__build-index` test hook), on
+  Unix only.
+- The variable is passed on to Go untouched, like any other env var.
+
+### The zero-diff rule
+
+A command moves to the allow-list only when the differential harness shows
+**zero diffs** in stdout, stderr and exit code, every byte, and in the files
+written:
+
+- on the CI corpora (this repo's tree and the synthetic adversarial corpus,
+  run by `scripts/rs-ci-diff` on every push);
+- on the big corpora (kubernetes, vscode, and the others the spikes used), run
+  by hand. The PR that moves the command records the command lists, the counts
+  and the date.
+- with randomized command lists (`rsdiff/gen_random.py`) on each corpus.
+- for edits: the files and the backups written are compared too
+  (`editcore/difftest/oracle.py` does this).
+
+Any diff found later sends the command back to Go: take it off `NATIVE`
+first, fix it second. Go stays the oracle until the last command has moved.
+
+### One index
+
+Go and Rust read and write **the same index dir**
+(`$RNAV_HOME/repos/<sha256(root)>`, or the in-repo `.rnav` fallback). Neither
+rebuilds the other's index, and they share one lock protocol:
+
+- **One stamp.** `extractor-version` holds Go's `indexStamp()`,
+  `format 3 extractor 3\n`. The Rust constants are checked against the Go
+  source by `cargo test` (`index::tests::stamp_matches_go`). If either side
+  changes the format or the extractor version, that test fails.
+- **One trust rule.** The index is trusted when the stamp matches and the
+  index has symbols (Go's `HasSymbolIndex`: a valid v3 header with
+  `NumSymbols > 0`). Otherwise the next command rebuilds it. Rust uses
+  exactly this rule (`index::trusted`).
+- **One writer, for now: Go.** The index holds every file's symbols, from all
+  16 parsers. Rust has 3 of them, so it cannot write an index Go would trust.
+  The spike wrote a trigram-only index under its own stamp, and Go rebuilt it
+  on every alternation (`scripts/rs-shared-index` catches exactly that if the
+  old behaviour comes back). So Rust:
+  - reads the index natively (mmap; Go replaces files by atomic rename, so a
+    reader never sees a torn file);
+  - checks freshness natively with Go's read-only fast path (trusted, and
+    `Staleness`: `.git/index` mtime and the 3 s walk-stamp TTL). That is the
+    point where Go's `IncrementalTick` returns before taking any lock or
+    writing anything;
+  - otherwise runs `rnav-go __ensure-index` (with `RNAV_FROM_RS=1`, in the
+    same cwd and env). This does exactly what a Go command does first
+    (`EnsureFreshTrigram` with the production extractor: full build, or tick
+    and patch, or defer to the dirty tracker), under Go's locks. Without
+    that env var, `__ensure-index` is an unknown command, as before.
+- **Same locks.** Writers hold `.tick.lock`: a non-blocking try-lock for a
+  tick, a blocking lock for a full build. That is `flock(2)` on Unix and
+  `LockFileEx` on Windows. Rust's `File::lock`/`try_lock` are those same
+  calls, and on Windows Rust's whole-file range overlaps Go's 1-byte range,
+  so the two exclude each other. While Go is the only writer, Rust takes no
+  lock in the live path. Its dormant writer uses the same lock file.
+- **When Rust takes over writes** (`index::NATIVE_WRITER`): only after all 16
+  parsers have zero diffs (step 1), the symbol and name-posting sections are
+  ported, and `scripts/rsdiff-index` compares full indexes (symbols included)
+  byte for byte. Until then the Rust writer is trigram-only and runs only
+  into scratch dirs (`__build-index`).
+
+Tests: `scripts/rs-shared-index` (below), and `rustfront_e2e_test.go` for
+the Go entry.
+
+Known Go behaviour, kept as it is: in a repo with no symbols at all (only
+`.txt`/`.md` and the like), `HasSymbolIndex` is false after every build, so
+every command rebuilds the index (reusing unchanged files, then rewriting the
+stamp). Rust follows the same rule, so there it calls `__ensure-index` on
+every native command.
+
+## Harnesses
+
+| what | command | needs |
+|---|---|---|
+| everything CI runs (below) | `scripts/rs-ci-diff` | go, cargo, python3, git |
+| `files` output, Go vs Rust | `scripts/rsdiff <corpus> rust/rsdiff/common.txt rust/rsdiff/<corpus>.txt` (`RSDIFF_SHARED=1`: one RNAV_HOME for both) | the corpus |
+| synthetic adversarial corpus | `rust/rsdiff/mkcorpus.sh /tmp/synth && scripts/rsdiff /tmp/synth rust/rsdiff/synthetic.txt` | |
+| randomized commands | `python3 rust/rsdiff/gen_random.py <corpus> 150 1 > /tmp/r.txt && scripts/rsdiff <corpus> /tmp/r.txt` | |
+| index bytes (trigram half) | `scripts/rsdiff-index <corpus>` | |
+| parsers | `rust/crates/parsers/diff.sh <go\|py\|ts\|all> <dir>…`; corpus of every test literal plus mutants: `go run ./internal/codeindex/ondemand/cmd/fixturecorpus -out DIR -mutants 10 <_test.go files>` | |
+| edit core (generated) | `python3 rust/crates/editcore/difftest/core_diff.py <go coredump> <rust coredump> -n N` | `go build ./tools/coredump` |
+| `plan/commit replace` | `python3 rust/crates/editcore/difftest/oracle.py --go <rnav-go> --rust rust/target/release/rnav-replace --corpus <dirs> -n N --scratch DIR` | |
+| one shared index | `scripts/rs-shared-index [--races N]` | git |
+| hand-off with the real Go | `scripts/handoff-test <rust rnav> <rnav-go> [latency runs]` | |
+| hand-off pass-through bytes | `cargo test -p rnav` (`tests/handoff.rs`, with `examples/handoff_probe.rs` standing in for Go) | |
+| `files` speed | `python3 rust/bench_files.py …` (SPIKE-files.md) | |
+
+`rsdiff` runs each command line twice. The Go run is plain. The Rust run sets
+`RNAV_RS_NATIVE=<first word>`, so ported commands run natively and the rest
+fall through to Go (and match trivially). Symbols for Rust's `files`
+annotations come from a sidecar written by Go (`tools/rsoracle`,
+`RNAV_RS_ORACLE`) until the parsers are wired in. `src/oracle.rs` is the
+seam to replace.
+
+`rs-shared-index` does two things:
+
+- It alternates Go and Rust `files` on one RNAV_HOME, with edits in between
+  (modify, add, delete, commit, a burst of new files, the walk TTL aged each
+  time). Every output must equal Go's on a freshly built private index, the
+  two binaries must agree, and the stamp must never be rewritten.
+- It races 4 Go and 4 Rust processes on one index: cold, stale, and with a
+  concurrent writer flipping a file. Every output must be one that a quiet
+  run gives, and afterwards the index must be trusted and answer `files` and
+  `orient` like a fresh one.
+
+## CI
+
+`.github/workflows/rust.yml` has two jobs. `ci.yml` (Go) is unchanged.
+
+- **rust** (Linux): `cargo build`, `cargo test` and `cargo clippy -D warnings`
+  on the whole workspace, then `scripts/rs-ci-diff`:
+  - rsdiff on this repo (separate homes and one shared home) and on the
+    synthetic corpus;
+  - rsdiff-index;
+  - the parsers diff on the fixtures corpus (~66k inputs), the targeted
+    inputs and this repo;
+  - editcore: 20k core cases and 300 replace cases;
+  - rs-shared-index with 2 race rounds.
+
+  It takes about a minute.
+- **handoff** (Linux, macOS, Windows): builds the Go binary and the `rnav`
+  crate, runs `cargo test`/`clippy -p rnav` and `scripts/handoff-test`. The
+  test script checks a heredoc `commit replace`, piped stdin, `/dev/null`,
+  closed stdin and a tty (via `script`, where available), exit codes 0/1/2/3,
+  non-UTF-8 argv, a subdirectory cwd, a missing Go binary and `$RNAV_GO`, and
+  prints the latency. Native commands stay off, as in a release.
+
+The native `files` code (and editcore's) uses Unix APIs, so it compiles on
+Unix only. On Windows the binary is the hand-off alone. Making the native
+code portable is part of each command's move.
+
+## Layout
+
+| path | what |
+|---|---|
+| `crates/rnav` | the `rnav` binary: hand-off, allow-list, native `files` (spike A), index reader |
+| `crates/parsers` | Go, Python, TS parsers + `symdump` (spike B) |
+| `crates/editcore` | `replace` path on the leanto-generated core (spike C); bins `rnav-replace`, `coredump` |
+| `crates/editcore/leanto` | generated by `gen.sh` from `spec/`; never edited by hand; a path dependency, excluded from the workspace (not linted) |
+| `rsdiff/` | command lists and corpus generators for `scripts/rsdiff` |
+| `../scripts/rsdiff*`, `rs-ci-diff`, `rs-shared-index`, `handoff-test` | harnesses |
+| `../tools/rsoracle`, `../tools/coredump`, `../tools/isprintdump`, `../internal/codeindex/ondemand/cmd/{symdump,fixturecorpus}` | Go-side oracles (test tooling only) |
+
+## Next steps, in order
+
+Each step ends with its commands on `NATIVE` under the zero-diff rule. Go
+keeps working for everything not yet moved.
+
+1. **The remaining 13 parsers**: C/C++, C#, Java, Kotlin, Swift, PHP, Scala,
+   Lua, Zig, Rust, Ruby (+DSL), YAML, ERB, plus the lexkit pieces they need
+   (`ScanInterpolatedString`, `CFamilyStrings`). Gate: `diff.sh` zero diffs
+   on the corpora, and coverage-driven targeted inputs as in SPIKE-parsers.md.
+   Then wire the parsers into `crates/rnav` (replacing `oracle.rs`), port the
+   index's symbol and name-posting sections, and flip `NATIVE_WRITER`:
+   `rsdiff-index` must then compare full indexes, symbols included.
+2. **`files`, `orient`, `focus`**, plus index-driven search (the MEMO's
+   O(hits) query, instead of walking the repo on every query).
+3. **`refs`** and the comment/string/code classifier.
+4. **Edits**: `plan`/`commit` `replace`, `insert`, `drop`, `create`, `set`,
+   `rename` (votes and ballots), on the leanto-generated core.
+5. **`changed`, `verify`, `help`** and the rest. Then delete the Go: `rnav-go`,
+   the hand-off and `__ensure-index` go with it.
+
+## Proposal: release packaging (not in effect)
+
+Today `release.yml` ships the Go `rnav` per platform, and `go install` builds
+the same binary. That stays as it is until the first command moves over.
+From then on:
+
+- Each archive (`rnav_<tag>_<os>_<arch>.tar.gz`, `.zip` on Windows) holds two
+  binaries side by side: `rnav` (Rust) and `rnav-go` (Go), plus LICENSE,
+  README and CHANGELOG as now. The targets are the same six:
+  linux/darwin/windows × amd64/arm64. The Go build is unchanged apart from
+  its output name. Rust builds with `--release --locked` per target: native
+  runners for darwin and windows, `cross` or `cargo-zigbuild` for linux/arm64.
+- `release.yml` gains a check step: the unpacked `rnav version` must equal
+  `rnav-go version` (the version reaches Rust through an env var at build
+  time, alongside Go's `-X main.version`), and the extracted pair must pass
+  `scripts/handoff-test`.
+- `go install github.com/jordw/rnav@vX` keeps working, and keeps giving the
+  Go-only rnav, until step 5. The README says the archives are the primary
+  install from the first moved command on. `make install` installs both
+  binaries.
+- `rnav install` (the agent instructions) is the same command in either
+  binary. While it lives in Go, it is reached through the hand-off.
+- Rollback: a release can ship with an empty `NATIVE`. That is the same
+  behaviour as Go alone, at the hand-off's cost of under a millisecond.
+
+## Known issues, documented and not fixed here
+
+- **leanto's Rust backend** (the generator lives upstream; generated code is
+  never edited by hand):
+  - The generated `Cargo.toml` makes the `bigint` feature (num-bigint and
+    friends) mandatory: `--no-default-features` does not compile.
+  - The generated splice is quadratic in close-gap deletions per file:
+    `skip` on a shared `Arc` list copies it. `replace` never sets
+    close-gap; `drop --match` would.
+  - The generated code trips `clippy::needless_late_init` (splice.rs).
+    That is why `crates/editcore/leanto` is excluded from the workspace
+    lint.
+
+  Details are in SPIKE-editcore.md.
+- **The spike crates still stand alone.** editcore has its own `walk`,
+  `gitignore`, `tabwriter` and `gostr`, duplicated from `crates/rnav`. They
+  merge into shared modules as their commands move (step 4).
+- **Native code is Unix-only** (see CI). `rnav` itself runs everywhere.
+- **No `cargo fmt` gate yet.** The spike code is not rustfmt-formatted.
+  Formatting it is one mechanical commit, which is best done before step 1
+  starts.
