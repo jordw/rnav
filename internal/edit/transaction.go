@@ -72,6 +72,14 @@ func (t *Transaction) Commit() error {
 		}
 		grouped[e.File] = append(grouped[e.File], e)
 	}
+	// Hold every file's lock from the first read to the last rename: another
+	// rnav process committing to one of them waits, then sees this commit's
+	// result (and its hash check refuses an edit planned against the old text).
+	files := make([]string, 0, len(grouped))
+	for f := range grouped {
+		files = append(files, f)
+	}
+	defer lockFiles(files)()
 
 	// Phase 1: Read all files, validate hashes and spans, compute new contents.
 	type fileResult struct {
