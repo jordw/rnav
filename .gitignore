@@ -17,3 +17,4 @@
 
 # the Lean model's build output (spec/README.md)
 /spec/.lake
+/rust/target

@@ -1,0 +1,13 @@
+files IEditorService
+files createDecorator
+files createDecorator --json
+files 'export class' --in src/vs/base/common
+files --regex 'constructor\(\s*@\w+' --in src/vs/workbench/contrib/files
+files '**/*.ts' --in src/vs/base/common
+files '**/package.json'
+files forEach --in-loop --in src/vs/base
+files '.map(' --in src/vs/editor/common/model
+files --word disposables --in src/vs/base/browser
+files 'localize(' --json --in src/vs/workbench/contrib/search
+files --regex '^import .* from' --in src/vs/platform/files/common
+files '=>' --in src/vs/base/common/arrays.ts

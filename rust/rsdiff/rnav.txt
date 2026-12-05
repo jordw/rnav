@@ -1,0 +1,15 @@
+files runFiles
+files EnsureFreshTrigram
+files 'func (o *OnDemand)'
+files Transaction
+files 'searchLines('
+files --word walk
+files --regex 'func \(\w+ \*?\w+\) Get'
+files '**/*_test.go' --in internal/dispatch
+files trigram --in internal/codeindex/store
+files 'rnav files' --in docs
+files --in-loop 'os.ReadFile'
+files 'É'
+files 'Ünïcödé'
+files ExtractTrigrams --context 4
+files tabwriter --json
