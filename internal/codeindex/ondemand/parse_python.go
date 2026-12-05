@@ -10,6 +10,7 @@ import (
 // Handles:
 //   - def / async def functions
 //   - class declarations
+//   - PEP 695 type aliases (`type X = ...`, `type X[T] = ...`)
 //   - method detection (def inside class scope)
 //   - import X, import X.Y, import X as Y, import X, Y
 //   - from X import Y, from X import (Y, Z), from . import X
@@ -36,7 +37,7 @@ type PyResult struct {
 }
 
 type PySymbol struct {
-	Type      string // "function" | "method" | "class"
+	Type      string // "function" | "method" | "class" | "type" | "variable"
 	Name      string
 	StartLine int
 	EndLine   int
@@ -183,9 +184,65 @@ func (p *pyParser) handleLineStart() {
 		p.parseImport()
 	case "from":
 		p.parseFromImport()
+	case "type":
+		if !p.parseTypeAlias(startLine) {
+			p.maybeParseModuleAssignment("type", startLine)
+		}
 	default:
 		p.maybeParseModuleAssignment(string(word), startLine)
 	}
+}
+
+// parseTypeAlias records a PEP 695 alias, `type Name = ...` or
+// `type Name[T] = ...`, as a "type" symbol spanning the whole statement.
+// `type` is a soft keyword: when no alias follows (`type = 1`,
+// `type(x)`), it rewinds and reports false.
+func (p *pyParser) parseTypeAlias(startLine int) bool {
+	pos, line := p.s.Pos, p.s.Line
+	p.s.SkipSpaces()
+	if p.s.EOF() || !lexkit.DefaultIdentStart[p.s.Peek()] {
+		p.s.Pos, p.s.Line = pos, line
+		return false
+	}
+	name := string(p.s.ScanIdentTable(&lexkit.DefaultIdentStart, &lexkit.DefaultIdentCont))
+	p.s.SkipSpaces()
+	if !p.s.EOF() && p.s.Peek() == '[' {
+		depth := 0
+		for !p.s.EOF() {
+			c := p.s.Peek()
+			if c == '\n' {
+				break
+			}
+			p.s.Pos++
+			if c == '[' {
+				depth++
+			} else if c == ']' {
+				if depth--; depth == 0 {
+					break
+				}
+			}
+		}
+		p.s.SkipSpaces()
+	}
+	if p.s.EOF() || p.s.Peek() != '=' || p.s.PeekAt(1) == '=' {
+		p.s.Pos, p.s.Line = pos, line
+		return false
+	}
+	parent := -1
+	if len(p.stack) > 0 {
+		parent = p.stack[len(p.stack)-1].symIdx
+	}
+	idx := len(p.result.Symbols)
+	p.result.Symbols = append(p.result.Symbols, PySymbol{
+		Type: "type", Name: name, StartLine: startLine, Parent: parent,
+	})
+	p.skipToStmtEnd()
+	end := p.s.Line
+	if p.atLineStart && end > startLine {
+		end-- // skipToStmtEnd consumed the statement's newline
+	}
+	p.result.Symbols[idx].EndLine = end
+	return true
 }
 
 // maybeParseModuleAssignment emits a "variable" symbol when a
