@@ -348,8 +348,8 @@ impl Nat {
         {
             return if *e == 0 { Nat::from(1) } else { self.clone() };
         }
-        let e =
-            u32::try_from(e.to_u64().expect("leanto: exponent out of range")).expect("leanto: exponent out of range");
+        let e = u32::try_from(e.to_u64().expect("leanto: exponent out of range"))
+            .expect("leanto: exponent out of range");
         if let N::Small(x) = &self.0
             && let Some(z) = x.checked_pow(e)
         {
@@ -649,7 +649,11 @@ fn int_div(a: &Int, b: &Int) -> Int {
     }
     let (a, b) = (a.to_big(), b.to_big());
     let (q, r) = a.div_rem(&b);
-    Int::of_big(if r.is_negative() { if b.is_positive() { q - 1 } else { q + 1 } } else { q })
+    Int::of_big(if r.is_negative() {
+        if b.is_positive() { q - 1 } else { q + 1 }
+    } else {
+        q
+    })
 }
 
 #[cfg(feature = "bigint")]
@@ -719,7 +723,10 @@ pub fn str_length(s: &str) -> Nat {
 /// `Char.ofNat`: `'\0'` unless `n` is a Unicode scalar value (not a
 /// surrogate, at most U+10FFFF). A `Char` is a `char`.
 pub fn char_of_nat(n: &Nat) -> char {
-    n.to_u64().and_then(|v| u32::try_from(v).ok()).and_then(char::from_u32).unwrap_or('\0')
+    n.to_u64()
+        .and_then(|v| u32::try_from(v).ok())
+        .and_then(char::from_u32)
+        .unwrap_or('\0')
 }
 
 /// `panic!`, `get!`, `xs[i]!` out of range: like Lean, print the message and
@@ -1406,7 +1413,11 @@ impl<K: Ord + Clone, V: Clone> Map<K, V> {
     }
 
     pub fn insert_if_new(self, k: K, v: V) -> Map<K, V> {
-        if self.contains_key(&k) { self } else { self.insert(k, v) }
+        if self.contains_key(&k) {
+            self
+        } else {
+            self.insert(k, v)
+        }
     }
 
     pub fn erase(mut self, k: &K) -> Map<K, V> {
@@ -1472,8 +1483,7 @@ impl<K: Ord + Clone, V: Clone> Map<K, V> {
     /// The predicate runs once per entry (a Lean closure may panic, which
     /// prints a message each time).
     pub fn filter(mut self, mut f: impl FnMut(K, V) -> bool) -> Map<K, V> {
-        let drop: Vec<K> =
-            self.iter().filter(|(k, v)| !f((*k).clone(), (*v).clone())).map(|(k, _)| k.clone()).collect();
+        let drop: Vec<K> = self.iter().filter(|(k, v)| !f((*k).clone(), (*v).clone())).map(|(k, _)| k.clone()).collect();
         if drop.is_empty() {
             return self;
         }
@@ -2189,9 +2199,11 @@ pub fn list_codec<A: 'static>(a: Codec<A>) -> Codec<List<A>> {
             out.push(']');
         },
         move |j: &JsonValue, path: &str| match j {
-            JsonValue::Array(xs) => {
-                xs.iter().enumerate().map(|(i, x)| d.decode_value(x, &format!("{path}[{i}]"))).collect()
-            }
+            JsonValue::Array(xs) => xs
+                .iter()
+                .enumerate()
+                .map(|(i, x)| d.decode_value(x, &format!("{path}[{i}]")))
+                .collect(),
             _ => expected(path, "an array", Some(j)),
         },
     )
@@ -2274,9 +2286,10 @@ pub fn prod_codec<A: 'static, B: 'static>(a: Codec<A>, b: Codec<B>) -> Codec<(A,
             out.push(']');
         },
         move |j: &JsonValue, path: &str| match j {
-            JsonValue::Array(xs) if xs.len() == 2 => {
-                Ok((da.decode_value(&xs[0], &format!("{path}[0]"))?, db.decode_value(&xs[1], &format!("{path}[1]"))?))
-            }
+            JsonValue::Array(xs) if xs.len() == 2 => Ok((
+                da.decode_value(&xs[0], &format!("{path}[0]"))?,
+                db.decode_value(&xs[1], &format!("{path}[1]"))?,
+            )),
             _ => expected(path, "a pair (an array of 2 elements)", Some(j)),
         },
     )
@@ -2383,12 +2396,7 @@ pub fn decode_object<'a>(j: &'a JsonValue, path: &str, what: &str) -> Result<&'a
 
 /// Member `key` of object `o` (at `path`), decoded; a missing member is an
 /// error. Members the type does not have are ignored.
-pub fn decode_field<T: 'static>(
-    o: &[(String, JsonValue)],
-    path: &str,
-    key: &str,
-    c: &Codec<T>,
-) -> Result<T, DecodeError> {
+pub fn decode_field<T: 'static>(o: &[(String, JsonValue)], path: &str, key: &str, c: &Codec<T>) -> Result<T, DecodeError> {
     match member_of(o, key) {
         Some(v) => c.decode_value(v, &key_path(path, key)),
         None => decode_error(path, format!("missing field \"{key}\"")),

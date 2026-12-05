@@ -34,9 +34,7 @@ pub(crate) fn sort_desc(es: List<Edit>) -> List<Edit> {
 /// Lean: `RnavCore.Splice.conflicts` (RnavCore/Splice.lean:52)
 pub(crate) fn conflicts(e: Edit, next2: Edit) -> bool {
     let x3 = next2.start < e.stop;
-    if x3 {
-        x3
-    } else {
+    if x3 { x3 } else {
         let x6 = e.start == next2.start;
         if x6 { e.start < e.stop || next2.start < next2.stop } else { x6 }
     }
@@ -139,9 +137,7 @@ pub(crate) fn closes_at(data: List<u8>, e: Edit) -> bool {
 
 /// Lean: `RnavCore.Splice.nextStart` (RnavCore/Splice.lean:141)
 pub(crate) fn next_start(len: Nat, x: List<Edit>) -> Nat {
-    if x.is_empty() {
-        len
-    } else {
+    if x.is_empty() { len } else {
         let head = x[0].clone();
         head.start
     }
@@ -157,8 +153,7 @@ pub(crate) fn fwd(data: List<u8>, mut out: List<u8>, mut pos: Nat, x: List<Edit>
             let head = x[i].clone();
             let o = out.append(data.clone().extract(&pos, &head.start)).append(head.repl.clone());
             if closes_at(data.clone(), head.clone()) {
-                (out, pos, i) =
-                    (o, skip_gap(data.clone(), head.stop, next_start(data.length(), x.clone().skip(i + 1))), i + 1);
+                (out, pos, i) = (o, skip_gap(data.clone(), head.stop, next_start(data.length(), x.clone().skip(i + 1))), i + 1);
                 continue;
             } else {
                 (out, pos, i) = (o, head.stop, i + 1);
