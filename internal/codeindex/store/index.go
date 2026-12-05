@@ -9,14 +9,10 @@
 //   - load.go    — in-memory index loaders (loadIndex, loadIndexTrigrams)
 //   - dirty.go   — dirty-tracker shims over internal/codeindex/staleness
 //
-// ondemand.go (this file) holds the top-level constants, the Status type,
-// and IsComplete — the small glue that doesn't fit elsewhere.
+// index.go (this file) holds the top-level constants and staleness checks — the small glue that doesn't fit elsewhere.
 package store
 
 import (
-	"os"
-	"path/filepath"
-
 	"github.com/jordw/rnav/internal/codeindex/staleness"
 )
 
@@ -54,36 +50,4 @@ func IsStale(repoRoot, rnavDir string) bool {
 		return true
 	}
 	return gitIndexMtime(repoRoot) != h.GitMtime
-}
-
-// Status holds index stats for rnav index --status.
-type Status struct {
-	Exists    bool
-	Files     int
-	Trigrams  int
-	SizeBytes int64
-	Stale     bool
-	GitMtime  int64
-}
-
-// GetStatus returns the current index status.
-func GetStatus(repoRoot, rnavDir string) Status {
-	s := Status{}
-	mainPath := filepath.Join(rnavDir, TrigramFile)
-	info, err := os.Stat(mainPath)
-	if err != nil {
-		s.Stale = true
-		return s
-	}
-	s.Exists = true
-	s.SizeBytes = info.Size()
-	if h, err := ReadHeader(rnavDir); err == nil {
-		s.Files = int(h.NumFiles)
-		s.Trigrams = int(h.NumTrigrams)
-		s.GitMtime = h.GitMtime
-		s.Stale = gitIndexMtime(repoRoot) != h.GitMtime || staleness.OpenTracker(rnavDir, DirtyTrackerName).IsDirty()
-	} else {
-		s.Stale = true
-	}
-	return s
 }

@@ -243,33 +243,6 @@ func TestBuildFullFromWalk(t *testing.T) {
 	}
 }
 
-func TestGetStatus(t *testing.T) {
-	rnavDir := t.TempDir()
-
-	// No index
-	s := GetStatus("/tmp/fake", rnavDir)
-	if s.Exists {
-		t.Error("should not exist yet")
-	}
-
-	// Create index
-	dir := t.TempDir()
-	writeFile(t, dir, "a.go", "package a\nfunc test() {}")
-	d := BuildFull(dir, []string{filepath.Join(dir, "a.go")}, 0)
-	os.WriteFile(filepath.Join(rnavDir, TrigramFile), d.Marshal(), 0600)
-
-	s = GetStatus(dir, rnavDir)
-	if !s.Exists {
-		t.Error("should exist")
-	}
-	if s.Files != 1 {
-		t.Errorf("files: got %d, want 1", s.Files)
-	}
-	if s.SizeBytes == 0 {
-		t.Error("size should be > 0")
-	}
-}
-
 func writeFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0755)
