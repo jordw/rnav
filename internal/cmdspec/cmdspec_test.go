@@ -1,6 +1,9 @@
 package cmdspec
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestRegistrySurface pins the shipped command surface. Changing
 // this set is a deliberate design decision, not an incidental edit — update both
@@ -57,6 +60,23 @@ func TestLookupVersion(t *testing.T) {
 	for _, gone := range []string{"index", "status"} {
 		if Lookup(gone) != nil {
 			t.Errorf("%s is unimplemented and must not be in the registry", gone)
+		}
+	}
+}
+
+// Help text is for users: no design-doc section references or internal jargon.
+func TestHelpTextIsPlain(t *testing.T) {
+	for _, cmd := range Registry {
+		texts := []string{cmd.Summary}
+		for _, f := range cmd.Flags {
+			texts = append(texts, f.Help)
+		}
+		for _, s := range texts {
+			for _, bad := range []string{"§", "DESIGN.md", "-> Plan", "handle", "hunk"} {
+				if strings.Contains(s, bad) {
+					t.Errorf("%s: help text %q contains %q", cmd.Name, s, bad)
+				}
+			}
 		}
 	}
 }

@@ -1,16 +1,15 @@
 // Package cmdspec is the canonical command registry for rnav.
 //
 // Every command, flag, and category lives here; the CLI, dispatch routing, and
-// help surface all derive from this registry. The v2 verb surface is 8 verbs
-// organized by the core loop (DESIGN.md §4A: enumerate → render → vote → act):
+// help surface all derive from this registry. Summaries are user-facing: write
+// them in the plain language of README.md and AGENTS.md.
 //
-//   - Enumerators (CategoryRead): orient, files, refs — produce candidates.
-//   - Acts: focus (read, CategoryRead); plan + commit (edit, CategoryEdit).
+//   - Read (CategoryRead): orient, files, refs, changed find things; focus reads them.
+//   - Edit (CategoryEdit): plan previews an edit; commit applies it.
 //   - Meta: install, verify, version.
 //
-// rnav is one-shot and stateless: a Plan is a value the agent hands back to
-// commit; there is no server-side staging buffer. Folded/deferred since v1
-// (DESIGN.md §5): `anchor` → `orient --address`; `emit` → deferred.
+// rnav is one-shot and stateless: commit re-derives the edit from the same
+// arguments; there is no server-side staging buffer.
 package cmdspec
 
 // Category groups commands by mutation semantics.
@@ -62,40 +61,38 @@ var Registry = []Command{
 	{
 		Name:     "orient",
 		Category: CategoryRead,
-		Args:     "[path]",
-		Summary:  "Repo / directory overview, symbol listing, and address resolution.",
+		Args:     "[name]",
+		Summary:  "Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.",
 		Flags: []Flag{
 			{"grep", "<re>", "filter symbols by name (regex)"},
 			{"glob", "<pat>", "restrict to files matching the glob"},
 			{"in", "<scope>", "restrict to a file or directory (repeatable, or comma-separated)"},
 			{"lang", "<id>", "restrict to one language"},
 			{"kind", "<k>", "restrict to one symbol kind"},
-			{"address", "", "resolve the target to its shortest unique handle (former anchor; §7)"},
-			{"ballot", "", "number the results for triage (surfaced vote, §4A.1)"},
+			{"address", "", "print the shortest address that names the target uniquely"},
+			{"ballot", "", "number the results, so you can pick some by number"},
 		},
 	},
 	{
 		Name:     "focus",
 		Category: CategoryRead,
 		Args:     "<target>...",
-		Summary:  "Read one or more regions (handle | file | file:symbol | file:a-b | file:Sym1-Sym2) with anticipatory context.",
+		Summary:  "Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.",
 		Flags: []Flag{
 			{"pad", "<n>", "widen the region by n lines each side (read a neighbourhood, not a definition)"},
-			{"sig", "", "signatures only"},
-			{"skeleton", "", "collapsed block bodies"},
-			{"budget", "<n>", "cap output size (tokens)"},
 		},
 	},
 	{
 		Name:     "files",
 		Category: CategoryRead,
 		Args:     "<pattern>...",
-		Summary:  "Fulltext search (several patterns = any of them), or path-glob (auto-detected when the pattern has ** or */).",
+		Summary:  "Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).",
 		Flags: []Flag{
 			{"context", "<n>", "print ±n lines around each hit, merged per file, symbols named"},
+			{"in", "<scope>", "only files under this path"},
 			{"word", "", "only word-bounded hits"},
 			{"regex", "", "treat the pattern(s) as Go regular expressions (RE2); default is literal"},
-			{"ballot", "", "number the results for triage (surfaced vote, §4A.1)"},
+			{"ballot", "", "number the results, so you can pick some by number"},
 			{"in-loop", "", "only hits inside a loop or iterating block (N+1 hunting)"},
 			{"json", "", "machine-readable output: one JSON object per hit"},
 		},
@@ -103,21 +100,20 @@ var Registry = []Command{
 	{
 		Name:     "refs",
 		Category: CategoryRead,
-		Args:     "<target>",
-		Summary:  "Candidate reference hunks for the acceptance vote (DESIGN.md §6.3).",
+		Args:     "<Symbol>",
+		Summary:  "List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.",
 		Flags: []Flag{
-			{"round", "<tight|wide|widest>", "pin one widening round (default: auto-widen)"},
-			{"ballot", "", "render candidates in the §6.3 vote wire format (surfaced vote, §4A.1)"},
-			{"in-loop", "", "only candidates inside a loop or iterating block (N+1 hunting)"},
-			{"json", "", "machine-readable output: one JSON object per candidate"},
-			{"budget", "<n>", "cap output size (tokens)"},
+			{"in", "<scope>", "only files under this path"},
+			{"ballot", "", "number the uses, so you can pick some by number"},
+			{"in-loop", "", "only uses inside a loop or iterating block (N+1 hunting)"},
+			{"json", "", "machine-readable output: one JSON object per use"},
 		},
 	},
 	{
 		Name:     "changed",
 		Category: CategoryRead,
 		Args:     "[<rev> | <a>..<b> | --since <rev>]",
-		Summary:  "Symbols added / removed / modified per file: working tree vs HEAD (default), since <rev> (incl. uncommitted), one commit, or a range.",
+		Summary:  "Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.",
 		Flags: []Flag{
 			{"since", "<rev>", "compare <rev> to the working tree (commits since it, plus uncommitted and untracked changes)"},
 			{"in", "<scope>", "only files under this path"},
@@ -130,15 +126,16 @@ var Registry = []Command{
 		Name:     "plan",
 		Category: CategoryEdit,
 		Args:     "rename Old --to New | replace --old X --new Y | drop --in file:lo-hi | drop --match X | set <file> <path> <value>",
-		Summary:  "Compile (repo, intent) -> Plan; mutates nothing; prints the candidate hunks.",
+		Summary:  "Preview an edit without changing any file: the numbered list of sites a rename or drop --match will vote on, or what a replace, drop or set would change.",
 		Flags: []Flag{
 			{"in", "<target>", "scope the intent to a file/dir, or a line range (file:lo-hi) for replace/drop"},
 			{"to", "<name>", "rename: the new name"},
 			{"old", "<text|@file|@->", "replace: the text to find (literal); omit for a range replace"},
 			{"new", "<text|@file|@->", "replace: the replacement text (@- reads stdin; @@x is a literal @x)"},
 			{"edits", "<@file|@->", "replace: several <<<<<<< old / ======= / >>>>>>> new blocks, applied in order, all-or-nothing (stdin is read by default when --old/--new are absent)"},
-			{"round", "<tight|wide|widest>", "rename: locality round (default widest)"},
-			{"expand", "<ids|all>", "rename: re-render hunks with their enclosing symbol"},
+			{"all", "", "replace: allow the old text to match more than one site"},
+			{"round", "<tight|wide|widest>", "rename: how far from the definition to look (default widest: the whole repo)"},
+			{"expand", "<ids|all>", "rename: show the listed sites with their whole enclosing symbol, to decide the ones you were unsure of"},
 			{"substring", "", "rename: match the token inside larger identifiers, case-variant aware (old→new, Old→New, OLD→NEW); voted"},
 			{"value", "<text|@file|@->", "set: the value (instead of the positional <value>); parsed as a JSON/YAML scalar or flow literal"},
 			{"string", "", "set: write the value as a string whatever it looks like (42 → \"42\")"},
@@ -150,12 +147,14 @@ var Registry = []Command{
 		Name:     "commit",
 		Category: CategoryEdit,
 		Args:     "rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>",
-		Summary:  "Re-derive the Plan, validate-all then write-all (DESIGN.md §5.2). rename takes a vote mask; replace/insert/drop/set/create apply all.",
+		Summary:  "Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.",
 		Flags: []Flag{
 			{"verify", "", "run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured"},
 			{"verify=related", "", "as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files"},
 			{"edits", "<@file|@->", "replace: batched conflict-marker edits (see plan)"},
-			{"force", "", "rename: skip the stale-plan freshness check (commit a partial vote with no matching plan on record)"},
+			{"code", "", "rename: rename every code occurrence in one call, no plan or mask (refused when the name is ambiguous)"},
+			{"all", "", "replace: allow the old text to match more than one site"},
+			{"force", "", "rename/drop: apply a vote with no matching plan on record; rename --code: accept a name with several definitions as one symbol"},
 			{"content", "<text|@file>", "create: the new file's contents; insert: the text to insert"},
 			{"after", "<addr>", "insert: below file:Symbol (a blank line between), below file:N, or at the end of file"},
 			{"before", "<addr>", "insert: above file:Symbol (and its doc comment), above file:N, or at the start of file"},
@@ -163,7 +162,6 @@ var Registry = []Command{
 			{"string", "", "set: write the value as a string"},
 			{"create", "", "set: also create missing intermediate maps"},
 			{"delete", "", "set: remove the key or list item at the path"},
-			{"dry-run", "", "show what would change without writing"},
 		},
 	},
 	// emit (Plan → unified-diff artifact) is DEFERRED in v2 (DESIGN.md §5): it
@@ -174,7 +172,7 @@ var Registry = []Command{
 		Name:     "install",
 		Category: CategoryMeta,
 		Args:     "",
-		Summary:  "Write rnav's agent instructions into ~/.claude/CLAUDE.md (a hash-versioned managed block).",
+		Summary:  "Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.",
 		Flags: []Flag{
 			{"target", "<path>", "file to manage (default: ~/.claude/CLAUDE.md)"},
 			{"uninstall", "", "remove the managed block instead of writing it"},
@@ -186,7 +184,7 @@ var Registry = []Command{
 		Name:     "verify",
 		Category: CategoryMeta,
 		Args:     "[changed files]",
-		Summary:  "Run the build check --verify uses; --detect shows what it would run, --save [cmd] confirms one into .rnav/verify.",
+		Summary:  "Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.",
 		Flags: []Flag{
 			{"detect", "", "print the configured check and the one detected from the project layout"},
 			{"save", "", "write .rnav/verify from the given command, or the detected one"},

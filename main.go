@@ -170,15 +170,15 @@ func runHelp(args []string) int {
 }
 
 func printSurface(w io.Writer) {
-	fmt.Fprintln(w, "rnav — agent-first code navigation and editing (see DESIGN.md)")
+	fmt.Fprintln(w, "rnav — agent-first code navigation and editing")
 	fmt.Fprintln(w, "\nUsage: rnav <command> [args] [flags]")
 
 	cats := []struct {
 		cat   cmdspec.Category
 		title string
 	}{
-		{cmdspec.CategoryRead, "Read (pure)"},
-		{cmdspec.CategoryEdit, "Edit (plan -> commit)"},
+		{cmdspec.CategoryRead, "Read (changes nothing)"},
+		{cmdspec.CategoryEdit, "Edit (plan previews, commit applies)"},
 		{cmdspec.CategoryMeta, "Meta"},
 	}
 
