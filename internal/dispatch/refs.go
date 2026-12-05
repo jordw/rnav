@@ -29,7 +29,7 @@ func isFile(path string) bool {
 // the listing instead of by opening every file. Roles are lexical guesses, like
 // everything in refs: a hint for the reader, never a filter.
 func runRefs(args []string) {
-	checkFlags("refs", args, []string{"--in"}, []string{"--ballot", "--json", "--in-loop"})
+	checkCmdFlags("refs", args)
 	root := mustWd("refs")
 	args, scope := takeScope(root, args)
 	args, ballot := takeFlag(args, "--ballot")

@@ -378,6 +378,9 @@ func runVerifyCmd(args []string) {
 	root := mustWd("verify")
 	args, detect := takeFlag(args, "--detect")
 	args, save := takeFlag(args, "--save")
+	if !save { // --save's command may carry its own flags (go test -run X)
+		checkCmdFlags("verify", args)
+	}
 	args, related := takeFlag(args, "--related")
 	var rest []string
 	for _, a := range args {

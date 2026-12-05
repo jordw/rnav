@@ -23,7 +23,7 @@ import (
 // Matching is literal by default. `--regex` opts into RE2. Several patterns
 // are the literal answer to alternation: `rnav files multisearchable PgSearch`.
 func runFiles(args []string) {
-	checkFlags("files", args, []string{"--context", "--in"}, []string{"--ballot", "--word", "--regex", "--json", "--in-loop"})
+	checkCmdFlags("files", args)
 	root := mustWd("files")
 	args, scope := takeScope(root, args)
 	args, ballot := takeFlag(args, "--ballot")

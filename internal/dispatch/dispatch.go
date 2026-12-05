@@ -60,6 +60,7 @@ func Run(name string, args []string) bool {
 // runOrient lists symbols via the symbol layer (index-backed, falling back to
 // on-demand structural parsing). With an arg it name-searches; bare, it lists all.
 func runOrient(args []string) {
+	checkCmdFlags("orient", args)
 	address := false
 	ballot := false
 	pos := ""
@@ -325,6 +326,7 @@ func relPath(path, root string) string {
 // target by N lines on each side, for when the unit of thought is a
 // neighbourhood rather than a definition.
 func runFocus(args []string) {
+	checkCmdFlags("focus", args)
 	args, padStr := takeFlagValue(args, "--pad")
 	pad := 0
 	if padStr != "" {
@@ -642,7 +644,7 @@ func runPlan(args []string) {
 		runSet("plan", args, false)
 		return
 	}
-	checkFlags("plan rename", args, []string{"--in", "--round", "--expand", "--to"}, []string{"--include-text", "--substring"})
+	checkCmdFlags("plan rename", args)
 	root := mustWd("plan")
 	args, scope := takeScope(root, args)
 	args, round := takeFlagValue(args, "--round")
@@ -790,7 +792,7 @@ func runCommit(args []string) {
 		runSet("commit", args, true)
 		return
 	}
-	checkFlags("commit rename", args, []string{"--in", "--round", "--to"}, []string{"--force", "--include-text", "--substring", "--code"})
+	checkCmdFlags("commit rename", args)
 	args, verify := takeVerify(args)
 	args, codeOnly := takeFlag(args, "--code")
 	force := false
@@ -909,7 +911,7 @@ func runCommit(args []string) {
 
 // runPlanReplace previews a literal find/replace (the `replace` content edit).
 func runPlanReplace(args []string) {
-	checkFlags("plan replace", args, []string{"--in", "--old", "--new", "--edits"}, []string{"--all"})
+	checkCmdFlags("plan replace", args)
 	oldS, newS, scope := replaceFlags("plan", args)
 	root := mustWd("plan")
 	if file, edits, ok := targetedBlocks("plan", args, root, scope); ok {
@@ -984,7 +986,7 @@ func excerpt(s string) string {
 // to its statement/block when the line leaves brackets open), the same ballot
 // contract as rename.
 func runPlanDrop(args []string) {
-	checkFlags("plan drop", args, []string{"--in", "--match"}, nil)
+	checkCmdFlags("plan drop", args)
 	root := mustWd("plan")
 	args, match := takeFlagValue(args, "--match")
 	args, scope := takeScope(root, args)
@@ -1029,7 +1031,7 @@ func runPlanDrop(args []string) {
 // lines) or a voted sweep (`--match <text> <mask>`, bound to its plan
 // fingerprint exactly like a rename vote).
 func runCommitDrop(args []string) {
-	checkFlags("commit drop", args, []string{"--in", "--match"}, []string{"--force"})
+	checkCmdFlags("commit drop", args)
 	args, verify := takeVerify(args)
 	args, force := takeFlag(args, "--force")
 	root := mustWd("commit")
@@ -1127,7 +1129,7 @@ func resolveFile(root, file string) string {
 // runCommitReplace applies a literal find/replace, all-accept (no vote — the
 // agent named exactly what to change), then optionally builds.
 func runCommitReplace(args []string) {
-	checkFlags("commit replace", args, []string{"--in", "--old", "--new", "--edits"}, []string{"--all"})
+	checkCmdFlags("commit replace", args)
 	args, verify := takeVerify(args)
 	oldS, newS, scope := replaceFlags("commit", args)
 	root := mustWd("commit")
@@ -1200,7 +1202,7 @@ func runCommitReplace(args []string) {
 
 // runCommitCreate writes a new file atomically (creating parent dirs).
 func runCommitCreate(args []string) {
-	checkFlags("commit create", args, []string{"--content"}, nil)
+	checkCmdFlags("commit create", args)
 	args, verify := takeVerify(args)
 	args, content := takeFlagValue(args, "--content")
 	// args is now [create, <path>]
@@ -1845,6 +1847,12 @@ func filesContext(ctx context.Context, od *ondemand.OnDemand, root string, lines
 // allowed; `--` ends flag parsing. Unknown flags used to fall through silently:
 // a typo'd `--verfy` applied the edit, skipped the build check and exited 0.
 func checkFlags(cmd string, args []string, valueFlags, boolFlags []string) {
+	checkFlagsIn(cmd, args, valueFlags, boolFlags, false)
+}
+
+// checkFlagsIn is checkFlags; with dashArgs a lone "-x" is a positional
+// argument and only "--x" is checked.
+func checkFlagsIn(cmd string, args []string, valueFlags, boolFlags []string, dashArgs bool) {
 	isIn := func(a string, set []string) bool {
 		for _, s := range set {
 			if a == s {
@@ -1860,7 +1868,8 @@ func checkFlags(cmd string, args []string, valueFlags, boolFlags []string) {
 			return
 		case isIn(a, valueFlags):
 			i++
-		case isIn(a, boolFlags), a == "--verify", strings.HasPrefix(a, "--verify="):
+		case isIn(a, boolFlags), strings.HasPrefix(a, "--verify=") && isIn("--verify", boolFlags):
+		case dashArgs && !strings.HasPrefix(a, "--"):
 		case len(a) > 1 && a[0] == '-':
 			known := append(append([]string{}, valueFlags...), boolFlags...)
 			hint := ""

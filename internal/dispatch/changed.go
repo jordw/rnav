@@ -28,7 +28,7 @@ import (
 //	rnav changed <rev>            one commit: <rev>^..<rev>
 //	rnav changed <a>..<b>         between two revisions (<a>...<b>: from their merge base)
 func runChanged(args []string) {
-	checkFlags("changed", args, []string{"--since", "--in"}, []string{"--json"})
+	checkCmdFlags("changed", args)
 	args, asJSON := takeFlag(args, "--json")
 	args, since := takeFlagValue(args, "--since")
 	args, scope := takeFlagValue(args, "--in")

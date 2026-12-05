@@ -142,7 +142,7 @@ func commitSymbolReplace(root string, a editAddr, oldS, newS, verify string, all
 //	--after  file:N        below line N      (--before: above it)
 //	--after  file          at the end of the file (--before: at the start)
 func runCommitInsert(args []string) {
-	checkFlags("commit insert", args, []string{"--after", "--before", "--content"}, nil)
+	checkCmdFlags("commit insert", args)
 	args, verify := takeVerify(args)
 	args, after := takeFlagValue(args, "--after")
 	args, beforeAddr := takeFlagValue(args, "--before")
