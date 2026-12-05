@@ -1,8 +1,9 @@
-# The Lean model of rnav's edit core: definitions, specs and proofs.
-# `leanto gen` turns the @[leanto] definitions into internal/editcore
-# (scripts/gen-editcore.sh). Not needed to build or test rnav itself.
+# The Lean model of rnav's edit core: definitions (RnavCore), what is claimed
+# about them (Specs) and the proofs (Proofs). `leanto gen` turns the
+# @[leanto] definitions into internal/editcore (scripts/gen-editcore.sh).
+# Not needed to build or test rnav itself. See README.md.
 name = "rnavspec"
-defaultTargets = ["RnavCore"]
+defaultTargets = ["RnavCore", "Specs", "Proofs"]
 
 [[require]]
 name = "leanto"
@@ -11,3 +12,9 @@ rev = "e53db8ed67a113822cb0ad9d6cb055d13dc68b52"
 
 [[lean_lib]]
 name = "RnavCore"
+
+[[lean_lib]]
+name = "Specs"
+
+[[lean_lib]]
+name = "Proofs"
