@@ -673,8 +673,11 @@ func (c *classifier) pyFString(start, quote int, delim string) int {
 			}
 			if b == '{' {
 				c.add(seg, j+1, String, false)
-				j = c.pyField(j + 1)
-				seg = j - 1 // the closing '}' belongs to the string text
+				end, closed := c.pyField(j + 1)
+				if !closed {
+					return end
+				}
+				j, seg = end, end-1 // the closing '}' belongs to the string text
 				continue
 			}
 		}
@@ -686,8 +689,8 @@ func (c *classifier) pyFString(start, quote int, delim string) int {
 
 // pyField scans the inside of an f-string replacement field from i: code up
 // to a top-level '!' conversion, ':' format spec or the closing '}'. It
-// returns the index past that '}'.
-func (c *classifier) pyField(i int) int {
+// returns the index past that '}', or EOF and false when there is none.
+func (c *classifier) pyField(i int) (int, bool) {
 	src, n := c.src, len(c.src)
 	depth := 0
 	for i < n {
@@ -698,7 +701,7 @@ func (c *classifier) pyField(i int) int {
 			depth--
 		case b == '}':
 			if depth == 0 {
-				return i + 1
+				return i + 1, true
 			}
 			depth--
 		case depth == 0 && b == ':':
@@ -713,29 +716,33 @@ func (c *classifier) pyField(i int) int {
 		}
 		i++
 	}
-	return n
+	return n, false
 }
 
 // pySpec scans a format spec from i (just past the ':'): text, with nested
-// {…} fields as code. It returns the index past the field's closing '}'.
-func (c *classifier) pySpec(i int) int {
+// {…} fields as code. It returns the index past the field's closing '}', or
+// EOF and false.
+func (c *classifier) pySpec(i int) (int, bool) {
 	src, n := c.src, len(c.src)
 	seg := i
 	for i < n {
 		switch src[i] {
 		case '}':
 			c.add(seg, i, String, false)
-			return i + 1
+			return i + 1, true
 		case '{':
 			c.add(seg, i, String, false)
-			i = c.pyField(i + 1)
-			seg = i
+			end, closed := c.pyField(i + 1)
+			if !closed {
+				return n, false
+			}
+			i, seg = end, end
 			continue
 		}
 		i++
 	}
 	c.add(seg, n, String, true)
-	return n
+	return n, false
 }
 
 // csVerbatim scans a C# @"…" body: "" is an escaped quote, no backslash escapes.
