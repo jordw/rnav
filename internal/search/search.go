@@ -1,5 +1,5 @@
 // Package search powers `files`: fulltext content search and path-glob matching
-// over the repo (DESIGN.md §5).
+// over the repo (docs/history.md §5).
 //
 // Fulltext uses the persistent trigram index as a *pre-filter* — it prunes which
 // files get read, never which lines match — and stays correct regardless of how
@@ -25,7 +25,7 @@ import (
 )
 
 // IsGlob reports whether pattern is a path glob rather than fulltext — auto-
-// detected when it contains "**" or "*/" (DESIGN.md §5).
+// detected when it contains "**" or "*/" (docs/history.md §5).
 func IsGlob(pattern string) bool {
 	return strings.Contains(pattern, "**") || strings.Contains(pattern, "*/")
 }

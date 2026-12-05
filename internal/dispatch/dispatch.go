@@ -238,7 +238,7 @@ func ensureIndex(od *ondemand.OnDemand, root string) {
 }
 
 // resolveAddress prints the shortest unique, legible handle for a symbol
-// (DESIGN.md §7): bare name if globally unique, else Receiver.name, else
+// (docs/history.md §7): bare name if globally unique, else Receiver.name, else
 // path:name. Given an ambiguous bare name it prints one handle per match.
 func resolveAddress(ctx context.Context, od *ondemand.OnDemand, root, target string) {
 	all, err := od.AllSymbols(ctx)
@@ -631,7 +631,7 @@ func printSymbol(s *ondemand.SymbolInfo, root string, pad int) {
 }
 
 // runPlan compiles a rename intent into a Plan and renders the candidate hunks
-// as a ballot (DESIGN.md §5/§6): the agent votes a bit-vector, then commits.
+// as a ballot (docs/history.md §5/§6): the agent votes a bit-vector, then commits.
 func runPlan(args []string) {
 	switch firstPositional(args) {
 	case "replace":
@@ -675,7 +675,7 @@ func runPlan(args []string) {
 	}
 	// Record the ballot fingerprint in the per-repo plan cache so commit can
 	// verify — with no flag from the agent — that the tree hasn't moved since this
-	// vote (DESIGN.md §5.2, the safe-by-default stale-plan guard). Best-effort: if
+	// vote (docs/history.md §5.2, the safe-by-default stale-plan guard). Best-effort: if
 	// it isn't recorded, commit asks for a re-plan, never applies a stale vote.
 	recordPlan(root, plancache.Key("rename", oldName, newName, scope, round, substring), pl)
 	fmt.Fprintf(os.Stderr,
@@ -685,7 +685,7 @@ func runPlan(args []string) {
 
 // renderBallot prints the vote ballot: code candidates first (each on its own
 // numbered line), then — since classification ranks but never filters
-// (DESIGN.md §4A.2) — the comment/string candidates as a labeled tail. The tail
+// (docs/history.md §4A.2) — the comment/string candidates as a labeled tail. The tail
 // hunks are still votable by id, but a mask covering only the code prefix
 // auto-rejects them (accepted() rejects ids past the mask), so the common vote
 // stays short while nothing is dropped: a real code site the classifier
@@ -712,7 +712,7 @@ func renderBallot(pl *plan.Plan, root string) {
 }
 
 // renderExpanded shows the named hunks with their enclosing symbol's full body
-// (DESIGN.md §6.3 expand). spec is a comma-list of ids, or "all". This is the
+// (docs/history.md §6.3 expand). spec is a comma-list of ids, or "all". This is the
 // re-vote material for hunks the agent marked '?': enough context to decide.
 func renderExpanded(pl *plan.Plan, spec, root string) {
 	want := parseIDs(spec, len(pl.Hunks))
@@ -873,7 +873,7 @@ func runCommit(args []string) {
 		mask = strings.Repeat("1", nCode) // code hunks lead the ballot
 	}
 	checkMask("commit", mask, pl)
-	// Stale-plan guard (safe by default, DESIGN.md §5.2): a non-empty mask is a
+	// Stale-plan guard (safe by default, docs/history.md §5.2): a non-empty mask is a
 	// positional vote, so it only aligns if commit's re-derived ballot matches the
 	// one the agent voted on. `plan` records that ballot's fingerprint in the
 	// per-repo plan cache; require a matching fresh entry before applying a partial
@@ -1003,7 +1003,7 @@ func runPlanDrop(args []string) {
 		}
 		renderBallot(pl, root)
 		warnGenerated(root, "plan touches", planFiles(pl))
-		// Same stale-plan guard as rename (DESIGN.md §5.2): record the ballot
+		// Same stale-plan guard as rename (docs/history.md §5.2): record the ballot
 		// fingerprint so a partial-vote commit refuses if the tree moved.
 		recordPlan(root, plancache.Key("drop", m, "", scope, "", false), pl)
 		fmt.Fprintf(os.Stderr,
@@ -1649,7 +1649,7 @@ func isLineRange(s string) bool {
 // focusRangeHint nudges the reader off volatile line addresses: it names the
 // symbol enclosing the range and prints the durable handle to re-address by.
 // Line numbers drift the moment you edit above them; `file:Symbol` re-resolves
-// by identity and survives (DESIGN.md §7). Uses enclosingSymbol, not
+// by identity and survives (docs/history.md §7). Uses enclosingSymbol, not
 // GetContainerAt: containers are only classes/structs/enums, so a container
 // lookup finds nothing for a free function — which silently disabled this hint
 // across every C and Go file, exactly where the drift bites. Best-effort —

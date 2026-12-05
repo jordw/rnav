@@ -1,6 +1,6 @@
 // Package output holds rnav's output helpers. For now it carries only the
 // repo-root path helpers that internal/edit needs for diff labels; the budgeted
-// JSON+body renderers (DESIGN.md §5 transport) are built fresh against the v2
+// JSON+body renderers (docs/history.md §5 transport) are built fresh against the v2
 // command surface, not ported from rnav's per-command renderers.
 package output
 

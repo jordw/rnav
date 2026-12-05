@@ -1,17 +1,17 @@
-// Command vote is the DESIGN.md §12.0 acceptance-vote cost + accuracy harness.
+// Command vote is the docs/history.md §12.0 acceptance-vote cost + accuracy harness.
 //
-// It prices rnav's central bet (DESIGN.md §6, §11.1): that an agent reading
+// It prices rnav's central bet (docs/history.md §6, §11.1): that an agent reading
 // rendered candidate hunks and emitting a positional 1/0/? bit-vector can
 // recover a scope-correct rename site-set cheaply, without a binding graph.
 //
 // Pipeline for one rename target (file:symbol):
 //
-//   - candidates: rnav's WIDEST round (DESIGN.md §6.2) — every word-bounded
+//   - candidates: rnav's WIDEST round (docs/history.md §6.2) — every word-bounded
 //     lexical occurrence of the symbol token, no filter, no scope. This is what
 //     rnav can produce without a binding graph; it is deliberately noisy.
 //   - render: the §6.3 wire format the agent votes over.
 //   - oracle: the BUILD. The voted ('1') subset is applied as a rename in a
-//     disposable git worktree and compiled (DESIGN.md §12.0: "switch to a
+//     disposable git worktree and compiled (docs/history.md §12.0: "switch to a
 //     build-based oracle — apply rename → compile"). A clean build means the
 //     vote was complete + consistent; a break means a site was missed
 //     (undefined) or a wrong one accepted.
@@ -56,7 +56,7 @@ type Site struct {
 func (s Site) Key() string { return s.File + ":" + strconv.Itoa(s.Line) }
 
 // Candidate is one widest-round occurrence, addressed by its positional id —
-// the id is the vote address (DESIGN.md §6.3: position carries identity).
+// the id is the vote address (docs/history.md §6.3: position carries identity).
 type Candidate struct {
 	ID   int
 	Site Site
@@ -85,7 +85,7 @@ func parseGrepLine(line string) (Candidate, bool) {
 }
 
 // widestRound returns every word-bounded lexical occurrence of the symbol token
-// across tracked files — rnav's widest round (DESIGN.md §6.2). Candidates are
+// across tracked files — rnav's widest round (docs/history.md §6.2). Candidates are
 // sorted by (file, line) so ids are stable between `prepare` and `score`.
 func widestRound(root string, t Target) ([]Candidate, error) {
 	cmd := exec.Command("git", "grep", "-F", "-n", "-w", "-e", t.Symbol, "--", ".")
@@ -135,7 +135,7 @@ type Score struct {
 }
 
 // scoreVote applies a positional vote as a rename of the accepted ('1') sites in
-// a throwaway worktree and compiles it. '0' and '?' both reject (DESIGN.md
+// a throwaway worktree and compiles it. '0' and '?' both reject (docs/history.md
 // §6.3); '?' is counted for the expand-rate metric. Vote chars align to
 // candidate ids by position.
 func scoreVote(root string, t Target, vote string) (Score, error) {

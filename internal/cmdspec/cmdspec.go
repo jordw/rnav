@@ -16,7 +16,7 @@ package cmdspec
 type Category int
 
 const (
-	// CategoryRead commands are pure functions of the repo (DESIGN.md §5).
+	// CategoryRead commands are pure functions of the repo (docs/history.md §5).
 	CategoryRead Category = iota
 	// CategoryEdit commands form the one-shot plan -> commit pipeline.
 	CategoryEdit
@@ -45,7 +45,7 @@ type Flag struct {
 	Help string
 }
 
-// Command is one entry in the locked v1 surface.
+// Command is one entry in the command surface.
 type Command struct {
 	Name     string
 	Category Category
@@ -54,7 +54,9 @@ type Command struct {
 	Flags    []Flag
 }
 
-// Registry is the locked v1 command surface (DESIGN.md §5). Order is the
+// Registry is the rnav 1.x command surface: its command and flag names are
+// part of the compatibility promise (STABILITY.md), and dispatch's flagSpecs
+// must accept exactly the flags listed here (dispatch/flags_test.go). Order is the
 // display order within each category.
 var Registry = []Command{
 	// --- Read (pure) ---
@@ -172,9 +174,6 @@ var Registry = []Command{
 			{"delete", "", "set: remove the key or list item at the path"},
 		},
 	},
-	// emit (Plan → unified-diff artifact) is DEFERRED in v2 (DESIGN.md §5): it
-	// touches no loop edge and is never an apply path. Revive only on interop demand.
-
 	// --- Meta ---
 	{
 		Name:     "install",

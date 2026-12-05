@@ -1,4 +1,4 @@
-// Package plan is rnav's pure edit compiler: (repo, intent) -> Plan (DESIGN.md
+// Package plan is rnav's pure edit compiler: (repo, intent) -> Plan (docs/history.md
 // §5.2, §6). A Plan is a value the agent holds and hands back to commit; the
 // planner mutates nothing. For `rename`, it drives internal/refs to produce one
 // ordered candidate Hunk per code occurrence of the old name; the agent votes a
@@ -24,7 +24,7 @@ import (
 )
 
 // Hunk is one candidate splice, addressed by its positional ID (the vote
-// address — DESIGN.md §6.3).
+// address — docs/history.md §6.3).
 type Hunk struct {
 	ID       int
 	File     string
@@ -57,11 +57,11 @@ type Plan struct {
 
 // Rename compiles a rename intent into a Plan: every word-bounded occurrence of
 // oldName becomes a candidate Hunk replacing it with newName. scope ("" =
-// repo-wide) restricts candidates to a file or directory (--in, DESIGN.md §5) —
+// repo-wide) restricts candidates to a file or directory (--in, docs/history.md §5) —
 // the manual answer to the widest-round ballot on common names.
 //
 // Classification (code / comment / string) is a *ranking hint, not a filter*
-// (DESIGN.md §4A.2, §8). Every occurrence is a votable candidate; code hunks
+// (docs/history.md §4A.2, §8). Every occurrence is a votable candidate; code hunks
 // sort first, comment/string hunks fall to the tail where a short mask
 // auto-rejects them (accepted() rejects ids past the mask). This keeps recall at
 // 100% of textual occurrences: a misclassification (e.g. a Rust lifetime `'a`
@@ -113,7 +113,7 @@ func Rename(root, oldName, newName, scope, round string, substring bool) (*Plan,
 
 // classRank orders occurrence classes for the ballot: code first, then comment,
 // then string. Non-code hunks land in the tail where a short vote mask
-// auto-rejects them (DESIGN.md §4A.2 — classification ranks, never filters).
+// auto-rejects them (docs/history.md §4A.2 — classification ranks, never filters).
 func classRank(label string) int {
 	switch label {
 	case "code":
@@ -140,7 +140,7 @@ func sortHunksCodeFirst(hunks []Hunk) {
 	})
 }
 
-// filterRound narrows hunks by locality (DESIGN.md §6.2) — a universal signal
+// filterRound narrows hunks by locality (docs/history.md §6.2) — a universal signal
 // (every language has files/dirs), pure ordering so it costs no recall (the
 // widest round is the backstop). The locality center is the modal directory (the
 // symbol's home, where decl + same-package callers cluster):
@@ -197,7 +197,7 @@ func firstSeg(dir string) string {
 }
 
 // Replace compiles a literal find/replace into a Plan: every occurrence of
-// oldStr within scope becomes a Hunk replacing it with newStr (DESIGN.md §5,
+// oldStr within scope becomes a Hunk replacing it with newStr (docs/history.md §5,
 // the `replace` intent — the median content edit). Unlike rename it is literal
 // (not word-bounded) and unclassified — a content edit changes exactly the bytes
 // the agent named, comments and strings included. Committed all-accept (no vote).
@@ -481,7 +481,7 @@ func lineTextAt(data []byte, pos int) string {
 
 // Apply commits the accepted hunks (mask[i]=='1') via the hash-guarded splice:
 // the Transaction re-reads each file, validates its plan-time hash (validate-all),
-// then writes all atomically per file (DESIGN.md §5.2). Returns the number applied.
+// then writes all atomically per file (docs/history.md §5.2). Returns the number applied.
 func (p *Plan) Apply(mask string) (int, error) {
 	tx := edit.NewTransaction()
 	n := 0
@@ -507,7 +507,7 @@ func (p *Plan) Apply(mask string) (int, error) {
 
 // Fingerprint is a stable digest of the ordered hunk sequence — the exact
 // ballot the agent voted on. It binds a positional vote mask to the plan it was
-// cast against (DESIGN.md §5.2): `plan` prints it, the agent hands it back to
+// cast against (docs/history.md §5.2): `plan` prints it, the agent hands it back to
 // `commit` via --expect, and commit refuses if its freshly re-derived plan
 // digests differently. That closes the plan→commit gap: the mask is positional,
 // but commit re-derives the plan from the *current* tree, so if the tree moved
@@ -566,7 +566,7 @@ func inScope(file, root, scope string) bool {
 }
 
 // accepted reports whether the hunk at id is accepted by the positional mask
-// (a '1'). '0', '?', and a too-short mask all reject (DESIGN.md §6.3: ? -> 0 at
+// (a '1'). '0', '?', and a too-short mask all reject (docs/history.md §6.3: ? -> 0 at
 // commit). An empty mask accepts all (non-rename mechanical edits, §5).
 func accepted(mask string, id int) bool {
 	if mask == "" {

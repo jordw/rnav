@@ -8,7 +8,7 @@
 #   build  — run the tuple's build_cmd. A compile FAIL is a definitive
 #            correctness signal: the rename missed a reference (undefined) or
 #            hit a wrong one (type error). A PASS is strong-but-not-conclusive
-#            (a globally-consistent over-rename also builds — DESIGN.md §10.2).
+#            (a globally-consistent over-rename also builds — docs/history.md §10.2).
 #   grep   — word-bounded `git grep` count of the old name before/after, as a
 #            language-agnostic FN/FP cross-check (informational; rnav leaves
 #            comment/string occurrences, so a nonzero remainder is expected).
