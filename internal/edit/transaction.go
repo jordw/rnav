@@ -96,11 +96,27 @@ func (t *Transaction) Commit() error {
 			}
 		}
 
-		// Validate and apply all edits in-memory in reverse byte order.
-		for _, e := range edits {
+		// Validate every span before touching anything: in range, and no two
+		// overlapping (spliced in reverse order, an overlap would garble the
+		// file). Sorted by descending start, an overlap always shows between
+		// neighbours. Two pure insertions at one offset don't overlap.
+		for i, e := range edits {
 			if int(e.StartByte) > len(data) || int(e.EndByte) > len(data) || e.StartByte > e.EndByte {
 				return fmt.Errorf("transaction: span [%d:%d] out of range for %s (len %d)", e.StartByte, e.EndByte, file, len(data))
 			}
+			if i == 0 {
+				continue
+			}
+			next := edits[i-1]
+			if e.EndByte > next.StartByte ||
+				(e.StartByte == next.StartByte && (e.EndByte > e.StartByte || next.EndByte > next.StartByte)) {
+				return fmt.Errorf("transaction: overlapping edits in %s: [%d:%d] and [%d:%d]; nothing written",
+					file, e.StartByte, e.EndByte, next.StartByte, next.EndByte)
+			}
+		}
+
+		// Apply all edits in-memory in reverse byte order.
+		for _, e := range edits {
 			sb, eb := e.StartByte, e.EndByte
 			// A line deletion (AddDelete) consumes the blank lines after it so
 			// the separator before the region is preserved but the gap after it
@@ -124,26 +140,8 @@ func (t *Transaction) Commit() error {
 
 	// Phase 2: Write all files atomically using temp files + rename.
 	// Track successfully written files for rollback on failure.
-	type written struct {
-		file   string
-		backup string      // temp file holding original content
-		mode   os.FileMode // original file permissions
-	}
 	var completed []written
-
-	rollback := func(cause error) error {
-		for _, w := range completed {
-			orig, err := os.ReadFile(w.backup)
-			if err != nil {
-				return fmt.Errorf("%w (additionally, rollback failed: read backup for %s: %v)", cause, w.file, err)
-			}
-			if err := os.WriteFile(w.file, orig, w.mode); err != nil {
-				return fmt.Errorf("%w (additionally, rollback failed: restore %s: %v)", cause, w.file, err)
-			}
-			os.Remove(w.backup)
-		}
-		return cause
-	}
+	rollback := func(cause error) error { return restoreBackups(cause, completed) }
 
 	for file, res := range results {
 		// Save original content to a temp file for rollback.
@@ -218,6 +216,36 @@ func (t *Transaction) Commit() error {
 	}
 
 	return nil
+}
+
+// written is one file Commit has replaced, with the backup of its original.
+type written struct {
+	file   string
+	backup string      // temp file holding original content
+	mode   os.FileMode // original file permissions
+}
+
+// restoreBackups rolls back completed writes after cause. It tries every file:
+// one failed restore doesn't stop the others. A restored file's backup is
+// removed; a failed one's is kept and named so it can be restored by hand.
+func restoreBackups(cause error, completed []written) error {
+	failed := ""
+	for _, w := range completed {
+		orig, err := os.ReadFile(w.backup)
+		if err != nil {
+			failed += fmt.Sprintf("; read backup for %s: %v", w.file, err)
+			continue
+		}
+		if err := os.WriteFile(w.file, orig, w.mode); err != nil {
+			failed += fmt.Sprintf("; restore %s: %v (original kept in %s)", w.file, err, w.backup)
+			continue
+		}
+		os.Remove(w.backup)
+	}
+	if failed != "" {
+		return fmt.Errorf("%w (additionally, rollback failed: %s)", cause, failed[2:])
+	}
+	return cause
 }
 
 // syncDir flushes a directory's entries to disk so a completed rename

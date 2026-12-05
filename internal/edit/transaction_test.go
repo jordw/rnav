@@ -1,8 +1,10 @@
 package edit
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -171,5 +173,89 @@ func TestTransaction_SymlinkEditsTarget(t *testing.T) {
 	}
 	if got := readFile(t, target); got != "HELLO" {
 		t.Errorf("target = %q, want %q", got, "HELLO")
+	}
+}
+
+// Overlapping spans in one file are refused before anything is written —
+// including to the other files in the transaction.
+func TestTransaction_RejectsOverlap(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		a, b   [2]uint32
+		reject bool
+	}{
+		{"crossing", [2]uint32{0, 4}, [2]uint32{2, 6}, true},
+		{"nested", [2]uint32{0, 8}, [2]uint32{2, 3}, true},
+		{"same span", [2]uint32{2, 4}, [2]uint32{2, 4}, true},
+		{"insert inside a span", [2]uint32{0, 4}, [2]uint32{2, 2}, true},
+		{"insert at a span's start", [2]uint32{2, 4}, [2]uint32{2, 2}, true},
+		{"adjacent", [2]uint32{0, 2}, [2]uint32{2, 4}, false},
+		{"insert at a span's end", [2]uint32{0, 2}, [2]uint32{2, 2}, false},
+		{"two inserts at one offset", [2]uint32{3, 3}, [2]uint32{3, 3}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			other := filepath.Join(dir, "other.txt")
+			f := filepath.Join(dir, "f.txt")
+			os.WriteFile(other, []byte("untouched"), 0o644)
+			os.WriteFile(f, []byte("abcdefghij"), 0o644)
+			tx := NewTransaction()
+			tx.Add(other, 0, 9, "changed", "")
+			tx.Add(f, tc.a[0], tc.a[1], "X", "")
+			tx.Add(f, tc.b[0], tc.b[1], "Y", "")
+			err := tx.Commit()
+			if tc.reject {
+				if err == nil || !strings.Contains(err.Error(), "overlapping edits") {
+					t.Fatalf("err = %v, want an overlap error", err)
+				}
+				for path, want := range map[string]string{other: "untouched", f: "abcdefghij"} {
+					if got, _ := os.ReadFile(path); string(got) != want {
+						t.Errorf("%s = %q after a refused commit, want %q", filepath.Base(path), got, want)
+					}
+				}
+			} else if err != nil {
+				t.Fatalf("err = %v, want success", err)
+			}
+		})
+	}
+}
+
+// Rollback restores every file it can, even after one restore fails, and
+// keeps the backup it couldn't restore from.
+func TestRestoreBackups_TriesEveryFile(t *testing.T) {
+	dir := t.TempDir()
+	good := filepath.Join(dir, "good.txt")
+	os.WriteFile(good, []byte("new"), 0o644)
+	goodBak := filepath.Join(dir, ".rnav-backup-good")
+	os.WriteFile(goodBak, []byte("orig"), 0o644)
+	badBak := filepath.Join(dir, ".rnav-backup-bad")
+	os.WriteFile(badBak, []byte("orig-bad"), 0o644)
+	bad := filepath.Join(dir, "missing-dir", "bad.txt") // can't be written back
+	cause := os.ErrInvalid
+
+	err := restoreBackups(cause, []written{
+		{file: bad, backup: badBak, mode: 0o644},
+		{file: good, backup: goodBak, mode: 0o644},
+		{file: filepath.Join(dir, "gone.txt"), backup: filepath.Join(dir, "no-backup"), mode: 0o644},
+	})
+	if !errors.Is(err, cause) {
+		t.Errorf("err = %v, want it to wrap the cause", err)
+	}
+	for _, want := range []string{"restore " + bad, "kept in " + badBak, "read backup for " + filepath.Join(dir, "gone.txt")} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("err missing %q: %v", want, err)
+		}
+	}
+	if got, _ := os.ReadFile(good); string(got) != "orig" {
+		t.Errorf("good file = %q, want it restored after the earlier failure", got)
+	}
+	if _, err := os.Stat(goodBak); !os.IsNotExist(err) {
+		t.Error("restored file's backup not removed")
+	}
+	if _, err := os.Stat(badBak); err != nil {
+		t.Error("failed restore's backup was removed")
+	}
+	if err := restoreBackups(cause, nil); err != cause {
+		t.Errorf("no completed files: err = %v, want the bare cause", err)
 	}
 }
