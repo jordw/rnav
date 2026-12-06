@@ -183,8 +183,18 @@ jobs:
           key: golden-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Golden checks, no Go on PATH
         run: |
-          p=""; IFS=: read -r -a dirs <<< "$PATH"
-          for d in "${dirs[@]}"; do [ -x "$d/go" ] || p=${p:+$p:}$d; done
+          # Hide Go without losing the other tools that share its directory
+          # (/usr/bin holds bash too): such a directory is replaced by a copy
+          # of its links minus go/gofmt.
+          p=""; n=0; IFS=: read -r -a dirs <<< "$PATH"
+          for d in "${dirs[@]}"; do
+            if [ -x "$d/go" ] || [ -x "$d/gofmt" ]; then
+              n=$((n+1)); m="$RUNNER_TEMP/nogo$n"; mkdir -p "$m"
+              for f in "$d"/*; do b=${f##*/}; case $b in go|gofmt) ;; *) ln -sf "$f" "$m/$b";; esac; done
+              d=$m
+            fi
+            p=${p:+$p:}$d
+          done
           export PATH=$p; unset GOROOT
           ! command -v go
           scripts/rs-ci-diff --check "$RUNNER_TEMP/rs-ci-diff"

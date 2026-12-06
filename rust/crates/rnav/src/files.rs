@@ -1227,7 +1227,9 @@ mod go_tests {
         std::fs::create_dir_all(d.join("internal").join("plan")).unwrap();
         std::fs::write(d.join("internal").join("plan").join("plan.go"), b"").unwrap();
         std::fs::write(d.join("README.md"), b"").unwrap();
-        let root = std::fs::canonicalize(&d).unwrap().to_str().unwrap().to_string();
+        // filepath.EvalSymlinks, as Go's test does (fs::canonicalize gives
+        // \\?\ paths on Windows, which no rnav code path ever sees).
+        let root = crate::gopath::eval_symlinks(d.to_str().unwrap()).unwrap();
         let sub = OS.join(&[&root, "internal"]);
         let abs = OS.join(&[&root, "internal", "plan", "plan.go"]);
         let abs_sym = format!("{abs}:Sym");

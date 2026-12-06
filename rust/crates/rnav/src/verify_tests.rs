@@ -12,7 +12,8 @@ impl Dir {
         let d = std::env::temp_dir().join(format!("rnav-vt-{tag}-{}-{n}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
-        Dir(bstr::from_os(fs::canonicalize(&d).unwrap().as_os_str()))
+        // filepath.EvalSymlinks, as Go's tests do (not fs::canonicalize's \\?\ form).
+        Dir(crate::gopath::eval_symlinks(&bstr::from_os(d.as_os_str())).unwrap())
     }
     fn write(&self, rel: &str, body: &[u8]) {
         let p = OS.join(&[&self.0, &OS.from_slash(rel)]);
