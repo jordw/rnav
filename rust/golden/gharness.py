@@ -38,14 +38,14 @@ FIXED_GIT = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t.invalid", GIT_COMMIT
                  GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
 NOGO = "no-such-rnav-go"
 
-# The go shim. `go vet` / `go test` print `<file>:<line>: <msg>` for every
+# The go shim. `go vet` / `go test` / `go build` print `<file>:<line>: <msg>` for every
 # line holding `goshim-fail: <msg>` in a .go file under the cwd (sorted by
 # path) and exit 1; else vet is silent and test prints `ok` per package.
 GO_SHIM = r"""#!/bin/sh
 # goshim: stands in for the go command in golden runs (rust/golden/gharness.py)
 echo "goshim: go $*" >&2
 case "$1" in
-vet|test) ;;
+vet|test|build) ;;
 *) echo "goshim: go $1: not supported" >&2; exit 2;;
 esac
 out=$(find . -name '*.go' -type f 2>/dev/null | LC_ALL=C sort | while IFS= read -r f; do
