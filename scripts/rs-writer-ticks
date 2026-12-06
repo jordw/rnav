@@ -46,7 +46,7 @@ index (no Go/Rust mix without Go). Nothing else is masked.
 # existing and in a new directory, delete, rename, binary, mtime-only touch,
 # a deep-nesting file past the walk's 1 MiB cap, and every few rounds a git
 # commit), ages the walk stamp past the 3 s TTL, then runs rnav's
-# `__ensure-index`. After each round the index digests (trigram.idx sha256,
+# `__refresh-index`. After each round the index digests (trigram.idx sha256,
 # size and header; extractor-version; the dirty tracker trigram.dirty, the
 # deferred-patch path of indexes >= 32 MiB; the walk stamp's watch list) are
 # checked against (RS_GOLDEN=check, the default) or recorded to
@@ -140,7 +140,7 @@ def run(side, home, extra_env=None, want_rc=0):
         env.update(RNAV_RS_NATIVE="__ensure-index", RNAV_GO="/nonexistent")
         cmd = [a.rs, "__ensure-index"]
     # go-only-else
-    # cmd = [a.rs, "__ensure-index"]
+    # cmd = [a.rs, "__refresh-index"]
     # go-only-end
     env.update(extra_env or {})
     r = subprocess.run(cmd, cwd=tree, env=env, capture_output=True)
@@ -148,7 +148,7 @@ def run(side, home, extra_env=None, want_rc=0):
         # go-only-begin
         sys.exit(f"{side} __ensure-index exit {r.returncode} (3: Rust handed the write to Go): {r.stderr[-2000:]!r}")
         # go-only-else
-        # sys.exit(f"{side} __ensure-index exit {r.returncode}: {r.stderr[-2000:]!r}")
+        # sys.exit(f"{side} __refresh-index exit {r.returncode}: {r.stderr[-2000:]!r}")
         # go-only-end
     return r
 

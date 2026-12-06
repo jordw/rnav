@@ -91,7 +91,8 @@ rmlist=(main.go go.mod go.sum internal tools
   rust/crates/rnav/tests/handoff.rs rust/crates/rnav/examples/handoff_probe.rs
   .github/workflows/rust.yml
   rust/bench_changed.py rust/bench_edit.py rust/bench_files.py rust/bench_readcmd.py rust/bench_writer.py
-  rust/crates/parsers/bench.sh rust/crates/editcore/bench scripts/classify-diff)
+  rust/crates/parsers/bench.sh rust/crates/editcore/bench scripts/classify-diff
+  rust/bench_vote.py rust/rsdiff/vote_big.py)
 # (the benches timed Go against Rust: SPIKE-*.md keep their numbers;
 # classify-diff drove Go tests of internal/refs against real lexers)
 # experiments/rust is the Go-vs-Rust spike (Go benches and the Rust code they

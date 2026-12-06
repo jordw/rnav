@@ -23,7 +23,7 @@
 # # with rnav and check it against a golden (rust/golden/README.md).
 # #
 # #   default         the full index, symbols included, as rnav writes it in use
-# #                   (`__ensure-index`); trigram.idx and extractor-version.
+# #                   (`__refresh-index`); trigram.idx and extractor-version.
 # #   --trigram-only  the trigram half (`__build-index`, no symbols).
 # # Env: RNAV_RS (default: rust/target/release/rnav), RSDIFF_INDEX_KEEP=1 keeps
 # # the scratch dir, RSDIFF_INDEX_GOLDEN=<transcript under rust/golden> (required),
@@ -110,9 +110,9 @@ if [ $side != go ]; then
 fi
 t2=$(python3 -c "import time; print(time.time())")
 # go-only-else
-# (cd "$corpus" && RNAV_HOME=$tmp/rs-home "$RNAV_RS" __ensure-index)
+# (cd "$corpus" && RNAV_HOME=$tmp/rs-home "$RNAV_RS" __refresh-index)
 # rc=$?
-# [ $rc = 0 ] || fail "rnav __ensure-index exit $rc"
+# [ $rc = 0 ] || fail "rnav __refresh-index exit $rc"
 # go-only-end
 if [ $side != both ]; then
   i=$(ls "$tmp"/$side-home/repos/*/trigram.idx) || fail "no index"

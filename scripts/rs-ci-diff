@@ -217,9 +217,9 @@ exe=""; [ "$golden_os" = windows ] && exe=.exe
 touch rust/crates/rnav/build.rs
 if [ $native = 1 ]; then (cd rust && cargo build --release -q -p rnav && cargo build --release -q -p parsers --bin symdump) || exit 1; else (cd rust && cargo build --release -q) || exit 1; fi
 # The hidden `__` hooks the harnesses call (__symdump, __setdump,
-# __build-index, __ensure-index, __buildvcs): on only with RNAV_HOOKS=1 once
-# the hand-off is gone (front.rs); to everyone else each is an unknown
-# command, as it was to Go. front_diff strips RNAV_* from its children.
+# __build-index, __refresh-index, __buildvcs): on only with RNAV_HOOKS=1
+# (front.rs); to everyone else each is an unknown command. front_diff strips
+# RNAV_* from its children.
 export RNAV_HOOKS=1
 # go-only-begin
 if [ $gmode = check ] || [ "${RS_GOLDEN_FROM:-go}" = rust ]; then
