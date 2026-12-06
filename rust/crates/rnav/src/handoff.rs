@@ -34,7 +34,7 @@ pub const NATIVE_ENV: &str = "RNAV_RS_NATIVE";
 pub fn implemented() -> &'static [&'static str] {
     #[cfg(unix)]
     {
-        &["files", "__build-index", "__ensure-index"]
+        &["files", "orient", "focus", "__build-index", "__ensure-index"]
     }
     #[cfg(not(unix))]
     {
@@ -184,7 +184,8 @@ mod tests {
     fn env_switch_only_enables_implemented_commands() {
         let on = Some(OsStr::new("orient, files"));
         assert_eq!(is_native(OsStr::new("files"), on), cfg!(unix));
-        assert!(!is_native(OsStr::new("orient"), on));
+        assert_eq!(is_native(OsStr::new("orient"), on), cfg!(unix));
+        assert!(!is_native(OsStr::new("refs"), on));
         assert!(!is_native(OsStr::new("fil"), Some(OsStr::new("files"))));
         assert!(!is_native(OsStr::new("files"), Some(OsStr::new(""))));
     }

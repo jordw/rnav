@@ -1,0 +1,33 @@
+# orient/focus on this repo's own tree (names that have stayed put).
+orient Run
+orient runFocus
+orient focusTarget --ballot
+orient Store --kind struct
+orient parse --lang rust --in rust
+orient --grep '^run[A-Z]' --glob '*.go'
+orient Index --in internal/codeindex
+orient --address runFocus
+orient --address Run
+orient --address dispatch.go:Run
+orient --address OnDemand.GetSymbol
+orient test --kind function --in internal/dispatch
+orient
+focus internal/dispatch/dispatch.go
+focus internal/dispatch/dispatch.go:runFocus
+focus internal/dispatch/dispatch.go:runFocus-focusTarget
+focus internal/dispatch/dispatch.go:400
+focus internal/dispatch/dispatch.go:10-20
+focus --pad 3 internal/dispatch/dispatch.go:isLineRange
+focus runFocus
+focus Run
+focus OnDemand:GetSymbol
+focus OnDemand:parseFile
+focus main.go Makefile README.md
+focus .github/workflows/rust.yml
+focus .github/workflows/rust.yml:jobs.rust
+focus rust/crates/rnav/src/readcmd.rs
+focus rust/crates/rnav/src/readcmd.rs:run_focus
+@internal/dispatch focus dispatch.go:runOrient
+@internal/dispatch focus ../plan/plan.go:InScope
+@internal/dispatch orient Run --in .
+@rust/crates focus rnav/src/main.rs

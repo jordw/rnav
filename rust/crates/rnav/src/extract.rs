@@ -104,6 +104,17 @@ pub fn index_extract(path: &str, data: &[u8]) -> Vec<Sym> {
         .collect()
 }
 
+/// ondemand.Parse + resolveReceivers (parseFile) for `orient`/`focus`: every
+/// parseable language, YAML and ERB included, a panic degraded to no
+/// symbols as in Go's safeParse. Call it on a big-stack thread
+/// (`PATCH_STACK`). `path` is the absolute path, as Go passes it.
+pub fn parse_symbols(path: &str, data: &[u8]) -> Vec<parsers::SymbolInfo> {
+    PARSING.with(|p| *p.borrow_mut() = Some(path.to_string()));
+    let r = std::panic::catch_unwind(|| parsers::parse_bytes(path, data));
+    PARSING.with(|p| *p.borrow_mut() = None);
+    r.unwrap_or_default()
+}
+
 /// A panic while a parser runs is caught per file (above): print nothing,
 /// or with RNAV_DEBUG Go's `rnav: parser panic on <path>: <value>`. Any
 /// other panic goes to the default hook.

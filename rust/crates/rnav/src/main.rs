@@ -3,7 +3,8 @@
 //! Commands on the native allow-list (handoff::NATIVE, plus RNAV_RS_NATIVE
 //! for testing) run here; every other invocation is handed to the Go binary
 //! `rnav-go` unchanged. Natively implemented so far, and switched off by
-//! default: `files` (rust/SPIKE-files.md).
+//! default: `files` (rust/SPIKE-files.md), `orient` and `focus`
+//! (readcmd.rs, rust/SPIKE-step2-orient-focus.md).
 #[cfg(unix)]
 mod extract;
 #[cfg(unix)]
@@ -24,6 +25,12 @@ mod index;
 #[cfg(unix)]
 mod oracle;
 #[cfg(unix)]
+mod readcmd;
+#[cfg(unix)]
+mod signature;
+#[cfg(unix)]
+mod symstore;
+#[cfg(unix)]
 mod tabwriter;
 #[cfg(unix)]
 mod trigram;
@@ -35,7 +42,9 @@ fn main() {
     // non-UTF-8, and the hand-off must pass them through unchanged.
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let native = args.first().is_some_and(|c| handoff::is_native(c, std::env::var_os(handoff::NATIVE_ENV).as_deref()));
-    if !native {
+    // `rnav <command> --help` is Go's help printer whatever the command.
+    let help = args.len() == 2 && (args[1] == "--help" || args[1] == "-h");
+    if !native || help {
         handoff::hand_off(&args);
     }
     #[cfg(unix)]
@@ -56,6 +65,19 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
             Ok(()) => 0,
             Err(files::Exit(c)) => c,
         },
+        // orient and focus (readcmd.rs); None: a case this port hands to Go.
+        b"orient" | b"focus" => {
+            let which = if raw[0] == b"orient" { "orient" } else { "focus" };
+            match readcmd::run(which, raw[1..].to_vec()) {
+                Some((out, code)) => {
+                    o = out;
+                    code
+                }
+                None => {
+                    handoff::hand_off(&raw.iter().map(|a| std::ffi::OsString::from_vec(a.clone())).collect::<Vec<_>>())
+                }
+            }
+        }
         // Test hook for scripts/rsdiff-index: a full trigram-only build into a
         // scratch dir, as Go's tools/rsoracle -index (no symbols).
         b"__build-index" if raw.len() == 3 => {

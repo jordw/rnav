@@ -1,0 +1,69 @@
+# Edits under orient/focus, on the corpus `mkcorpus-readcmd.sh <dir> --big`
+# builds: its index is over 32 MiB, so a tick defers a few changed files to
+# the dirty tracker and every reader re-parses them (symbolsWithDirty,
+# ResolveSymbol's fallback). Ends with the tree as it started.
+# Each !sleep passes the index's 3 s walk TTL so the next command ticks.
+!printf '\nfunc (s *Server) Dirty1() {}\n\nfunc OnlyDirty() int { return 1 }\n\ntype Server2 struct{}\n' >> go/server.go
+!printf 'jobs:\n  added:\n    steps:\n      - name: New step\n' >> yml/config.yaml
+!printf 'package server\n\nfunc FreshFile() {}\n\nfunc OnlyDirty2() {}\n' > go/fresh.go
+!rm go/client.go
+!sleep 3.2
+orient Dirty1
+orient OnlyDirty
+orient Server
+orient Close
+orient Server2 --ballot
+orient FreshFile
+orient
+orient --kind method
+orient --lang yaml
+orient --address Dirty1
+orient --address Server.Dirty1
+orient --address Close
+orient --address NewServer2
+focus Dirty1
+focus OnlyDirty
+focus onlydirty
+focus OnlyDirty2
+focus FreshFile
+focus Server:Dirty1
+focus Server:Start
+focus Server2
+focus NewServer2
+focus FileHash
+focus Close
+focus go/server.go
+focus go/server.go:Dirty1
+focus go/server.go:OnlyDirty
+focus go/fresh.go:FreshFile
+focus go/client.go
+focus go/client.go:Close
+focus yml/config.yaml
+focus 'yml/config.yaml:New step'
+# a second round: change the dirty file again, delete the fresh one
+!printf '\nfunc Later() {}\n' >> go/server.go
+!rm go/fresh.go
+!sleep 3.2
+orient Later
+orient FreshFile
+focus Later
+focus FreshFile
+focus OnlyDirty
+orient --address Later
+# commit: the git index moves, the tick runs again
+!git add -A . && git -c user.email=t@t -c user.name=t commit -qm dirty
+!sleep 3.2
+orient OnlyDirty
+focus Server:Dirty1
+# a name that is not UTF-8: Rust hands the whole command to Go
+!printf 'package server\n\nfunc OddName() {}\n' > "go/od$(printf '\377')d.go"
+!sleep 3.2
+orient OddName
+focus OddName
+focus go/server.go:Start
+!rm go/od*d.go
+# restore the tree as it was built
+!git reset -q --hard HEAD~1 && git clean -fdq go yml && printf 'package server\n\nfunc Untracked() {}\n' > go/untracked.go
+!sleep 3.2
+orient OnlyDirty
+focus Close

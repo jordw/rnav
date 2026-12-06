@@ -15,3 +15,4 @@ regex = "1"
 memmap2 = "0.9"
 sha2 = "0.10"
 parsers = { path = "../parsers" }
+memchr = "2"
