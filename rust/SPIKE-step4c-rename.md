@@ -97,7 +97,47 @@ remove the need for this; it would also have to keep `List` an `Arc`'d
 deque for every other generated function, so it is a change to the runtime
 template, not to `fwd` alone. Not prepared here.
 
-BENCH_DELETIONS
+### Benchmark: 50k deletions in one file
+
+`python3 rust/bench_vote.py deletions <rnav-go> <rnav> <scratch> 1000 5000 20000 50000`:
+one file of k blocks `k<i>\nDROP\n\n` (every deletion closes a gap; 50k is
+~650 KB, under the walk's 1 MiB per-file cap), `plan drop --match DROP` and
+`commit drop --match DROP` (accept all), wall ms, one run each on a quiet
+2-vCPU VM. The last column is the same Rust binary with the pieces off
+(`RNAV_RS_SPLICE_WHOLE=1`, a benchmark-only switch): one generated call. Every
+row's outputs and resulting bytes were checked equal across the three.
+
+| k deletions | plan Go | plan Rust | commit Go | commit Rust | commit Rust, whole-file splice |
+|---:|---:|---:|---:|---:|---:|
+| 1,000 | 20 | 5 | 27 | 13 | 25 |
+| 5,000 | 362 | 18 | 386 | 44 | 380 |
+| 20,000 | 6,235 | 72 | 6,186 | 168 | 5,728 |
+| 50,000 | 36,725 | 173 | 36,656 | **409** | 35,157 |
+
+Rust's commit is linear (pieces of 64 edits, plus the planner's line table);
+the generated splice alone is quadratic (35 s at 50k, as SPIKE-editcore.md
+measured). Go is quadratic too, but in its planner, not its splice:
+DropMatch's rangeSpan and lineAt scan the whole file once per occurrence (Go
+behaviour 10 below); Go's generated splice slices and is linear.
+
+### Benchmark: `plan rename` on kubernetes
+
+`python3 rust/bench_vote.py rename <rnav-go> <rnav> <kubernetes> 5 <names>`:
+shallow clone of 2026-12-06 (32,103 files), warm, each side with its own
+RNAV_HOME seeded from one Go-built index (ContentFilter on), Go and Rust
+alternating; wall ms, median (min) of 5; outputs identical.
+
+| plan rename | ballot | Go ms | Rust ms | Go/Rust |
+|---|---:|---:|---:|---:|
+| NewSharedInformerFactory | 555 | 531 (505) | 121 (118) | 4.40x |
+| GetPodQOS | 48 | 398 (388) | 58 (55) | 6.91x |
+| Pod | 36,268 | 2,185 (2,167) | 1,045 (1,034) | 2.09x |
+| klog | 13,020 | 1,212 (1,208) | 461 (454) | 2.63x |
+| err | 286,398 | 6,020 (5,979) | 2,784 (2,757) | 2.16x |
+
+Rare names gain most (the walk cache and parallel classification against
+Go's walk); big ballots are bound by the per-hunk work both do (reading,
+hashing and rendering every candidate), ~2x.
 
 ## Verification
 
@@ -105,7 +145,102 @@ All on this Linux VM. macOS and Windows: clippy for both targets here; the
 `native` CI job runs rs-ci-diff step 6 there (oracle, rsdiff-edit with both
 vote lists, rs-edit-crash, the mixed e2e).
 
-VERIFY_RESULTS
+**CLI oracle** (`oracle.py`, extended): a share of the cases (`--vote`,
+0.35 by default, 0.5 or 1.0 below) are plan-then-commit vote sequences:
+`plan rename` (exact, `Old->New`, `--substring`, `--round`, `--in` file/dir/
+basename/comma list/absolute, `--expand`) or `plan drop --match` (a piece of
+a line, a token, a word), then the commit: `--code` (with `--force`, or a
+mask, refused), or a mask voted on the real ballot (probed from Go on the
+base tree): the whole ballot, the code candidates only, short of the code,
+too long, a bad character, blank; `--force`, `--verify` in every spelling,
+an extra argument, an unknown flag; sometimes a second commit (the plan
+consumed). Between plan and commit the tree moves now and then: an outside
+append to a candidate file, a new file holding the name, an rnav `commit
+replace`, or the plan cache aged past its TTL. Every tree gets one of the
+`--verify` setups; RNAV_HOME (the plan cache included; `rs-walk.snap`, the
+Rust-only walk cache, excluded) and the lock files are compared too. Every
+run has a scratch HOME/USERPROFILE (and a scratch Go cache for `go vet`).
+
+| run | cases (votes) | steps | native | diffs |
+|---|---:|---:|---:|---:|
+| seed 1, `--vote 1.0` | 200 (200) | 455 | 455 | 0 |
+| seed 2, `--vote 1.0`, masks from the real ballot | 400 (400) | 900 | 900 | 0 |
+| seed 21, `--vote 0.5`, + kubernetes pkg/kubelet | 1,500 (752) | 2,833 | 2,833 | **0** |
+
+Seed 21's vote steps (Go's verdicts): commit rename applied 329, stale plan
+28, no fresh plan 44, bad mask 87, `--code` refused 12, no code occurrences
+83; commit drop applied 161, no fresh plan 36, bad mask 105; plan ballots
+619. 557 steps carried `--verify` (95 FAILED, 37 OK, 51 NOT RUN, 89 bad
+flag, the rest refused before a check).
+
+**Mutation lists** (`scripts/rsdiff-edit`, orient/focus native too):
+`vote-synthetic.txt` on mkcorpus-edit.sh's corpus plus setup files (a name
+defined in two packages, a header/source pair, a string that never closes,
+case variants, multi-line statements, 300 deletions in one file, CRLF):
+usage and flag errors, every mask error, `--code` and its three refusals,
+`--force`, stale and expired plans for rename and drop, rounds, scopes,
+`--expand`, `--substring`, a subdirectory cwd, `--match @-`, `--verify`:
+**79/79** identical (Go exits 51×0, 9×1, 19×2). `vote-rnav.txt` on a copy of
+this repo (multiple-definition refusals with 2, 6 and 25 definitions, a
+555-candidate ballot, scoped drops): **19/19**. The earlier lists still
+pass (edit-synthetic, edit-rnav).
+
+**Big corpora** (`rust/rsdiff/vote_big.py`, new): names from each corpus
+(symdump symbols of files sampled round-robin over extensions, raw words,
+short names), `plan rename` / `plan drop --match` with random flags, both
+sides in the same tree with their own RNAV_HOME seeded from one Go index;
+20 % of the plans then commit (`--code` or a random mask on the real
+ballot), Go first, the tree restored by git, then Rust, the tree changes
+compared (`git status` and `git diff --binary` hashes).
+
+| corpus | cases | ballots (median / max) | commits (files changed) | diffs |
+|---|---:|---:|---:|---:|
+| kubernetes (32k files) | 150 | 283 / 1,710,715 | 24 (22,184) | **0** |
+| vscode (22k files) | 150 | 91 / 2,043,515 | 24 (21,407) | **0** |
+| polyglot (17 repos, 9k files) | 300 | 91 / 427,354 | 65 (8,997) | **0** |
+
+Not compared: 9 one-letter sweeps (`drop --match e`, `rename x
+--substring`, …) that the host's OOM guard killed, Go and Rust alike: each
+occurrence carries a copy of its whole line (refs.Occurrence.Text, in both),
+which a minified file multiplies. Two harness lessons on the way (both
+false diffs, no port bug): `git checkout` is not a byte-exact restore when
+nested `.gitattributes` normalise line endings, and rnav's walk reads some
+files git ignores (cJSON's vendored unity `test/` dirs), which a checkout
+never restores; vote_big.py now requires a corpus prepared for both
+(`* -text` in `.git/info/attributes`, ignored files force-added) and checks
+it clean after every restore.
+
+**Crash safety** (`scripts/rs-edit-crash`): three new commits, an
+accept-all rename over three files (CRLF, 0755), `--code`, and a drop
+--match sweep of 121 deletions over two files (the pieces path): aborted at
+every step (19, 7 and 13 crash points), recovered by Go and by Rust, and
+random SIGKILLs: 130 crash points and 280 kills over all commits, 0
+failures. The harness now gives every run a scratch HOME.
+
+**Concurrency** (`concurrency_vote_e2e_test.go`, new):
+`TestConcurrent_VotesOnOneFile`, two processes voting on one file, a
+rename chain and a drop sweep, each plan-then-commit with a one-vote mask,
+retried when refused. Go alone and mixed (`RNAV_E2E_RUST`, every other
+process Rust): every vote lands exactly once, refusals on both sides
+(e.g. 5 A, 9 B), no plan cache entry left. All `TestConcurrent_*` mixed,
+40 rounds: pass.
+
+**Unit tests**: splice_batch (pieces vs the whole generated splice, above),
+vote.rs (the line table against plan::range_span/line_at, caseVariants
+incl. a multi-byte first rune, plancache keys, QuoteRune).
+
+**Gates**: go test ./... (one failure in
+`internal/codeindex/store.TestTickLock_MultiProcess` while the box was
+loaded, a 100 ms sleep; 5/5 alone, untouched here), go vet, gofmt, cargo
+fmt --check, cargo clippy --workspace --all-targets -D warnings, cargo
+clippy -p rnav --all-targets -D warnings for x86_64-pc-windows-msvc and
+aarch64-apple-darwin, cargo test: clean. `tools/goupperdump` regenerates
+the table byte for byte (rs-ci-diff step 2 checks it). Full
+`scripts/rs-ci-diff` (Linux, on the final tree): **all differential checks
+passed**; step 6: oracle 150 cases, 260 steps, all native, 0 diffs;
+rsdiff-edit edit-synthetic 102/102, edit-rnav 24/24, vote-synthetic 79/79,
+vote-rnav 19/19; rs-edit-crash 130 crash points + 280 kills, 0 failures;
+the mixed concurrency e2e pass.
 
 ## Go behaviours matched (not fixed; worth knowing)
 

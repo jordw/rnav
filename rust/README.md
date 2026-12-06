@@ -86,9 +86,8 @@ Code: `crates/rnav/src/handoff.rs` and `src/main.rs`.
   needs the zero-diff rule below.
 - `RNAV_RS_NATIVE=files,…` switches more commands on, for testing only. Names
   this build has no native implementation of are ignored. `handoff::implemented()`
-  lists what exists: today `files`, `orient`, `focus`, `plan`/`commit` (the
-  subcommands of SPIKE-step4-edit.md; the rest of each is handed to Go by
-  `edit::cmd`), `verify`, `changed`, and the front: `help`, `version`,
+  lists what exists: today `files`, `orient`, `focus`, `plan`/`commit` (every
+  subcommand: SPIKE-step4-edit.md, SPIKE-step4-set.md, SPIKE-step4c-rename.md), `verify`, `changed`, and the front: `help`, `version`,
   `install` (plus the `__build-index`, `__ensure-index`, `__symdump` and
   `__buildvcs` hooks), on every OS.
 - The allow-list name of an invocation is not always argv[1]

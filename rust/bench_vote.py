@@ -42,7 +42,7 @@ def deletions(go, rs, scratch, ks):
         os.makedirs(repo)
         with open(os.path.join(repo, "big.txt"), "w") as f:
             for i in range(k):
-                f.write("keep %d\nDROP %d\n\n" % (i, i))
+                f.write("k%d\nDROP\n\n" % i)  # 50k: ~650 KB, under the walk's 1 MiB per-file cap
         subprocess.run("git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm i",
                        shell=True, cwd=repo, check=True)
         sides = {
@@ -55,9 +55,6 @@ def deletions(go, rs, scratch, ks):
         for name, (b, e) in sides.items():
             if name != "rs-whole":
                 row["plan " + name], p = timed([b, "plan", "drop", "--match", "DROP"], repo, e)
-            if name == "rs-whole" and k > 20000:
-                row["commit " + name] = None  # minutes; the 20k row shows the curve
-                continue
             row["commit " + name], p = timed([b, "commit", "drop", "--match", "DROP"], repo, e)
             results[name] = (p.returncode, p.stdout, p.stderr, hashlib.sha256(open(os.path.join(repo, "big.txt"), "rb").read()).hexdigest())
             subprocess.run(["git", "checkout", "-q", "--", "."], cwd=repo, check=True)
