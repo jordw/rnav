@@ -11,7 +11,9 @@
 #
 #   1. rsdiff: `files` natively in Rust vs Go on this repo's own tree
 #      (common + rnav lists), with separate and with one shared RNAV_HOME,
-#      and on the synthetic adversarial corpus (rust/rsdiff/mkcorpus.sh)
+#      and on the synthetic adversarial corpus (rust/rsdiff/mkcorpus.sh);
+#      `orient` and `focus` on this repo (readcmd lists plus gen_readcmd.py)
+#      and on rust/rsdiff/mkcorpus-readcmd.sh's corpus, dirty tracker included
 #   2. the index writer: rsdiff-index (the full index, symbols included, and
 #      the trigram half) on this repo and the synthetic corpus, then
 #      rs-writer-ticks (Go- vs Rust-ticked indexes over rounds of edits, the
@@ -45,6 +47,14 @@ step "1. rsdiff on this repo, one shared home"
 RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-shared scripts/rsdiff . rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (shared home)"
 step "1. rsdiff on the synthetic corpus"
 rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_TMP=$T/rsdiff-synth scripts/rsdiff "$T/synth" rust/rsdiff/synthetic.txt rust/rsdiff/platform.txt || bad "rsdiff (synthetic)"
+
+step "1. rsdiff orient/focus on this repo (fixed lists and $((40 * cases)) random files)"
+python3 rust/rsdiff/gen_readcmd.py . $((40 * cases)) "$seed" > "$T/readcmd-random.txt" || bad "gen_readcmd"
+RSDIFF_TMP=$T/rsdiff-readcmd scripts/rsdiff . rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-rnav.txt "$T/readcmd-random.txt" ||
+  bad "rsdiff orient/focus (this repo)"
+step "1. rsdiff orient/focus on the readcmd corpus (edges; a 32 MiB index, so edits go to the dirty tracker)"
+rust/rsdiff/mkcorpus-readcmd.sh "$T/rsyn" --big >/dev/null && RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" \
+  rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-synthetic.txt rust/rsdiff/readcmd-dirty.txt || bad "rsdiff orient/focus (readcmd corpus)"
 
 step "2. index writer: generated Go tables are current"
 go run ./tools/golowerdump | cmp - rust/crates/rnav/src/golower_table.rs || bad "golower_table.rs is stale (go run ./tools/golowerdump)"

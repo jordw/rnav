@@ -1,0 +1,70 @@
+# orient/focus command lists for scripts/rsdiff, for any corpus: argument
+# handling, help, flags, and names that exist nowhere. Corpus-specific lists:
+# readcmd-<corpus>.txt; random ones: gen_readcmd.py.
+# --- orient: flags
+orient --bogus
+orient -x
+orient -
+orient --
+orient -- foo
+orient --grep
+orient --kind
+orient --in
+orient --lang
+orient --glob
+orient --grep '('
+orient --grep '[z-a]'
+orient --grep 'a{2,1}'
+orient --address
+orient --address ''
+orient --address zzNoSuchSymbolAnywhere
+orient --address :zz
+orient zzNoSuchSymbolAnywhere
+orient zzNoSuchSymbolAnywhere --kind function
+orient '' --kind function --lang go
+orient --help
+orient -h
+orient --help extra
+orient foo --help
+orient --verify
+orient a b c --ballot
+orient --kind FUNCTION --in zzNoSuchDir
+orient --lang nolang
+orient --glob '[' --kind type
+orient --glob '**/' --kind type
+# --- focus: flags and targets that resolve nowhere
+focus
+focus --pad
+focus --pad 3
+focus --pad -1 x
+focus --pad abc x
+focus --pad '' zzNoSuchSymbolAnywhere
+focus --pad +2 zzNoSuchSymbolAnywhere
+focus --pad 99999999999999999999 x
+focus -x
+focus -
+focus --
+focus --bogus x
+focus --help
+focus -h
+focus x --help
+focus ''
+focus :
+focus ::
+focus :x
+focus zzNoSuchSymbolAnywhere
+focus zzNoSuchSymbolAnywhere zzOther
+focus nosuchfile.go
+focus nosuchfile.go:Foo
+focus nosuchfile.go:10
+focus nosuchfile.go:1-5
+focus nosuchdir/x.go:1-5
+focus zzNoSuchContainer:member
+focus /nonexistent/abs/path.go
+focus /nonexistent/abs/path.go:3
+focus C:/x.go:F
+focus 'C:\x.go:F'
+focus .
+focus ./
+focus ..
+focus /

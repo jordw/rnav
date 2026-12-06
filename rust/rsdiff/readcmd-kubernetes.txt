@@ -1,0 +1,53 @@
+# orient/focus on kubernetes (a 55 MB index: edits go to the dirty tracker).
+orient Kubelet
+orient NewForConfigOrDie
+orient NewForConfigOrDie --in staging
+orient Run --kind method --in pkg/kubelet
+orient syncPod --ballot
+orient --address syncPod
+orient --address NewForConfigOrDie
+orient --address kubelet.go:Run
+orient Pod --kind struct --lang go --glob '**/types.go'
+orient --grep '^New[A-Z].*Controller$' --in pkg/controller
+orient --kind type --in pkg/apis/core
+orient spec --lang yaml
+focus pkg/kubelet/kubelet.go
+focus pkg/kubelet/kubelet.go:Kubelet
+focus pkg/kubelet/kubelet.go:Run
+focus pkg/kubelet/kubelet.go:500
+focus pkg/kubelet/kubelet.go:100-140
+focus pkg/kubelet/kubelet.go:Run-syncLoop
+focus Kubelet:syncLoop
+focus Kubelet:Run
+focus syncLoop
+focus NewForConfigOrDie
+focus Run
+focus staging/src/k8s.io/api/core/v1/types.go
+focus staging/src/k8s.io/api/core/v1/types.go:Pod
+focus staging/src/k8s.io/api/core/v1/types.go:PodSpec
+focus .github/dependabot.yml
+@pkg/kubelet focus kubelet.go:syncLoop
+@pkg/kubelet focus ../../cmd/kubelet/kubelet.go
+@pkg/kubelet orient Run --in .
+# edits: the tick defers these to the dirty tracker
+!printf '\nfunc (kl *Kubelet) RsDirtyOne() {}\n\nfunc RsOnlyDirty() {}\n' >> pkg/kubelet/kubelet.go
+!printf 'package kubelet\n\nfunc RsFresh() {}\n\ntype Kubelet2 struct{}\n' > pkg/kubelet/rs_fresh.go
+!sleep 3.2
+orient RsDirtyOne
+orient RsOnlyDirty
+orient RsFresh
+orient Kubelet
+orient --address RsDirtyOne
+orient --address Kubelet.RsDirtyOne
+focus RsDirtyOne
+focus RsOnlyDirty
+focus Kubelet:RsDirtyOne
+focus Kubelet:Run
+focus Kubelet
+focus RsFresh
+focus pkg/kubelet/kubelet.go:RsOnlyDirty
+focus pkg/kubelet/rs_fresh.go
+!git checkout -q -- pkg/kubelet/kubelet.go && rm -f pkg/kubelet/rs_fresh.go
+!sleep 3.2
+orient RsOnlyDirty
+focus Kubelet:Run

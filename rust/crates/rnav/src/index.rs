@@ -819,6 +819,20 @@ fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, Nee
     Ok(Some(Loaded { header: h, files, trigrams, postings, symbols }))
 }
 
+/// store.IndexedPaths(rnavDir) != nil: the whole index loads (Go's
+/// `Unmarshal`). A path that is not UTF-8 counts as loaded and is noted
+/// (walk::note_non_utf8) so the caller can hand its command to Go.
+#[cfg_attr(not(unix), allow(dead_code))] // orient/focus are Unix-only for now
+pub fn index_loads(rnav_dir: &Path) -> bool {
+    match load_index(rnav_dir, true) {
+        Ok(l) => l.is_some(),
+        Err(_) => {
+            walk::note_non_utf8();
+            true
+        }
+    }
+}
+
 /// store.QueryTrigrams over an (already lowercased) query.
 pub fn query_trigrams(q: &[u8]) -> Vec<u32> {
     if q.len() < 3 {

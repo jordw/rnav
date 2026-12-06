@@ -1,0 +1,352 @@
+# orient/focus on the corpus rust/rsdiff/mkcorpus-readcmd.sh builds (use
+# --big for the dirty-tracker section at the end to defer rather than patch).
+# --- orient: names, ranking, filters
+orient Server
+orient server
+orient SERVER
+orient Server --ballot
+orient Close
+orient close
+orient close --kind method
+orient close --kind METHOD
+orient close --kind ſtruct
+orient Server --kind ſtruct
+orient Server --lang c++
+orient Server --lang C#
+orient Server --lang Kotlin
+orient Server --lang kotlin
+orient Server --lang 'K'otlin
+orient Server --lang yaml
+orient Server --glob '*.go'
+orient Server --glob '**/*.go'
+orient Server --glob 'go/*'
+orient Server --glob '[a-c]*/*'
+orient Server --in go
+orient Server --in go,java
+orient Server --in go --in rs
+orient Server --in ' go , rs '
+orient Server --in server.go
+orient Server --in go/server.go
+orient Server --in ./go
+orient Server --in sub
+orient Server --in /
+orient Server --grep '^S'
+orient Server --grep '(?i)^s'
+orient --grep 'é'
+orient --grep '\xff'
+orient --grep . --kind declared
+orient --kind unknown
+orient --kind module
+orient --kind trait
+orient --kind function --lang c
+orient --kind block
+orient e --lang erb
+orient deploy
+orient helper
+orient Helper
+orient F
+orient F --kind function
+orient G1
+orient a
+orient é
+orient kelvin
+orient KELVIN
+orient Kelvin
+orient ort
+orient ſort
+orient Latin
+orient Untracked
+orient NestedOnly
+orient HugeFirst
+orient FileHash
+orient filehash
+orient
+orient --ballot
+orient --kind method
+orient --lang go
+orient --glob '**/*_test.go'
+orient --in py
+# --- orient --address
+orient --address Server
+orient --address NewServer
+orient --address Close
+orient --address server.go:Close
+orient --address go/server.go:Start
+orient --address go/client.go:Start
+orient --address Start
+orient --address helper
+orient --address zz
+orient --address ./go/server.go:Close
+orient --address Server:
+orient --address Spaced
+@go orient --address server.go:NewServer
+@go orient --address ../go/server.go:NewServer
+# --- focus: files (outline vs source)
+focus go/server.go
+focus go/long.go
+focus go/hundred.go
+focus go/hundred1.go
+focus go/crlf.go
+focus go/nonl.go
+focus go/empty.go
+focus go/latin1.go
+focus go/huge.go
+focus go/untracked.go
+focus go/x.gen.go
+focus ignored/server.go
+focus go/link.go
+focus go/sub/sub.go
+focus py/models.py
+focus ts/app.ts
+focus js/util.js
+focus js/min.js
+focus rs/lib.rs
+focus java/Server.java
+focus kt/Server.kt
+focus scala/Server.scala
+focus lua/mod.lua
+focus zig/main.zig
+focus cs/Server.cs
+focus swift/Server.swift
+focus php/Server.php
+focus cpp/server.cpp
+focus c/server.c
+focus c/server.h
+focus rb/server.rb
+focus rb/show.html.erb
+focus yml/deploy.yml
+focus yml/config.yaml
+focus NOTES.md
+focus Makefile
+focus .gitignore
+focus 'sp ace/s p.go'
+focus 'go/[x].go'
+focus 'go/a:b.go'
+focus dir.go
+focus dir.go:1
+focus dir.go:x
+focus sub/n.go
+focus sub/n.go:NestedOnly
+focus noise/n00.txt:1-1
+# --- focus: file:Symbol
+focus go/server.go:Server
+focus go/server.go:Start
+focus go/server.go:Close
+focus go/server.go:Handler
+focus go/server.go:Version
+focus go/server.go:Default
+focus go/server.go:helper
+focus go/server.go:Helper
+focus go/server.go:Strt
+focus go/server.go:NewServerX
+focus go/server.go:zzzzzzzzz
+focus go/server.go:
+focus go/server.go:Start-NewServer
+focus go/server.go:NewServer-Start
+focus go/server.go:Start-Nope
+focus go/server.go:helper-helper
+focus --pad 2 go/server.go:Start-NewServer
+focus --pad 1000 go/server.go:Start-NewServer
+focus go/crlf.go:Crlf
+focus go/crlf.go:CrT
+focus go/crlf.go:M
+focus go/crlf.go:4
+focus go/crlf.go:1-20
+focus --pad 1 go/crlf.go:Crlf
+focus go/nonl.go:NoNewline
+focus go/nonl.go:1-9
+focus go/empty.go:1-3
+focus go/empty.go:X
+focus go/latin1.go:Latin
+focus 'go/latin1.go:Kelvin'
+focus go/latin1.go:ort
+focus go/huge.go:HugeLast
+focus go/huge.go:HugeFirst-HugeLast
+focus go/huge.go:5
+focus go/long.go:Long
+focus go/long.go:100
+focus go/long.go:303
+focus go/long.go:Wide
+focus go/long.go:G7
+focus go/long.go:G7-G9
+focus go/link.go:Close
+focus go/untracked.go:Untracked
+focus ignored/server.go:Start
+focus py/models.py:Model
+focus py/models.py:save
+focus py/models.py:load
+focus py/models.py:name
+focus py/models.py:helper
+focus ts/app.ts:App
+focus ts/app.ts:render
+focus ts/app.ts:main
+focus ts/app.ts:overload
+focus ts/app.ts:arrow
+focus ts/app.ts:Alias
+focus ts/app.ts:Props
+focus js/util.js:Util
+focus js/util.js:run
+focus js/min.js:m100
+focus rs/lib.rs:Server
+focus rs/lib.rs:new
+focus rs/lib.rs:close
+focus rs/lib.rs:helper
+focus rs/lib.rs:m
+focus java/Server.java:Server
+focus java/Server.java:close
+focus java/Server.java:Inner
+focus kt/Server.kt:Server
+focus kt/Server.kt:create
+focus kt/Server.kt:Registry
+focus scala/Server.scala:Server
+focus scala/Server.scala:apply
+focus lua/mod.lua:start
+focus lua/mod.lua:M.start
+focus lua/mod.lua:close
+focus zig/main.zig:Server
+focus zig/main.zig:init
+focus cs/Server.cs:Server
+focus cs/Server.cs:Port
+focus cs/Server.cs:Create
+focus swift/Server.swift:Server
+focus swift/Server.swift:start
+focus php/Server.php:Server
+focus php/Server.php:__construct
+focus cpp/server.cpp:Server
+focus cpp/server.cpp:overload
+focus cpp/server.cpp:close
+focus cpp/server.cpp:helper
+focus c/server.c:server
+focus c/server.c:server_t
+focus c/server.c:server_start
+focus c/server.c:MAX
+focus rb/server.rb:Server
+focus rb/server.rb:initialize
+focus rb/server.rb:create
+focus rb/server.rb:port
+# --- focus: file-scoped addresses
+focus yml/deploy.yml:jobs
+focus yml/deploy.yml:jobs.build
+focus yml/deploy.yml:build
+focus yml/deploy.yml:steps
+focus yml/deploy.yml:build.steps
+focus 'yml/deploy.yml:Verify rollout'
+focus 'yml/deploy.yml:steps[Verify rollout]'
+focus 'yml/deploy.yml:steps["Verify rollout"]'
+focus "yml/deploy.yml:steps['Verify rollout']"
+focus 'yml/deploy.yml:jobs.deploy.steps[Verify rollout]'
+focus "yml/deploy.yml:Quoted 'step'"
+focus 'yml/deploy.yml:[Verify rollout]'
+focus yml/deploy.yml:nope
+focus yml/deploy.yml:on.push
+focus yml/deploy.yml:2
+focus yml/config.yaml:server.port
+focus yml/config.yaml:port
+focus rb/show.html.erb:sidebar
+focus rb/show.html.erb:content_for:sidebar
+focus rb/show.html.erb:title
+focus rb/show.html.erb:nope
+# --- focus: bare symbols, containers, members
+focus NewServer
+focus NewServer2
+focus Server
+focus server
+focus Close
+focus close
+focus helper
+focus Crlf
+focus crlf
+focus FileHash
+focus filehash
+focus Kelvin
+focus kelvin
+focus ort
+focus ſort
+focus Untracked
+focus NestedOnly
+focus HugeFirst
+focus Model
+focus Model2
+focus Server:Close
+focus Server:close
+focus Server:Start
+focus Server:nope
+focus Model:save
+focus Model2:save
+focus App:render
+focus Client:Close
+focus CrT:M
+focus Registry:register
+focus Util:run
+focus Helper:help
+focus Model:
+focus NewServer:x
+focus 'zz:Close'
+# --- focus: lines and ranges
+focus go/server.go:1
+focus go/server.go:5
+focus go/server.go:15
+focus go/server.go:17
+focus go/server.go:31
+focus go/server.go:32
+focus go/server.go:33
+focus go/server.go:999
+focus go/server.go:0
+focus go/server.go:-1
+focus go/server.go:+3
+focus go/server.go:007
+focus go/server.go:9223372036854775807
+focus go/server.go:9223372036854775808
+focus go/server.go:1-5
+focus go/server.go:5-1
+focus go/server.go:0-0
+focus go/server.go:+1-+3
+focus go/server.go:30-40
+focus go/server.go:40-50
+focus go/server.go:1-9223372036854775807
+focus go/server.go:3--1
+focus go/server.go:1-2-3
+focus go/server.go:a-b
+focus --pad 2 go/server.go:15
+focus --pad 2 go/server.go:15-16
+focus --pad 0 go/server.go:Start
+focus --pad 3 go/server.go:Start
+focus --pad 3 --pad 1 go/server.go:Start
+focus --pad 9223372036854775807 go/server.go:Start
+focus go/long.go:1-3 go/long.go:300-305
+# --- focus: several targets
+focus go/server.go:Start go/server.go:Close
+focus go/server.go:Start zzNope go/client.go:Close
+focus zzNope1 zzNope2
+focus go/server.go NOTES.md
+focus Close go/server.go:1-2
+# --- paths: subdirectory cwd, .., ./, absolute, outside the repo
+@go focus server.go
+@go focus server.go:Start
+@go focus ./server.go:Start
+@go focus ../go/server.go:Start
+@go focus ../py/models.py:Model
+@go focus server.go:1-4
+@go focus sub/sub.go
+@go focus NewServer
+@go orient NewServer
+@go orient Server --in .
+@go orient Server --in sub
+@go orient Server --in ..
+@go/sub focus ../server.go:Close
+@go/sub focus ../../yml/deploy.yml
+@go/sub orient Close --in .
+@go/sub orient Close --glob '*.go' --in ../../rs
+focus ./go/server.go
+focus go/../go/server.go:Start
+focus go//server.go:Start
+focus go/./server.go
+focus ../rsyn/go/server.go:Start
+focus /etc/hostname
+focus /etc/hostname:1
+focus /etc/hostname:1-2
+focus ../outside.go
+focus 'sp ace/s p.go:Spaced'
+focus 'sp ace'
+@sub focus n.go
+@sub orient NestedOnly

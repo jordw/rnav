@@ -1,0 +1,30 @@
+# orient/focus on vscode (TS/JS, a Rust cli; a ~50 MB index).
+orient ExtensionHostManager
+orient dispose
+orient dispose --kind method --in src/vs/base
+orient registerCommand --ballot
+orient --address ExtensionHostManager
+orient --address dispose
+orient Editor --kind class --lang typescript --glob '**/editor/**'
+orient --grep '^I[A-Z].*Service$' --kind interface --in src/vs/platform
+focus src/vs/base/common/lifecycle.ts
+focus src/vs/base/common/lifecycle.ts:Disposable
+focus src/vs/base/common/lifecycle.ts:DisposableStore
+focus DisposableStore:add
+focus Disposable:dispose
+focus DisposableStore
+focus src/vs/base/common/lifecycle.ts:200
+focus src/vs/base/common/lifecycle.ts:Disposable-DisposableStore
+focus cli/src/main.rs
+focus product.json
+@src/vs/base focus common/lifecycle.ts:toDisposable
+!printf '\nexport function rsDirtyOnly(): void {}\nexport class RsDirty { run(): void {} }\n' >> src/vs/base/common/lifecycle.ts
+!sleep 3.2
+orient rsDirtyOnly
+orient RsDirty
+focus rsDirtyOnly
+focus RsDirty:run
+focus DisposableStore
+!git checkout -q -- src/vs/base/common/lifecycle.ts
+!sleep 3.2
+orient rsDirtyOnly
