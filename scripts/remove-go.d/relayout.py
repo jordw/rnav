@@ -26,7 +26,7 @@ MOVES += [(p, "bench/" + os.path.basename(p)) for p in sorted(glob.glob("rust/be
 # Text rewrites, in order (regexes). Goldens, corpora and test inputs are
 # outputs or inputs frozen as bytes: never rewritten.
 PATHS = [
-    (r"working-directory: rust\n", ""),
+    (r"^\s*working-directory: rust\n", ""),
     (r"\(cd rust && ", "("),
     (r"\bcd rust && ", ""),
     (r"--manifest-path rust/Cargo\.toml ?", ""),
@@ -40,7 +40,13 @@ PATHS = [
     (r"(?<![\w./-])rust/Cargo\.(toml|lock)", r"Cargo.\1"),
     (r"(?<![\w./-])rust/rustfmt\.toml", "rustfmt.toml"),
 ]
-SKIP = re.compile(r"^(golden/|crates/[^/]+/testdata/|docs/history\.md|CHANGELOG\.md|crates/editcore/leanto/)")
+# golden/'s own code and docs (*.py, *.md) are rewritten; its transcripts,
+# corpora and every other frozen byte are not.
+# The harness lists (harness/*.txt) are rnav arguments on the corpora: their
+# paths name files of the pinned corpus (rnav at PIN, old layout), so they
+# are never rewritten either; nor is any line marked `relayout:keep` (a path
+# into the pinned corpus inside a script).
+SKIP = re.compile(r"^(golden/(?!.*\.(py|md)$)|harness/[^/]+\.txt$|crates/[^/]+/testdata/|docs/history\.md|CHANGELOG\.md|crates/editcore/leanto/)")
 
 # Per-file fixes for relative climbs to the root, one level shorter now:
 # (file, old, new). Filled in from the dry run (scripts/remove-go --dry-run).
@@ -69,9 +75,14 @@ def main():
             text = open(f, encoding="utf-8").read()
         except (UnicodeDecodeError, OSError):
             continue
-        new = text
-        for pat, rep in PATHS:
-            new = re.sub(pat, rep, new)
+        lines = text.splitlines(keepends=True)
+        for k, ln in enumerate(lines):
+            if "relayout:keep" in ln:
+                continue
+            for pat, rep in PATHS:
+                ln = re.sub(pat, rep, ln)
+            lines[k] = ln
+        new = "".join(lines)
         if new != text:
             open(f, "w", encoding="utf-8", newline="").write(new)
             n += 1
