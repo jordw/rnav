@@ -34,10 +34,18 @@ test:
 	go test ./...
 
 # The Lean model of the edit core (spec/README.md). Needs elan; rnav's own
-# build and tests don't. `editcore` regenerates internal/editcore from it,
-# `editcore-check` fails if the committed Go is stale, `spec-check` checks
-# every spec is proved with no sorry and no non-standard axiom.
-.PHONY: editcore editcore-check spec-check
+# build and tests don't. `editcore-rs` regenerates the Rust crate
+# (rust/crates/editcore/leanto) from it, `editcore-rs-check` fails if the
+# committed Rust is stale; `editcore`/`editcore-check` do the same for the Go
+# (internal/editcore) until Go is deleted. `spec-check` checks every spec is
+# proved with no sorry and no non-standard axiom.
+.PHONY: editcore editcore-check editcore-rs editcore-rs-check spec-check
+
+editcore-rs:
+	rust/crates/editcore/gen.sh
+
+editcore-rs-check:
+	rust/crates/editcore/gen.sh --check
 
 editcore:
 	scripts/gen-editcore.sh

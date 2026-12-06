@@ -9,6 +9,9 @@
 #   (default)  Go and Rust both run and are compared (needs go)
 #   --record   Go runs; its outputs are written to rust/golden/ (needs go).
 #              Re-record after a harness list or case changes, then commit.
+#   --record-from-rust
+#              the same with the Rust binary as the oracle (RS_GOLDEN_FROM=rust):
+#              an intentional behaviour change, once Go is gone
 #   --check    Rust runs alone and must equal rust/golden/ byte for byte
 #              (no go anywhere: not on PATH, not built)
 #
@@ -74,6 +77,7 @@ while :; do
   case ${1:-} in
     --native) native=1; shift;;
     --record) gmode=record; shift;;
+    --record-from-rust) gmode=record; export RS_GOLDEN_FROM=rust; shift;;
     --check) gmode=check; shift;;
     *) break;;
   esac
@@ -92,7 +96,7 @@ exe=""; [ "$golden_os" = windows ] && exe=.exe
 # makes that the tree's state now, as the Go build below sees it.
 touch rust/crates/rnav/build.rs
 if [ $native = 1 ]; then (cd rust && cargo build --release -q -p rnav && cargo build --release -q -p parsers --bin symdump) || exit 1; else (cd rust && cargo build --release -q) || exit 1; fi
-if [ $gmode = check ]; then
+if [ $gmode = check ] || [ "${RS_GOLDEN_FROM:-go}" = rust ]; then
   : # No Go: RNAV_GO names a file that does not exist, so a hand-off fails loudly (exit 2).
 else
   go build -o "$T/rnav-go$exe" . || exit 1
