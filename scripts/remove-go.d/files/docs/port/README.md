@@ -22,7 +22,9 @@ writer, symbols included); step 2: `SPIKE-step2-orient-focus.md` (2a),
 `SPIKE-step2-files.md` (2b), `SPIKE-step2-platforms.md` (2c),
 `SPIKE-step2-merge.md` (2b on 2c, the walk cache per OS, `orient`/`focus` on
 Windows); step 3: `SPIKE-step3-refs.md`; step 4: `SPIKE-step4-edit.md`,
-`SPIKE-step4-set.md`, `SPIKE-step4-verify-changed.md`; step 5:
+`SPIKE-step4-set.md`, `SPIKE-step4-verify-changed.md`,
+`SPIKE-step4c-rename.md` (`rename` and `drop --match`: ballots, votes, the
+plan cache); step 5:
 `SPIKE-step5-front.md`; step 6: `SPIKE-step6-bytepaths.md` (paths that are
 not UTF-8).
 
@@ -237,9 +239,13 @@ Still how rnav runs on each OS (`SPIKE-step2-platforms.md`,
   - The generated `Cargo.toml` makes the `bigint` feature (num-bigint and
     friends) mandatory: `--no-default-features` does not compile.
   - The generated splice is quadratic in close-gap deletions per file:
-    `skip` on a shared `Arc` list copies it. `replace` never sets close-gap
-    and `drop --in a range` sets it once per file; `drop --match` can set it
-    once per hunk.
+    `skip` on a shared `Arc` list copies it. rnav routes around it
+    (`crates/rnav/src/edit/splice_batch.rs`): a file with many close-gap
+    edits is spliced in pieces of at most 64 edits, cut only where the
+    pieces provably give the whole-file bytes (`SPIKE-step4c-rename.md`:
+    50k deletions in one file commit in well under a second instead of
+    minutes). The fix proper is a slice view for list suffixes in leanto's
+    Rust backend, as its Go backend has.
   - The generated code trips `clippy::needless_late_init` (splice.rs), which
     is why `crates/editcore/leanto` is excluded from the workspace lint.
 - **The walk cache trusts directory timestamps**, as git's untracked cache

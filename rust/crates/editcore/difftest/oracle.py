@@ -1246,6 +1246,8 @@ def golden_snapshot(work, scratch):
             for f in sorted(fn):
                 p = os.path.join(dp, f)
                 rel = name + "/" + os.path.relpath(p, d)
+                if name == "home" and f == "rs-walk.snap":
+                    continue  # the walk cache: a cache file of its own, not part of the result
                 if f.endswith(".lock"):
                     out[rel] = "lock"
                 elif os.path.basename(dp) == "plans":
