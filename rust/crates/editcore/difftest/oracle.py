@@ -187,6 +187,9 @@ def _odd_names():
 ODD_NAMES = _odd_names()
 
 
+WIN_RESERVED = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
+
+
 def build_tree(rng, corpus, dest):
     if os.path.exists(dest):
         harnessfs.rmtree(dest)
@@ -205,6 +208,8 @@ def build_tree(rng, corpus, dest):
             data = data[s:s + rng.randint(200, 2000)]
         d = rng.choice(dirs)
         name = os.path.splitext(os.path.basename(src))[0].replace(" ", "_") or "f"
+        if os.name == "nt" and name.split(".")[0].upper() in WIN_RESERVED:
+            name = "w_" + name  # NUL, CON, … are devices on Windows (no rng draw: same trees elsewhere)
         if rng.random() < 0.08:
             name = rng.choice(["naïve name", "日本", "a b", "x,y", "dash-", "-lead"]) + name[:5]
         elif rng.random() < 0.06:
