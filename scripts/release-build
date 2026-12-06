@@ -5,16 +5,16 @@
 #   scripts/release-build <tag> <goos> <goarch> <outdir>
 #
 # Builds, for <goos>/<goarch> (linux|darwin|windows × amd64|arm64):
-#   rnav-go  the Go rnav: CGO_ENABLED=0 go build -trimpath, -s -w,
-#            -X main.version=<tag> (exactly the binary releases shipped as
-#            `rnav` before the Rust front);
+#   rnav-go  the Go rnav: CGO_ENABLED=0 go build -trimpath, -s -w,  go-only
+#            -X main.version=<tag> (exactly the binary releases shipped as  go-only
+#            `rnav` before the Rust front);  go-only
 #   rnav     the Rust front (rust/crates/rnav), cargo build --release --locked
 #            with RNAV_VERSION=<tag> (its embedded stamp, build.rs); Linux
 #            through cargo-zigbuild against glibc 2.17, so it runs on any
 #            glibc distro; Windows with a static CRT (no vcruntime DLL);
-#            macOS for 11.0 and later (Go 1.24's floor).
+#            macOS for 11.0 and later.
 # and packs <outdir>/rnav_<tag>_<goos>_<goarch>.tar.gz (.zip on Windows) with
-# both binaries, LICENSE, README.md and CHANGELOG.md under one directory,
+# the binaries, LICENSE, README.md and CHANGELOG.md under one directory,
 # deterministically (scripts/release-pack.py: sorted, fixed mtimes and
 # owners). Prints the archive's path.
 #
@@ -43,8 +43,10 @@ rm -rf "$stage"; mkdir -p "$stage"
 cd "$here"
 
 echo "release-build: $name (rust target $target)" >&2
+# go-only-begin
 CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath \
   -ldflags "-s -w -X main.version=${tag}" -o "$stage/rnav-go$exe" .
+# go-only-end
 
 builder=${RNAV_RS_BUILDER:-}
 [ -n "$builder" ] || { [ "$goos" = linux ] && builder=zigbuild || builder=cargo; }

@@ -163,9 +163,20 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
     }
 }
 
+/// safeParse: a panicking parser degrades to no symbols.
+pub fn safe_parse(f: impl FnOnce() -> Vec<SymbolInfo> + std::panic::UnwindSafe) -> Vec<SymbolInfo> {
+    std::panic::catch_unwind(f).unwrap_or_default()
+}
+
+/// Parse with recovery (`safe_parse` around `parse_lang_raw`).
 pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
-    // safeParse: a panicking parser degrades to no symbols.
-    let r = std::panic::catch_unwind(|| match lang {
+    safe_parse(|| parse_lang_raw(lang, src))
+}
+
+/// One language's parser, RAW: a panic propagates (the fuzz/robustness
+/// tests call it so a panic fails them instead of being swallowed).
+pub fn parse_lang_raw(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
+    match lang {
         Lang::Go => to_symbol_info(src, go::parse_go(src).symbols),
         Lang::Python => to_symbol_info(src, python::parse_python(src).symbols),
         Lang::TS => to_symbol_info(src, ts::parse_ts(src).symbols),
@@ -183,8 +194,7 @@ pub fn parse_lang(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
         Lang::Cpp => to_symbol_info(src, cpp::parse_cpp(src).symbols),
         Lang::Zig => to_symbol_info(src, zig::parse_zig(src).symbols),
         Lang::Rust => to_symbol_info(src, rust::parse_rust(src).symbols),
-    });
-    r.unwrap_or_default()
+    }
 }
 
 /// yamlToSymbolInfo's lineSpanSymbol: ParentIndex -1, no receiver.

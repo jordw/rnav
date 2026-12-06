@@ -232,3 +232,8 @@ mod tests {
         assert_eq!(fields("a\u{a0}b  c".as_bytes()), vec![&b"a"[..], b"b", b"c"]);
     }
 }
+
+// Go test port (rust/GO-TESTS.md).
+#[cfg(test)]
+#[path = "gotests_blockscan.rs"]
+mod gotests_blockscan;

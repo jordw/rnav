@@ -245,4 +245,59 @@ mod tests {
         let got: Vec<&str> = embedded::HELP_TOPICS.iter().map(|(t, _)| *t).collect();
         assert_eq!(got, want);
     }
+
+    /// main_test.go TestHelpTopicsMatchCheatsheet: every topic is named in the
+    /// installed cheatsheet, every alias lands on a topic and shadows none,
+    /// and the cheatsheet's topic list names only real topics.
+    #[test]
+    fn help_topics_match_cheatsheet() {
+        let topics: Vec<&str> = embedded::HELP_TOPICS.iter().map(|(t, _)| *t).collect();
+        assert!(!topics.is_empty(), "no embedded help topics");
+        for t in &topics {
+            assert!(AGENT_DOC.contains(t), "AGENTS.md doesn't mention help topic {t:?}");
+        }
+        for (alias, t) in ALIASES {
+            assert!(topics.contains(t), "alias {alias:?} points at missing topic {t:?}");
+            assert!(!topics.contains(alias), "alias {alias:?} shadows a real topic");
+        }
+        let marker = "`rnav help <topic>` — ";
+        let i = AGENT_DOC.find(marker).expect("AGENTS.md lost its topic list");
+        let list = &AGENT_DOC[i + marker.len()..];
+        let list = &list[..list.find('.').unwrap()];
+        for name in list.split(',') {
+            assert!(topics.contains(&name.trim()), "AGENTS.md lists help topic {:?}, which doesn't exist", name.trim());
+        }
+    }
+
+    /// TestCheatsheetCoversSurface: every read and edit command, verify, and
+    /// every commit intent appear in the cheatsheet.
+    #[test]
+    fn cheatsheet_covers_surface() {
+        for c in cmdspec::REGISTRY {
+            if c.category == Category::Meta && c.name != "verify" {
+                continue;
+            }
+            assert!(AGENT_DOC.contains(&format!("rnav {}", c.name)), "AGENTS.md never shows `rnav {}`", c.name);
+        }
+        for intent in ["rename", "replace", "insert", "drop", "set", "create"] {
+            assert!(
+                AGENT_DOC.contains(&format!("commit {intent}")) || AGENT_DOC.contains(&format!("commit\n  {intent}")),
+                "AGENTS.md never shows `commit {intent}`"
+            );
+        }
+    }
+
+    /// TestCommandHelpListsFlags.
+    #[test]
+    fn command_help_lists_flags() {
+        for c in cmdspec::REGISTRY {
+            let mut out = Vec::new();
+            command_help(&mut out, c);
+            let out = String::from_utf8(out).unwrap();
+            assert!(out.starts_with(&format!("rnav {}", c.name)), "{}: help starts {out:?}", c.name);
+            for f in c.flags {
+                assert!(out.contains(&format!("--{}", f.name)), "rnav help {} doesn't list --{}", c.name, f.name);
+            }
+        }
+    }
 }

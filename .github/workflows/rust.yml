@@ -9,6 +9,11 @@ on:
     branches: [main, 'ci/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      golden_record:
+        description: 'Record the macOS and Windows goldens from Go (rs-ci-diff --native --record) and upload them as artifacts to commit'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -156,3 +161,81 @@ jobs:
           cargo clippy -p rnav --all-targets --locked -- -D warnings
       - name: Hand-off against the Go binary
         run: scripts/handoff-test "rust/target/release/rnav$(go env GOEXE)" "rnav-go$(go env GOEXE)" 50
+
+  # The goldens (rust/golden/README.md): Rust alone against Go's frozen
+  # outputs, with every Go toolchain hidden from PATH (the runner image has
+  # one), as it will run once Go is deleted. Linux: every check; macOS and
+  # Windows join once their goldens are recorded (golden-record below).
+  golden:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: golden-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Golden checks, no Go on PATH
+        run: |
+          p=""; IFS=: read -r -a dirs <<< "$PATH"
+          for d in "${dirs[@]}"; do [ -x "$d/go" ] || p=${p:+$p:}$d; done
+          export PATH=$p; unset GOROOT
+          ! command -v go
+          scripts/rs-ci-diff --check "$RUNNER_TEMP/rs-ci-diff"
+
+  # By hand (workflow_dispatch, golden_record): the per-OS goldens of macOS
+  # and Windows, recorded from Go, uploaded as artifacts to commit under
+  # rust/golden/ (Linux's are recorded locally: scripts/rs-ci-diff --record).
+  golden-record:
+    if: ${{ inputs.golden_record }}
+    name: golden-record (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Configure git
+        run: |
+          git config --global core.autocrlf false
+          git config --global user.name "rnav CI"
+          git config --global user.email "ci@rnav.invalid"
+          git config --global init.defaultBranch main
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: python3 on PATH (Windows has only python)
+        run: |
+          if ! command -v python3 >/dev/null; then
+            mkdir -p "$HOME/shim"
+            printf '#!/bin/sh\nexec python "$@"\n' > "$HOME/shim/python3"
+            chmod +x "$HOME/shim/python3"
+            echo "$HOME/shim" >> "$GITHUB_PATH"
+          fi
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Record (from Go), then check (Rust alone)
+        run: |
+          scripts/rs-ci-diff --native --record "$RUNNER_TEMP/rec"
+          scripts/rs-ci-diff --native --check "$RUNNER_TEMP/chk"
+          git status --short rust/golden
+      - uses: actions/upload-artifact@v4
+        with:
+          name: golden-${{ matrix.os }}
+          path: rust/golden

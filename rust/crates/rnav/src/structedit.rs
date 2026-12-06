@@ -2144,3 +2144,7 @@ mod tests {
         assert_eq!(quote_byte(0), "'\\x00'");
     }
 }
+
+#[cfg(test)]
+#[path = "structedit_tests.rs"]
+mod go_tests;

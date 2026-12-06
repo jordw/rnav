@@ -206,16 +206,28 @@ pub fn write_all_at(f: &fs::File, buf: &[u8], off: u64) -> io::Result<()> {
 /// atomic.Rename: os.Rename (`os_rename`), retried on Windows while another
 /// process holds the target (or source) open without FILE_SHARE_DELETE.
 pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
-    const BACKOFF_MS: [u64; 7] = [10, 20, 40, 80, 150, 300, 400];
     let retryable = |e: &io::Error| cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33));
-    let mut r = os_rename(from, to);
-    for ms in BACKOFF_MS {
+    rename_retry(|| os_rename(from, to), retryable, |ms| std::thread::sleep(std::time::Duration::from_millis(ms)))
+}
+
+/// atomic.renameBackoff: about a second in all.
+const RENAME_BACKOFF_MS: [u64; 7] = [10, 20, 40, 80, 150, 300, 400];
+
+/// atomic.renameRetry: `op` until it succeeds, fails for good, or the
+/// backoff runs out (the last error then).
+fn rename_retry<E>(
+    mut op: impl FnMut() -> Result<(), E>,
+    retryable: impl Fn(&E) -> bool,
+    mut sleep: impl FnMut(u64),
+) -> Result<(), E> {
+    let mut r = op();
+    for ms in RENAME_BACKOFF_MS {
         match &r {
             Err(e) if retryable(e) => {}
             _ => return r,
         }
-        std::thread::sleep(std::time::Duration::from_millis(ms));
-        r = os_rename(from, to);
+        sleep(ms);
+        r = op();
     }
     r
 }
@@ -421,5 +433,67 @@ mod tests {
         rename(&b, &deep.join("c")).unwrap();
         assert_eq!(fs::read(fix_long_path(&deep.join("c"))).unwrap(), b"new");
         let _ = fs::remove_dir_all(fix_long_path(&dir));
+    }
+
+    /// internal/atomic rename_test.go: TestRenameRetry_*.
+    #[test]
+    fn rename_retry_backoff() {
+        let (mut calls, mut slept) = (0, 0);
+        let r: Result<(), &str> = rename_retry(
+            || {
+                calls += 1;
+                if calls < 4 {
+                    Err("busy")
+                } else {
+                    Ok(())
+                }
+            },
+            |e| *e == "busy",
+            |ms| slept += ms,
+        );
+        assert_eq!((r, calls, slept), (Ok(()), 4, 70), "succeeds after transient failures");
+
+        let (mut calls, mut slept) = (0, 0);
+        let r: Result<(), &str> = rename_retry(
+            || {
+                calls += 1;
+                Err("busy")
+            },
+            |_| true,
+            |ms| slept += ms,
+        );
+        assert_eq!((r, calls), (Err("busy"), RENAME_BACKOFF_MS.len() + 1), "gives up");
+        assert!((900..=1500).contains(&slept), "total backoff {slept} ms, want about a second");
+
+        let mut calls = 0;
+        let r: Result<(), &str> = rename_retry(
+            || {
+                calls += 1;
+                Err("busy")
+            },
+            |_| false,
+            |_| panic!("slept"),
+        );
+        assert_eq!((r, calls), (Err("busy"), 1), "a permanent error is not retried");
+    }
+
+    /// TestRename_ReplacesOpenTarget: a rename over a file another handle
+    /// holds open (released 50 ms later) succeeds.
+    #[test]
+    fn rename_replaces_open_target() {
+        let dir = std::env::temp_dir().join(format!("rnav-fsx-open-{}", std::process::id()));
+        mkdir_all_private(&dir).unwrap();
+        let (src, dst) = (dir.join("src"), dir.join("dst"));
+        fs::write(&src, b"new").unwrap();
+        fs::write(&dst, b"old").unwrap();
+        let f = fs::File::open(&dst).unwrap();
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            drop(f);
+        });
+        rename(&src, &dst).unwrap();
+        t.join().unwrap();
+        assert_eq!(fs::read(&dst).unwrap(), b"new");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

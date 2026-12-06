@@ -342,9 +342,9 @@ focus go/../go/server.go:Start
 focus go//server.go:Start
 focus go/./server.go
 focus ../rsyn/go/server.go:Start
-focus /etc/hostname
-focus /etc/hostname:1
-focus /etc/hostname:1-2
+focus "$corpus.outside.txt"
+focus "$corpus.outside.txt:1"
+focus "$corpus.outside.txt:1-2"
 focus ../outside.go
 focus 'sp ace/s p.go:Spaced'
 focus 'sp ace'

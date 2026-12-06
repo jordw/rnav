@@ -50,3 +50,7 @@ pub fn extract_trigrams(data: &[u8], seen: &mut [u8], dirty: &mut Vec<u32>) -> V
     }
     out
 }
+
+#[cfg(test)]
+#[path = "trigram/gotests_trigram.rs"]
+mod gotests_trigram;

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""CLI differential oracle for `plan set` / `commit set` (rust/SPIKE-step4-set.md):
+"""\
+# go-only-begin
+CLI differential oracle for `plan set` / `commit set` (rust/SPIKE-step4-set.md):
 Go rnav against the Rust rnav (RNAV_RS_NATIVE=plan,commit), on the same
 trees, compared per step: stdout, stderr, exit code, every file's bytes, mode
 and symlink target, and what the run wrote outside the tree (RNAV_HOME, the
@@ -7,12 +9,25 @@ commit-lock files). The machinery is editcore/difftest/oracle.py's (trees,
 run_seq, classify, the counting wrapper for hand-offs); the cases are set's.
 
   set_oracle.py --go <rnav-go> --rust <rnav> --go-dump <setdump> --corpus DIR... [-n N] [--seed S] --scratch DIR
+# go-only-else
+# CLI oracle for `plan set` / `commit set` (rust/SPIKE-step4-set.md): rnav
+# against rust/golden/set-oracle/, per step: stdout, stderr, exit code, every
+# file's bytes, mode and symlink target, and what the run wrote outside the
+# tree (RNAV_HOME, the commit-lock files). The machinery is
+# editcore/difftest/oracle.py's golden loop; the cases are set's.
+#
+#   set_oracle.py --rust <rnav> [--corpus DIR...] [-n N] [--seed S] --scratch DIR
+# go-only-end
 
 Each tree is oracle.py's tree (real corpus files, CRLF, read-only, symlinks,
 generated files...) plus JSON/YAML files taken whole from the corpus (k8s,
 helm, workflows, package.json, tsconfig...) and set fixtures (CRLF, BOM,
 multi-doc, empty, read-only, a symlink, a subdir, a file with no extension).
+# go-only-begin
 Existing paths come from probing Go's structedit (set_diff.py's probe), so
+# go-only-else
+# Existing paths come from probing structedit (set_diff.py's probe), so
+# go-only-end
 most cases hit real keys; the rest exercise every argument form and error.
 """
 import argparse, collections, json, os, random, shutil, sys
@@ -89,10 +104,17 @@ def set_targets(files):
                   or r.startswith("real/"))
 
 
+# go-only-begin
 def probe_tree(go_dump, scratch, files, rng):
     rels = set_targets(files)
     docs = [(r.encode(), files[r]) for r in rels]
     known = set_diff.probe(go_dump, scratch, docs, rng, 4)
+# go-only-else
+# def probe_tree(dumper, scratch, files, rng):
+#     rels = set_targets(files)
+#     docs = [(r.encode(), files[r]) for r in rels]
+#     known = set_diff.probe(dumper, scratch, docs, rng, 4)
+# go-only-end
     return {r: k for r, k in zip(rels, known)}
 
 
@@ -177,18 +199,67 @@ def gen_set(rng, files, paths):
     return argv, stdin, cwd, extra
 
 
+def golden_main(args, golden, gh):
+    # go-only-begin
+    """RS_GOLDEN=record|check: oracle.py's golden loop with set's trees and
+    cases. Paths are probed (record only) with the recording side's
+    structedit: Go's setdump, or `rnav __setdump` (RS_GOLDEN_FROM=rust);
+    the steps and frozen trees in the golden make check need neither."""
+    # go-only-else
+    # """RS_GOLDEN=check|record: oracle.py's golden loop with set's trees and
+    # cases. Paths are probed (record only) with `rnav __setdump`; the steps
+    # and frozen trees in the golden make check need no probing."""
+    # go-only-end
+    corpus, set_corpus, dump = [], [], None
+    if golden.mode() == "record":
+        corpus = oracle.load_corpus(args.corpus)
+        set_corpus = set_diff.corpus_files(args.corpus, random.Random(args.seed), 4000, 64 << 10)
+        # go-only-begin
+        if gh.side() == "go":
+            dump = os.path.abspath(args.go_dump)
+        else:
+            rs = os.path.abspath(args.rust)
+            dump = lambda cp, op: set_diff.run_rust(rs, cp, op)  # noqa: E731
+        # go-only-else
+        # dump = set_diff.rust_dumper(os.path.abspath(args.rust))
+        # go-only-end
+
+    def new_tree(rng, t, gen):
+        files = build(rng, corpus, set_corpus, gen)
+        pd = os.path.join(os.path.abspath(args.scratch), "probe")
+        os.makedirs(pd, exist_ok=True)
+        paths = probe_tree(dump, pd, files, rng)
+        return (files, paths), {}, False, "nogo"
+
+    def new_steps(rng, state):
+        files, paths = state
+        steps = []
+        for _ in range(rng.choices([1, 2, 3, 4], [60, 20, 12, 8])[0]):
+            argv, stdin, cwd, extra = gen_set(rng, files, paths)
+            mode = rng.choices(["file", "pipe", "idle"], [85, 13, 2])[0]
+            steps.append((argv, stdin, cwd, extra, mode))
+        return steps
+
+    return oracle.golden_main(args, "set-oracle/%s/set_oracle.txt" % golden.osname(), new_tree, new_steps,
+                              summary_name="set_oracle")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--go", required=True)
+    ap.add_argument("--go", help="the Go rnav (not needed in check mode)")  # go-only
     ap.add_argument("--rust", required=True)
-    ap.add_argument("--go-dump", required=True)
-    ap.add_argument("--corpus", nargs="+", required=True)
+    ap.add_argument("--go-dump", help="tools/setdump (diff mode and record from Go)")  # go-only
+    ap.add_argument("--corpus", nargs="+", help="corpus dirs (not needed in check mode)")
     ap.add_argument("-n", type=int, default=300)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--scratch", required=True)
     ap.add_argument("--trees", type=int, default=25)
-    ap.add_argument("--keep", type=int, default=3)
+    ap.add_argument("--keep", type=int, default=3)  # go-only
     args = ap.parse_args()
+    golden, gh = oracle._golden_libs()
+    # go-only-begin
+    if gh.side():
+        return golden_main(args, golden, gh)
     args.go, args.rust = os.path.abspath(args.go), os.path.abspath(args.rust)
     rng = random.Random(args.seed)
     corpus = oracle.load_corpus(args.corpus)
@@ -256,6 +327,9 @@ def main():
     with open(os.path.join(scratch, "failures.json"), "w") as f:
         json.dump(kept, f, indent=1)
     return 1 if fails else 0
+    # go-only-else
+    # return golden_main(args, golden, gh)
+    # go-only-end
 
 
 if __name__ == "__main__":

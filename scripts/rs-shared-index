@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""rs-shared-index: Go and Rust rnav on ONE index (rust/README.md, "One index").
+"""rs-shared-index: rnav on ONE index, alternating and racing (rust/README.md, "One index").
+# go-only-begin
 
     scripts/rs-shared-index [--go <rnav-go>] [--rs <rust rnav>] [--races N]
 
@@ -32,17 +33,69 @@ every write to `rnav-go __ensure-index` instead (the step-0 shape), and then
 only checks that Rust needs no Go while nothing changed.
 
 Runs on Linux, macOS and Windows. Exit 0 when everything matched.
+
+Golden modes (rust/golden/README.md, RS_GOLDEN=record|check): there is one
+binary, and it plays both sides of every phase (check: Rust, so the
+alternation and the races are Rust-vs-Rust on one index; record: Go, or Rust
+with RS_GOLDEN_FROM=rust). The repo is the pinned corpus (materialize.py
+--fresh), commits get fixed ids, and every "quiet run" reference (the
+command on a private, freshly built index) is recorded to / read from
+rust/golden/rs-shared-index/<os>/quiet.txt, outputs normalised ($SCRATCH,
+$HOME). The Go/Rust mixed parts go: no Go process exists, so RNAV_GO names a
+file that does not exist and any hand-off fails as a differing output.
+Everything else holds as in diff mode: the shared index is never rebuilt,
+stays trusted, the text-only phase, the races' allowed outputs.
+# go-only-else
+#
+#     scripts/rs-shared-index [--rs <rnav>] [--races N] [--steps N] [--seed S]
+#
+# On the pinned corpus (materialize.py --fresh; commits get fixed ids), one
+# binary plays both sides of every phase:
+#
+# 1. alternate: `files` commands take turns on one RNAV_HOME, with edits in
+#    between (modify, add, delete, commit, a burst of files), the tick's walk
+#    TTL aged each time. Every output must equal the quiet-run reference (the
+#    command on a private, freshly built index), the two turns must equal each
+#    other, and the index must never be rebuilt (the extractor-version stamp
+#    is only written by a full build) nor stop being trusted (stamp +
+#    FlagSymbolsComplete).
+# 2. text-only: the same in a second repo whose files yield no symbols at all
+#    (only .md/.txt): the index is built once and trusted with zero symbols,
+#    never rebuilt across commands and edits.
+# 3. race: N rounds of 8 processes started together on one index: cold (no
+#    index), stale (edits past the TTL), and against a concurrent writer
+#    flipping a file between two versions. Every output must be one a quiet
+#    run gives; under the writer, line by line (see race_round: one output may
+#    mix the two versions, never anything else). Afterwards the index must be
+#    trusted, answer `files` and `orient` like a fresh one, and never have
+#    been rebuilt after the cold start.
+#
+# Every quiet-run reference is checked against (RS_GOLDEN=check, the default)
+# or recorded to (RS_GOLDEN=record) rust/golden/rs-shared-index/<os>/quiet.txt,
+# outputs normalised ($SCRATCH, $HOME). Runs on Linux, macOS and Windows.
+# Exit 0 when everything matched.
+# go-only-end
 """
 import argparse, os, random, re, shutil, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# go-only-begin
 # The index header (internal/codeindex/store/format.go): 72 bytes in format 4,
 # NumSymbols at 44, Flags at 68; FlagSymbolsComplete = 1. And the stamp Go's
 # indexStamp() writes after a full build.
+# go-only-else
+# # The index header: 72 bytes in format 4, NumSymbols at 44, Flags at 68;
+# # FlagSymbolsComplete = 1. And the stamp a full build writes.
+# go-only-end
 HEADER = 72
 FLAG_SYMBOLS_COMPLETE = 1
 STAMP = b"format 4 extractor 3\n"
-GO_WRITER = False  # --go-writer
+GO_WRITER = False  # --go-writer  go-only
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rust", "golden"))
+import golden  # noqa: E402
+GMODE = golden.mode()
+GSIDE = None  # golden modes: the one binary that plays both sides ("go" or "rs")  go-only
+GT = None
 
 
 def sh(args, **kw):
@@ -50,6 +103,7 @@ def sh(args, **kw):
 
 
 EXE = ".exe" if os.name == "nt" else ""
+# go-only-begin
 
 WRAPPER_GO = r'''package main
 
@@ -89,43 +143,70 @@ def counting_wrapper(tmp):
             f.write("module wrap\n\ngo 1.21\n")
         sh(["go", "build", "-o", exe, "."], cwd=src)
     return exe
+# go-only-end
 
 
 class Repo:
+    # go-only-begin
     def __init__(self, tmp, go, rs, name="repo", files=None):
         """A copy of this repository's HEAD, or (files) a repo of just those."""
         self.tmp, self.go, self.rs = tmp, go, rs
+    # go-only-else
+    # def __init__(self, tmp, rs, name="repo", files=None):
+    #     """The pinned corpus, or (files) a repo of just those."""
+    #     self.tmp, self.rs = tmp, rs
+    # go-only-end
         self.root = os.path.join(tmp, name)
         os.makedirs(self.root)
-        if files is None:
-            arch = sh(["git", "archive", "--format=tar", "HEAD"], cwd=HERE).stdout
-            subprocess.run(["tar", "-x", "-C", self.root], input=arch, check=True)
+        if files is None and GMODE:
+            sh([sys.executable, os.path.join(HERE, "rust", "golden", "corpus", "materialize.py"), "--fresh", self.root])
+        elif files is None:  # go-only
+            arch = sh(["git", "archive", "--format=tar", "HEAD"], cwd=HERE).stdout  # go-only
+            subprocess.run(["tar", "-x", "-C", self.root], input=arch, check=True)  # go-only
         else:
             for rel, text in files.items():
                 self.write(rel, text)
-        self.git("init", "-q")
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "init")
+        if not (files is None and GMODE):
+            self.git("init", "-q")
+            self.git("add", "-A")
+            self.git("commit", "-q", "-m", "init")
         self.home = os.path.join(tmp, "home-" + name)
+        # go-only-begin
         self.go_log = os.path.join(tmp, "go-calls-" + name)
         # RNAV_GO for Rust: Go, counting every hand-off and __ensure-index
         # (a compiled wrapper: Windows cannot spawn a shell script).
-        self.go_wrap = counting_wrapper(tmp)
+        # Golden modes: no Go at all, a hand-off fails.
+        self.go_wrap = os.path.join(tmp, "no-rnav-go" + EXE) if GMODE else counting_wrapper(tmp)
+        # go-only-end
 
     def git(self, *a):
         sh(["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "core.autocrlf=false", *a], cwd=self.root)
 
+    # go-only-begin
     def run(self, which, args, home=None):
+        if GMODE:
+            which = GSIDE
         env = dict(os.environ, RNAV_HOME=home or self.home, RNAV_GO=self.go_wrap, RNAV_VERIFY_CMD="",
                    RS_SHARED_GO_LOG=self.go_log, RS_SHARED_GO_REAL=self.go)
         if which == "rs":
-            env.update(RNAV_RS_NATIVE="files")
+            # Golden modes: every command natively (there is no Go to hand
+            # `orient` to).
+            env.update(RNAV_RS_NATIVE=args[0] if GMODE else "files")
             if GO_WRITER:
                 env["RNAV_RS_GO_WRITER"] = "1"
             exe = self.rs
         else:
             exe = self.go
         p = subprocess.run([exe, *args], cwd=self.root, env=env, capture_output=True)
+    # go-only-else
+    # def run(self, who, args, home=None):
+    #     """rnav `args` in the repo; `who` (a side's name) only labels the run."""
+    #     env = dict(os.environ, RNAV_HOME=home or self.home, RNAV_VERIFY_CMD="")
+    #     p = subprocess.run([self.rs, *args], cwd=self.root, env=env, capture_output=True)
+    # go-only-end
+        if GMODE:
+            subs = [(self.tmp, "$SCRATCH"), (os.path.realpath(self.tmp), "$SCRATCH"), (os.environ.get("HOME", ""), "$HOME")]
+            return (p.returncode, golden.norm(p.stdout, subs), golden.norm(p.stderr, subs))
         return (p.returncode, p.stdout, p.stderr)
 
     def index_dir(self, home=None):
@@ -159,6 +240,7 @@ class Repo:
         h = self.header()
         return h[0] if h else -1
 
+    # go-only-begin
     def ensure_calls(self):
         """How many times Rust ran Go's __ensure-index (handed a write to Go)."""
         try:
@@ -173,9 +255,14 @@ class Repo:
                 return len(f.read().splitlines())
         except OSError:
             return 0
+    # go-only-end
 
     def trusted(self):
+        # go-only-begin
         """Go's rule (EnsureFreshTrigram): stamp + FlagSymbolsComplete."""
+        # go-only-else
+        # """Trusted: the full-build stamp and FlagSymbolsComplete."""
+        # go-only-end
         d = self.index_dir()
         try:
             with open(os.path.join(d, "extractor-version"), "rb") as f:
@@ -213,11 +300,36 @@ class Repo:
                     raise
                 time.sleep(0.01)
 
-    def reference(self, args):
-        """Go on a private home, built from scratch for this one query."""
+    def reference(self, args, key):
+        # go-only-begin
+        """Go on a private home, built from scratch for this one query.
+        Golden modes: recorded under `key`, or (check) read back."""
+        # go-only-else
+        # """rnav on a private home, built from scratch for this one query:
+        # recorded under `key`, or (check) read back."""
+        # go-only-end
+        title = "%s: %s" % (key, " ".join(args))
+        if GMODE == "check":
+            f = GT.golden.get(title.encode())
+            GT.seen.add(title.encode())
+            if f is None:
+                fail("no quiet-run reference in the golden for %r (re-record)" % title)
+                return (-1, b"", b"")
+            f = dict(f)
+            return (int(f[b"exit"]), f[b"stdout"], f[b"stderr"])
+        r = self._reference(args)
+        if GMODE == "record":
+            GT.put(title, [("exit", r[0]), ("stdout", r[1]), ("stderr", r[2])])
+        return r
+
+    def _reference(self, args):
         home = tempfile.mkdtemp(dir=self.tmp, prefix="home-ref-")
         try:
-            return self.run("go", args, home=home)
+            return self.run("go", args, home=home)  # go-only
+            # go-only-begin
+            # go-only-else
+            # return self.run("quiet", args, home=home)
+            # go-only-end
         finally:
             shutil.rmtree(home, ignore_errors=True)
 
@@ -246,40 +358,58 @@ QUERIES = [
 
 
 def alternate(repo, rng, steps):
-    print("== alternate: %d steps, Go and Rust taking turns on one index" % steps)
+    print("== alternate: %d steps, Go and Rust taking turns on one index" % steps)  # go-only
+    # go-only-begin
+    # go-only-else
+    # print("== alternate: %d steps, taking turns on one index" % steps)
+    # go-only-end
     edits = [
         lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
         lambda i: repo.write("scripts/zz_new_%d.py" % i, "def zzpy_%d():\n    return 'zzmarker'\n" % i),
         lambda i: os.path.exists(os.path.join(repo.root, "scripts/zz_new_%d.py" % (i - 1))) and os.remove(os.path.join(repo.root, "scripts/zz_new_%d.py" % (i - 1))),
         lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md"), encoding="utf-8", newline="").read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
         lambda i: [repo.write("newdir%d/f%d.ts" % (i, k), "export function zzts_%d_%d() { return 'zzmarker' }\n" % (i, k)) for k in range(30)],
-        lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),
+        lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),  # relayout:keep (a file of the pinned corpus)
     ]
     stamp0 = None
     for i in range(steps):
         if i > 0:
             edits[(i - 1) % len(edits)](i)
             repo.age_walk_stamp()
-        first, second = ("go", "rs") if i % 2 == 0 else ("rs", "go")
+        first, second = ("go", "rs") if i % 2 == 0 else ("rs", "go")  # go-only
+        # go-only-begin
+        # go-only-else
+        # first, second = ("a", "b") if i % 2 == 0 else ("b", "a")
+        # go-only-end
         q = QUERIES[i % len(QUERIES)]
-        calls0 = repo.ensure_calls()
+        calls0 = repo.ensure_calls()  # go-only
         a = repo.run(first, q)
         b = repo.run(second, q)
+        # go-only-begin
         if not GO_WRITER and repo.ensure_calls() != calls0:
             fail("step %d: Rust ran Go's __ensure-index %d time(s); its writer is native" % (i, repo.ensure_calls() - calls0))
-        ref = repo.reference(q)
+        # go-only-end
+        ref = repo.reference(q, "alternate %d" % i)
         if i == 0:
             stamp0 = repo.stamp_id()
             if stamp0 is None:
                 fail("no index after the first command")
         if a != ref:
-            fail("step %d %s %s differs from a fresh Go index:\n  got %s\n  want %s" % (i, first, q, show(a), show(ref)))
+            fail("step %d %s %s differs from a fresh Go index:\n  got %s\n  want %s" % (i, first, q, show(a), show(ref)))  # go-only
+            # go-only-begin
+            # go-only-else
+            # fail("step %d %s %s differs from a fresh index:\n  got %s\n  want %s" % (i, first, q, show(a), show(ref)))
+            # go-only-end
         if b != a:
             fail("step %d: %s after %s differs on %s:\n  %s\n  %s" % (i, second, first, q, show(b), show(a)))
         if repo.stamp_id() != stamp0:
             fail("step %d: the shared index was rebuilt (stamp rewritten) by %s/%s" % (i, first, second))
         if not repo.trusted():
-            fail("step %d: index not trusted by Go's rule (stamp %r, header %r)" % (i, open(os.path.join(repo.index_dir(), "extractor-version"), "rb").read(), repo.header()))
+            fail("step %d: index not trusted by Go's rule (stamp %r, header %r)" % (i, open(os.path.join(repo.index_dir(), "extractor-version"), "rb").read(), repo.header()))  # go-only
+            # go-only-begin
+            # go-only-else
+            # fail("step %d: index not trusted (stamp %r, header %r)" % (i, open(os.path.join(repo.index_dir(), "extractor-version"), "rb").read(), repo.header()))
+            # go-only-end
         if repo.symbols() <= 0:
             fail("step %d: the index lost its symbols (header %r)" % (i, repo.header()))
     print("   %d steps, %d commands" % (steps, steps * 2))
@@ -293,10 +423,17 @@ TEXT_FILES = {
 }
 
 
+# go-only-begin
 def text_only(tmp, go, rs, steps):
     """A repo with no symbols at all: one build, then trusted and reused."""
     print("== text-only: %d steps, Go and Rust on a symbol-less repo" % steps)
     repo = Repo(tmp, go, rs, name="textrepo", files=TEXT_FILES)
+# go-only-else
+# def text_only(tmp, rs, steps):
+#     """A repo with no symbols at all: one build, then trusted and reused."""
+#     print("== text-only: %d steps on a symbol-less repo" % steps)
+#     repo = Repo(tmp, rs, name="textrepo", files=TEXT_FILES)
+# go-only-end
     queries = [["files", "zzmarker"], ["files", "--regex", "zz[a-z]+_[0-9]+"], ["files", "zzmarker", "--context", "1"]]
     edits = [
         lambda i: repo.write("docs/notes.txt", "echo foxtrot\nzzmarker golf zzstep_%d\n" % i),
@@ -305,39 +442,55 @@ def text_only(tmp, go, rs, steps):
     ]
     stamp0 = None
     for i in range(steps):
+        # go-only-begin
         # Odd steps edit; even steps change nothing, so there Rust must not
         # need Go at all.
+        # go-only-else
+        # # Odd steps edit; even steps change nothing.
+        # go-only-end
         edited = i % 2 == 1
         if edited:
             edits[(i // 2) % len(edits)](i)
             repo.age_walk_stamp()
+        # go-only-begin
         first, second = ("go", "rs") if (i // 2) % 2 == 0 else ("rs", "go")
+        # go-only-else
+        # first, second = ("a", "b") if (i // 2) % 2 == 0 else ("b", "a")
+        # go-only-end
         q = queries[i % len(queries)]
-        calls0 = repo.go_calls()
+        calls0 = repo.go_calls()  # go-only
         a = repo.run(first, q)
         b = repo.run(second, q)
-        rs_go_calls = repo.go_calls() - calls0
-        ref = repo.reference(q)
+        rs_go_calls = repo.go_calls() - calls0  # go-only
+        ref = repo.reference(q, "text-only %d" % i)
         if i == 0:
             stamp0 = repo.stamp_id()
             if stamp0 is None:
                 fail("text-only: no index after the first command")
         if a != ref:
+            # go-only-begin
             fail("text-only step %d %s %s differs from a fresh Go index:\n  got %s\n  want %s" % (i, first, q, show(a), show(ref)))
+            # go-only-else
+            # fail("text-only step %d %s %s differs from a fresh index:\n  got %s\n  want %s" % (i, first, q, show(a), show(ref)))
+            # go-only-end
         if b != a:
             fail("text-only step %d: %s after %s differs on %s:\n  %s\n  %s" % (i, second, first, q, show(b), show(a)))
         if repo.stamp_id() != stamp0:
             fail("text-only step %d: the index was rebuilt (stamp rewritten) by %s/%s" % (i, first, second))
         if not repo.trusted() or repo.symbols() != 0:
             fail("text-only step %d: index not trusted with 0 symbols (header %r)" % (i, repo.header()))
+        # go-only-begin
         if not GO_WRITER and rs_go_calls:
             fail("text-only step %d: Rust ran Go %d time(s); its writer is native" % (i, rs_go_calls))
         if i > 0 and not edited and rs_go_calls:
             fail("text-only step %d: Rust ran Go %d time(s) with nothing changed" % (i, rs_go_calls))
     print("   %d steps, %d commands, %d Go processes run by Rust" % (steps, steps * 2, repo.go_calls()))
+        # go-only-else
+    # print("   %d steps, %d commands" % (steps, steps * 2))
+        # go-only-end
 
 
-def race_round(repo, rng, kind, nproc=8):
+def race_round(repo, rng, kind, nproc=8, rnd=0):
     if kind == "cold":
         shutil.rmtree(repo.home, ignore_errors=True)
     q = rng.choice(QUERIES[:3] + QUERIES[4:])
@@ -364,7 +517,11 @@ def race_round(repo, rng, kind, nproc=8):
         repo.age_walk_stamp()
 
     stamp_before = repo.stamp_id()
-    order = ["go", "rs"] * (nproc // 2)
+    order = ["go", "rs"] * (nproc // 2)  # go-only
+    # go-only-begin
+    # go-only-else
+    # order = ["a", "b"] * (nproc // 2)
+    # go-only-end
     rng.shuffle(order)
 
     def one(k):
@@ -383,11 +540,11 @@ def race_round(repo, rng, kind, nproc=8):
     # What a quiet run gives, for every state the tree went through.
     allowed = []
     if kind == "writer":
-        for s in states:
+        for k, s in enumerate(states):
             repo.write(target, s)
-            allowed.append(repo.reference(q))
+            allowed.append(repo.reference(q, "race %d %s, state %d" % (rnd, kind, k)))
     else:
-        allowed.append(repo.reference(q))
+        allowed.append(repo.reference(q, "race %d %s" % (rnd, kind)))
     for who, r in results:
         if kind != "writer":
             if r not in allowed:
@@ -404,11 +561,19 @@ def race_round(repo, rng, kind, nproc=8):
         fail("race %s: the index was rebuilt during the race" % kind)
     if not repo.trusted():
         fail("race %s: index not trusted afterwards" % kind)
+    # go-only-begin
     # After the race: both binaries answer like a fresh index, symbols included.
+    # go-only-else
+    # # After the race: two runs answer like a fresh index, symbols included.
+    # go-only-end
     repo.age_walk_stamp()
     for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
-        want = repo.reference(qq)
-        for who in ("go", "rs"):
+        want = repo.reference(qq, "after race %d %s" % (rnd, kind))
+        for who in ("go", "rs"):  # go-only
+        # go-only-begin
+        # go-only-else
+        # for who in ("a", "b"):
+        # go-only-end
             got = repo.run(who, qq)
             if got != want:
                 fail("after race %s: %s %s: %s\n  want %s" % (kind, who, qq, show(got), show(want)))
@@ -444,8 +609,13 @@ def racy_mix_problem(r, allowed, unopenable=None):
     writer is caught after the race, against a fresh index.
 
     On Windows a file being replaced (MoveFileEx over it) is for a moment
+    # go-only-begin
     delete-pending: an open of it then fails (ERROR_ACCESS_DENIED), Go's
     and Rust's alike, and the query skips the file as unreadable. So there
+    # go-only-else
+    # delete-pending: an open of it then fails (ERROR_ACCESS_DENIED), and the
+    # query skips the file as unreadable. So there
+    # go-only-end
     (`unopenable`: the flipping file's path) lines of that one file may be
     missing; every other file's lines must still all be there."""
     if r[0] not in (0, 1):
@@ -479,17 +649,37 @@ def racy_mix_problem(r, allowed, unopenable=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--go")
+    ap.add_argument("--go")  # go-only
     ap.add_argument("--rs", default=os.path.join(HERE, "rust/target/release/rnav" + EXE))
     ap.add_argument("--races", type=int, default=3)
     ap.add_argument("--steps", type=int, default=18)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--go-writer", action="store_true")
+    ap.add_argument("--go-writer", action="store_true")  # go-only
     a = ap.parse_args()
-    global GO_WRITER
+    # go-only-begin
+    global GO_WRITER, GSIDE, GT
     GO_WRITER = a.go_writer
+    # go-only-else
+    # global GT
+    # go-only-end
     tmp = tempfile.mkdtemp(prefix="rs-shared-index-")
-    go = a.go
+    go = a.go  # go-only
+    if GMODE:
+        # go-only-begin
+        frm = os.environ.get("RS_GOLDEN_FROM", "go") or "go"
+        if frm not in ("go", "rust"):
+            sys.exit("RS_GOLDEN_FROM=%r: want go or rust" % frm)
+        GSIDE = "go" if GMODE == "record" and frm == "go" else "rs"
+        # go-only-end
+        GT = golden.Transcript("rs-shared-index/%s/quiet.txt" % golden.osname())
+        # Commits with fixed ids.
+        os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t.invalid", GIT_COMMITTER_NAME="t",
+                          GIT_COMMITTER_EMAIL="t@t.invalid", GIT_AUTHOR_DATE="2026-01-02T00:00:00Z",
+                          GIT_COMMITTER_DATE="2026-01-02T00:00:00Z")
+        # go-only-begin
+        print("golden %s: %s plays both sides (no Go/Rust mix)" % (GMODE, {"go": "Go", "rs": "Rust"}[GSIDE]))
+        if GSIDE == "rs":
+            go = os.path.join(tmp, "no-rnav-go" + EXE)
     if not go:
         go = os.path.join(tmp, "rnav-go" + EXE)
         sh(["go", "build", "-o", go, "."], cwd=HERE)
@@ -499,13 +689,33 @@ def main():
     t0 = time.time()
     alternate(repo, rng, a.steps)
     text_only(tmp, go, os.path.abspath(a.rs), a.steps)
+        # go-only-else
+        # print("golden %s: rnav plays both sides" % GMODE)
+    # rng = random.Random(a.seed)
+    # repo = Repo(tmp, os.path.abspath(a.rs))
+    # t0 = time.time()
+    # alternate(repo, rng, a.steps)
+    # text_only(tmp, os.path.abspath(a.rs), a.steps)
+        # go-only-end
     for r in range(a.races):
         for kind in ("cold", "stale", "writer"):
-            print("== race %d: %s, 4 Go + 4 Rust" % (r + 1, kind))
+            # go-only-begin
+            print("== race %d: %s, %s" % (r + 1, kind, "8 %s" % {"go": "Go", "rs": "Rust"}[GSIDE] if GMODE else "4 Go + 4 Rust"))
             calls0 = repo.ensure_calls()
-            race_round(repo, rng, kind)
+            race_round(repo, rng, kind, rnd=r + 1)
             if not GO_WRITER and repo.ensure_calls() != calls0:
                 fail("race %d %s: Rust ran Go's __ensure-index %d time(s); its writer is native" % (r + 1, kind, repo.ensure_calls() - calls0))
+            # go-only-else
+            # print("== race %d: %s, 8 processes" % (r + 1, kind))
+            # race_round(repo, rng, kind, rnd=r + 1)
+            # go-only-end
+    if GT is not None:
+        if GMODE == "check":
+            unused = [t for t in GT.order if t not in GT.seen]
+            for t in unused[:10]:
+                fail("golden reference never used: %r (re-record)" % t)
+        else:
+            GT.save()
     print("rs-shared-index: %s in %.1fs (%d failures; %d writer-race outputs mixed the file's two versions, accepted%s)"
           % ("OK" if not FAILS else "FAILED", time.time() - t0, len(FAILS), len(MIXED),
              "; %d missed the file while Windows had it delete-pending, accepted" % len(UNOPENABLE) if os.name == "nt" else ""))

@@ -1,0 +1,11 @@
+# <final path> <source now> <sha256 of the source the replacement was written against> (source - : a new file)
+README.md README.md 9930186dee26286342f310fdee2b2ff44beeee85bdd055d012b5103ce7c0c6aa
+DESIGN.md DESIGN.md 9696f30389838625b50f4d0e5a8e8e7d1b550bdb17d3466c726af460faa7f0d3
+RELEASING.md RELEASING.md dd755d2dc3b3d6350f6009b7868d293aedd6c12f9e970db37b2dccfda37b382a
+STABILITY.md STABILITY.md 73e224a26e462e80262bb607d868fb8a6132a7973ea3f07477b527a4c1529e91
+CHANGELOG.md CHANGELOG.md ec6d82c49939bf7c01ec138be3fa8d101019d1e89f9f2356f1b57a2d36e955d7
+spec/README.md spec/README.md 3efff0d5d5bf1f42c80597741a6790f80fb72e9653fa5a0a2911e91573fa9a09
+docs/port/README.md rust/README.md a1e11e063049a046682cabf2e559969352d21cb38524ec77510852b001c32be9
+CONTRIBUTING.md - -
+.github/workflows/ci.yml .github/workflows/ci.yml d577760a8d0f52204c6da51c4cc7c18b693507f843002db049a047df108582c2
+rust/golden/README.md rust/golden/README.md 1c2f93275debb56e3b46e627f1c9b11bd595081ac0c11b8a3dc3ff84f998bb68

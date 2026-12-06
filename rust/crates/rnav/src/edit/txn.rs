@@ -651,3 +651,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+#[path = "txn_tests.rs"]
+pub(crate) mod go_tests;

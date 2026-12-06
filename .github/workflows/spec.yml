@@ -1,16 +1,21 @@
 name: Spec
 
 # The Lean model of the edit core (spec/README.md): every spec proved, and
-# the committed Go in internal/editcore is what the Lean generates. Separate
-# from CI: building and testing rnav never needs Lean.
+# the committed generated code is what the Lean generates: the Rust crate
+# rust/crates/editcore/leanto (the core rnav runs).
+# Until Go is deleted also internal/editcore (scripts/remove-go drops the Go  go-only
+# lines, marked as this one is).  go-only
+# Separate from CI: building and testing rnav never needs Lean.
 
 on:
   push:
     branches: [main, 'ci/**']
     paths:
       - 'spec/**'
-      - 'internal/editcore/**'
-      - 'scripts/gen-editcore.sh'
+      - 'rust/crates/editcore/leanto/**'
+      - 'rust/crates/editcore/gen.sh'
+      - 'internal/editcore/**'  # go-only
+      - 'scripts/gen-editcore.sh'  # go-only
       - 'Makefile'
       - '.github/workflows/spec.yml'
   workflow_dispatch:
@@ -38,5 +43,9 @@ jobs:
           key: lean-${{ runner.os }}-${{ hashFiles('spec/lean-toolchain', 'spec/lake-manifest.json') }}
       - name: Every spec proved
         run: make spec-check
+      - name: Generated Rust up to date
+        run: make editcore-rs-check
+      # go-only-begin (scripts/remove-go deletes this step)
       - name: Generated Go up to date
         run: make editcore-check
+      # go-only-end

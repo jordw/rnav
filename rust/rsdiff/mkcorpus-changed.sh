@@ -280,6 +280,8 @@ commit -m 'c6 empty' && git tag c6
 # A git that refuses a local submodule still gets c7/c8 (as empty commits).
 if git -c protocol.file.allow=always submodule --quiet add "$d-subsrc" mods/sub 2>/dev/null; then
   (cd mods/sub && git checkout -q HEAD~1)
+  # A relative url: the commit ids do not depend on where the corpus is.
+  git config -f .gitmodules submodule.mods/sub.url "../$(basename "$d")-subsrc"
 fi
 git add -A && commit -m 'c7 submodule' && git tag c7
 if [ -e mods/sub/.git ]; then (cd mods/sub && git checkout -q main 2>/dev/null || git checkout -q master); fi

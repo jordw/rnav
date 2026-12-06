@@ -1306,4 +1306,24 @@ mod tests {
         assert!(!equal_fold("ab", "a"));
         assert!(equal_fold("\u{212A}elvin", "kelvin"));
     }
+
+    /// internal/rpath rpath_test.go: Rel, Abs, FromUser.
+    #[test]
+    fn rpath_helpers() {
+        let root = OS.join(&["r", "repo"]);
+        assert_eq!(
+            OS.rpath_rel(&root, &OS.join(&[&root, "internal", "plan", "plan.go"])).as_deref(),
+            Some("internal/plan/plan.go")
+        );
+        assert_eq!(OS.rpath_rel(&root, &root).as_deref(), Some("."));
+        assert_eq!(OS.rpath_abs("root", "a/b/c.go"), OS.join(&["root", "a", "b", "c.go"]));
+        for (input, flavor, want) in [
+            (r"internal\plan", WINDOWS, "internal/plan"),
+            (r"internal\plan\x.go:Sym", WINDOWS, "internal/plan/x.go:Sym"),
+            ("internal/plan", WINDOWS, "internal/plan"),
+            (r"a\b", UNIX, r"a\b"),
+        ] {
+            assert_eq!(flavor.from_user(input), want, "{input:?}");
+        }
+    }
 }

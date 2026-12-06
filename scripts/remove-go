@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# remove-go: delete Go from rnav, mechanically. NOT RUN YET: run it once, after
+# the last command is native (rename, drop --match) and the cutover, on a
+# clean main. It edits the work tree and stages everything; it never commits.
+#
+#   scripts/remove-go [--no-relayout] [--force]
+#   scripts/remove-go --dry-run <scratch dir> [--no-relayout]
+#
+# What it does, in order (each step says what it touched):
+#   1. preconditions: a clean tree; the Linux goldens exist (rust/golden/*/linux
+#      or common); darwin/windows goldens missing is a warning (record them
+#      with the golden-record job first: rust/golden/README.md)
+#   2. deletes every Go source and Go-only tool: main.go, the root *_test.go,
+#      go.mod, go.sum, internal/ (the Go implementation; internal/editcore,
+#      the Go output of the Lean spec, included), tools/ (Go oracles and
+#      generators: the goldens replace them), experiments/ Go code (vote,
+#      callgraph, the rust spike's Go benches), rust/rsdiff/set_seeds.go and
+#      set_cov_gaps.py (Go coverage),
+#      scripts/gen-editcore.sh (Go editcore generation), scripts/handoff-test,
+#      the hand-off's tests and probe (rust/crates/rnav/tests/handoff.rs,
+#      examples/handoff_probe.rs), .github/workflows/rust.yml (folded into
+#      ci.yml)
+#   3. marked lines: in every tracked text file, a line ending in a
+#      `go-only` comment is deleted; a block from `go-only-begin` to
+#      `go-only-end` is deleted, except its `go-only-else` part, whose lines
+#      are kept with their first comment marker (`# ` or `// `) removed
+#   4. replacement files: scripts/remove-go.d/files/<path> (the docs as they
+#      read without Go, the Go-free workflows and release scripts) replace
+#      <path>; files.manifest names the source each was written against and
+#      its sha256, and a source that changed since is refused (--force: warn)
+#   5. the Rust side of the hand-off: scripts/remove-go.d/rust-nohandoff.patch
+#      (git apply --3way): every command native, no rnav-go, no RNAV_GO, no
+#      RNAV_RS_NATIVE, no __ensure-index hand-off, no RNAV_FROM_RS
+#   6. rs-ci-diff and the harnesses: check mode is the default, record means
+#      record from Rust (the go-only blocks of step 3 do this)
+#   7. relayout (skipped with --no-relayout): the Cargo workspace moves to the
+#      repo root (Cargo.toml, Cargo.lock, rustfmt.toml, crates/), the goldens to
+#      golden/, the harness lists and scripts to harness/, the port's logs to
+#      docs/port/; every path naming the old places is rewritten
+#      (scripts/remove-go.d/relayout.py)
+#   8. audit: what still mentions Go in tracked files, by kind (the Go language
+#      as a feature is expected: parser, `go vet`, fixtures)
+#
+# --dry-run <dir>: clone this repo (HEAD) into <dir>, run the above there,
+# then with no Go toolchain on PATH: cargo build/test/clippy/fmt and
+# scripts/rs-ci-diff --check. Prints a summary; the real repo is untouched.
+set -euo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+relayout=1; force=0; dry=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --no-relayout) relayout=0;;
+    --force) force=1;;
+    --dry-run) dry=$2; shift;;
+    *) sed -n '2,46p' "$0"; exit 2;;
+  esac
+  shift
+done
+
+if [ -n "$dry" ]; then
+  # The dry run: a clone of HEAD, Go removed there, then built and checked
+  # with every Go toolchain off PATH.
+  [ ! -e "$dry" ] || { echo "remove-go: $dry exists" >&2; exit 2; }
+  git clone -q --no-local "$here" "$dry"
+  # Uncommitted harness inputs are not part of HEAD: say so instead of guessing.
+  [ -z "$(git -C "$here" status --porcelain)" ] || echo "remove-go --dry-run: note: uncommitted changes in $here are not in the dry run"
+  flags=(); [ $relayout = 0 ] && flags+=(--no-relayout); [ $force = 1 ] && flags+=(--force)
+  (cd "$dry" && git config user.name "remove-go dry run" && git config user.email "dry@rnav.invalid" &&
+    scripts/remove-go "${flags[@]}") || { echo "remove-go --dry-run: remove-go failed"; exit 1; }
+  exec "$here/scripts/remove-go.d/verify-no-go" "$dry"
+fi
+
+cd "$here"
+d=scripts/remove-go.d
+say() { echo "remove-go: $*"; }
+
+# --- 1. preconditions
+[ -z "$(git status --porcelain)" ] || { say "the work tree is not clean"; exit 1; }
+[ -d rust/golden ] || { say "no rust/golden: record the goldens first (rust/golden/README.md)"; exit 1; }
+for os in linux darwin windows; do
+  if ! find rust/golden -path "*/$os/*" -type f | grep -q .; then
+    if [ $os = linux ]; then say "no Linux goldens"; exit 1; fi
+    say "WARNING: no $os goldens: rs-ci-diff --check fails on $os until they are recorded (golden-record job)"
+  fi
+done
+
+# --- 2. Go sources and Go-only tools
+rmlist=(main.go go.mod go.sum internal tools
+  experiments/go.mod experiments/vote experiments/callgraph experiments/rust
+  rust/rsdiff/set_seeds.go rust/rsdiff/set_cov_gaps.py scripts/gen-editcore.sh scripts/handoff-test
+  rust/crates/rnav/tests/handoff.rs rust/crates/rnav/examples/handoff_probe.rs
+  .github/workflows/rust.yml
+  rust/bench_changed.py rust/bench_edit.py rust/bench_files.py rust/bench_readcmd.py rust/bench_writer.py
+  rust/crates/parsers/bench.sh rust/crates/editcore/bench scripts/classify-diff)
+# (the benches timed Go against Rust: SPIKE-*.md keep their numbers;
+# classify-diff drove Go tests of internal/refs against real lexers)
+# experiments/rust is the Go-vs-Rust spike (Go benches and the Rust code they
+# measured): its memo moves to docs/port/ with the other port logs.
+if [ -f experiments/rust/MEMO.md ]; then mkdir -p docs/port && git mv -k experiments/rust/MEMO.md docs/port/SPIKE-0-memo.md; fi
+while IFS= read -r f; do rmlist+=("$f"); done < <(git ls-files ':(top)*_test.go' | grep -v /)
+n=0
+for p in "${rmlist[@]}"; do
+  if git ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
+    n=$((n + $(git ls-files -- "$p" | wc -l))); git rm -r -q -- "$p"
+  fi
+done
+left=$(git ls-files '*.go' ':!:rust/golden/**' ':!:rust/crates/*/testdata/**' ':!:**/testdata/**' | head -20)
+say "2. deleted $n tracked files"
+[ -z "$left" ] || { say "Go sources left outside testdata (add them to rmlist or move them):"; echo "$left"; exit 1; }
+
+# --- 3, 4, 6. marked lines, replacement files
+python3 "$d/apply.py" --markers --files $([ $force = 1 ] && echo --force)
+
+# --- 5. the Rust side of the hand-off
+if [ -s "$d/rust-nohandoff.patch" ]; then
+  git apply --3way --index "$d/rust-nohandoff.patch" || { say "rust-nohandoff.patch does not apply: regenerate it (scripts/remove-go.d/README.md)"; exit 1; }
+  say "5. applied rust-nohandoff.patch"
+else
+  say "5. no rust-nohandoff.patch"; exit 1
+fi
+
+# --- 7. relayout
+if [ $relayout = 1 ]; then python3 "$d/relayout.py"; fi
+
+# The remove-go machinery itself goes last (the dry run keeps a copy in the
+# caller's checkout).
+git rm -r -q scripts/remove-go scripts/remove-go.d
+git add -A .
+
+# --- 8. audit: what still names Go the implementation (history excluded:
+# docs/port/, docs/history.md, CHANGELOG.md). Go the language (`go vet`,
+# .go files, go.mod as a project marker) is a feature and not listed.
+python3 - <<'PY'
+import re, subprocess
+files = subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.split()
+pat = re.compile(r"(\bgo (?:build|test|run|env|install)\b|golang\.org|rnav-go|\bRNAV_GO\b|RNAV_RS_NATIVE|RNAV_FROM_RS|setup-go|handofflog|\binternal/[a-z]|\btools/(?:rsoracle|setdump|coredump|golowerdump|winpathdump|isprintdump|handofflog))")
+skip = re.compile(r"^(golden/|rust/golden/|docs/port/|docs/history\.md|CHANGELOG\.md)|/testdata/|\.(lock|xz|bundle|tar)$")
+per = {}
+for f in files:
+    if skip.search(f):
+        continue
+    try:
+        for i, ln in enumerate(open(f, encoding="utf-8", errors="replace"), 1):
+            for m in pat.finditer(ln):
+                per.setdefault(f, []).append((i, m.group(1)))
+    except (IsADirectoryError, FileNotFoundError):
+        pass
+n = sum(len(v) for v in per.values())
+print(f"remove-go: 8. audit: {n} mentions of Go the implementation in {len(per)} files (history docs excluded):")
+for f in sorted(per, key=lambda f: -len(per[f])):
+    v = per[f]
+    print(f"  {f}: {len(v)}  ({', '.join(sorted({k for _, k in v}))[:100]}; first line {v[0][0]})")
+PY
+say "done: review \`git status\` and commit"

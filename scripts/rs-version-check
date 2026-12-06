@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# go-only-begin
 # rs-version-check: `rnav version`, Go vs Rust (rust/SPIKE-step5-front.md).
 #
 #   scripts/rs-version-check <rnav-go> <rust rnav> [scratch dir]
@@ -19,21 +20,84 @@
 #      another branch, non-semver and pseudo-version-shaped tags, dirty and
 #      untracked files, a shallow clone, an unborn repo, no repo at all.
 #      Each: `go build` there vs `rnav __buildvcs` there.
+#
+# Golden modes (rust/golden/README.md; RS_GOLDEN=record|check):
+#   the clones come from the pinned corpus (rust/golden/corpus/materialize.py
+#   --history: rnav at PIN, real commit ids) instead of this checkout, and
+#   commits made by a scenario get a fixed author and date, so every
+#   scenario's version string is the same on every run.
+#   record  per scenario, `go build` + `version` there (or, with
+#           RS_GOLDEN_FROM=rust, `rnav __buildvcs` there) is written to
+#           rust/golden/version/<os>/version.txt. From go, part 1 runs as in
+#           diff mode (Go is here anyway).
+#   check   per scenario, `rnav __buildvcs` must equal the golden; no go.
+#           Part 1 keeps only Rust's self-consistency: the string baked into
+#           <rust rnav> against `__buildvcs .` on this checkout (+dirty lag
+#           noted). Go's stamping of the live checkout cannot be checked
+#           without Go: after the cutover the Rust string is its own truth,
+#           and the frozen scenarios pin the algorithm.
+# go-only-else
+# # rs-version-check: `rnav version`'s dev string (rust/crates/rnav/src/buildvcs.rs)
+# # against rust/golden/version/<os>/version.txt (rust/golden/README.md).
+# #
+# #   scripts/rs-version-check <rnav> [scratch dir]
+# #
+# # Release builds print `rnav <tag>` (RNAV_VERSION; scripts/release-check checks
+# # the archives). Dev builds print a string build.rs computes from the git
+# # checkout, Go's VCS stamping as it was at the cutover:
+# #   1. this checkout: the string baked into <rnav> against the algorithm run
+# #      now (`rnav __buildvcs .`, or $RS_VCS_AT_BUILD, its output saved at build
+# #      time); a dev build's `+dirty` lag is reported, not failed;
+# #   2. clones of the pinned corpus (rust/golden/corpus/materialize.py
+# #      --history) in every state the algorithm distinguishes: no tags, tags at
+# #      HEAD (lightweight, annotated, prerelease, +build, v2+, several), tags
+# #      below HEAD (pseudo-version bases), a tag only on another branch,
+# #      non-semver and pseudo-version-shaped tags, dirty and untracked files, a
+# #      shallow clone, an unborn repo, no repo at all; commits a scenario makes
+# #      get a fixed author and date. Each: `rnav __buildvcs` there.
+# #   check   (default) each scenario must equal the golden
+# #   record  (RS_GOLDEN=record) each scenario is written to the golden
+# go-only-end
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
+# go-only-begin
 GO_BIN=$1; RS=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); T=${3:-$(mktemp -d)}; mkdir -p "$T"
-exe=$(go env GOEXE)
+gmode=${RS_GOLDEN:-}; from=${RS_GOLDEN_FROM:-go}
+case $gmode in ""|record|check) ;; *) echo "rs-version-check: RS_GOLDEN=$gmode: want record or check"; exit 2;; esac
+[ "$gmode" = check ] && from=rust
+# go-only-else
+# RS=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); T=${2:-$(mktemp -d)}; mkdir -p "$T"
+# gmode=${RS_GOLDEN:-check}
+# case $gmode in record|check) ;; *) echo "rs-version-check: RS_GOLDEN=$gmode: want record or check"; exit 2;; esac
+# go-only-end
+GP() { python3 "$here/rust/golden/golden.py" "$@"; }
+exe=""; [ "$(GP os)" = windows ] && exe=.exe  # go-only
+GT=version/$(GP os)/version.txt
+checked=()
 pass=0; failed=0
 ok() { pass=$((pass+1)); echo "ok    $1: $2"; }
+# go-only-begin
 bad() { failed=$((failed+1)); echo "FAIL  $1: go '$2' rs '$3'"; }
 vcs() { (cd "$1" && RNAV_RS_NATIVE=__buildvcs RNAV_GO=/nonexistent "$RS" __buildvcs . | tr -d '\r'); }
 
 # RS_VCS_AT_BUILD: the algorithm's answer saved when <rnav-go> was built
+# go-only-else
+# bad() { failed=$((failed+1)); echo "FAIL  $1: want '$2' got '$3'"; }
+# vcs() { (cd "$1" && "$RS" __buildvcs . | tr -d '\r'); }
+#
+# # RS_VCS_AT_BUILD: the algorithm's answer saved when rnav was built
+# go-only-end
 # (rs-ci-diff), so a file written during a long run does not count.
-g=$("$GO_BIN" version | tr -d '\r')
 if [ -n "${RS_VCS_AT_BUILD:-}" ]; then r=$(cat "$RS_VCS_AT_BUILD"); else r=$(vcs "$here"); fi
-[ "$g" = "$r" ] && ok "this checkout (algorithm)" "$g" || bad "this checkout (algorithm)" "$g" "$r"
+# go-only-begin
+if [ "$from" = go ]; then
+  g=$("$GO_BIN" version | tr -d '\r')
+  [ "$g" = "$r" ] && ok "this checkout (algorithm)" "$g" || bad "this checkout (algorithm)" "$g" "$r"
+else echo "note  this checkout: no Go here; only the baked-in string vs the algorithm is checked"; fi
 b=$(RNAV_RS_NATIVE=version RNAV_GO=/nonexistent "$RS" version | tr -d '\r')
+# go-only-else
+# b=$("$RS" version | tr -d '\r')
+# go-only-end
 if [ "$b" = "$r" ]; then ok "this checkout (baked into rnav)" "$b"
 elif [ "${b%+dirty}" = "${r%+dirty}" ]; then echo "note  baked-in '$b' vs now '$r': only +dirty differs (build.rs ran before the tree changed; touch rust/crates/rnav/build.rs)"
 else bad "this checkout (baked into rnav)" "$r" "$b"; fi
@@ -41,20 +105,49 @@ else bad "this checkout (baked into rnav)" "$r" "$b"; fi
 C=$T/vc
 G=(git -c user.name=t -c user.email=t@t -c tag.gpgSign=false -c commit.gpgSign=false)
 untag() { (cd "$C" && git tag -l | while IFS= read -r t; do git tag -d "$t" >/dev/null; done); }
-fresh() { rm -rf "$C" && git clone -q --no-local "$here" "$C" && untag; }
+src=$here  # go-only
+if [ -n "$gmode" ]; then  # go-only
+  # The pinned corpus, and fixed dates for the commits scenarios make.
+  src=$T/pinned; rm -rf "$src"
+  python3 "$here/rust/golden/corpus/materialize.py" "$src" --history >/dev/null || { echo "rs-version-check: materialize failed"; exit 1; }
+  export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+    GIT_AUTHOR_DATE=2027-01-01T00:00:00Z GIT_COMMITTER_DATE=2027-01-01T00:00:00Z
+  [ "$gmode" = record ] && GP begin "$GT"
+fi  # go-only
+fresh() { rm -rf "$C" && git clone -q --no-local "$src" "$C" && untag; }
 # check <name> [<shell run in the clone first>]
 check() {
   local name=$1
   if [ -n "${2:-}" ]; then (cd "$C" && eval "$2") >/dev/null 2>&1 || { failed=$((failed+1)); echo "FAIL  $name: setup failed"; return; }; fi
-  local gv
-  if ! gv=$(cd "$C" && go build -o "$T/vc-go$exe" . 2>&1 && "$T/vc-go$exe" version | tr -d '\r'); then
-    failed=$((failed+1)); echo "FAIL  $name: go build: $gv"; return
+  # go-only-begin
+  local gv rv
+  if [ "$from" = go ] && [ "$gmode" != check ]; then
+    if ! gv=$(cd "$C" && go build -o "$T/vc-go$exe" . 2>&1 && "$T/vc-go$exe" version | tr -d '\r'); then
+      failed=$((failed+1)); echo "FAIL  $name: go build: $gv"; return
+    fi
   fi
-  local rv; rv=$(vcs "$C")
-  [ "$gv" = "$rv" ] && ok "$name" "$gv" || bad "$name" "$gv" "$rv"
+  if [ "$gmode" != record ] || [ "$from" = rust ]; then rv=$(vcs "$C"); fi
+  case $gmode in
+    "") [ "$gv" = "$rv" ] && ok "$name" "$gv" || bad "$name" "$gv" "$rv";;
+    record) [ "$from" = rust ] && gv=$rv
+      GP put "$GT" "$name" "version=$gv" && ok "$name" "recorded $gv";;
+  # go-only-else
+  # local rv
+  # rv=$(vcs "$C")
+  # case $gmode in
+  #   record) GP put "$GT" "$name" "version=$rv" && ok "$name" "recorded $rv";;
+  # go-only-end
+    check) checked+=("$name")
+      if GP check "$GT" "$name" "version=$rv"; then ok "$name" "$rv"
+      else failed=$((failed+1)); echo "FAIL  $name: rust '$rv' differs from the golden"; fi;;
+  esac
 }
 
-fresh || { echo "rs-version-check: cannot clone $here"; exit 1; }
+fresh || { echo "rs-version-check: cannot clone $here"; exit 1; }  # go-only
+# go-only-begin
+# go-only-else
+# fresh || { echo "rs-version-check: cannot clone $src"; exit 1; }
+# go-only-end
 check "clean clone, no tags"
 check "untracked file" 'echo x > untracked.txt'
 check "modified file" 'rm untracked.txt && echo x >> README.md'
@@ -84,12 +177,21 @@ check "short tags v1 and v1.2" 'git tag v1 && git tag v1.2 HEAD~1'
 fresh
 check "new commit after tag" 'git tag v0.3.0 && echo y > new.txt && git add new.txt && '"${G[*]}"' commit -qm next'
 rm -rf "$C"
-if git clone -q --depth 3 "file://$(cd "$here" && (pwd -W 2>/dev/null || pwd))" "$C" 2>/dev/null; then
+if git clone -q --depth 3 "file://$(cd "$src" && (pwd -W 2>/dev/null || pwd))" "$C" 2>/dev/null; then
   untag; check "shallow clone, depth 3" 'git tag v1.1.0 HEAD~1'
 else echo "skip  shallow clone: git cannot clone file:// here"; fi
-rm -rf "$C"; mkdir -p "$C" && git -C "$here" archive HEAD | tar -x -C "$(cd "$C" && pwd)"
+rm -rf "$C"; mkdir -p "$C" && git -C "$src" archive HEAD | tar -x -C "$(cd "$C" && pwd)"
 check "no repository (archive)"
 check "unborn repository" 'git init -q'
+
+case $gmode in
+  record) GP close "$GT" || { failed=$((failed+1)); echo "FAIL  writing $GT"; };;
+  check) # a golden scenario no longer run is a failure too
+    while IFS= read -r t; do
+      found=0; for c in "${checked[@]}"; do [ "$c" = "$t" ] && found=1 && break; done
+      [ $found = 1 ] || { failed=$((failed+1)); echo "FAIL  $t: in the golden, not run (re-record)"; }
+    done < <(GP titles "$GT" | tr -d '\r');;
+esac
 
 echo "rs-version-check: $((pass+failed)) checks, $pass passed, $failed failed"
 [ "$failed" = 0 ]

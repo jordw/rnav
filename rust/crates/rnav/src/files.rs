@@ -1158,3 +1158,101 @@ pub fn ensure_index_here() -> i32 {
         }
     }
 }
+
+#[cfg(test)]
+mod go_tests {
+    use super::*;
+
+    fn lm(text: &str) -> LineMatch {
+        LineMatch { path: "f".into(), line: 1, text: text.into() }
+    }
+
+    /// files_test.go TestWordOnly.
+    #[test]
+    fn word_only_cases() {
+        for (pattern, text, keep) in [
+            ("->D", "x->D = 1;", true),
+            ("->D", "x->Data = 1;", false),
+            ("->D", "x->Data; y->D;", true),
+            ("takeFlag", "args, ok := takeFlag(args, f)", true),
+            ("takeFlag", "args, v := takeFlagValue(args, f)", false),
+            ("NB", "#define NB 32", true),
+            ("NB", "#define NBANDS 32", false),
+            ("NB", "xNB", false),
+        ] {
+            assert_eq!(word_only(vec![lm(text)], pattern.as_bytes()).len() == 1, keep, "{pattern:?} {text:?}");
+        }
+    }
+
+    /// looptag_test.go TestMatchColumns: the 1-based columns a hit's loop
+    /// lookup uses (loop_at adds the 1).
+    #[test]
+    fn match_columns_cases() {
+        let cols = |pats: &[&str], regex: bool, line: &str| -> Vec<usize> {
+            let pats: Vec<Arg> = pats.iter().map(|p| p.as_bytes().to_vec()).collect();
+            match_columns(&pats, regex, false)
+                .iter()
+                .flat_map(|re| re.find_iter(line.as_bytes()).map(|m| m.start() + 1).collect::<Vec<_>>())
+                .collect()
+        };
+        assert_eq!(cols(&[".comments"], false, "  photos.each { |p| p.comments }"), vec![22]);
+        assert_eq!(cols(&[r"\.where\("], true, "A.where(x).where(y)"), vec![2, 11]);
+    }
+
+    /// verify_test.go TestRegexSyntax: what files' "looks like a regex" hint fires on.
+    #[test]
+    fn regex_syntax_cases() {
+        let rs = regex::bytes::Regex::new(REGEX_SYNTAX).unwrap();
+        for (p, want) in [
+            (r"a\|b", true),
+            ("foo.*bar", true),
+            ("^def ", true),
+            ("end$", true),
+            ("[abc]x", true),
+            ("(get|set)Value", true),
+            ("a || b", false),
+            ("obj.method(", false),
+            ("->Data", false),
+            ("x[0]", true),
+        ] {
+            assert_eq!(rs.is_match(p.as_bytes()), want, "{p:?}");
+        }
+    }
+
+    /// dispatch_test.go TestRebaseArgFrom.
+    #[test]
+    fn rebase_arg_from_cases() {
+        let d = std::env::temp_dir().join(format!("rnav-rebase-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("internal").join("plan")).unwrap();
+        std::fs::write(d.join("internal").join("plan").join("plan.go"), b"").unwrap();
+        std::fs::write(d.join("README.md"), b"").unwrap();
+        let root = std::fs::canonicalize(&d).unwrap().to_str().unwrap().to_string();
+        let sub = OS.join(&[&root, "internal"]);
+        let abs = OS.join(&[&root, "internal", "plan", "plan.go"]);
+        let abs_sym = format!("{abs}:Sym");
+        let mut cases = vec![
+            (root.as_str(), "internal/plan/plan.go:Sym", "internal/plan/plan.go:Sym"),
+            (sub.as_str(), "plan/plan.go:Sym", "internal/plan/plan.go:Sym"),
+            (sub.as_str(), "plan", "internal/plan"),
+            (sub.as_str(), "../README.md:3-9", "README.md:3-9"),
+            (root.as_str(), abs_sym.as_str(), "internal/plan/plan.go:Sym"),
+            (root.as_str(), abs.as_str(), "internal/plan/plan.go"),
+            (sub.as_str(), "Symbol", "Symbol"),
+            (root.as_str(), "Class:method", "Class:method"),
+        ];
+        if cfg!(windows) {
+            cases.push((sub.as_str(), r"plan\plan.go:Sym", "internal/plan/plan.go:Sym"));
+            cases.push((root.as_str(), r"internal\plan", "internal/plan"));
+        }
+        for (cwd, arg, want) in cases {
+            assert_eq!(rebase_arg_from(&root, cwd, arg), want, "cwd {cwd} arg {arg:?}");
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+// Go test port (rust/GO-TESTS.md).
+#[cfg(test)]
+#[path = "gotests_search.rs"]
+mod gotests_search;

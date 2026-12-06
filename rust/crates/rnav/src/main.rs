@@ -25,6 +25,8 @@ mod golower_table;
 mod gomatch;
 mod gopath;
 mod goregex;
+#[cfg(test)]
+mod gotests_signatures;
 mod handoff;
 mod index;
 mod install;
@@ -41,6 +43,13 @@ mod trigram;
 mod verify;
 mod walk;
 mod walkcache;
+// Go test ports of the index/walk side (rust/GO-TESTS.md).
+#[cfg(test)]
+mod gotests_langs;
+#[cfg(test)]
+mod gotests_tmp;
+#[cfg(test)]
+mod gotests_walk;
 
 /// `rnav-rs-version:<tag>;` (build.rs): kept in the binary for the release
 /// check (scripts/release-check), never printed (`rnav version` prints

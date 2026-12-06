@@ -229,7 +229,11 @@ mod tests {
     #[allow(clippy::type_complexity)]
     fn go_registry() -> Vec<(String, String, String, String, Vec<Vec<String>>)> {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../internal/cmdspec/cmdspec.go");
-        let src = std::fs::read_to_string(path).expect("read cmdspec.go");
+        let Ok(src) = std::fs::read_to_string(path) else {
+            // The Go tree is gone (scripts/remove-go): the surface tests
+            // below pin the table on their own.
+            return Vec::new();
+        };
         let start = src.find("var Registry = []Command{").expect("Registry");
         let end = src[start..].find("\n}\n").expect("end of Registry") + start;
         let mut out = Vec::new();
@@ -248,6 +252,9 @@ mod tests {
     #[test]
     fn registry_matches_go() {
         let go = go_registry();
+        if go.is_empty() {
+            return;
+        }
         assert_eq!(go.len(), REGISTRY.len(), "number of commands");
         for (g, r) in go.iter().zip(REGISTRY) {
             assert_eq!(g.0, r.name);
@@ -266,5 +273,55 @@ mod tests {
         assert!(lookup(b"Orient").is_none());
         assert!(lookup(b"help").is_none());
         assert!(lookup(b"").is_none());
+    }
+
+    /// internal/cmdspec cmdspec_test.go TestRegistrySurface: the shipped
+    /// command surface, pinned (changing it is a design decision).
+    #[test]
+    fn registry_surface() {
+        use Category::*;
+        let want = [
+            ("orient", Read),
+            ("focus", Read),
+            ("files", Read),
+            ("refs", Read),
+            ("changed", Read),
+            ("plan", Edit),
+            ("commit", Edit),
+            ("install", Meta),
+            ("verify", Meta),
+            ("version", Meta),
+        ];
+        assert_eq!(REGISTRY.len(), want.len(), "number of commands");
+        for c in REGISTRY {
+            let Some((_, cat)) = want.iter().find(|(n, _)| *n == c.name) else {
+                panic!("unexpected command {:?}", c.name)
+            };
+            assert_eq!(c.category, *cat, "{}", c.name);
+            assert!(!c.summary.is_empty(), "{}: empty summary", c.name);
+        }
+    }
+
+    /// TestLookup, TestLookupVersion.
+    #[test]
+    fn lookup_like_go() {
+        assert_eq!(lookup(b"plan").map(|c| c.name), Some("plan"));
+        assert!(lookup(b"nope").is_none());
+        assert_eq!(lookup(b"version").map(|c| c.category), Some(Category::Meta));
+        for gone in ["index", "status"] {
+            assert!(lookup(gone.as_bytes()).is_none(), "{gone} is unimplemented and must not be in the registry");
+        }
+    }
+
+    /// TestHelpTextIsPlain: no design-doc references or internal jargon.
+    #[test]
+    fn help_text_is_plain() {
+        for c in REGISTRY {
+            for s in std::iter::once(c.summary).chain(c.flags.iter().map(|f| f.help)) {
+                for bad in ["§", "DESIGN.md", "-> Plan", "handle", "hunk"] {
+                    assert!(!s.contains(bad), "{}: help text {s:?} contains {bad:?}", c.name);
+                }
+            }
+        }
     }
 }

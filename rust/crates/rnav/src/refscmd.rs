@@ -764,3 +764,25 @@ fn take_scope(root: &str, cwd: &str, args: Vec<String>) -> (Vec<String>, String)
     }
     (rest, scopes.join(","))
 }
+
+#[cfg(test)]
+mod go_tests {
+    use super::*;
+
+    /// verify_test.go TestWhere.
+    #[test]
+    fn where_cases() {
+        for (f, want) in [
+            ("test/models/user_test.rb", "test"),
+            ("spec/requests/errors_spec.rb", "test"),
+            ("src/__tests__/a.ts", "test"),
+            ("app/views/errors/show.html.erb", "view"),
+            ("app/controllers/errors_controller.rb", ""),
+        ] {
+            assert_eq!(where_(f), want, "{f}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod gotests;

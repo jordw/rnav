@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """oddnames.py <dir>: a tree of file and directory names that are not valid
 UTF-8 (or, on Windows, not valid UTF-16), plus names in U+10FF00..U+10FFFF,
+# go-only-begin
 under <dir>/odd/, for the Go-vs-Rust harnesses (rust/SPIKE-step6-bytepaths.md).
+# go-only-else
+# under <dir>/odd/, for the harnesses (rust/SPIKE-step6-bytepaths.md).
+# go-only-end
 
 Every corpus generator (mkcorpus*.sh) calls it, and its lists query the
 words below, so `files`, `orient`, `focus`, `refs`, the edits and the index
@@ -16,9 +20,15 @@ writer all meet such paths:
 
 One spec serves every OS: a name is a Python str where '\\udcXX' is the raw
 byte XX on Unix (the filesystem encoding's surrogateescape) and an unpaired
+# go-only-begin
 surrogate on Windows (what Go reads as WTF-8 there). macOS (APFS) refuses
 names that are not UTF-8: those are skipped, and said so on stderr. File
 contents are bytes: Go's bytes of the same names where a file mentions one.
+# go-only-else
+# surrogate on Windows (WTF-8 as rnav reads it there). macOS (APFS) refuses
+# names that are not UTF-8: those are skipped, and said so on stderr. File
+# contents are bytes: rnav's bytes of the same names where a file mentions one.
+# go-only-end
 """
 import os
 import sys
@@ -44,7 +54,11 @@ FILES = [
     ("odd/" + HI + "dir/" + TOP + ".py", PY),
     ("odd/mix" + HI + BAD + ".go", GO.replace(b"package odd", b"package mix")),
     ("odd/plain.go", GO.replace(b"package odd", b"package plain")),
+    # go-only-begin
     # Ignored by odd/.gitignore's pattern `ign<0xFF>*` (Go's bytes of it).
+    # go-only-else
+    # # Ignored by odd/.gitignore's pattern `ign<0xFF>*` (rnav's bytes of it).
+    # go-only-end
     ("odd/ign" + BAD + "x.txt", TXT),
     ("odd/ignplain.txt", TXT),
 ]
@@ -53,8 +67,13 @@ FILES = [
 WIN_EXCLUDE = ["/odd/caf*.go", "/odd/*lead.py", "/odd/tail*", "/odd/d*ir/", "/odd/mix*.go", "/odd/ign*x.txt"]
 
 
+# go-only-begin
 def go_bytes(s):
     """Go's string for the name `s` on this OS."""
+# go-only-else
+# def name_bytes(s):
+#     """rnav's bytes for the name `s` on this OS."""
+# go-only-end
     return s.encode("utf-8", "surrogatepass" if os.name == "nt" else "surrogateescape")
 
 
@@ -63,7 +82,11 @@ def main():
     made = skipped = 0
     os.makedirs(os.path.join(root, "odd"), exist_ok=True)
     with open(os.path.join(root, "odd", ".gitignore"), "wb") as f:
+        # go-only-begin
         f.write(b"ign" + go_bytes(BAD) + b"*\n")
+        # go-only-else
+        # f.write(b"ign" + name_bytes(BAD) + b"*\n")
+        # go-only-end
     for rel, body in FILES:
         p = os.path.join(root, *rel.split("/"))
         try:
@@ -73,7 +96,11 @@ def main():
             made += 1
         except (OSError, UnicodeError) as e:
             skipped += 1
+            # go-only-begin
             print(f"oddnames: skipped {go_bytes(rel)!r}: {e.__class__.__name__}: {e}", file=sys.stderr)
+            # go-only-else
+            # print(f"oddnames: skipped {name_bytes(rel)!r}: {e.__class__.__name__}: {e}", file=sys.stderr)
+            # go-only-end
     # Git for Windows may refuse to add a name with an unpaired surrogate;
     # rnav walks the tree, not git's index, and reads .gitignore files only,
     # so there those names stay untracked: excluded through .git/info/exclude

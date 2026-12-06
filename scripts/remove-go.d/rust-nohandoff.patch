@@ -1,0 +1,876 @@
+diff --git a/rust/crates/rnav/src/cmdspec.rs b/rust/crates/rnav/src/cmdspec.rs
+index 4db906c..a9966bb 100644
+--- a/rust/crates/rnav/src/cmdspec.rs
++++ b/rust/crates/rnav/src/cmdspec.rs
+@@ -185,88 +185,6 @@ pub fn lookup(name: &[u8]) -> Option<&'static Command> {
+ mod tests {
+     use super::*;
+ 
+-    /// Go's string literal body (the escapes cmdspec.go uses).
+-    fn unquote(s: &str) -> String {
+-        let mut out = String::new();
+-        let mut it = s.chars();
+-        while let Some(c) = it.next() {
+-            if c != '\\' {
+-                out.push(c);
+-                continue;
+-            }
+-            match it.next() {
+-                Some('n') => out.push('\n'),
+-                Some('t') => out.push('\t'),
+-                Some(c) => out.push(c),
+-                None => {}
+-            }
+-        }
+-        out
+-    }
+-
+-    /// The Go string literals in `s`, in order.
+-    fn strings_in(s: &str) -> Vec<String> {
+-        let b = s.as_bytes();
+-        let mut out = Vec::new();
+-        let mut i = 0;
+-        while i < b.len() {
+-            if b[i] == b'"' {
+-                let mut j = i + 1;
+-                while b[j] != b'"' {
+-                    j += if b[j] == b'\\' { 2 } else { 1 };
+-                }
+-                out.push(unquote(&s[i + 1..j]));
+-                i = j + 1;
+-            } else {
+-                i += 1;
+-            }
+-        }
+-        out
+-    }
+-
+-    /// The Registry literal of internal/cmdspec/cmdspec.go, parsed: one
+-    /// (name, category, args, summary, flags) per entry.
+-    #[allow(clippy::type_complexity)]
+-    fn go_registry() -> Vec<(String, String, String, String, Vec<Vec<String>>)> {
+-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../internal/cmdspec/cmdspec.go");
+-        let Ok(src) = std::fs::read_to_string(path) else {
+-            // The Go tree is gone (scripts/remove-go): the surface tests
+-            // below pin the table on their own.
+-            return Vec::new();
+-        };
+-        let start = src.find("var Registry = []Command{").expect("Registry");
+-        let end = src[start..].find("\n}\n").expect("end of Registry") + start;
+-        let mut out = Vec::new();
+-        for blk in src[start..end].split("\n\t{\n").skip(1) {
+-            let field = |key: &str| -> String {
+-                let line = blk.lines().find(|l| l.trim_start().starts_with(key)).unwrap_or_else(|| panic!("{key}"));
+-                let v = &line[line.find(':').unwrap() + 1..];
+-                strings_in(v).into_iter().next().unwrap_or_else(|| v.trim().trim_end_matches(',').to_string())
+-            };
+-            let flags = blk.lines().filter(|l| l.trim_start().starts_with("{\"")).map(strings_in).collect();
+-            out.push((field("Name:"), field("Category:"), field("Args:"), field("Summary:"), flags));
+-        }
+-        out
+-    }
+-
+-    #[test]
+-    fn registry_matches_go() {
+-        let go = go_registry();
+-        if go.is_empty() {
+-            return;
+-        }
+-        assert_eq!(go.len(), REGISTRY.len(), "number of commands");
+-        for (g, r) in go.iter().zip(REGISTRY) {
+-            assert_eq!(g.0, r.name);
+-            assert_eq!(g.1, format!("Category{:?}", r.category), "{}", r.name);
+-            assert_eq!(g.2, r.args, "{}", r.name);
+-            assert_eq!(g.3, r.summary, "{}", r.name);
+-            let flags: Vec<Vec<String>> =
+-                r.flags.iter().map(|f| vec![f.name.to_string(), f.arg.to_string(), f.help.to_string()]).collect();
+-            assert_eq!(g.4, flags, "{} flags", r.name);
+-        }
+-    }
+-
+     #[test]
+     fn lookup_is_exact() {
+         assert_eq!(lookup(b"orient").map(|c| c.name), Some("orient"));
+diff --git a/rust/crates/rnav/src/edit/cmd.rs b/rust/crates/rnav/src/edit/cmd.rs
+index 4cb8cc8..d63d1ab 100644
+--- a/rust/crates/rnav/src/edit/cmd.rs
++++ b/rust/crates/rnav/src/edit/cmd.rs
+@@ -35,7 +35,7 @@ static OUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+ static ERR: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+ /// stdinArg: what stdin held once read (pipedStdin or @-).
+ static STDIN: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+-/// The invocation, for a hand-off.
++/// The invocation (its name, for hand_off).
+ static ARGS: OnceLock<Vec<OsString>> = OnceLock::new();
+ /// Set once a file was written: from then on nothing may hand off (Go would
+ /// apply the edit a second time).
+@@ -62,59 +62,12 @@ fn exit(code: i32) -> ! {
+     std::process::exit(code)
+ }
+ 
+-/// Hands the whole invocation to Go, discarding what this run printed. If
+-/// stdin was already read, Go gets the same bytes on its stdin.
++/// An invocation no port covers (once the Go hand-off existed for these):
++/// exit 2, discarding what this run printed.
+ fn hand_off() -> ! {
+-    let args = ARGS.get().cloned().unwrap_or_default();
+-    if let Some(data) = STDIN.lock().unwrap().take() {
+-        replay_stdin(&data);
+-    }
+-    crate::handoff::hand_off(&args)
+-}
+-
+-/// Puts `data` on this process's stdin (fd 0 / STD_INPUT_HANDLE) as an
+-/// unlinked temp file, for the Go process the hand-off starts. Go reads a
+-/// regular file the way it reads a pipe that held the same bytes
+-/// (pipedStdin, @-).
+-fn replay_stdin(data: &[u8]) {
+-    use std::io::{Seek, SeekFrom, Write};
+-    let dir = std::env::temp_dir();
+-    let name = dir.join(format!(".rnav-stdin-{}-{}", std::process::id(), txn::hash_bytes(data)));
+-    let mut o = std::fs::OpenOptions::new();
+-    o.read(true).write(true).create_new(true);
+-    #[cfg(windows)]
+-    {
+-        use std::os::windows::fs::OpenOptionsExt;
+-        o.custom_flags(0x0400_0000); // FILE_FLAG_DELETE_ON_CLOSE
+-        o.share_mode(7);
+-    }
+-    let Ok(mut f) = o.open(&name) else { return };
+-    if f.write_all(data).and_then(|_| f.seek(SeekFrom::Start(0))).is_err() {
+-        return;
+-    }
+-    #[cfg(unix)]
+-    {
+-        use std::os::fd::AsRawFd;
+-        extern "C" {
+-            fn dup2(a: i32, b: i32) -> i32;
+-        }
+-        let _ = std::fs::remove_file(&name);
+-        unsafe {
+-            dup2(f.as_raw_fd(), 0);
+-        }
+-    }
+-    #[cfg(windows)]
+-    {
+-        use std::os::windows::io::IntoRawHandle;
+-        #[link(name = "kernel32")]
+-        extern "system" {
+-            fn SetStdHandle(which: u32, h: *mut core::ffi::c_void) -> i32;
+-        }
+-        let h = f.into_raw_handle();
+-        unsafe {
+-            SetStdHandle(-10i32 as u32, h);
+-        }
+-    }
++    let name = ARGS.get().and_then(|a| a.first()).map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
++    eprintln!("rnav: internal error: unsupported {name} invocation");
++    std::process::exit(2)
+ }
+ 
+ // ------------------------------------------------------------------ entry
+diff --git a/rust/crates/rnav/src/extract.rs b/rust/crates/rnav/src/extract.rs
+index b728a1a..7f21d62 100644
+--- a/rust/crates/rnav/src/extract.rs
++++ b/rust/crates/rnav/src/extract.rs
+@@ -156,24 +156,28 @@ pub fn install_panic_hook() {
+ mod tests {
+     use super::*;
+ 
+-    /// kind() is store.ParseKind: every kind Go names, in Go's numbering.
++    /// kind() is store.ParseKind: every kind, in the index format's numbering
++    /// (frozen from Go's store.SymbolKind at the cutover).
+     #[test]
+-    fn kinds_match_go() {
+-        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+-        let fmt = std::fs::read_to_string(here.join("../../../internal/codeindex/store/format.go")).unwrap();
+-        let mut n = 0;
+-        for line in fmt.lines() {
+-            let l = line.trim();
+-            if let Some(rest) = l.strip_prefix("Kind") {
+-                // KindFunction  SymbolKind = 0
+-                let Some((name, num)) = rest.split_once("SymbolKind =") else { continue };
+-                let num: u8 = num.split_whitespace().next().unwrap().parse().unwrap();
+-                let t = name.trim().to_lowercase();
+-                assert_eq!(kind(&t), num, "{t}");
+-                n += 1;
+-            }
++    fn kinds_are_frozen() {
++        let want = [
++            ("function", 0),
++            ("method", 1),
++            ("struct", 2),
++            ("class", 3),
++            ("interface", 4),
++            ("type", 5),
++            ("variable", 6),
++            ("constant", 7),
++            ("enum", 8),
++            ("impl", 9),
++            ("field", 10),
++            ("block", 11),
++            ("declared", 12),
++        ];
++        for (t, n) in want {
++            assert_eq!(kind(t), n, "{t}");
+         }
+-        assert_eq!(n, 13);
+         assert_eq!(kind("module"), 0);
+         assert_eq!(kind("trait"), 0);
+     }
+diff --git a/rust/crates/rnav/src/files.rs b/rust/crates/rnav/src/files.rs
+index 5ab643d..0a04976 100644
+--- a/rust/crates/rnav/src/files.rs
++++ b/rust/crates/rnav/src/files.rs
+@@ -1140,9 +1140,8 @@ fn go_errno(e: &std::io::Error) -> String {
+ 
+ /// `__ensure-index` (Go's dispatch.EnsureIndex): build or refresh the index
+ /// of the repo around the cwd, exactly as `files` does before it searches,
+-/// printing nothing. Exit 0 when Rust wrote (or nothing needed writing), 3
+-/// when the write went to `rnav-go __ensure-index` (index::NeedGo), 1 when
+-/// the cwd is gone.
++/// printing nothing. Exit 0 when it wrote (or nothing needed writing), 3
++/// when the write could not start (index::NeedGo), 1 when the cwd is gone.
+ pub fn ensure_index_here() -> i32 {
+     let Ok(cwd) = getwd() else { return 1 };
+     let root = repo_root(&cwd);
+@@ -1152,10 +1151,7 @@ pub fn ensure_index_here() -> i32 {
+     }
+     match index::ensure_fresh_native(&root, &rnav_dir) {
+         Ok(()) => 0,
+-        Err(_) => {
+-            index::ensure_fresh_go();
+-            3
+-        }
++        Err(_) => 3,
+     }
+ }
+ 
+diff --git a/rust/crates/rnav/src/front.rs b/rust/crates/rnav/src/front.rs
+index d96f968..7fad63d 100644
+--- a/rust/crates/rnav/src/front.rs
++++ b/rust/crates/rnav/src/front.rs
+@@ -3,9 +3,9 @@
+ //! `rnav <command> --help|-h`, and `rnav version`. A port of main.go's main,
+ //! runHelp, printCommandHelp, printSurface and versionString.
+ //!
+-//! main.rs asks [`native_key`] which allow-list name an invocation falls
+-//! under: `help` (the usage text, `help`, `<x> --help`, an unknown command),
+-//! `version`, or the command itself.
++//! main.rs asks [`native_key`] which entry an invocation falls under: `help`
++//! (the usage text, `help`, `<x> --help`, an unknown command), `version`, a
++//! hidden hook, or the command itself.
+ 
+ use crate::cmdspec::{self, Category, Command};
+ use crate::files::Out;
+@@ -22,13 +22,13 @@ pub const AGENT_DOC: &str = embedded::AGENT_DOC;
+ /// `rnav version` (build.rs; buildvcs.rs says how it is made).
+ pub const VERSION: &str = env!("RNAV_VERSION_STRING");
+ 
+-/// The allow-list name argv falls under, in the order Go's main tests them:
+-/// `help` for no arguments, `-h`/`--help`, `help`, `<x> --help|-h` and an
+-/// unknown command (the usage on stderr); `version` for `version` and
+-/// `--version`; `__ensure-index` for Go's hidden entry when RNAV_FROM_RS=1
+-/// asks for it; one of this binary's `__` test hooks when `on` (the
+-/// allow-list) has it switched on; otherwise argv[1], a command.
+-pub fn native_key(args: &[Vec<u8>], from_rs: bool, on: &dyn Fn(&str) -> bool) -> String {
++/// The entry argv falls under, in the order Go's main tested them: `help` for
++/// no arguments, `-h`/`--help`, `help`, `<x> --help|-h` and an unknown
++/// command (the usage on stderr); `version` for `version` and `--version`;
++/// one of the hidden `__` hooks when `hooks` (RNAV_HOOKS=1: the golden
++/// harnesses) — otherwise a hook is an unknown command, as it was to Go;
++/// otherwise argv[1], a command.
++pub fn native_key(args: &[Vec<u8>], hooks: bool) -> String {
+     let Some(a0) = args.first() else { return "help".into() };
+     match a0.as_slice() {
+         b"-h" | b"--help" | b"help" => return "help".into(),
+@@ -38,10 +38,8 @@ pub fn native_key(args: &[Vec<u8>], from_rs: bool, on: &dyn Fn(&str) -> bool) ->
+     if args.len() == 2 && (args[1] == b"--help" || args[1] == b"-h") {
+         return "help".into();
+     }
+-    if let Some(hook) = HOOKS.iter().find(|h| h.as_bytes() == a0.as_slice()) {
+-        if on(hook) || (*hook == "__ensure-index" && args.len() == 1 && from_rs) {
+-            return hook.to_string();
+-        }
++    if let Some(hook) = HOOKS.iter().find(|h| hooks && h.as_bytes() == a0.as_slice()) {
++        return hook.to_string();
+     }
+     if cmdspec::lookup(a0).is_none() {
+         return "help".into();
+@@ -49,8 +47,8 @@ pub fn native_key(args: &[Vec<u8>], from_rs: bool, on: &dyn Fn(&str) -> bool) ->
+     String::from_utf8_lossy(a0).into_owned()
+ }
+ 
+-/// This binary's hidden entries (main.rs): test hooks, and Go's
+-/// `__ensure-index`. To Go, each is an unknown command.
++/// The hidden entries (main.rs): the golden harnesses' hooks, on only with
++/// RNAV_HOOKS=1. Not in the usage or `help`.
+ const HOOKS: &[&str] = &["__ensure-index", "__symdump", "__build-index", "__buildvcs", "__setdump"];
+ 
+ /// The `help` key's work (see native_key): returns the exit code.
+@@ -208,27 +206,25 @@ mod tests {
+         v.iter().map(|s| s.as_bytes().to_vec()).collect()
+     }
+ 
+-    fn native_key(args: &[Vec<u8>], from_rs: bool) -> String {
+-        super::native_key(args, from_rs, &|c| c == "__symdump")
+-    }
+-
+     #[test]
+     fn keys() {
+-        assert_eq!(native_key(&a(&[]), false), "help");
+-        assert_eq!(native_key(&a(&["__symdump", "a", "b"]), false), "__symdump");
+-        assert_eq!(native_key(&a(&["__build-index", "a", "b"]), false), "help");
++        assert_eq!(native_key(&a(&[]), true), "help");
++        assert_eq!(native_key(&a(&["__symdump", "a", "b"]), true), "__symdump");
++        assert_eq!(native_key(&a(&["__build-index", "a", "b"]), true), "__build-index");
+         for v in
+             [&["-h"][..], &["--help"], &["help", "x"], &["orient", "--help"], &["nope", "-h"], &["nope"], &["ORIENT"]]
+         {
+-            assert_eq!(native_key(&a(v), false), "help", "{v:?}");
++            assert_eq!(native_key(&a(v), true), "help", "{v:?}");
+         }
+-        assert_eq!(native_key(&a(&["version", "--help"]), false), "version");
+-        assert_eq!(native_key(&a(&["--version"]), false), "version");
+-        assert_eq!(native_key(&a(&["install", "--print"]), false), "install");
+-        assert_eq!(native_key(&a(&["orient", "--help", "x"]), false), "orient");
++        assert_eq!(native_key(&a(&["version", "--help"]), true), "version");
++        assert_eq!(native_key(&a(&["--version"]), true), "version");
++        assert_eq!(native_key(&a(&["install", "--print"]), true), "install");
++        assert_eq!(native_key(&a(&["orient", "--help", "x"]), true), "orient");
+         assert_eq!(native_key(&a(&["__ensure-index"]), true), "__ensure-index");
++        assert_eq!(native_key(&a(&["__nope"]), true), "help");
++        assert_eq!(native_key(&a(&["__symdump", "a", "b"]), false), "help");
+         assert_eq!(native_key(&a(&["__ensure-index"]), false), "help");
+-        assert_eq!(native_key(&[vec![0xff]], false), "help");
++        assert_eq!(native_key(&[vec![0xff]], true), "help");
+     }
+ 
+     #[test]
+diff --git a/rust/crates/rnav/src/handoff.rs b/rust/crates/rnav/src/handoff.rs
+deleted file mode 100644
+index b369241..0000000
+--- a/rust/crates/rnav/src/handoff.rs
++++ /dev/null
+@@ -1,202 +0,0 @@
+-//! The hand-off to the Go binary (rust/README.md, "How the migration works").
+-//!
+-//! `rnav` is this binary. Commands it has ported run natively; every other
+-//! invocation is handed to the Go binary, `rnav-go`, with its argv bytes,
+-//! stdin, environment, working directory and exit code passed through
+-//! exactly. On Unix the hand-off is an `exec` (the Go process *becomes* this
+-//! one: same pid, same file descriptors, nothing in between). On Windows,
+-//! which has no exec, the Go binary is spawned with inherited stdin, stdout
+-//! and stderr and its exit code is returned.
+-
+-use std::ffi::{OsStr, OsString};
+-use std::path::{Path, PathBuf};
+-use std::process::Command;
+-
+-/// The Go binary's file name, next to this executable.
+-#[cfg(windows)]
+-pub const GO_BINARY: &str = "rnav-go.exe";
+-#[cfg(not(windows))]
+-pub const GO_BINARY: &str = "rnav-go";
+-
+-/// Environment variable naming the Go binary when it is not next to `rnav`.
+-pub const GO_ENV: &str = "RNAV_GO";
+-
+-/// Commands this binary runs natively by default. Empty until a command has
+-/// zero diffs against Go on the differential corpora (rust/README.md).
+-pub const NATIVE: &[&str] = &[];
+-
+-/// Test switch: RNAV_RS_NATIVE=files,… also runs the listed commands natively.
+-/// Names this build cannot run natively are ignored.
+-pub const NATIVE_ENV: &str = "RNAV_RS_NATIVE";
+-
+-/// The commands this build has a native implementation of (whether or not
+-/// they are switched on).
+-pub fn implemented() -> &'static [&'static str] {
+-    &[
+-        "files",
+-        "orient",
+-        "focus",
+-        "plan",
+-        "commit",
+-        "verify",
+-        "changed",
+-        "refs",
+-        "help",
+-        "version",
+-        "install",
+-        "__build-index",
+-        "__ensure-index",
+-        "__symdump",
+-        "__buildvcs",
+-        "__setdump",
+-    ]
+-}
+-
+-/// Whether `cmd` (argv[1], raw bytes) runs natively in this process.
+-pub fn is_native(cmd: &OsStr, env_list: Option<&OsStr>) -> bool {
+-    let Some(cmd) = cmd.to_str() else { return false };
+-    if !implemented().contains(&cmd) {
+-        return false;
+-    }
+-    if NATIVE.contains(&cmd) {
+-        return true;
+-    }
+-    match env_list.and_then(|v| v.to_str()) {
+-        Some(list) => list.split(',').map(str::trim).any(|c| c == cmd),
+-        None => false,
+-    }
+-}
+-
+-/// Where the Go binary is: `rnav-go` next to this executable (symlinks
+-/// resolved), else $RNAV_GO. An error names every place it looked.
+-pub fn find_go() -> Result<PathBuf, String> {
+-    let exe = std::env::current_exe().ok();
+-    let exe_real = exe.as_ref().and_then(|e| std::fs::canonicalize(e).ok());
+-    let mut looked = Vec::new();
+-    if let Some(dir) = exe_real.as_ref().or(exe.as_ref()).and_then(|e| e.parent()) {
+-        let cand = dir.join(GO_BINARY);
+-        if cand.is_file() {
+-            return not_self(cand, exe_real.as_deref());
+-        }
+-        looked.push(cand.display().to_string());
+-    }
+-    match std::env::var_os(GO_ENV) {
+-        Some(v) if !v.is_empty() => {
+-            let cand = PathBuf::from(v);
+-            if cand.is_file() {
+-                return not_self(cand, exe_real.as_deref());
+-            }
+-            looked.push(format!("${GO_ENV}={}", cand.display()));
+-        }
+-        _ => looked.push(format!("${GO_ENV} (not set)")),
+-    }
+-    Err(format!(
+-        "rnav: cannot find the Go rnav binary ({GO_BINARY}); looked at {}. \
+-         Install {GO_BINARY} next to rnav, or set {GO_ENV} to its path.",
+-        looked.join(", ")
+-    ))
+-}
+-
+-/// Refuses a "Go binary" that is this very executable (a copy named rnav-go
+-/// pointing back at the front end would exec itself forever).
+-fn not_self(cand: PathBuf, exe_real: Option<&Path>) -> Result<PathBuf, String> {
+-    if let (Some(exe), Ok(c)) = (exe_real, std::fs::canonicalize(&cand)) {
+-        if c == exe {
+-            return Err(format!(
+-                "rnav: {} is this rnav binary itself, not the Go rnav; install the Go binary as {GO_BINARY}",
+-                cand.display()
+-            ));
+-        }
+-    }
+-    Ok(cand)
+-}
+-
+-/// Hands the whole invocation to the Go binary and never returns. `args` is
+-/// argv without argv[0]. Exit 2 with a message when the Go binary is missing
+-/// or cannot be started.
+-pub fn hand_off(args: &[OsString]) -> ! {
+-    let go = match find_go() {
+-        Ok(p) => p,
+-        Err(msg) => {
+-            eprintln!("{msg}");
+-            std::process::exit(2);
+-        }
+-    };
+-    let mut cmd = Command::new(&go);
+-    cmd.args(args);
+-    run(cmd, &go)
+-}
+-
+-#[cfg(unix)]
+-fn run(mut cmd: Command, go: &Path) -> ! {
+-    use std::os::unix::process::CommandExt;
+-    // exec only returns on failure. stdin/stdout/stderr, env, cwd and the
+-    // process itself carry over unchanged; the exit code is Go's own.
+-    let err = cmd.exec();
+-    eprintln!("rnav: cannot run the Go rnav binary {}: {err}", go.display());
+-    std::process::exit(2);
+-}
+-
+-#[cfg(windows)]
+-fn run(mut cmd: Command, go: &Path) -> ! {
+-    // No exec on Windows: the child inherits stdin/stdout/stderr (the same
+-    // console or pipe handles, so nothing is copied through this process),
+-    // env and cwd. Ctrl-C reaches every process on the console; ignore it here
+-    // so the child decides how to end and its exit code is the one returned.
+-    #[link(name = "kernel32")]
+-    extern "system" {
+-        fn SetConsoleCtrlHandler(handler: *const core::ffi::c_void, add: i32) -> i32;
+-    }
+-    let mut child = match cmd.spawn() {
+-        Ok(c) => c,
+-        Err(err) => {
+-            eprintln!("rnav: cannot run the Go rnav binary {}: {err}", go.display());
+-            std::process::exit(2);
+-        }
+-    };
+-    // Only after the spawn: a child inherits the ignore-Ctrl-C attribute.
+-    unsafe {
+-        SetConsoleCtrlHandler(core::ptr::null(), 1);
+-    }
+-    match child.wait() {
+-        // Windows exit codes are 32-bit; code() is always Some here.
+-        Ok(st) => std::process::exit(st.code().unwrap_or(1)),
+-        Err(err) => {
+-            eprintln!("rnav: waiting for the Go rnav binary {}: {err}", go.display());
+-            std::process::exit(2);
+-        }
+-    }
+-}
+-
+-#[cfg(not(any(unix, windows)))]
+-fn run(mut cmd: Command, go: &Path) -> ! {
+-    match cmd.status() {
+-        Ok(st) => std::process::exit(st.code().unwrap_or(1)),
+-        Err(err) => {
+-            eprintln!("rnav: cannot run the Go rnav binary {}: {err}", go.display());
+-            std::process::exit(2);
+-        }
+-    }
+-}
+-
+-#[cfg(test)]
+-mod tests {
+-    use super::*;
+-
+-    #[test]
+-    fn native_list_is_empty_by_default() {
+-        assert!(NATIVE.is_empty(), "step 0 moves no command to Rust");
+-        assert!(!is_native(OsStr::new("files"), None));
+-        assert!(!is_native(OsStr::new("orient"), None));
+-    }
+-
+-    #[test]
+-    fn env_switch_only_enables_implemented_commands() {
+-        let on = Some(OsStr::new("orient, files"));
+-        assert!(is_native(OsStr::new("files"), on));
+-        assert!(is_native(OsStr::new("orient"), on));
+-        assert!(!is_native(OsStr::new("refs"), on));
+-        assert!(!is_native(OsStr::new("fil"), Some(OsStr::new("files"))));
+-        assert!(!is_native(OsStr::new("files"), Some(OsStr::new(""))));
+-    }
+-}
+diff --git a/rust/crates/rnav/src/index.rs b/rust/crates/rnav/src/index.rs
+index 8934231..d0f5cc4 100644
+--- a/rust/crates/rnav/src/index.rs
++++ b/rust/crates/rnav/src/index.rs
+@@ -1,19 +1,9 @@
+-//! Port of internal/codeindex/store (trigram half) + staleness + the
+-//! EnsureFreshTrigram facade: rnav's on-disk trigram index, **in Go's exact
+-//! format v3**.
+-//!
+-//! One shared index (rust/README.md, "One index"): Go and Rust use the same
+-//! index dir, the same `extractor-version` stamp (Go's `indexStamp()`), the
+-//! same trust rule (stamp matches and `HasCompleteSymbols`, i.e. the header's
+-//! FlagSymbolsComplete)
+-//! and the same lock files. The index holds every file's symbols, and this
+-//! build's symbol extractor does not yet cover all of Go's languages, so
+-//! Rust only *reads* the shared index: whenever it would have to write (a
+-//! full build, or a tick past the read-only Staleness fast path) it runs
+-//! `rnav-go __ensure-index`, which does exactly what the Go command would
+-//! have done at that point, under Go's locks. When the Rust extractor matches
+-//! Go's for every language, `NATIVE_WRITER` flips and the writer below (today
+-//! trigram-only, as checked by scripts/rsdiff-index) gains the symbol half.
++//! rnav's on-disk index (a port of Go's internal/codeindex/store, staleness
++//! and the EnsureFreshTrigram facade, byte for byte; frozen in the goldens:
++//! rsdiff-index, rs-writer-ticks): trigrams and every file's symbols, format
++//! 4, the `extractor-version` stamp (`index_stamp`), the trust rule (stamp
++//! matches and the header's FlagSymbolsComplete), the tick lock, full builds,
++//! ticks, patches and the dirty tracker. rust/SPIKE-writer.md has the port.
+ 
+ use crate::extract::{Sym, PARSE_STACK, PATCH_STACK};
+ use crate::trigram::extract_trigrams;
+@@ -42,10 +32,6 @@ pub fn index_stamp() -> String {
+     format!("format {CURRENT_VERSION} extractor {EXTRACTOR_VERSION}\n")
+ }
+ const STAMP_FILE: &str = "extractor-version";
+-/// Whether this binary writes the shared index itself (full builds, ticks,
+-/// patches, symbols included, byte-identical to Go: scripts/rsdiff-index).
+-/// Off, every write goes through `rnav-go __ensure-index`.
+-const NATIVE_WRITER: bool = true;
+ /// Go's store.TickLockFile: every index writer holds it (try-lock for a
+ /// tick, blocking for a full build).
+ pub const TICK_LOCK_FILE: &str = ".tick.lock";
+@@ -1472,33 +1458,15 @@ pub fn trusted(rnav_dir: &Path) -> bool {
+ /// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
+ /// and the read-only Staleness fast path says nothing moved (Go's
+ /// IncrementalTick returns at the same point, before any lock or write);
+-/// otherwise a full build or a tick, written natively (`NATIVE_WRITER`) with
+-/// Go's rule, locks and bytes. `RNAV_RS_GO_WRITER=1` hands every write to
+-/// `rnav-go __ensure-index` instead (debugging), as does a build that could
+-/// not start a big-stack parser thread (`NeedGo::NoStack`).
++/// otherwise a full build or a tick, with Go's rule, locks and bytes. A
++/// build that could not start (no big-stack parser thread: `NeedGo::NoStack`)
++/// is not an error, as with Go's ensureIndex: search stays correct on a stale
++/// or missing index.
+ pub fn ensure_fresh(root: &Path, rnav_dir: &Path) {
+     if trusted(rnav_dir) && !staleness(root, rnav_dir) {
+         return;
+     }
+-    let go_writer = std::env::var_os("RNAV_RS_GO_WRITER").is_some_and(|v| v == "1");
+-    if NATIVE_WRITER && !go_writer && ensure_fresh_native(root, rnav_dir).is_ok() {
+-        return;
+-    }
+-    ensure_fresh_go();
+-}
+-
+-/// Runs `rnav-go __ensure-index` in this process's cwd and env, so Go finds
+-/// the same repo root and RNAV_HOME. Like Go's own ensureIndex, a failure is
+-/// not an error: search stays correct on a stale or missing index.
+-pub fn ensure_fresh_go() {
+-    let Ok(go) = crate::handoff::find_go() else { return };
+-    let _ = std::process::Command::new(go)
+-        .arg("__ensure-index")
+-        .env("RNAV_FROM_RS", "1")
+-        .stdin(std::process::Stdio::null())
+-        .stdout(std::process::Stdio::null())
+-        .stderr(std::process::Stdio::null())
+-        .status();
++    let _ = ensure_fresh_native(root, rnav_dir);
+ }
+ 
+ /// EnsureFreshTrigram's body, Go's rule exactly, with the production
+@@ -1559,34 +1527,15 @@ mod tests {
+ 
+     /// The stamp and format are Go's, read from the Go source of this repo.
+     #[test]
+-    fn stamp_matches_go() {
+-        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+-        let top = here.join("../../..");
+-        let ci = fs::read_to_string(top.join("internal/codeindex/codeindex.go")).unwrap();
+-        assert!(
+-            ci.contains(&format!("const ExtractorVersion = \"{EXTRACTOR_VERSION}\"")),
+-            "codeindex.ExtractorVersion changed: update EXTRACTOR_VERSION (and the Rust extractor)"
+-        );
+-        assert!(ci.contains("\"format %d extractor %s\\n\", store.FormatVersion, ExtractorVersion"));
+-        let fmt = fs::read_to_string(top.join("internal/codeindex/store/format.go")).unwrap();
+-        assert!(fmt.contains("FormatVersion = currentVersion"));
+-        assert!(fmt.contains(&format!("currentVersion = {CURRENT_VERSION}")), "store's format version changed");
+-        let lock = fs::read_to_string(top.join("internal/codeindex/store/tick_lock.go")).unwrap();
+-        assert!(lock.contains(&format!("TickLockFile = \"{TICK_LOCK_FILE}\"")));
+-        assert!(fmt.contains("v2HeaderSize + 4 + 8 + 8 + 4 + 4 //"), "store's header size changed: update HEADER");
+-        assert_eq!(HEADER, 44 + 4 + 8 + 8 + 4 + 4);
+-        assert!(fmt.contains(&format!("const FlagSymbolsComplete uint32 = {FLAG_SYMBOLS_COMPLETE}")));
+-        // The trust rule (`trusted`): stamp and HasCompleteSymbols, nothing else.
+-        assert!(ci.contains(
+-            "if got, _ := os.ReadFile(stamp); !store.HasCompleteSymbols(rnavDir) || string(got) != indexStamp() {"
+-        ));
+-        let syms = fs::read_to_string(top.join("internal/codeindex/store/symbols.go")).unwrap();
+-        assert!(syms.contains(
+-            "func HasCompleteSymbols(rnavDir string) bool {\n\th, err := ReadHeader(rnavDir)\n\treturn err == nil && h.SymbolsComplete()\n}"
+-        ));
+-        assert!(fmt.contains("func (h Header) SymbolsComplete() bool { return h.Flags&FlagSymbolsComplete != 0 }"));
+-        assert!(fmt.contains("binary.LittleEndian.Uint32(buf[68:72])"), "flags are no longer at 68..72");
++    fn index_format_is_frozen() {
++        // The on-disk format, frozen at the cutover (Go's indexStamp,
++        // store.FormatVersion, the v4 header, FlagSymbolsComplete, the tick
++        // lock): changing any of them is a format change.
+         assert_eq!(index_stamp(), "format 4 extractor 3\n");
++        assert_eq!((CURRENT_VERSION, EXTRACTOR_VERSION), (4, "3"));
++        assert_eq!(HEADER, 44 + 4 + 8 + 8 + 4 + 4);
++        assert_eq!(FLAG_SYMBOLS_COMPLETE, 1);
++        assert_eq!(TICK_LOCK_FILE, ".tick.lock");
+     }
+ }
+ 
+diff --git a/rust/crates/rnav/src/main.rs b/rust/crates/rnav/src/main.rs
+index a477395..b02236a 100644
+--- a/rust/crates/rnav/src/main.rs
++++ b/rust/crates/rnav/src/main.rs
+@@ -1,13 +1,10 @@
+-//! rnav, the Rust front end (rust/README.md).
++//! rnav (README.md, DESIGN.md).
+ //!
+-//! Commands on the native allow-list (handoff::NATIVE, plus RNAV_RS_NATIVE
+-//! for testing) run here; every other invocation is handed to the Go binary
+-//! `rnav-go` unchanged. Natively implemented so far, and switched off by
+-//! default: `files` (rust/SPIKE-files.md), `orient` and `focus`
+-//! (readcmd.rs, rust/SPIKE-step2-orient-focus.md), `plan`/`commit` edits
+-//! (edit/), `verify` and `changed` (verify.rs, changed.rs), and the front
+-//! (front.rs, install.rs): `help`, `--help`, the usage text, `version`,
+-//! `install`.
++//! `files` (files.rs), `orient` and `focus` (readcmd.rs), `refs`
++//! (refscmd.rs), the `plan`/`commit` edits (edit/), `verify` and `changed`
++//! (verify.rs, changed.rs), and the front (front.rs, install.rs): `help`,
++//! `--help`, the usage text, `version`, `install`; plus hidden `__` hooks the
++//! golden harnesses use. How each was ported from Go: rust/README.md.
+ mod bstr;
+ #[allow(dead_code)] // build.rs's; the crate uses version_string (`__buildvcs`, tests)
+ mod buildvcs;
+@@ -27,7 +24,6 @@ mod gopath;
+ mod goregex;
+ #[cfg(test)]
+ mod gotests_signatures;
+-mod handoff;
+ mod index;
+ mod install;
+ mod isprint_table;
+@@ -70,19 +66,13 @@ static RELEASE_STAMP: [u8; env!("RNAV_RELEASE_STAMP").len()] = {
+ 
+ fn main() {
+     std::hint::black_box(&RELEASE_STAMP);
+-    // Raw argv: Go's os.Args are bytes, std::env::args() would panic on
+-    // non-UTF-8, and the hand-off must pass them through unchanged.
++    // Raw argv: os.Args are bytes, std::env::args() would panic on non-UTF-8.
+     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+     let raw: Vec<Vec<u8>> = args.iter().cloned().map(go_arg).collect();
+-    // Which allow-list name this invocation falls under (front.rs): `help`
+-    // covers the usage text, `help`, `<x> --help` and unknown commands.
+-    let env_list = std::env::var_os(handoff::NATIVE_ENV);
+-    let on = |c: &str| handoff::is_native(std::ffi::OsStr::new(c), env_list.as_deref());
+-    let from_rs = std::env::var_os("RNAV_FROM_RS").is_some_and(|v| v == "1");
+-    let key = front::native_key(&raw, from_rs, &on);
+-    if !on(&key) {
+-        handoff::hand_off(&args);
+-    }
++    // Which entry this invocation falls under (front.rs): `help` covers the
++    // usage text, `help`, `<x> --help` and unknown commands.
++    let hooks = std::env::var_os("RNAV_HOOKS").is_some_and(|v| v == "1");
++    let key = front::native_key(&raw, hooks);
+     native_main(args, raw, &key);
+ }
+ 
+@@ -98,6 +88,13 @@ fn os_path(b: &[u8]) -> std::path::PathBuf {
+     bstr::os_from_bytes(b).into()
+ }
+ 
++/// A case no port covers (where Go panicked, or a path the port never
++/// reached): exit 2, nothing on stdout.
++fn unsupported(raw: &[Vec<u8>]) -> ! {
++    eprintln!("rnav: internal error: unsupported {} invocation", String::from_utf8_lossy(&raw[0]));
++    std::process::exit(2)
++}
++
+ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> ! {
+     let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
+     // The front (front.rs, install.rs): no index, no parsers.
+@@ -144,7 +141,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+             o = out;
+             c
+         }
+-        // orient and focus (readcmd.rs); None: a case this port hands to Go.
++        // orient and focus (readcmd.rs); None: a case no port covers.
+         b"orient" | b"focus" => {
+             let which = if raw[0] == b"orient" { "orient" } else { "focus" };
+             match readcmd::run(which, raw[1..].to_vec()) {
+@@ -152,7 +149,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+                     o = out;
+                     code
+                 }
+-                None => handoff::hand_off(&args),
++                None => unsupported(&raw),
+             }
+         }
+         // verify and changed (verify.rs, changed.rs; rust/SPIKE-step4-verify-changed.md).
+@@ -176,16 +173,16 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+                         Err(files::Exit(c)) => c,
+                     }
+                 }
+-                None => handoff::hand_off(&raw_os(&raw)),
++                None => unsupported(&raw),
+             }
+         }
+-        // refs (refscmd.rs); None: a case this port hands to Go.
++        // refs (refscmd.rs); None: a case no port covers.
+         b"refs" => match refscmd::run(raw[1..].to_vec()) {
+             Some((out, code)) => {
+                 o = out;
+                 code
+             }
+-            None => handoff::hand_off(&raw_os(&raw)),
++            None => unsupported(&raw),
+         },
+         // Test hook for the symbol/loop differential (`tools/rsoracle`'s
+         // format): every walked file's symbols and loops, from Rust.
+@@ -200,10 +197,8 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+                 _ => 1,
+             }
+         }
+-        // Go's hidden `__ensure-index` (dispatch.EnsureIndex), natively: build
+-        // or refresh the index of the repo around the cwd, print nothing.
+-        // Exit 3 when the write had to go to Go (scripts check the Rust
+-        // writer ran).
++        // The hidden `__ensure-index`: build or refresh the index of the repo
++        // around the cwd, print nothing (scripts/rs-writer-ticks).
+         b"__ensure-index" if raw.len() == 1 => files::ensure_index_here(),
+         // Test hook for scripts/rs-version-check: what `rnav version` would
+         // say for a dev build of the checkout at <dir> (buildvcs.rs).
+@@ -222,11 +217,6 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+     std::process::exit(code);
+ }
+ 
+-/// argv back as OsStrings, for a hand-off after the native path declined.
+-fn raw_os(raw: &[Vec<u8>]) -> Vec<std::ffi::OsString> {
+-    raw.iter().map(|a| bstr::os_from_bytes(a)).collect()
+-}
+-
+ /// Writes one stream's bytes as Go's os.File does. A Windows console takes
+ /// UTF-16 only: Go decodes rune by rune (each byte of an invalid sequence one
+ /// U+FFFD), where Rust's console writer would refuse the bytes outright.
+diff --git a/rust/crates/rnav/tests/common/mod.rs b/rust/crates/rnav/tests/common/mod.rs
+index 5da96e2..500870b 100644
+--- a/rust/crates/rnav/tests/common/mod.rs
++++ b/rust/crates/rnav/tests/common/mod.rs
+@@ -1,18 +1,12 @@
+ //! Shared harness for the CLI tests ported from Go (rust/GO-TESTS.md):
+ //! a scratch repository with its own HOME, USERPROFILE and RNAV_HOME, and
+-//! `rnav` run on it natively. A command that would be handed to the Go
+-//! binary fails loudly instead: RNAV_GO points at a file that does not
+-//! exist and nothing named rnav-go sits next to the test binary.
++//! `rnav` run on it.
+ #![allow(dead_code)] // each test file uses part of it
+ 
+ use std::path::{Path, PathBuf};
+ use std::process::{Command, Stdio};
+ use std::sync::atomic::{AtomicUsize, Ordering};
+ 
+-/// Every command this build runs natively (handoff::implemented, less the
+-/// hidden ones). Ported tests switch them all on.
+-pub const NATIVE: &str = "files,orient,focus,plan,commit,verify,changed,refs,help,version,install";
+-
+ pub fn rnav_bin() -> PathBuf {
+     PathBuf::from(env!("CARGO_BIN_EXE_rnav"))
+ }
+@@ -154,14 +148,12 @@ impl Repo {
+     pub fn run(&self, cwd: &Path, args: &[&str], stdin: Option<&[u8]>, env: &[(&str, &str)]) -> Run {
+         let mut c = Command::new(rnav_bin());
+         c.args(args).current_dir(cwd);
+-        for k in ["RNAV_VERIFY_CMD", "RNAV_FROM_RS", "RNAV_RS_GO_WRITER", "RNAV_RS_WALKCHECK", "RNAV_CHANGED_FILES"] {
++        for k in ["RNAV_VERIFY_CMD", "RNAV_RS_WALKCHECK", "RNAV_CHANGED_FILES"] {
+             c.env_remove(k);
+         }
+         c.env("HOME", &self.home)
+             .env("USERPROFILE", &self.home)
+             .env("RNAV_HOME", &self.rnav_home)
+-            .env("RNAV_RS_NATIVE", std::env::var("RNAV_IT_NATIVE").unwrap_or_else(|_| NATIVE.to_string()))
+-            .env("RNAV_GO", go_binary(&self.base))
+             .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
+             .env("GIT_CONFIG_NOSYSTEM", "1");
+         for (k, v) in env {
+@@ -188,21 +180,6 @@ impl Repo {
+ 
+ static STDIN_N: AtomicUsize = AtomicUsize::new(0);
+ 
+-/// RNAV_IT_NATIVE (unset in CI) overrides the native list: with it empty
+-/// and RNAV_IT_GO set, every test runs against Go (how the ports were
+-/// checked to say what Go said).
+-///
+-/// Where a hand-off goes: a file that does not exist, so it fails loudly.
+-/// RNAV_IT_GO (unset in CI) names a Go rnav instead, to check the tests that
+-/// wait for a native port (`cargo test -- --ignored`) against Go before it
+-/// lands.
+-fn go_binary(base: &Path) -> PathBuf {
+-    match std::env::var_os("RNAV_IT_GO") {
+-        Some(g) if !g.is_empty() => PathBuf::from(g),
+-        _ => base.join("no-such-rnav-go"),
+-    }
+-}
+-
+ /// e2e_test.go goFiles: a small Go package, n files, each with a function
+ /// and a type.
+ pub fn go_files(n: usize) -> Vec<(String, String)> {
