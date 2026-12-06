@@ -1,0 +1,7 @@
+a:
+  b: |
+    block
+    text
+  c: 1
+d:
+  - e
