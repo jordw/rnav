@@ -215,11 +215,16 @@ def build_tree(rng, corpus, dest):
     files["nested/n.txt"] = common + b"\n"
     if rng.random() < 0.3:
         files["big.txt"] = (common + b" ") * (1100000 // (len(common) + 1))
-    for rel, data in files.items():
+    for rel, data in list(files.items()):
         p = os.path.join(dest, rel)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "wb") as f:
-            f.write(data)
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "wb") as f:
+                f.write(data)
+        except (OSError, UnicodeError):
+            # a name this file system refuses (APFS: invalid UTF-8; Windows:
+            # unpaired surrogates): leave it out, as oddnames.py does
+            del files[rel]
     if "nested/.git/HEAD" in files:
         pass
     # an executable and a symlink

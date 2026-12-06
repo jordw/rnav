@@ -225,7 +225,9 @@ fn rand_u32() -> u32 {
 }
 
 /// os.CreateTemp(dir, prefix+"*"+suffix): mode 0600, O_EXCL, 10000 tries.
-/// The error is Go's `createtemp <dir>/<prefix>*<suffix>: <errno>`.
+/// Errors as Go's: `createtemp <dir>/<prefix>*<suffix>: file exists` after
+/// 10000 name collisions; any other failure is OpenFile's own,
+/// `open <the tried name>: <errno>`.
 fn create_temp(dir: &str, prefix: &str, suffix: &str) -> Result<(File, String), String> {
     let mut tries = 0;
     loop {
@@ -235,9 +237,10 @@ fn create_temp(dir: &str, prefix: &str, suffix: &str) -> Result<(File, String), 
         match fs::open(fsx::with_mode(&mut o, 0o600), &name) {
             Ok(f) => return Ok((f, name)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries < 10000 => tries += 1,
-            Err(e) => {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                 return Err(path_err("createtemp", &format!("{dir}{}{prefix}*{suffix}", OS.separator() as char), &e))
             }
+            Err(e) => return Err(path_err("open", &name, &e)),
         }
     }
 }
