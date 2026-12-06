@@ -11,7 +11,7 @@ use parsers::lexkit::Scanner;
 
 /// lexkit.CFamilyStrings: "…" and '…' literals, `…` raw strings, // and
 /// /* */ comments.
-fn cfamily_strings(s: &mut Scanner) -> bool {
+pub(crate) fn cfamily_strings(s: &mut Scanner) -> bool {
     match s.peek() {
         b'"' => {
             s.scan_simple_string(b'"');

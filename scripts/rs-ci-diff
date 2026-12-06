@@ -43,7 +43,12 @@
 #      compared), rsdiff-edit's mutation
 #      lists on the edit corpus and on a copy of this repo, rs-edit-crash
 #      (abort at every commit step, random kills, recovery), and the Go
-#      concurrency e2e tests with Go and Rust processes interleaved
+#      concurrency e2e tests with Go and Rust processes interleaved. The
+#      voted edits (rust/SPIKE-step4c-rename.md: plan/commit rename, drop
+#      --match) ride along: a third of the oracle's cases are plan-then-
+#      commit vote sequences, the vote lists (vote-synthetic.txt,
+#      vote-rnav.txt) run through rsdiff-edit, rs-edit-crash commits a
+#      rename and a drop --match sweep, and the e2e tests race votes
 #   7. `changed` (rsdiff on this repo's history, fixed and random lists, and
 #      on rust/rsdiff/mkcorpus-changed.sh's history with work-tree mutations)
 #      and `verify` (rust/rsdiff/verify_diff.py: fixtures compared with their
@@ -120,6 +125,7 @@ chmod 755 "$T/refsyn" 2>/dev/null
 
 step "2. index writer: generated Go tables are current"
 go run ./tools/golowerdump | cmp - rust/crates/rnav/src/golower_table.rs || bad "golower_table.rs is stale (go run ./tools/golowerdump)"
+go run ./tools/goupperdump | cmp - rust/crates/rnav/src/edit/cmd/goupper_table.rs || bad "goupper_table.rs is stale (go run ./tools/goupperdump)"
 python3 tools/winpathdump/gen.py "$(go env GOROOT)" | cmp - tools/winpathdump/winpath.go || bad "tools/winpathdump/winpath.go is stale (tools/winpathdump/gen.py)"
 python3 tools/winpathdump/gen.py --unix "$(go env GOROOT)" | cmp - tools/winpathdump/unixpath/unixpath.go || bad "tools/winpathdump/unixpath/unixpath.go is stale (tools/winpathdump/gen.py --unix)"
 td=rust/crates/rnav/testdata
@@ -196,6 +202,8 @@ rust/rsdiff/mkcorpus-edit.sh "$T/editsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-edi
 mkdir -p "$T/editrepo" && git archive HEAD | tar -x -C "$(cd "$T/editrepo" && pwd)" && (cd "$T/editrepo" && git init -q && git add -A &&
   git -c user.name=t -c user.email=t@t commit -qm init) || bad "rsdiff-edit setup"
 RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editrepo" rust/rsdiff/edit-rnav.txt || bad "rsdiff-edit (this repo)"
+RSDIFF_TMP=$T/rsdiff-vote python3 scripts/rsdiff-edit "$T/editsyn" rust/rsdiff/vote-synthetic.txt || bad "rsdiff-edit (vote list, edit corpus)"
+RSDIFF_TMP=$T/rsdiff-vote python3 scripts/rsdiff-edit "$T/editrepo" rust/rsdiff/vote-rnav.txt || bad "rsdiff-edit (vote list, this repo)"
 python3 scripts/rs-edit-crash "$T/rnav-go$exe" "$RNAV_RS" --kills $((10 * cases)) --scratch "$T/crash" || bad "rs-edit-crash"
 RNAV_E2E_RUST=$RNAV_RS go test -count=1 -run 'TestConcurrent' . || bad "concurrency e2e, Go and Rust interleaved"
 step "7. changed: this repo's history (fixed list and $((40 * cases)) random), the synthetic history corpus"

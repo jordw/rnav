@@ -3,7 +3,13 @@
 (rust/SPIKE-step4-edit.md): `plan`/`commit replace` (every form, symbol and
 range targets included), `commit insert`, `plan`/`commit drop --in a range`
 and `commit create`, with `--verify`, `--verify=related` and `--verify=…`
-on every commit form, plus a handed-off form (drop --match).
+on every commit form; and the voted edits (rust/SPIKE-step4c-rename.md):
+`plan`/`commit rename` (exact, --substring, --in, --round, --expand, --code
+with --force, masks of 1/0/? that are right, short, long or bad, blank) and
+`plan`/`commit drop --match`, as plan-then-commit sequences with the tree
+moved in between now and then (an rnav edit, an outside write, a new file),
+the plan cache aged past its TTL, or no plan at all (`--vote`, the share of
+cases that are vote sequences).
 
 Each tree gets a check (setup_verify): none (exit 3, with or without a
 detectable one), a `.rnav/verify` hook (passing, failing with addresses,
@@ -399,7 +405,7 @@ def gen_drop(rng, files):
     elif r < 0.96:
         argv += ["--in", f"/ABS/{f}:{lo}-{hi}"]
     else:
-        argv += ["--match", "return"]  # step 4c: handed to Go
+        argv += ["--match", "return"]  # a vote with no mask: drops every candidate
     if cmd == "commit" and rng.random() < 0.1:
         argv.append("--force")
     if rng.random() < 0.03:
@@ -647,6 +653,170 @@ def gen_replace(rng, files):
     return argv, stdin, extra
 
 
+WORDS = ["return", "err", "x", "self", "name", "value", "data", "i", "Nope_Absent", "fmt", "type", "end"]
+
+
+def pick_name(rng, files):
+    """A name to rename: a symbol of some file, an identifier from a line,
+    a common word, or one that occurs nowhere."""
+    rels = sorted(files)
+    r = rng.random()
+    if r < 0.45:
+        syms = symbols_of(files[rng.choice(rels)])
+        if syms:
+            return rng.choice(syms)
+    if r < 0.75:
+        toks = re.findall(rb"[A-Za-z_][A-Za-z0-9_]{1,30}", files[rng.choice(rels)])
+        if toks:
+            return rng.choice(toks).decode()
+    return rng.choice(WORDS)
+
+
+def pick_match(rng, files):
+    """A drop --match text: a piece of some line, a token, or a word."""
+    rels = sorted(files)
+    data = files[rng.choice(rels)]
+    lines = [l for l in data.split(b"\n") if l.strip()]
+    r = rng.random()
+    if lines and r < 0.5:
+        l = rng.choice(lines).strip().decode("utf-8", "replace")
+        a = rng.randrange(len(l))
+        return l[a:a + rng.randint(2, 12)].replace("\r", "") or "x"
+    if r < 0.8:
+        toks = re.findall(rb"[A-Za-z_][A-Za-z0-9_.(]{2,20}", data)
+        if toks:
+            return rng.choice(toks).decode()
+    return rng.choice(WORDS + ["(", "{", "//", "#", "\"", "import"])
+
+
+def mask_for(rng, n_guess, ballot=None):
+    """A vote: usually as many votes as the ballot has candidates (or its
+    code candidates only, leaving the tail off), sometimes short of the
+    code, too long, with a bad character, or blank. ballot = (candidates,
+    code candidates) when the base tree was probed, else n_guess."""
+    r = rng.random()
+    n = n_guess
+    if ballot is not None:
+        total, code = ballot
+        n = min(total if rng.random() < 0.6 else code, 20000)  # argv: one arg is at most 128 KiB
+    if r < 0.08:
+        return ""
+    if r < 0.14:
+        n = max(0, n - rng.randint(1, 3))
+    elif r < 0.2:
+        n = n + rng.randint(1, 3)
+    m = "".join(rng.choices("1100?", k=n))
+    if r > 0.95 and m:
+        i = rng.randrange(len(m))
+        m = m[:i] + rng.choice(["x", "2", " ", "é", "-"]) + m[i + 1:]
+    return m
+
+
+def probe_ballot(go, base, argv, scratch):
+    """The ballot `plan` prints for argv on the base tree (Go, a throwaway
+    RNAV_HOME): (candidates, code candidates), or None."""
+    home = os.path.join(scratch, "probe-home")
+    fresh(home)
+    av = [a.replace("/ABS/", base + "/") for a in argv]
+    env = dict(os.environ, RNAV_HOME=home, PWD=base, HOME=home, USERPROFILE=home)
+    env.pop("RNAV_RS_NATIVE", None)
+    p = subprocess.run([go] + av, cwd=base, capture_output=True, env=env, timeout=120)
+    if p.returncode != 0:
+        return None
+    total = code = 0
+    tail = False
+    for line in p.stdout.split(b"\n"):
+        if line.startswith("— comment/string".encode()):
+            tail = True
+        elif re.match(rb"\[\d+\] ", line):
+            total += 1
+            code += 0 if tail else 1
+    return total, code
+
+
+def gen_vote_seq(rng, files, probe=None):
+    """A plan-then-commit vote sequence: steps (argv, stdin, cwd, extra).
+    Masks are guessed from a plain count of the name in the tree (the
+    harness cannot see the ballot before the run), so they land right,
+    short and long; `--code`, `--force` and an empty mask cover the rest."""
+    rels = sorted(files)
+    steps = []
+    drop = rng.random() < 0.35
+    flags = []
+    if drop:
+        m = pick_match(rng, files)
+        intent = ["drop", "--match", m]
+        guess = sum(files[f].count(m.encode()) for f in rels)
+    else:
+        old = pick_name(rng, files)
+        new = rng.choice([old + "2", "renamed", old.upper(), "x", old[:1] + "Q" + old[1:], "é" + old])
+        if rng.random() < 0.15:
+            intent = ["rename", old + "->" + new] if rng.random() < 0.7 else ["rename", old + " -> " + new]
+        else:
+            intent = ["rename", old, "--to", new]
+        guess = sum(len(re.findall(rb"(?<![A-Za-z0-9_])" + re.escape(old.encode()) + rb"(?![A-Za-z0-9_])", files[f]))
+                    for f in rels)
+        if rng.random() < 0.2:
+            flags.append("--substring")
+            guess = sum(files[f].lower().count(old.lower().encode()) for f in rels)
+        if rng.random() < 0.12:
+            flags += ["--round", rng.choice(["tight", "wide", "widest", "bogus"])]
+    if rng.random() < 0.25:
+        f = rng.choice(rels)
+        flags += ["--in", rng.choice([f, os.path.dirname(f) or ".", os.path.basename(f), f + "," + rng.choice(rels),
+                                      "sub", "nowhere", "/ABS/" + f])]
+    guess = min(guess, 60)
+    if not drop and rng.random() < 0.08:
+        steps.append((["plan"] + intent + flags + ["--expand", rng.choice(["all", "0", "0,2,999", "x", "1, 3"])],
+                      None, "", {}))
+    plan_it = rng.random() < 0.85
+    if plan_it:
+        steps.append((["plan"] + intent + flags, None, "", {}))
+    # the tree moves between plan and commit, now and then
+    r = rng.random()
+    if r < 0.1:
+        f = rng.choice(rels)
+        word = intent[1] if drop else intent[1].split("->")[0].strip()
+        steps.append((["!append", f, "\n// moved " + word + "\n"], None, "", {}))
+    elif r < 0.15:
+        steps.append((["!append", "added_" + str(rng.randint(0, 9)) + ".go", "package x // " + intent[1] + "\n"], None, "", {}))
+    elif r < 0.2:
+        old_t = pick_old(rng, files[rng.choice(rels)])
+        steps.append((["commit", "replace", "--old", old_t, "--new", mutate(rng, old_t)], None, "", {}))
+    elif r < 0.25:
+        steps.append((["!age-plans"], None, "", {}))
+    commit = ["commit"] + intent + flags
+    r = rng.random()
+    if not drop and r < 0.25:
+        commit.append("--code")
+        if rng.random() < 0.3:
+            commit.append("--force")
+        if rng.random() < 0.05:
+            commit.append("1")
+    else:
+        ballot = probe(["plan"] + intent + flags) if probe and rng.random() < 0.85 else None
+        m = mask_for(rng, guess, ballot)
+        if m or rng.random() < 0.5:
+            commit.append(m)
+        if rng.random() < 0.1:
+            commit.append("--force")
+        if rng.random() < 0.03:
+            commit.append("extra")
+    if rng.random() < 0.3:
+        commit.insert(rng.randint(2, len(commit)), rng.choice(["--verify", "--verify=related", "--verify", "--verify=bogus"]))
+    if rng.random() < 0.03:
+        commit.append("--bogus")
+    steps.append((commit, None, "", {}))
+    if rng.random() < 0.3:  # commit again: the plan was consumed (or a no-op)
+        steps.append((list(commit), None, "", {}))
+    if rng.random() < 0.12:
+        cwd = "sub"
+        steps = [([("../" + a if (i > 0 and st[0][i - 1] == "--in" and a.split(",")[0] in files) else a)
+                   for i, a in enumerate(st[0])] if not st[0][0].startswith("!") else st[0], st[1], cwd, st[3])
+                 for st in steps]
+    return steps
+
+
 def snapshot(root):
     out = {}
     for dp, dn, fn in os.walk(root):
@@ -676,6 +846,8 @@ def side_dirs(scratch):
     out = {}
     for name in ("home", "tmp"):
         for k, v in snapshot(os.path.join(scratch, name)).items():
+            if name == "home" and os.path.basename(k) == "rs-walk.snap":
+                continue  # Rust's walk cache: a Rust-only file Go never reads (rust/README.md)
             if name == "tmp" and k.endswith(".lock"):
                 v = "lock"  # flock files: name and existence only
             out[name + "/" + k] = v
@@ -683,6 +855,20 @@ def side_dirs(scratch):
 
 
 def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env, venv):
+    if argv[0] == "!append":  # an outside write between rnav steps
+        try:
+            with open(os.path.join(work, argv[1]), "ab") as f:
+                f.write(argv[2].encode())
+        except OSError:  # read-only, a dir, a dangling link: the same for both sides
+            pass
+        return 0, b"", b""
+    if argv[0] == "!age-plans":  # the plan cache past its TTL (1 h)
+        for dp, dn, fn in os.walk(os.path.join(scratch, "home")):
+            if os.path.basename(dp) == "plans":
+                for f in fn:
+                    t = os.path.getmtime(os.path.join(dp, f)) - 7200
+                    os.utime(os.path.join(dp, f), (t, t))
+        return 0, b"", b""
     av = []
     for a in argv:
         a = a.replace("/ABS/", work + "/")
@@ -723,7 +909,11 @@ def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env, ven
         fin = open(stdin_path, "rb")
     else:
         fin = open(os.devnull, "rb")
-    p = subprocess.run([binary] + av, cwd=wd, stdin=fin, capture_output=True, env=env, timeout=120)
+    try:
+        p = subprocess.run([binary] + av, cwd=wd, stdin=fin, capture_output=True, env=env, timeout=120)
+    except OSError as e:  # E2BIG: a generated argument past the kernel's limit, for both sides alike
+        fin.close()
+        return "oserror %d" % e.errno, b"", b""
     fin.close()
     return p.returncode, p.stdout, p.stderr
 
@@ -750,6 +940,11 @@ TEMPNAME = re.compile(rb"(\.rnav-backup-|\.rnav-edit-)[0-9]+|\.[0-9]+\.tmp")
 # go test's run time, or "(cached)" once the other side ran it.
 VERDICTS = [("OK", b"verify: OK"), ("FAILED", b"verify: FAILED"), ("NOT RUN", b"verify: NOT RUN"),
             ("bad flag", b"unknown --verify=")]
+VOTE_VERDICTS = [("applied", b"committed "), ("applied", b"dropped "), ("ballot", b"Vote a bit-vector"),
+                 ("stale plan", b"stale plan"), ("no fresh plan", b"no fresh plan"), ("bad mask", b"mask "),
+                 ("--code refused", b"nothing applied"), ("no occurrences", b"no occurrences"),
+                 ("no code occurrences", b"no code occurrences"), ("usage", b"usage:"), ("flag", b"unknown flag"),
+                 ("splice failed", b"splice failed")]
 GOTEST_TIME = re.compile(rb"\t(?:[0-9.]+s|\(cached\))")
 
 
@@ -785,6 +980,7 @@ def main():
     ap.add_argument("--scratch", required=True)
     ap.add_argument("--trees", type=int, default=8, help="cases per generated tree")
     ap.add_argument("--keep", type=int, default=3, help="failures kept per class")
+    ap.add_argument("--vote", type=float, default=0.35, help="share of cases that are rename/drop --match vote sequences")
     args = ap.parse_args()
     args.go, args.rust = os.path.abspath(args.go), os.path.abspath(args.rust)
     corpus = load_corpus(args.corpus)
@@ -796,9 +992,16 @@ def main():
             harnessfs.rmtree(os.path.join(scratch, d))
     golog = os.path.join(scratch, "go-calls.log")
     wrapper = counting_wrapper(scratch)
-    go_env = dict(os.environ)
+    # Never the real HOME (~/.rnav, ~/.claude): a scratch HOME/USERPROFILE,
+    # and a scratch Go cache for the `go vet` checks (warmed by the first).
+    userhome = os.path.join(scratch, "userhome")
+    fresh(userhome)
+    scratch_home = {"HOME": userhome, "USERPROFILE": userhome,
+                    "GOCACHE": os.environ.get("GOCACHE") or os.path.join(scratch, "gocache"),
+                    "GOPATH": os.environ.get("GOPATH") or os.path.join(scratch, "gopath")}
+    go_env = dict(os.environ, **scratch_home)
     rs_env = dict(os.environ, RNAV_RS_NATIVE="plan,commit", RNAV_GO=wrapper, ORACLE_GO_REAL=args.go,
-                  ORACLE_GO_LOG=golog)
+                  ORACLE_GO_LOG=golog, **scratch_home)
     for e in (go_env, rs_env):
         e.pop("RNAV_RS_NATIVE", None) if e is go_env else None
     base, work = os.path.join(scratch, "base"), os.path.join(scratch, "work")
@@ -810,6 +1013,8 @@ def main():
     handed_ex = collections.defaultdict(list)
     files = None
     vkinds = collections.Counter()
+    kinds = collections.Counter()
+    vote_codes = collections.Counter()
     vout = collections.Counter()
     for i in range(args.n):
         if i % args.trees == 0:
@@ -817,10 +1022,18 @@ def main():
             vkind, venv = setup_verify(rng, base)
         vkinds[vkind] += 1
         steps = []
-        for _ in range(rng.choices([1, 2, 3, 4], [70, 15, 10, 5])[0]):
-            argv, stdin, cwd, extra = gen_case(rng, files)
-            mode = rng.choices(["file", "pipe", "idle"], [85, 13, 2])[0]
-            steps.append((argv, stdin, cwd, extra, mode))
+        if rng.random() < args.vote:
+            def probe(av):
+                return probe_ballot(args.go, base, av, scratch)
+            for argv, stdin, cwd, extra in gen_vote_seq(rng, files, probe):
+                steps.append((argv, stdin, cwd, extra, rng.choices(["file", "pipe"], [90, 10])[0]))
+            kinds["vote:" + ("drop" if steps[-1][0][1] == "drop" else "rename")] += 1
+        else:
+            for _ in range(rng.choices([1, 2, 3, 4], [70, 15, 10, 5])[0]):
+                argv, stdin, cwd, extra = gen_case(rng, files)
+                mode = rng.choices(["file", "pipe", "idle"], [85, 13, 2])[0]
+                steps.append((argv, stdin, cwd, extra, mode))
+            kinds["other"] += 1
         g = run_seq(args.go, base, work, steps, scratch, go_env, venv)
         if os.path.exists(golog):
             os.remove(golog)
@@ -832,10 +1045,11 @@ def main():
             handed_why[why] += 1
             if len(handed_ex[why]) < 3:
                 handed_ex[why].append(line[:300])
-        steps_total += len(steps)
-        verify_steps += sum(1 for st in steps if any(a.startswith("--verify") for a in st[0]))
+        rn = [st for st in steps if not st[0][0].startswith("!")]
+        steps_total += len(rn)
+        verify_steps += sum(1 for st in rn if any(a.startswith("--verify") for a in st[0]))
         handed += calls
-        native += len(steps) - min(calls, len(steps))
+        native += len(rn) - min(calls, len(rn))
         for k, (gs, rs) in enumerate(zip(g, r)):
             codes[gs[0]] += 1
             if any(a.startswith("--verify") for a in steps[k][0]):
@@ -843,6 +1057,11 @@ def main():
                 vout[next((w for w, m in VERDICTS if m in e), "no check (edit refused)") + f", exit {gs[0]}"] += 1
             if gs[0] == 0 and steps[k][0][0] == "commit":
                 codes["commit_ok"] += 1
+            st0 = steps[k][0]
+            if len(st0) > 1 and st0[0] in ("plan", "commit") and (
+                    "--match" in st0 or (st0[1] not in ("replace", "drop", "insert", "create", "set"))):
+                verdict = next((w for w, m in VOTE_VERDICTS if m in gs[2]), "other")
+                vote_codes[f"{st0[0]} {'drop' if st0[1] == 'drop' else 'rename'}: {verdict}, exit {gs[0]}"] += 1
             cls = classify(gs, rs)
             if cls:
                 key = " | ".join(cls)
@@ -861,6 +1080,7 @@ def main():
                       "handed_examples": dict(handed_ex),
                       "verify_setups": dict(vkinds), "verify_steps": verify_steps,
                       "verify_outcomes": dict(sorted(vout.items())),
+                      "case_kinds": dict(kinds), "vote_outcomes": dict(sorted(vote_codes.items())),
                       "diffs": sum(fails.values()), "go_exit_codes": {str(k): v for k, v in codes.items()},
                       "classes": dict(fails)}, indent=1))
     with open(os.path.join(scratch, "failures.json"), "w") as f:

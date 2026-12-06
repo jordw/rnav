@@ -24,13 +24,14 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEFTOVER = (".rnav-backup-", ".rnav-edit-")
 
 FILES = {
-    "a.txt": b"one\ntwo\nthree\nfour\n",
+    "a.txt": b"one\ntwo\nthree\nfour\nDROPME\n",
     "pkg/b.go": b"package pkg\r\n\r\n// F doc.\r\nfunc F() int {\r\n\treturn 1\r\n}\r\n",
     "run.sh": b"#!/bin/sh\necho two\n",
     "c.md": b"# title\n\ntwo words\n",
     "cfg.json": b'{\n  "a": {"b": 1},\n  "list": [1, 2, 3]\n}\n',
     "k.yaml": b"spec:\r\n  name: web\r\n  items:\r\n    - one\r\n    - second\r\n",
     "exec.yaml": b"#!/usr/bin/env tool\nmode: x\n",
+    "many.txt": b"".join(b"keep %d\nDROPME %d\n\n" % (i, i) for i in range(120)),
 }
 COMMITS = [
     # (argv, stdin, files it may change)
@@ -48,6 +49,12 @@ COMMITS = [
     (["commit", "set", "k.yaml", "spec.items[1]", "--delete"], None, ["k.yaml"]),
     (["commit", "set", "link.json", "new.deep", "v", "--create"], None, ["cfg.json"]),
     (["commit", "set", "exec.yaml", "mode", "@-"], b"multi\nline\n", ["exec.yaml"]),
+    # the voted edits (rust/SPIKE-step4c-rename.md): an accept-all rename
+    # over three files (CRLF, a 0755 one), --code, and a drop --match sweep
+    # of 120 lines in one file (the piecewise splice) plus one in another.
+    (["commit", "rename", "two", "--to", "TWO"], None, ["a.txt", "run.sh", "c.md"]),
+    (["commit", "rename", "F", "--to", "G", "--code"], None, ["pkg/b.go"]),
+    (["commit", "drop", "--match", "DROPME"], None, ["many.txt", "a.txt"]),
 ]
 
 
@@ -127,7 +134,10 @@ def main():
     os.makedirs(tmp, exist_ok=True)
     base = os.path.join(tmp, "base")
     work = os.path.join(tmp, "work")
-    env = dict(os.environ, RNAV_HOME=os.path.join(tmp, "home"), TMPDIR=tmp, RNAV_VERIFY_CMD="")
+    userhome = os.path.join(tmp, "userhome")  # never the real HOME
+    os.makedirs(userhome, exist_ok=True)
+    env = dict(os.environ, RNAV_HOME=os.path.join(tmp, "home"), TMPDIR=tmp, RNAV_VERIFY_CMD="",
+               HOME=userhome, USERPROFILE=userhome)
     env.pop("RNAV_RS_NATIVE", None)
     rs_env = dict(env, RNAV_GO=go, RNAV_RS_NATIVE="plan,commit")
     if os.path.exists(base):

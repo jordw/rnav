@@ -82,7 +82,13 @@ def main():
         subprocess.run(["go", "build", "-o", go, "."], cwd=HERE, check=True)
     go = os.path.abspath(go)
     rs = os.path.abspath(os.environ.get("RNAV_RS") or os.path.join(HERE, "rust", "target", "release", "rnav" + EXE))
-    base = dict(os.environ)
+    # Never the real HOME (~/.rnav, ~/.claude): a scratch HOME/USERPROFILE,
+    # and a scratch Go cache for `go vet` checks (warmed by the first).
+    userhome = os.path.join(tmp, "userhome")
+    os.makedirs(userhome, exist_ok=True)
+    base = dict(os.environ, HOME=userhome, USERPROFILE=userhome,
+                GOCACHE=os.environ.get("GOCACHE") or os.path.join(tmp, "gocache"),
+                GOPATH=os.environ.get("GOPATH") or os.path.join(tmp, "gopath"))
     base.pop("RNAV_RS_NATIVE", None)
     rs_env = dict(base, RNAV_GO=go, RNAV_RS_NATIVE="plan,commit,orient,focus")
     work = os.path.join(tmp, "work")
