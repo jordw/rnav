@@ -110,7 +110,7 @@ in an error message are the one normalized field.
   control and zero-width characters), the hooks as Go sees them
   (`__symdump`, `__ensure-index`, `__build-index`, `__buildvcs`,
   `__ensure-index --help`), `--help --help`, `-h x`.
-- **install (65 cases):** fresh home (creates `~/.claude` 0700, the file
+- **install (72 cases):** fresh home (creates `~/.claude` 0700, the file
   0600); `--print`; `--dry-run`; `--uninstall` with no file, no block, a
   block first/last/only/between blank runs; existing files with and without
   a trailing newline, empty, only newlines; a stale block (updated), a
@@ -129,7 +129,7 @@ in an error message are the one normalized field.
   dangling one, an unreadable file, a read-only `.claude` (create temp
   fails), an unwritable parent for MkdirAll, a non-UTF-8 target.
 
-Result: **231 cases, 231 identical** (166 front, 65 install).
+Result: **231 cases, 231 identical** (159 front, 72 install).
 
 ### scripts/rs-version-check (27 checks)
 
