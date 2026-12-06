@@ -87,8 +87,11 @@ for q in queries:
     for name, b, env in variants:
         home = os.path.join(tmp, name + "-warmhome")
         shutil.rmtree(home, ignore_errors=True)
-        run(b, q, env, home)  # build the warm index once
-        run(b, q, env, home)  # and let any per-repo cache settle
+        # Build the warm index once (a glob alone never builds one, and in a
+        # real session it exists: the walk cache lives in it), then let any
+        # per-repo cache settle.
+        run(b, ["files", "zz_bench_warmup"], env, home)
+        run(b, q, env, home)
     for r in range(rounds):
         for name, b, env in variants:
             if q is queries[0] and "cold" in modes:  # cold is the index build: once per corpus

@@ -65,6 +65,19 @@ files zzneedle
 !rmdir zzmut/only/sub/.git
 files zzneedle
 files zzneedle --in zzmut/only
+# A dir becomes a nested repo while a sibling sorts between it and its
+# subdirs ("n" < "n-b" < "n/x"): its whole old subtree must go.
+!mkdir -p zzmut/n/x zzmut/n-b && printf 'zzneedle n-x\n' > zzmut/n/x/f.txt && printf 'zzneedle n-b\n' > zzmut/n-b/f.txt
+files zzneedle
+!sleep 3.2
+files zzneedle
+!mkdir zzmut/n/.git
+files zzneedle
+!sleep 3.2
+files zzneedle
+!rmdir zzmut/n/.git && mv zzmut/n zzmut/n-gone
+files zzneedle
+!rm -rf zzmut/n-gone zzmut/n-b
 # Nested .gitignore: created, edited in place (same dir), removed.
 !sleep 3.2
 files zzneedle

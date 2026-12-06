@@ -35,6 +35,7 @@
 //! with), so concurrent writers are harmless: the last rename wins.
 use crate::gitignore::Matcher;
 use crate::walk::{self, ALWAYS_IGNORE, DEFAULT_IGNORE, MAX_SIZE};
+use std::collections::HashSet;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
@@ -103,10 +104,6 @@ fn now_ns() -> i64 {
 
 fn join(dir: &str, name: &str) -> String {
     walk::join(dir, name)
-}
-
-fn under(path: &str, dir: &str) -> bool {
-    dir.is_empty() || path.len() > dir.len() && path.starts_with(dir) && path.as_bytes()[dir.len()] == b'/'
 }
 
 /// One walk (full, or of new subtrees) with the walker's rules.
@@ -282,19 +279,21 @@ fn refresh(root: &Path, old: &[Rec]) -> Result<Refresh, Unsafe> {
     let w = Walk { root, gi: Matcher::load(root, false), t0 };
     let known = |p: &str| old.binary_search_by(|r| r.path.as_str().cmp(p)).is_ok();
     let mut out: Vec<Rec> = Vec::with_capacity(old.len() + 16);
-    let mut dead: Option<String> = None;
+    // Directories whose old subtree is dropped. Not a prefix range: in path
+    // order "a" < "a-b" < "a/x", so each record checks its ancestors.
+    let mut dead: HashSet<String> = HashSet::new();
+    let is_dead = |dead: &HashSet<String>, p: &str| {
+        !dead.is_empty() && p.char_indices().any(|(i, ch)| ch == '/' && dead.contains(&p[..i]))
+    };
     for (r, c) in old.iter().zip(cur) {
-        if let Some(d) = &dead {
-            if under(&r.path, d) {
-                continue;
-            }
-            dead = None;
+        if is_dead(&dead, &r.path) {
+            continue;
         }
         let Some(c) = c else {
             if r.path.is_empty() {
                 return Ok(Refresh::FullWalk);
             }
-            dead = Some(r.path.clone()); // gone, or no longer a directory
+            dead.insert(r.path.clone()); // gone, or no longer a directory
             continue;
         };
         if r.safe && c == r.st {
@@ -311,13 +310,13 @@ fn refresh(root: &Path, old: &[Rec]) -> Result<Refresh, Unsafe> {
                     gi: None,
                     files: String::new(),
                 });
-                dead = Some(r.path.clone());
+                dead.insert(r.path.clone());
                 continue;
             }
             if r.nested {
                 // No longer a nested repo: walk into it.
                 w.subtree(&r.path, c, &mut out)?;
-                dead = Some(r.path.clone());
+                dead.insert(r.path.clone());
                 continue;
             }
         }
@@ -729,6 +728,5 @@ mod tests {
         assert!(decode(Path::new("/r"), 8, &b).is_none());
         assert!(decode(Path::new("/x"), 7, &b).is_none());
         assert!(decode(Path::new("/r"), 7, &b[..b.len() - 1]).is_none());
-        assert!(under("a/b", "a") && !under("ab", "a") && !under("a", "a") && under("a", ""));
     }
 }
