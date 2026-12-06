@@ -1,0 +1,996 @@
+=== list
+-- text 50251
+focus scripts/eval/fixtures/c-extern/api.c
+focus scripts/eval/fixtures/c-extern/api.c:compute_total
+focus compute_total
+focus scripts/eval/fixtures/c-extern/api.c:compute_double
+focus scripts/eval/fixtures/c-extern/api.c:17
+focus scripts/eval/fixtures/c-extern/api.c:14
+focus scripts/eval/fixtures/c-extern/api.c:17
+focus scripts/eval/fixtures/c-extern/api.c:11-20
+focus --pad 5 scripts/eval/fixtures/c-extern/api.c:11-20
+focus scripts/eval/fixtures/c-extern/api.c:compute_double-compute_total
+focus scripts/eval/fixtures/c-extern/api.c:999999-1000005
+orient compute_do
+orient compute_double --lang c
+orient compute_double --in scripts/eval/fixtures/c-extern
+orient compute_double --glob '**/*.c'
+orient --grep '^comput' --kind function
+orient compute_double --ballot
+focus rust/crates/refs/testdata/targeted/raw.cpp
+focus rust/crates/refs/testdata/targeted/raw.cpp:a
+focus a
+focus rust/crates/refs/testdata/targeted/raw.cpp:b
+focus rust/crates/refs/testdata/targeted/raw.cpp:2
+focus rust/crates/refs/testdata/targeted/raw.cpp:7
+focus rust/crates/refs/testdata/targeted/raw.cpp:6
+focus rust/crates/refs/testdata/targeted/raw.cpp:8
+focus rust/crates/refs/testdata/targeted/raw.cpp:1-28
+focus --pad 1 rust/crates/refs/testdata/targeted/raw.cpp:1-28
+focus rust/crates/refs/testdata/targeted/raw.cpp:b-a
+focus rust/crates/refs/testdata/targeted/raw.cpp:5-2
+orient a
+orient a --lang cpp
+orient a --in rust/crates/refs/testdata/targeted
+orient a --glob 'rust/crates/refs/testdata/targeted/*'
+orient --grep '^a' --kind variable
+orient a --ballot
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:Demo
+focus --pad 4 scripts/eval/fixtures/csharp-delegate/Lib.cs:Demo
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:Lib
+focus Demo:Lib
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:Compute
+focus Lib:Compute
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:9
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:7
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:8
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:3-26
+focus --pad 6 scripts/eval/fixtures/csharp-delegate/Lib.cs:3-26
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:Demo-Lib
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:0
+orient De
+orient Demo --lang 'C#'
+orient Demo --in scripts/eval/fixtures/csharp-delegate
+orient Demo --glob '*.cs'
+orient --grep '^Demo' --kind class
+orient Demo --ballot
+focus scripts/eval/fixtures/csharp-delegate/Lib.cs:zzmissing scripts/eval/fixtures/csharp-delegate/Lib.cs:Compute scripts/eval/fixtures/csharp-delegate/Lib.cs:Lib scripts/eval/fixtures/csharp-delegate/Lib.cs:Demo
+focus rust/crates/parsers/testdata/targeted/contentfor.erb
+focus rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:title
+focus --pad 2 rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:title
+orient content_for:title
+focus ../rnav/rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:side
+focus content_for:side
+focus rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:main
+focus rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:main
+orient content_for:main --kind bogus
+focus 'rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:?'
+focus --pad 2 'rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:?'
+focus rust/crates/parsers/testdata/targeted/contentfor.erb:render:a
+orient render:a
+orient render:a --kind RENDER
+orient --address render:a
+focus rust/crates/parsers/testdata/targeted/contentfor.erb:8
+focus rust/crates/parsers/testdata/targeted/contentfor.erb:12
+focus rust/crates/parsers/testdata/targeted/contentfor.erb:9
+focus rust/crates/parsers/testdata/targeted/contentfor.erb:7-38
+focus --pad 4 rust/crates/parsers/testdata/targeted/contentfor.erb:7-38
+focus 'rust/crates/parsers/testdata/targeted/contentfor.erb:render:a-content_for:?'
+focus --pad 2 'rust/crates/parsers/testdata/targeted/contentfor.erb:render:a-content_for:?'
+focus rust/crates/parsers/testdata/targeted/contentfor.erb:0
+orient content_for
+orient 'content_for:?' --lang erb
+orient 'content_for:?' --in contentfor.erb
+orient 'content_for:?' --glob 'rust/crates/parsers/testdata/targeted/*'
+orient --grep '^conten' --kind section
+orient 'content_for:?' --ballot
+focus 'rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:?' rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:title rust/crates/parsers/testdata/targeted/contentfor.erb:zzmissing rust/crates/parsers/testdata/targeted/contentfor.erb:content_for:main
+focus internal/structedit/path.go
+focus internal/structedit/path.go:seg
+focus internal/structedit/path.go:parsePath
+focus --pad 0 internal/structedit/path.go:parsePath
+focus internal/structedit/path.go:readKey
+focus internal/structedit/path.go:formatPath
+orient formatPath
+focus internal/structedit/path.go:111
+focus internal/structedit/path.go:50
+focus internal/structedit/path.go:127
+focus internal/structedit/path.go:27-66
+focus --pad 7 internal/structedit/path.go:27-66
+focus internal/structedit/path.go:readKey-formatPath
+focus internal/structedit/path.go:+4
+orient forma
+orient formatPath --lang go
+orient formatPath --in internal/structedit
+orient formatPath --glob '*.go'
+orient --grep '^format' --kind function
+orient formatPath --ballot
+focus internal/structedit/path.go:parsePath internal/structedit/path.go:formatPath zzNoSuchSymbol internal/structedit/path.go:seg
+focus scripts/eval/fixtures/c-macro/limits.h
+focus scripts/eval/fixtures/c-macro/limits.h:LIMITS_H
+focus scripts/eval/fixtures/c-macro/limits.h:MAX_BUFFER
+focus scripts/eval/fixtures/c-macro/limits.h:MIN_BUFFER
+focus scripts/eval/fixtures/c-macro/limits.h:clamp
+focus scripts/eval/fixtures/c-macro/limits.h:7
+focus scripts/eval/fixtures/c-macro/limits.h:10
+focus scripts/eval/fixtures/c-macro/limits.h:13
+focus scripts/eval/fixtures/c-macro/limits.h:12
+focus scripts/eval/fixtures/c-macro/limits.h:8-13
+focus --pad 2 scripts/eval/fixtures/c-macro/limits.h:8-13
+focus scripts/eval/fixtures/c-macro/limits.h:MIN_BUFFER-LIMITS_H
+focus scripts/eval/fixtures/c-macro/limits.h:1-
+orient MAX
+orient MAX_BUFFER --lang C
+orient MAX_BUFFER --in limits.h
+orient MAX_BUFFER --glob '*.h'
+orient --grep '^MAX.BU' --kind constant
+orient MAX_BUFFER --ballot
+focus zzNoSuchSymbol scripts/eval/fixtures/c-macro/limits.h:clamp scripts/eval/fixtures/c-macro/limits.h:LIMITS_H scripts/eval/fixtures/c-macro/limits.h:MIN_BUFFER
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:GREETER_HPP
+focus GREETER_HPP
+orient --address scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:GREETER_HPP
+focus ./scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:IGreeter
+orient IGreeter
+focus ./scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:greet
+focus greet
+focus 'scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:~IGreeter'
+focus 'IGreeter:~IGreeter'
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:Hi
+focus --pad 3 scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:Hi
+focus ./scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:greet
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:tag
+focus tag
+focus Hi:tag
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:Loud
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:greet
+focus greet
+focus Loud:greet
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:3
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:21
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:19
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:21-39
+focus --pad 4 scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:21-39
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:tag-Hi
+focus --pad 2 scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:tag-Hi
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:5-2
+orient greet
+orient greet --lang c++
+orient greet --in Greeter.hpp
+orient greet --glob '*.hpp'
+orient --grep '^greet' --kind method
+orient greet --ballot
+focus scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:zzmissing scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:greet scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:IGreeter scripts/eval/fixtures/cpp-hierarchy/src/Greeter.hpp:Hi
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:Main
+focus --pad 0 scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:Main
+orient Main --kind class
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:main
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:min
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:6
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:6
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:5
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:3-20
+focus --pad 5 scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:3-20
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:Main-main
+focus --pad 2 scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:Main-main
+focus scripts/eval/fixtures/java-multi/src/com/example/mu/Main.java:
+orient M
+orient Main --lang java
+orient Main --in Main.java
+orient Main --glob 'scripts/eval/fixtures/java-multi/src/com/example/mu/*'
+orient --grep '^Main' --kind class
+orient Main --ballot
+focus scripts/eval/fixtures/ts-cjs/lib.js
+focus scripts/eval/fixtures/ts-cjs/lib.js:compute
+focus scripts/eval/fixtures/ts-cjs/lib.js:3
+focus scripts/eval/fixtures/ts-cjs/lib.js:1
+focus scripts/eval/fixtures/ts-cjs/lib.js:4
+focus scripts/eval/fixtures/ts-cjs/lib.js:3-4
+focus --pad 8 scripts/eval/fixtures/ts-cjs/lib.js:3-4
+focus scripts/eval/fixtures/ts-cjs/lib.js:1-
+orient compu
+orient compute --lang javascript
+orient compute --in lib.js
+orient compute --glob 'scripts/eval/fixtures/ts-cjs/*'
+orient --grep '^comput' --kind function
+orient compute --ballot
+focus scripts/eval/fixtures/kotlin-demo/App.kt
+focus scripts/eval/fixtures/kotlin-demo/App.kt:run
+focus --pad 0 scripts/eval/fixtures/kotlin-demo/App.kt:run
+focus ./scripts/eval/fixtures/kotlin-demo/App.kt:main
+focus scripts/eval/fixtures/kotlin-demo/App.kt:5
+focus scripts/eval/fixtures/kotlin-demo/App.kt:7
+focus scripts/eval/fixtures/kotlin-demo/App.kt:10
+focus scripts/eval/fixtures/kotlin-demo/App.kt:7-15
+focus --pad 2 scripts/eval/fixtures/kotlin-demo/App.kt:7-15
+focus scripts/eval/fixtures/kotlin-demo/App.kt:run-main
+focus --pad 2 scripts/eval/fixtures/kotlin-demo/App.kt:run-main
+focus scripts/eval/fixtures/kotlin-demo/App.kt:999999-1000005
+orient main
+orient main --lang kotlin
+orient main --in scripts/eval/fixtures/kotlin-demo
+orient main --glob '*.kt'
+orient --grep '^main' --kind function
+orient main --ballot
+focus rust/crates/parsers/testdata/targeted/luaedge.lua
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:a
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:t
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:tail
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:16
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:10
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:23
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:10
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:18-38
+focus --pad 3 rust/crates/parsers/testdata/targeted/luaedge.lua:18-38
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:tail-t
+focus rust/crates/parsers/testdata/targeted/luaedge.lua:999999
+orient tail
+orient tail --lang lua
+orient tail --in rust/crates/parsers/testdata/targeted
+orient tail --glob '*.lua'
+orient --grep '^tail' --kind function
+orient tail --ballot
+focus zzNoSuchSymbol rust/crates/parsers/testdata/targeted/luaedge.lua:t rust/crates/parsers/testdata/targeted/luaedge.lua:tail rust/crates/parsers/testdata/targeted/luaedge.lua:a
+focus scripts/eval/fixtures/php-method/app.php
+focus scripts/eval/fixtures/php-method/app.php:run
+orient --address run
+focus scripts/eval/fixtures/php-method/app.php:9
+focus scripts/eval/fixtures/php-method/app.php:4
+focus scripts/eval/fixtures/php-method/app.php:9
+focus scripts/eval/fixtures/php-method/app.php:12-14
+focus --pad 3 scripts/eval/fixtures/php-method/app.php:12-14
+focus scripts/eval/fixtures/php-method/app.php:nosuchsymbolzz
+orient ru
+orient run --lang PHP
+orient run --in scripts/eval/fixtures/php-method
+orient run --glob '**/*.php'
+orient --grep '^run' --kind function
+orient run --ballot
+focus internal/codeindex/ondemand/testdata/crlf/sample.py
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:K
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:m
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:6
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:f
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:1
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:20
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:8
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:14-27
+focus --pad 4 internal/codeindex/ondemand/testdata/crlf/sample.py:14-27
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:K-m
+focus --pad 2 internal/codeindex/ondemand/testdata/crlf/sample.py:K-m
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:
+orient m
+orient m --lang python
+orient m --in sample.py
+orient m --glob 'internal/codeindex/ondemand/testdata/crlf/*'
+orient --grep '^m' --kind method
+orient m --ballot
+focus internal/codeindex/ondemand/testdata/crlf/sample.py:m internal/codeindex/ondemand/testdata/crlf/sample.py:K internal/codeindex/ondemand/testdata/crlf/sample.py:f zzNoSuchSymbol
+focus scripts/eval/fixtures/ruby-method/counter.rb
+focus scripts/eval/fixtures/ruby-method/counter.rb:Counter
+focus scripts/eval/fixtures/ruby-method/counter.rb:1
+focus scripts/eval/fixtures/ruby-method/counter.rb:initialize
+focus scripts/eval/fixtures/ruby-method/counter.rb:value
+focus scripts/eval/fixtures/ruby-method/counter.rb:9
+focus scripts/eval/fixtures/ruby-method/counter.rb:6
+focus scripts/eval/fixtures/ruby-method/counter.rb:1
+focus scripts/eval/fixtures/ruby-method/counter.rb:2-27
+focus --pad 8 scripts/eval/fixtures/ruby-method/counter.rb:2-27
+focus scripts/eval/fixtures/ruby-method/counter.rb:initialize-value
+focus scripts/eval/fixtures/ruby-method/counter.rb:+4
+orient value
+orient value --lang ruby
+orient value --in counter.rb
+orient value --glob '*.rb'
+orient --grep '^value' --kind method
+orient value --ballot
+focus scripts/eval/fixtures/ruby-method/counter.rb:value scripts/eval/fixtures/ruby-method/counter.rb:3-6 scripts/eval/fixtures/ruby-method/counter.rb:initialize scripts/eval/fixtures/ruby-method/counter.rb:Counter
+focus ./rust/crates/rnav/src/changed.rs
+focus rust/crates/rnav/src/changed.rs:emit
+focus rust/crates/rnav/src/changed.rs:take_flag_value
+focus rust/crates/rnav/src/changed.rs:git
+focus git
+focus ./rust/crates/rnav/src/changed.rs:git_top
+focus rust/crates/rnav/src/changed.rs:59
+focus rust/crates/rnav/src/changed.rs:Spec
+focus rust/crates/rnav/src/changed.rs:Spec
+focus rust/crates/rnav/src/changed.rs:worktree
+focus rust/crates/rnav/src/changed.rs:header
+focus Spec:header
+focus rust/crates/rnav/src/changed.rs:q
+orient --address changed.rs:q
+focus rust/crates/rnav/src/changed.rs:or_head
+orient or_head
+focus rust/crates/rnav/src/changed.rs:parse_spec
+focus rust/crates/rnav/src/changed.rs:short_rev
+focus --pad 4 rust/crates/rnav/src/changed.rs:short_rev
+focus ../rnav/rust/crates/rnav/src/changed.rs:FileChange
+focus rust/crates/rnav/src/changed.rs:FileChange
+focus FileChange
+focus rust/crates/rnav/src/changed.rs:old_path
+focus FileChange:old_path
+focus rust/crates/rnav/src/changed.rs:SymChange
+focus SymChange
+focus ./rust/crates/rnav/src/changed.rs:SymChange
+focus rust/crates/rnav/src/changed.rs:key
+focus SymChange:key
+focus rust/crates/rnav/src/changed.rs:moved_note
+focus rust/crates/rnav/src/changed.rs:addr
+focus SymChange:addr
+focus rust/crates/rnav/src/changed.rs:was
+focus was
+focus SymChange:was
+orient was
+focus rust/crates/rnav/src/changed.rs:split_z
+orient split_z --kind bogus
+focus rust/crates/rnav/src/changed.rs:parse_name_status
+focus parse_name_status
+focus rust/crates/rnav/src/changed.rs:atoi
+focus rust/crates/rnav/src/changed.rs:289
+focus rust/crates/rnav/src/changed.rs:parse_numstat
+focus rust/crates/rnav/src/changed.rs:count_lines
+orient count_lines --kind function
+focus rust/crates/rnav/src/changed.rs:read_file
+focus rust/crates/rnav/src/changed.rs:348
+focus rust/crates/rnav/src/changed.rs:parseable
+orient --address parseable
+focus rust/crates/rnav/src/changed.rs:file_scoped
+focus rust/crates/rnav/src/changed.rs:collect_changes
+focus --pad 0 rust/crates/rnav/src/changed.rs:collect_changes
+orient collect_changes
+focus ./rust/crates/rnav/src/changed.rs:link_moves
+focus --pad 0 rust/crates/rnav/src/changed.rs:link_moves
+focus rust/crates/rnav/src/changed.rs:SymRec
+focus --pad 1 rust/crates/rnav/src/changed.rs:SymRec
+focus rust/crates/rnav/src/changed.rs:symbol_recs
+focus rust/crates/rnav/src/changed.rs:qualified_name
+focus --pad 4 rust/crates/rnav/src/changed.rs:qualified_name
+focus rust/crates/rnav/src/changed.rs:diff_symbols
+focus rust/crates/rnav/src/changed.rs:line_diff
+focus line_diff
+focus ../rnav/rust/crates/rnav/src/changed.rs:summary
+focus summary
+orient summary
+focus rust/crates/rnav/src/changed.rs:in_note
+focus in_note
+focus rust/crates/rnav/src/changed.rs:write_json
+focus write_json
+orient --address changed.rs:write_json
+focus rust/crates/rnav/src/changed.rs:run_changed
+focus rust/crates/rnav/src/changed.rs:708
+orient --address changed.rs:run_changed
+focus rust/crates/rnav/src/changed.rs:tests
+focus --pad 2 rust/crates/rnav/src/changed.rs:tests
+orient tests
+orient tests --kind bogus
+focus rust/crates/rnav/src/changed.rs:name_status_and_numstat
+focus tests:name_status_and_numstat
+orient name_status_and_numstat
+focus rust/crates/rnav/src/changed.rs:line_diff_matches_lcs
+focus tests:line_diff_matches_lcs
+focus rust/crates/rnav/src/changed.rs:493
+focus rust/crates/rnav/src/changed.rs:108
+focus rust/crates/rnav/src/changed.rs:133
+focus rust/crates/rnav/src/changed.rs:669-694
+focus --pad 1 rust/crates/rnav/src/changed.rs:669-694
+focus rust/crates/rnav/src/changed.rs:moved_note-parse_spec
+focus --pad 2 rust/crates/rnav/src/changed.rs:moved_note-parse_spec
+focus rust/crates/rnav/src/changed.rs:1-
+orient qualif
+orient qualified_name --lang Rust
+orient qualified_name --in rust/crates/rnav/src
+orient qualified_name --glob '**/*.rs'
+orient --grep '^qualif' --kind function
+orient qualified_name --ballot
+focus rust/crates/rnav/src/changed.rs:zzmissing rust/crates/rnav/src/changed.rs:parse_name_status rust/crates/rnav/src/changed.rs:q rust/crates/rnav/src/changed.rs:summary
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:O
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:1
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:f
+focus f
+focus O:f
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:C
+focus --pad 3 internal/codeindex/ondemand/testdata/crlf/sample.scala:C
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:14
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:2
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:10
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:1-6
+focus --pad 1 internal/codeindex/ondemand/testdata/crlf/sample.scala:1-6
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:C-f
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:-3
+orient O
+orient O --lang scala
+orient O --in sample.scala
+orient O --glob 'internal/codeindex/ondemand/testdata/crlf/*'
+orient --grep '^O' --kind class
+orient O --ballot
+focus internal/codeindex/ondemand/testdata/crlf/sample.scala:f internal/codeindex/ondemand/testdata/crlf/sample.scala:C internal/codeindex/ondemand/testdata/crlf/sample.scala:O internal/codeindex/ondemand/testdata/crlf/sample.scala:3-6
+focus scripts/eval/fixtures/swift-multi/main.swift
+focus scripts/eval/fixtures/swift-multi/main.swift:2
+focus scripts/eval/fixtures/swift-multi/main.swift:1
+focus scripts/eval/fixtures/swift-multi/main.swift:2
+focus scripts/eval/fixtures/swift-multi/main.swift:2-42
+focus --pad 4 scripts/eval/fixtures/swift-multi/main.swift:2-42
+focus scripts/eval/fixtures/swift-multi/main.swift:nosuchsymbolzz
+focus scripts/eval/fixtures/ts-barrel/src/app.ts
+@scripts/eval/fixtures/ts-barrel/src focus app.ts
+@scripts/eval/fixtures/ts-barrel/src focus app.ts:1-5
+focus scripts/eval/fixtures/ts-barrel/src/app.ts:run
+focus scripts/eval/fixtures/ts-barrel/src/app.ts:11
+focus scripts/eval/fixtures/ts-barrel/src/app.ts:5
+focus scripts/eval/fixtures/ts-barrel/src/app.ts:12
+focus scripts/eval/fixtures/ts-barrel/src/app.ts:1-11
+focus --pad 5 scripts/eval/fixtures/ts-barrel/src/app.ts:1-11
+focus scripts/eval/fixtures/ts-barrel/src/app.ts:999999
+orient r
+orient run --lang TypeScript
+orient run --in scripts/eval/fixtures/ts-barrel/src
+orient run --glob 'scripts/eval/fixtures/ts-barrel/src/*'
+orient --grep '^run' --kind function
+orient run --ballot
+focus scripts/eval/fixtures/ts-tsx/src/app.tsx
+focus scripts/eval/fixtures/ts-tsx/src/app.tsx:run
+focus scripts/eval/fixtures/ts-tsx/src/app.tsx:4
+focus scripts/eval/fixtures/ts-tsx/src/app.tsx:4
+focus scripts/eval/fixtures/ts-tsx/src/app.tsx:10
+focus scripts/eval/fixtures/ts-tsx/src/app.tsx:4-16
+focus --pad 7 scripts/eval/fixtures/ts-tsx/src/app.tsx:4-16
+focus scripts/eval/fixtures/ts-tsx/src/app.tsx.missing:x
+orient run
+orient run --lang typescript
+orient run --in scripts/eval/fixtures/ts-tsx/src
+orient run --glob '**/*.tsx'
+orient --grep '^run' --kind function
+orient run --ballot
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:flow
+focus --pad 1 rust/crates/parsers/testdata/targeted/yamledge.yaml:flow
+orient flow
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:next
+focus next
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:top
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:5
+orient top --kind function
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:top.child
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:6
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:9
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:11
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:5-37
+focus --pad 5 rust/crates/parsers/testdata/targeted/yamledge.yaml:5-37
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:top.child-top
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:999999-1000005
+orient top.c
+orient top.child --lang YAML
+orient top.child --in yamledge.yaml
+orient top.child --glob '**/*.yaml'
+orient --grep '^top.ch' --kind key
+orient top.child --ballot
+focus rust/crates/parsers/testdata/targeted/yamledge.yaml:next rust/crates/parsers/testdata/targeted/yamledge.yaml:3-6 rust/crates/parsers/testdata/targeted/yamledge.yaml:top rust/crates/parsers/testdata/targeted/yamledge.yaml:top.child
+focus .github/workflows/release.yml
+focus .github/workflows/release.yml:name
+focus name
+orient --address .github/workflows/release.yml:name
+focus .github/workflows/release.yml:on
+focus .github/workflows/release.yml:on.push
+focus .github/workflows/release.yml:on.push.tags
+focus .github/workflows/release.yml:on.workflow_dispatch
+focus .github/workflows/release.yml:18
+orient on.workflow_dispatch --kind KEY
+focus .github/workflows/release.yml:on.workflow_dispatch.inputs
+focus on.workflow_dispatch.inputs
+focus .github/workflows/release.yml:permissions
+focus --pad 3 .github/workflows/release.yml:permissions
+focus .github/workflows/release.yml:permissions.contents
+focus .github/workflows/release.yml:env
+focus env
+orient --address .github/workflows/release.yml:env
+focus .github/workflows/release.yml:env.TAG
+orient env.TAG
+focus ./.github/workflows/release.yml:env.RUST_VERSION
+focus .github/workflows/release.yml:32
+focus .github/workflows/release.yml:env.ZIG_VERSION
+focus env.ZIG_VERSION
+focus .github/workflows/release.yml:env.CARGO_ZIGBUILD_VERSION
+focus .github/workflows/release.yml:env.CARGO_TERM_COLOR
+orient env.CARGO_TERM_COLOR --kind KEY
+focus .github/workflows/release.yml:jobs
+focus .github/workflows/release.yml:37
+focus .github/workflows/release.yml:jobs.test
+focus jobs.test
+focus .github/workflows/release.yml:jobs.test.runs-on
+focus jobs.test.runs-on
+focus .github/workflows/release.yml:jobs.test.steps
+focus --pad 3 .github/workflows/release.yml:jobs.test.steps
+focus '.github/workflows/release.yml:jobs.test.steps[Vet and test (Go)]'
+focus '.github/workflows/release.yml:jobs.test.steps[Install Rust]'
+focus --pad 5 '.github/workflows/release.yml:jobs.test.steps[Install Rust]'
+focus '.github/workflows/release.yml:jobs.test.steps[Test the Rust front (rust/crates/rnav)]'
+focus .github/workflows/release.yml:jobs.build
+focus jobs.build
+focus .github/workflows/release.yml:jobs.build.needs
+focus .github/workflows/release.yml:jobs.build.name
+focus .github/workflows/release.yml:jobs.build.runs-on
+focus --pad 4 .github/workflows/release.yml:jobs.build.runs-on
+focus .github/workflows/release.yml:jobs.build.strategy
+focus jobs.build.strategy
+focus .github/workflows/release.yml:jobs.build.defaults
+focus .github/workflows/release.yml:jobs.build.steps
+focus '.github/workflows/release.yml:jobs.build.steps[Configure git]'
+focus 'jobs.build.steps[Configure git]'
+focus '.github/workflows/release.yml:jobs.build.steps[python3 on PATH (Windows has only python)]'
+focus '.github/workflows/release.yml:jobs.build.steps[Install Rust]'
+focus '.github/workflows/release.yml:jobs.build.steps[Install zig and cargo-zigbuild (Linux, glibc 2.17 baseline)]'
+focus '.github/workflows/release.yml:jobs.build.steps[Emulation (qemu for linux/arm64)]'
+focus --pad 0 '.github/workflows/release.yml:jobs.build.steps[Emulation (qemu for linux/arm64)]'
+focus './.github/workflows/release.yml:jobs.build.steps[Emulation (Rosetta for darwin/amd64)]'
+focus 'jobs.build.steps[Emulation (Rosetta for darwin/amd64)]'
+focus '.github/workflows/release.yml:jobs.build.steps[Build the archive]'
+focus 'jobs.build.steps[Build the archive]'
+orient 'jobs.build.steps[Build the archive]'
+focus '.github/workflows/release.yml:jobs.build.steps[Check the archive (${{ matrix.check }})]'
+focus .github/workflows/release.yml:jobs.release
+focus --pad 0 .github/workflows/release.yml:jobs.release
+focus .github/workflows/release.yml:jobs.release.needs
+focus .github/workflows/release.yml:jobs.release.runs-on
+focus .github/workflows/release.yml:jobs.release.permissions
+focus .github/workflows/release.yml:jobs.release.steps
+focus jobs.release.steps
+focus '.github/workflows/release.yml:jobs.release.steps[Six archives, each checked, and SHA256SUMS]'
+focus '.github/workflows/release.yml:jobs.release.steps[Release notes from CHANGELOG.md]'
+focus '.github/workflows/release.yml:jobs.release.steps[Dry run: keep the archives as this run'"'"'s artifact]'
+orient 'jobs.release.steps[Dry run: keep the archives as this run'"'"'s artifact]'
+focus '.github/workflows/release.yml:jobs.release.steps[Create the GitHub release]'
+focus .github/workflows/release.yml:206
+focus .github/workflows/release.yml:197
+focus .github/workflows/release.yml:86
+focus .github/workflows/release.yml:94-109
+focus --pad 3 .github/workflows/release.yml:94-109
+focus .github/workflows/release.yml.missing:x
+orient jobs
+orient jobs.build.strategy --lang yaml
+orient jobs.build.strategy --in .github/workflows
+orient jobs.build.strategy --glob '**/*.yml'
+orient --grep '^jobs.b' --kind key
+orient jobs.build.strategy --ballot
+focus .github/workflows/release.yml:3-6 '.github/workflows/release.yml:jobs.test.steps[Vet and test (Go)]' '.github/workflows/release.yml:jobs.release.steps[Release notes from CHANGELOG.md]' '.github/workflows/release.yml:jobs.release.steps[Dry run: keep the archives as this run'"'"'s artifact]'
+focus scripts/eval/fixtures/zig-multi-caller/main.zig
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:std
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:4
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:a
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:b
+focus b
+orient b --kind constant
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:c
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:lib
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:main
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:6
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:4
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:2
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:11-35
+focus --pad 6 scripts/eval/fixtures/zig-multi-caller/main.zig:11-35
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:b-std
+focus scripts/eval/fixtures/zig-multi-caller/main.zig:1-
+orient c
+orient c --lang zig
+orient c --in main.zig
+orient c --glob '**/*.zig'
+orient --grep '^c' --kind constant
+orient c --ballot
+focus zzNoSuchSymbol scripts/eval/fixtures/zig-multi-caller/main.zig:c scripts/eval/fixtures/zig-multi-caller/main.zig:a scripts/eval/fixtures/zig-multi-caller/main.zig:lib
+focus scripts/eval/fixtures/c-enum/color.c
+focus scripts/eval/fixtures/c-enum/color.c:color_code
+focus scripts/eval/fixtures/c-enum/color.c:1
+focus scripts/eval/fixtures/c-enum/color.c:16
+focus scripts/eval/fixtures/c-enum/color.c:7
+focus scripts/eval/fixtures/c-enum/color.c:7-44
+focus --pad 3 scripts/eval/fixtures/c-enum/color.c:7-44
+focus scripts/eval/fixtures/c-enum/color.c:1-
+orient co
+orient color_code --lang c
+orient color_code --in scripts/eval/fixtures/c-enum
+orient color_code --glob '**/*.c'
+orient --grep '^color.' --kind function
+orient color_code --ballot
+focus scripts/eval/fixtures/cpp-multi-caller/src/b.cpp
+focus scripts/eval/fixtures/cpp-multi-caller/src/b.cpp:run_b
+focus scripts/eval/fixtures/cpp-multi-caller/src/b.cpp:11
+focus scripts/eval/fixtures/cpp-multi-caller/src/b.cpp:4
+focus scripts/eval/fixtures/cpp-multi-caller/src/b.cpp:7
+focus scripts/eval/fixtures/cpp-multi-caller/src/b.cpp:4-26
+focus --pad 2 scripts/eval/fixtures/cpp-multi-caller/src/b.cpp:4-26
+focus scripts/eval/fixtures/cpp-multi-caller/src/b.cpp:nosuchsymbolzz
+orient run
+orient run_b --lang cpp
+orient run_b --in scripts/eval/fixtures/cpp-multi-caller/src
+orient run_b --glob '*.cpp'
+orient --grep '^run.b' --kind function
+orient run_b --ballot
+focus ./rust/crates/parsers/testdata/targeted/cs_attr_member.cs
+focus rust/crates/parsers/testdata/targeted/cs_attr_member.cs:C
+focus rust/crates/parsers/testdata/targeted/cs_attr_member.cs:Foo
+focus rust/crates/parsers/testdata/targeted/cs_attr_member.cs:5
+focus rust/crates/parsers/testdata/targeted/cs_attr_member.cs:1
+focus rust/crates/parsers/testdata/targeted/cs_attr_member.cs:8
+focus rust/crates/parsers/testdata/targeted/cs_attr_member.cs:4-41
+focus --pad 4 rust/crates/parsers/testdata/targeted/cs_attr_member.cs:4-41
+focus rust/crates/parsers/testdata/targeted/cs_attr_member.cs:Foo-C
+focus rust/crates/parsers/testdata/targeted/cs_attr_member.cs:
+orient F
+orient Foo --lang 'C#'
+orient Foo --in rust/crates/parsers/testdata/targeted
+orient Foo --glob '**/*.cs'
+orient --grep '^Foo' --kind method
+orient Foo --ballot
+focus experiments/vote/vote_test.go
+@experiments/vote focus vote_test.go
+@experiments/vote focus vote_test.go:1-5
+focus experiments/vote/vote_test.go:TestParseTarget
+orient --address TestParseTarget
+focus experiments/vote/vote_test.go:TestParseGrepLine
+focus experiments/vote/vote_test.go:TestWordReplace
+focus experiments/vote/vote_test.go:16
+focus experiments/vote/vote_test.go:7
+focus experiments/vote/vote_test.go:50
+focus experiments/vote/vote_test.go:6-38
+focus --pad 2 experiments/vote/vote_test.go:6-38
+focus experiments/vote/vote_test.go:TestWordReplace-TestParseGrepLine
+focus --pad 2 experiments/vote/vote_test.go:TestWordReplace-TestParseGrepLine
+focus experiments/vote/vote_test.go:999999-1000005
+orient TestParseTarg
+orient TestParseTarget --lang go
+orient TestParseTarget --in experiments/vote
+orient TestParseTarget --glob '*.go'
+orient --grep '^TestPa' --kind function
+orient TestParseTarget --ballot
+focus experiments/vote/vote_test.go:TestParseGrepLine experiments/vote/vote_test.go:TestWordReplace experiments/vote/vote_test.go:TestParseTarget experiments/vote/vote_test.go:zzmissing
+focus scripts/eval/fixtures/c-comment/lib.h
+focus scripts/eval/fixtures/c-comment/lib.h:LIB_H
+focus --pad 4 scripts/eval/fixtures/c-comment/lib.h:LIB_H
+focus scripts/eval/fixtures/c-comment/lib.h:helper
+focus scripts/eval/fixtures/c-comment/lib.h:5
+focus scripts/eval/fixtures/c-comment/lib.h:6
+focus scripts/eval/fixtures/c-comment/lib.h:3
+focus scripts/eval/fixtures/c-comment/lib.h:3-36
+focus --pad 5 scripts/eval/fixtures/c-comment/lib.h:3-36
+focus scripts/eval/fixtures/c-comment/lib.h:LIB_H-helper
+focus scripts/eval/fixtures/c-comment/lib.h:+4
+orient LIB
+orient LIB_H --lang C
+orient LIB_H --in lib.h
+orient LIB_H --glob '**/*.h'
+orient --grep '^LIB.H' --kind constant
+orient LIB_H --ballot
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:LIB_HPP
+focus LIB_HPP
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:utils
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:compute
+focus utils:compute
+focus utils:compue
+orient --address scripts/eval/fixtures/cpp-namespace/src/lib.hpp:compute
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:deep
+focus ../rnav/scripts/eval/fixtures/cpp-namespace/src/lib.hpp:inner
+focus inner
+focus deep:inner
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:nested_fn
+focus nested_fn
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:10
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:7
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:15
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:1-16
+focus --pad 2 scripts/eval/fixtures/cpp-namespace/src/lib.hpp:1-16
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:inner-compute
+focus scripts/eval/fixtures/cpp-namespace/src/lib.hpp:-3
+orient i
+orient inner --lang c++
+orient inner --in scripts/eval/fixtures/cpp-namespace/src
+orient inner --glob '**/*.hpp'
+orient --grep '^inner' --kind namespace
+orient inner --ballot
+focus zzNoSuchSymbol scripts/eval/fixtures/cpp-namespace/src/lib.hpp:utils scripts/eval/fixtures/cpp-namespace/src/lib.hpp:nested_fn scripts/eval/fixtures/cpp-namespace/src/lib.hpp:LIB_HPP
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:Outer
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:Inner
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:9
+focus ./scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:compute
+focus compute
+focus Inner:compute
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:Helper
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:assist
+focus Helper:assist
+orient assist
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:makeHelper
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:makehelper
+focus Outer:makeHelper
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:4
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:3
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:22
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:24-23
+focus --pad 7 scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:24-23
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:Helper-Inner
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:nosuchsymbolzz
+orient as
+orient assist --lang java
+orient assist --in Outer.java
+orient assist --glob 'scripts/eval/fixtures/java-inner/src/com/example/inner/*'
+orient --grep '^assist' --kind method
+orient assist --ballot
+focus scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:compute scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:Inner scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:3-6 scripts/eval/fixtures/java-inner/src/com/example/inner/Outer.java:assist
+focus rust/crates/refs/testdata/targeted/typeof.js
+focus rust/crates/refs/testdata/targeted/typeof.js:r
+focus r
+focus rust/crates/refs/testdata/targeted/typeof.js:s
+focus s
+orient --address typeof.js:s
+focus rust/crates/refs/testdata/targeted/typeof.js:2
+focus rust/crates/refs/testdata/targeted/typeof.js:7
+focus rust/crates/refs/testdata/targeted/typeof.js:2
+focus rust/crates/refs/testdata/targeted/typeof.js:2-31
+focus --pad 5 rust/crates/refs/testdata/targeted/typeof.js:2-31
+focus rust/crates/refs/testdata/targeted/typeof.js:s-r
+focus rust/crates/refs/testdata/targeted/typeof.js.missing:x
+orient r
+orient r --lang javascript
+orient r --in rust/crates/refs/testdata/targeted
+orient r --glob '**/*.js'
+orient --grep '^r' --kind const
+orient r --ballot
+focus scripts/eval/fixtures/kotlin-multi/A.kt
+focus scripts/eval/fixtures/kotlin-multi/A.kt:useA
+focus scripts/eval/fixtures/kotlin-multi/A.kt:6
+focus scripts/eval/fixtures/kotlin-multi/A.kt:7
+focus scripts/eval/fixtures/kotlin-multi/A.kt:7
+focus scripts/eval/fixtures/kotlin-multi/A.kt:1-34
+focus --pad 2 scripts/eval/fixtures/kotlin-multi/A.kt:1-34
+focus scripts/eval/fixtures/kotlin-multi/A.kt:0
+orient u
+orient useA --lang kotlin
+orient useA --in A.kt
+orient useA --glob '**/*.kt'
+orient --grep '^useA' --kind function
+orient useA --ballot
+focus scripts/eval/fixtures/lua-shadow-param/app.lua
+focus ./scripts/eval/fixtures/lua-shadow-param/app.lua:compute
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:5
+orient compute
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:apply
+focus --pad 4 scripts/eval/fixtures/lua-shadow-param/app.lua:apply
+orient apply
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:run
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:17
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:14
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:12
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:11-24
+focus --pad 6 scripts/eval/fixtures/lua-shadow-param/app.lua:11-24
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:compute-run
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:
+orient appl
+orient apply --lang lua
+orient apply --in app.lua
+orient apply --glob 'scripts/eval/fixtures/lua-shadow-param/*'
+orient --grep '^apply' --kind function
+orient apply --ballot
+focus scripts/eval/fixtures/lua-shadow-param/app.lua:run zzNoSuchSymbol scripts/eval/fixtures/lua-shadow-param/app.lua:compute scripts/eval/fixtures/lua-shadow-param/app.lua:apply
+focus scripts/eval/fixtures/php-ambig/app.php
+@scripts/eval/fixtures/php-ambig focus app.php
+@scripts/eval/fixtures/php-ambig focus app.php:1-5
+focus scripts/eval/fixtures/php-ambig/app.php:9
+focus scripts/eval/fixtures/php-ambig/app.php:12
+focus scripts/eval/fixtures/php-ambig/app.php:11
+focus scripts/eval/fixtures/php-ambig/app.php:5-17
+focus --pad 4 scripts/eval/fixtures/php-ambig/app.php:5-17
+focus scripts/eval/fixtures/php-ambig/app.php:999999
+focus scripts/eval/fixtures/python-generator/pkg/__main__.py
+focus scripts/eval/fixtures/python-generator/pkg/__main__.py:6
+focus scripts/eval/fixtures/python-generator/pkg/__main__.py:5
+focus scripts/eval/fixtures/python-generator/pkg/__main__.py:3
+focus scripts/eval/fixtures/python-generator/pkg/__main__.py:1-32
+focus --pad 2 scripts/eval/fixtures/python-generator/pkg/__main__.py:1-32
+focus scripts/eval/fixtures/python-generator/pkg/__main__.py:999999-1000005
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:Fixtures
+focus Fixtures
+focus ./internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:Collections
+focus --pad 5 internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:Collections
+focus Fixtures:Collections
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:tally
+focus tally
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:count_of
+focus Collections:count_of
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:of_pairs
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:23
+orient of_pairs --kind bogus
+orient --address internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:of_pairs
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:lookup
+focus lookup
+focus Collections:lookup
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:lookup_or
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:38
+focus Collections:lookup_or
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:edit
+focus edit
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:sum_range
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:SUM_RANGE
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:sum_all
+focus sum_all
+focus Collections:sum_all
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:all_pos
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:any_big
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:any_bigX
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:evens
+focus Collections:evens
+orient evens --kind bogus
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:slice
+focus Collections:slice
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:bump
+focus bump
+focus Collections:bump
+focus ../rnav/internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:drop_at
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:101
+focus Collections:drop_at
+orient --address Collections.rb:drop_at
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:last_of
+focus last_of
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:get_or
+focus Collections:get_or
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:sort_desc
+focus Collections:sort_desc
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:sort_by_key
+focus sort_by_key
+focus Collections:sort_by_key
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:sort_strict
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:126
+focus Collections:sort_strict
+focus Collections:sortz_strict
+orient sort_strict
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:128
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:44
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:38
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:8-28
+focus --pad 7 internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:8-28
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:get_or-all_pos
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:999999-1000005
+orient dro
+orient drop_at --lang ruby
+orient drop_at --in internal/codeindex/ondemand/testdata/leanto/rb
+orient drop_at --glob 'internal/codeindex/ondemand/testdata/leanto/rb/*'
+orient --grep '^drop.a' --kind method
+orient drop_at --ballot
+focus internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:sort_strict internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:sum_all zzNoSuchSymbol internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:get_or
+focus ./rust/crates/rnav/src/gitignore.rs
+focus rust/crates/rnav/src/gitignore.rs:Kind
+focus rust/crates/rnav/src/gitignore.rs:KIND
+focus rust/crates/rnav/src/gitignore.rs:Pattern
+focus rust/crates/rnav/src/gitignore.rs:27
+focus rust/crates/rnav/src/gitignore.rs:Matcher
+focus Matcher
+focus ./rust/crates/rnav/src/gitignore.rs:has_meta
+focus has_meta
+focus ./rust/crates/rnav/src/gitignore.rs:read_ignore_file
+orient read_ignore_file --kind function
+focus rust/crates/rnav/src/gitignore.rs:find
+focus --pad 4 rust/crates/rnav/src/gitignore.rs:find
+focus rust/crates/rnav/src/gitignore.rs:base
+focus rust/crates/rnav/src/gitignore.rs:gmatch
+focus rust/crates/rnav/src/gitignore.rs:96
+orient gmatch
+focus rust/crates/rnav/src/gitignore.rs:match_pattern
+focus match_pattern
+focus rust/crates/rnav/src/gitignore.rs:match_compiled
+focus ./rust/crates/rnav/src/gitignore.rs:Matcher
+focus --pad 2 rust/crates/rnav/src/gitignore.rs:Matcher
+orient Matcher
+focus rust/crates/rnav/src/gitignore.rs:load
+focus load
+focus Matcher:load
+focus Matcher:oad
+focus rust/crates/rnav/src/gitignore.rs:nested_patterns
+focus --pad 3 rust/crates/rnav/src/gitignore.rs:nested_patterns
+focus rust/crates/rnav/src/gitignore.rs:is_ignored
+focus rust/crates/rnav/src/gitignore.rs:159
+focus rust/crates/rnav/src/gitignore.rs:174
+focus rust/crates/rnav/src/gitignore.rs:99
+focus rust/crates/rnav/src/gitignore.rs:23
+focus rust/crates/rnav/src/gitignore.rs:110-122
+focus --pad 8 rust/crates/rnav/src/gitignore.rs:110-122
+focus rust/crates/rnav/src/gitignore.rs:find-Matcher
+focus rust/crates/rnav/src/gitignore.rs:999999
+orient ha
+orient has_meta --lang Rust
+orient has_meta --in gitignore.rs
+orient has_meta --glob '**/*.rs'
+orient --grep '^has.me' --kind function
+orient has_meta --ballot
+focus rust/crates/rnav/src/gitignore.rs:match_pattern rust/crates/rnav/src/gitignore.rs:read_ignore_file zzNoSuchSymbol rust/crates/rnav/src/gitignore.rs:find
+focus rust/crates/parsers/testdata/targeted/importtab.scala
+focus rust/crates/parsers/testdata/targeted/importtab.scala:7
+focus rust/crates/parsers/testdata/targeted/importtab.scala:8
+focus rust/crates/parsers/testdata/targeted/importtab.scala:9
+focus rust/crates/parsers/testdata/targeted/importtab.scala:1-21
+focus --pad 3 rust/crates/parsers/testdata/targeted/importtab.scala:1-21
+focus rust/crates/parsers/testdata/targeted/importtab.scala:-3
+focus scripts/eval/fixtures/swift-shadow/Lib.swift
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:helper
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:useLocal
+focus useLocal
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:useParam
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:15
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:4
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:5
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:11-28
+focus --pad 2 scripts/eval/fixtures/swift-shadow/Lib.swift:11-28
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:useParam-helper
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:0
+orient helper
+orient helper --lang swift
+orient helper --in scripts/eval/fixtures/swift-shadow
+orient helper --glob 'scripts/eval/fixtures/swift-shadow/*'
+orient --grep '^helper' --kind function
+orient helper --ballot
+focus scripts/eval/fixtures/swift-shadow/Lib.swift:useLocal scripts/eval/fixtures/swift-shadow/Lib.swift:useParam zzNoSuchSymbol scripts/eval/fixtures/swift-shadow/Lib.swift:helper
+focus scripts/eval/fixtures/ts-barrel/src/index.ts
+@scripts/eval/fixtures/ts-barrel/src focus index.ts
+@scripts/eval/fixtures/ts-barrel/src focus index.ts:1-5
+focus scripts/eval/fixtures/ts-barrel/src/index.ts:7
+focus scripts/eval/fixtures/ts-barrel/src/index.ts:1
+focus scripts/eval/fixtures/ts-barrel/src/index.ts:5
+focus scripts/eval/fixtures/ts-barrel/src/index.ts:3-13
+focus --pad 1 scripts/eval/fixtures/ts-barrel/src/index.ts:3-13
+focus scripts/eval/fixtures/ts-barrel/src/index.ts:
+focus scripts/eval/fixtures/ts-tsx/src/components.tsx
+focus scripts/eval/fixtures/ts-tsx/src/components.tsx:Greeting
+focus Greeting
+focus scripts/eval/fixtures/ts-tsx/src/components.tsx:1
+focus scripts/eval/fixtures/ts-tsx/src/components.tsx:4
+focus scripts/eval/fixtures/ts-tsx/src/components.tsx:2
+focus scripts/eval/fixtures/ts-tsx/src/components.tsx:2-13
+focus --pad 6 scripts/eval/fixtures/ts-tsx/src/components.tsx:2-13
+focus scripts/eval/fixtures/ts-tsx/src/components.tsx:999999-1000005
+orient Gre
+orient Greeting --lang typescript
+orient Greeting --in scripts/eval/fixtures/ts-tsx/src
+orient Greeting --glob '*.tsx'
+orient --grep '^Greeti' --kind function
+orient Greeting --ballot
+focus ../rnav/scripts/eval/fixtures/ts-hierarchy/tsconfig.json
+focus scripts/eval/fixtures/ts-hierarchy/tsconfig.json:17
+focus scripts/eval/fixtures/ts-hierarchy/tsconfig.json:14
+focus scripts/eval/fixtures/ts-hierarchy/tsconfig.json:15
+focus scripts/eval/fixtures/ts-hierarchy/tsconfig.json:10-39
+focus --pad 8 scripts/eval/fixtures/ts-hierarchy/tsconfig.json:10-39
+focus scripts/eval/fixtures/ts-hierarchy/tsconfig.json:5-2
+focus internal/structedit/testdata/fuzz/FuzzSet/1fc6c2b02514b08b
+focus internal/structedit/testdata/fuzz/FuzzSet/1fc6c2b02514b08b:7
+focus internal/structedit/testdata/fuzz/FuzzSet/1fc6c2b02514b08b:2
+focus internal/structedit/testdata/fuzz/FuzzSet/1fc6c2b02514b08b:5
+focus internal/structedit/testdata/fuzz/FuzzSet/1fc6c2b02514b08b:2-13
+focus --pad 3 internal/structedit/testdata/fuzz/FuzzSet/1fc6c2b02514b08b:2-13
+focus internal/structedit/testdata/fuzz/FuzzSet/1fc6c2b02514b08b:5-2
+focus rust/crates/parsers/bench.sh
+@rust/crates/parsers focus bench.sh
+@rust/crates/parsers focus bench.sh:1-5
+focus rust/crates/parsers/bench.sh:16
+focus rust/crates/parsers/bench.sh:12
+focus rust/crates/parsers/bench.sh:6
+focus rust/crates/parsers/bench.sh:2-22
+focus --pad 2 rust/crates/parsers/bench.sh:2-22
+focus rust/crates/parsers/bench.sh:nosuchsymbolzz
+focus scripts/rs-version-check
+focus scripts/rs-version-check:28
+focus scripts/rs-version-check:12
+focus scripts/rs-version-check:57
+focus scripts/rs-version-check:83-121
+focus --pad 4 scripts/rs-version-check:83-121
+focus scripts/rs-version-check:nosuchsymbolzz
+orient --in scripts/eval/fixtures/lua-comment --kind method
+orient --glob '*/*' --in scripts/eval/fixtures/lua-comment
+orient --in experiments/agent/results-v4 --kind method
+orient --glob '*.ts' --in experiments/agent/results-v4
+orient --in scripts/eval/fixtures/ruby-method --kind struct
+orient --glob '*_test.go' --in scripts/eval/fixtures/ruby-method
+orient --in internal/codeindex/ondemand/testdata/crlf --kind class
+orient --glob '**/*.rb' --in internal/codeindex/ondemand/testdata/crlf
+
+

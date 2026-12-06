@@ -1,0 +1,3133 @@
+=== changed-synthetic.txt:6 changed
+-- exit 1
+0
+-- stdout 89
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:7 changed --json
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 135
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+0 files changed; symbols: 0 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:8 changed HEAD
+-- exit 1
+0
+-- stdout 194
+changed in HEAD (0cf3a62 c9 delete, binary add)
+
+A bin/nul.dat  binary
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was HEAD^:go/crlf.go:3
+
+-- stderr 58
+
+2 files changed; symbols: 1 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:9 changed HEAD --json
+-- exit 1
+0
+-- stdout 460
+{"schema":1,"status":"A","file":"bin/nul.dat","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"R","file":"go/crlf2.go","old_file":"go/crlf.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Crlf2","address":"go/crlf2.go:Crlf2","line":3},{"change":"removed","kind":"function","name":"Crlf","old_line":3,"was":"HEAD^:go/crlf.go:3"}]}
+
+-- stderr 105
+changed in HEAD (0cf3a62 c9 delete, binary add)
+2 files changed; symbols: 1 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:10 changed c1
+-- exit 1
+0
+-- stdout 2795
+changed in c1 (5211ee4 c1 root)
+
+A .gitignore  +3/-0  (no symbol support)
+
+A bin/blob.bin  binary
+
+A erb/show.html.erb  +3/-0
+  + section  content_for:title    erb/show.html.erb:content_for:title
+
+A go/client.go  +5/-0
+  + struct  Client       go/client.go:Client
+  + method  Client.Do    go/client.go:Do
+
+A go/crlf.go  +5/-0
+  + function  Crlf    go/crlf.go:Crlf
+
+A go/empty.go  +0/-0  (no symbol changes)
+
+A go/gone.go  +3/-0
+  + function  Gone    go/gone.go:Gone
+
+A go/it's.go  +3/-0
+  + function  Quoted    'go/it'\''s.go:Quoted'
+
+A go/link.go  +3/-0
+  + function  Linked    go/link.go:Linked
+
+A go/server.go  +25/-0
+  + struct    Server          go/server.go:Server
+  + method    Server.Start    go/server.go:Start
+  + method    Server.Stop     go/server.go:Stop
+  + function  Helper          go/server.go:Helper
+  + function  Shifted         go/server.go:Shifted
+  + function  Moved           go/server.go:Moved
+
+A go/√º.go  +3/-0
+  + function  Unicode    'go/√º.go:Unicode'
+
+A java/A.java  +8/-0
+  + class   A      java/A.java:A
+  + method  A.f    java/A.java:2-4
+  + method  A.f    java/A.java:5-7
+
+A notes.txt  +1/-0  (no symbol support)
+
+A odd/.gitignore  +1/-0  (no symbol support)
+
+A odd/hiÙèΩÅ.txt  +2/-0  (no symbol support)
+
+A odd/ignplain.txt  +2/-0  (no symbol support)
+
+A odd/plain.go  +11/-0
+  + function  ZzOdd          odd/plain.go:ZzOdd
+  + function  ZzOddCaller    odd/plain.go:ZzOddCaller
+
+A py/app.py  +10/-0
+  + class     App         py/app.py:App
+  + method    App.run     py/app.py:run
+  + method    App.stop    py/app.py:stop
+  + function  main        py/app.py:main
+
+A rb/model.rb  +7/-0
+  + class   Shop               rb/model.rb:Shop
+  + class   Shop.Cart          rb/model.rb:Cart
+  + method  Shop.Cart.total    rb/model.rb:total
+
+A rename-me.txt  +1/-0  (no symbol support)
+
+A rs/lib.rs  +9/-0
+  + struct    Thing       rs/lib.rs:1-1
+  + impl      Thing       rs/lib.rs:3-7
+  + method    Thing.go    rs/lib.rs:go
+  + function  free        rs/lib.rs:free
+
+A sp ace/x y.go  +3/-0
+  + function  Spaced    'sp ace/x y.go:Spaced'
+
+A tool.sh  +2/-0  (no symbol support)
+
+A ts/util.ts  +18/-0
+  + class     Box          ts/util.ts:Box
+  + method    Box.open     ts/util.ts:open
+  + method    Box.close    ts/util.ts:close
+  + function  pad          ts/util.ts:pad
+  + function  pad2         ts/util.ts:14-14
+  + function  pad2         ts/util.ts:15-15
+  + function  pad2         ts/util.ts:16-18
+
+A yml/ci.yml  +7/-0
+  + key   jobs                           yml/ci.yml:jobs
+  + key   jobs.build                     yml/ci.yml:jobs.build
+  + key   jobs.build.steps               yml/ci.yml:jobs.build.steps
+  + item  jobs.build.steps[Check out]    'yml/ci.yml:jobs.build.steps[Check out]'
+  + item  jobs.build.steps[Test it]      'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+25 files changed; symbols: 43 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:11 changed c1 --json
+-- exit 1
+0
+-- stdout 6997
+{"schema":1,"status":"A","file":".gitignore","lines_added":3,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"bin/blob.bin","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"erb/show.html.erb","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"section","name":"content_for:title","address":"erb/show.html.erb:content_for:title","line":1}]}
+{"schema":1,"status":"A","file":"go/client.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Client","address":"go/client.go:Client","line":3},{"change":"added","kind":"method","name":"Client.Do","address":"go/client.go:Do","line":5}]}
+{"schema":1,"status":"A","file":"go/crlf.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Crlf","address":"go/crlf.go:Crlf","line":3}]}
+{"schema":1,"status":"A","file":"go/empty.go","lines_added":0,"lines_deleted":0,"symbols_supported":true,"symbols":[]}
+{"schema":1,"status":"A","file":"go/gone.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Gone","address":"go/gone.go:Gone","line":3}]}
+{"schema":1,"status":"A","file":"go/it's.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Quoted","address":"'go/it'\\''s.go:Quoted'","line":3}]}
+{"schema":1,"status":"A","file":"go/link.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Linked","address":"go/link.go:Linked","line":3}]}
+{"schema":1,"status":"A","file":"go/server.go","lines_added":25,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Server","address":"go/server.go:Server","line":3},{"change":"added","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":7},{"change":"added","kind":"method","name":"Server.Stop","address":"go/server.go:Stop","line":11},{"change":"added","kind":"function","name":"Helper","address":"go/server.go:Helper","line":15},{"change":"added","kind":"function","name":"Shifted","address":"go/server.go:Shifted","line":19},{"change":"added","kind":"function","name":"Moved","address":"go/server.go:Moved","line":23}]}
+{"schema":1,"status":"A","file":"go/√º.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Unicode","address":"'go/√º.go:Unicode'","line":3}]}
+{"schema":1,"status":"A","file":"java/A.java","lines_added":8,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"A","address":"java/A.java:A","line":1},{"change":"added","kind":"method","name":"A.f","address":"java/A.java:2-4","line":2},{"change":"added","kind":"method","name":"A.f","address":"java/A.java:5-7","line":5}]}
+{"schema":1,"status":"A","file":"notes.txt","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/.gitignore","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/hiÙèΩÅ.txt","lines_added":2,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/ignplain.txt","lines_added":2,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/plain.go","lines_added":11,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"ZzOdd","address":"odd/plain.go:ZzOdd","line":4},{"change":"added","kind":"function","name":"ZzOddCaller","address":"odd/plain.go:ZzOddCaller","line":11}]}
+{"schema":1,"status":"A","file":"py/app.py","lines_added":10,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"App","address":"py/app.py:App","line":1},{"change":"added","kind":"method","name":"App.run","address":"py/app.py:run","line":2},{"change":"added","kind":"method","name":"App.stop","address":"py/app.py:stop","line":5},{"change":"added","kind":"function","name":"main","address":"py/app.py:main","line":9}]}
+{"schema":1,"status":"A","file":"rb/model.rb","lines_added":7,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"Shop","address":"rb/model.rb:Shop","line":1},{"change":"added","kind":"class","name":"Shop.Cart","address":"rb/model.rb:Cart","line":2},{"change":"added","kind":"method","name":"Shop.Cart.total","address":"rb/model.rb:total","line":3}]}
+{"schema":1,"status":"A","file":"rename-me.txt","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"rs/lib.rs","lines_added":9,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Thing","address":"rs/lib.rs:1-1","line":1},{"change":"added","kind":"impl","name":"Thing","address":"rs/lib.rs:3-7","line":3},{"change":"added","kind":"method","name":"Thing.go","address":"rs/lib.rs:go","line":4},{"change":"added","kind":"function","name":"free","address":"rs/lib.rs:free","line":9}]}
+{"schema":1,"status":"A","file":"sp ace/x y.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Spaced","address":"'sp ace/x y.go:Spaced'","line":3}]}
+{"schema":1,"status":"A","file":"tool.sh","lines_added":2,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"ts/util.ts","lines_added":18,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"Box","address":"ts/util.ts:Box","line":1},{"change":"added","kind":"method","name":"Box.open","address":"ts/util.ts:open","line":2},{"change":"added","kind":"method","name":"Box.close","address":"ts/util.ts:close","line":5},{"change":"added","kind":"function","name":"pad","address":"ts/util.ts:pad","line":10},{"change":"added","kind":"function","name":"pad2","address":"ts/util.ts:14-14","line":14},{"change":"added","kind":"function","name":"pad2","address":"ts/util.ts:15-15","line":15},{"change":"added","kind":"function","name":"pad2","address":"ts/util.ts:16-18","line":16}]}
+{"schema":1,"status":"A","file":"yml/ci.yml","lines_added":7,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"key","name":"jobs","address":"yml/ci.yml:jobs","line":1},{"change":"added","kind":"key","name":"jobs.build","address":"yml/ci.yml:jobs.build","line":2},{"change":"added","kind":"key","name":"jobs.build.steps","address":"yml/ci.yml:jobs.build.steps","line":3},{"change":"added","kind":"item","name":"jobs.build.steps[Check out]","address":"'yml/ci.yml:jobs.build.steps[Check out]'","line":4},{"change":"added","kind":"item","name":"jobs.build.steps[Test it]","address":"'yml/ci.yml:jobs.build.steps[Test it]'","line":6}]}
+
+-- stderr 91
+changed in c1 (5211ee4 c1 root)
+25 files changed; symbols: 43 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:12 changed c2
+-- exit 1
+0
+-- stdout 1153
+changed in c2 (21ba0c1 c2 edits, renames, delete, binary, mode, symlink)
+
+M bin/blob.bin  binary
+
+R go/client.go -> go/client2.go  +2/-0
+  + method  Client.Undo    go/client2.go:Undo
+
+D go/gone.go  +0/-3
+  - function  Gone    was c2^:go/gone.go:3
+
+M go/link.go  +1/-3
+  - function  Linked    was c2^:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +7/-1
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+
+M java/A.java  +2/-1
+  + method  A.f         java/A.java:8-8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+D rename-me.txt  +0/-1  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 59
+
+13 files changed; symbols: 4 added, 2 removed, 8 modified
+
+
+=== changed-synthetic.txt:13 changed c2 --json
+-- exit 1
+0
+-- stdout 3300
+{"schema":1,"status":"M","file":"bin/blob.bin","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"R","file":"go/client2.go","old_file":"go/client.go","lines_added":2,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Client.Undo","address":"go/client2.go:Undo","line":7}]}
+{"schema":1,"status":"D","file":"go/gone.go","lines_added":0,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Gone","old_line":3,"was":"c2^:go/gone.go:3"}]}
+{"schema":1,"status":"M","file":"go/link.go","lines_added":1,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Linked","old_line":3,"was":"c2^:go/link.go:3"}]}
+{"schema":1,"status":"A","file":"go/renamed.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"FromText","address":"go/renamed.go:FromText","line":3}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":7,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Added","address":"go/server.go:Added","line":31},{"change":"modified","kind":"struct","name":"Server","address":"go/server.go:Server","line":5,"old_line":3,"lines_added":1},{"change":"modified","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10,"old_line":7,"lines_added":1},{"change":"modified","kind":"function","name":"Helper","address":"go/server.go:Helper","line":19,"old_line":15,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"java/A.java","lines_added":2,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"A.f","address":"java/A.java:8-8","line":8},{"change":"modified","kind":"method","name":"A.f","address":"java/A.java:2-4","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"R","file":"odd/movedÙèΩÅ.txt","old_file":"odd/hiÙèΩÅ.txt","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"py/app.py","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"method","name":"App.run","address":"py/app.py:run","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"D","file":"rename-me.txt","lines_added":0,"lines_deleted":1,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"tool.sh","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"ts/util.ts","lines_added":2,"lines_deleted":2,"symbols_supported":true,"symbols":[{"change":"modified","kind":"function","name":"pad","address":"ts/util.ts:pad","line":10,"old_line":10,"lines_added":1,"lines_deleted":1},{"change":"modified","kind":"function","name":"pad2","address":"ts/util.ts:16-18","line":16,"old_line":16,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"yml/ci.yml","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"item","name":"jobs.build.steps[Test it]","address":"'yml/ci.yml:jobs.build.steps[Test it]'","line":6,"old_line":6,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 131
+changed in c2 (21ba0c1 c2 edits, renames, delete, binary, mode, symlink)
+13 files changed; symbols: 4 added, 2 removed, 8 modified
+
+
+=== changed-synthetic.txt:14 changed c3
+-- exit 1
+0
+-- stdout 622
+changed in c3 (b8ace91 c3 move, duplicates)
+
+M go/client2.go  +4/-0
+  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
+
+M go/server.go  +0/-4
+  - function  Moved    was c3^:go/server.go:27  (moved to go/client2.go)
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+-- stderr 58
+
+5 files changed; symbols: 8 added, 1 removed, 1 modified
+
+
+=== changed-synthetic.txt:15 changed c3 --json
+-- exit 1
+0
+-- stdout 1591
+{"schema":1,"status":"M","file":"go/client2.go","lines_added":4,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Moved","address":"go/client2.go:Moved","line":9,"moved":"go/server.go"}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":0,"lines_deleted":4,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Moved","old_line":27,"was":"c3^:go/server.go:27","moved":"go/client2.go"}]}
+{"schema":1,"status":"A","file":"go/weird.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"W\ufffdx","address":"'go/weird.go:W\ufffdx'","line":3},{"change":"added","kind":"function","name":"Norm","address":"go/weird.go:Norm","line":5}]}
+{"schema":1,"status":"A","file":"py/dup.py","lines_added":8,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"X","address":"py/dup.py:X","line":1},{"change":"added","kind":"method","name":"X.same","address":"py/dup.py:2-3","line":2},{"change":"added","kind":"class","name":"Y","address":"py/dup.py:Y","line":6},{"change":"added","kind":"method","name":"Y.same","address":"py/dup.py:7-8","line":7}]}
+{"schema":1,"status":"M","file":"rb/model.rb","lines_added":5,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Shop.Cart.count","address":"rb/model.rb:count","line":7},{"change":"modified","kind":"method","name":"Shop.Cart.total","address":"rb/model.rb:total","line":3,"old_line":3,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 101
+changed in c3 (b8ace91 c3 move, duplicates)
+5 files changed; symbols: 8 added, 1 removed, 1 modified
+
+
+=== changed-synthetic.txt:16 changed c4
+-- exit 1
+0
+-- stdout 111
+changed in c4 (9bfad44 c4 big rewrite)
+
+M go/big.go  +2100/-2100
+  ~ function  Big  +2100/-2100  go/big.go:Big
+
+-- stderr 58
+
+1 files changed; symbols: 0 added, 0 removed, 1 modified
+
+
+=== changed-synthetic.txt:17 changed c4 --json
+-- exit 1
+0
+-- stdout 263
+{"schema":1,"status":"M","file":"go/big.go","lines_added":2100,"lines_deleted":2100,"symbols_supported":true,"symbols":[{"change":"modified","kind":"function","name":"Big","address":"go/big.go:Big","line":3,"old_line":3,"lines_added":2100,"lines_deleted":2100}]}
+
+-- stderr 96
+changed in c4 (9bfad44 c4 big rewrite)
+1 files changed; symbols: 0 added, 0 removed, 1 modified
+
+
+=== changed-synthetic.txt:18 changed c5
+-- exit 1
+0
+-- stdout 97
+changed in c5 (515840f c5 merge side)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:19 changed c6
+-- exit 1
+0
+-- stdout 44
+changed in c6 (89022fe c6 empty)
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:20 changed c7
+-- exit 1
+0
+-- stdout 120
+changed in c7 (de9d02d c7 submodule)
+
+A .gitmodules  +3/-0  (no symbol support)
+
+A mods/sub  +1/-0  (no symbol support)
+
+-- stderr 58
+
+2 files changed; symbols: 0 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:21 changed c7 --json
+-- exit 1
+0
+-- stdout 237
+{"schema":1,"status":"A","file":".gitmodules","lines_added":3,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"mods/sub","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+
+-- stderr 94
+changed in c7 (de9d02d c7 submodule)
+2 files changed; symbols: 0 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:22 changed c8
+-- exit 1
+0
+-- stdout 83
+changed in c8 (76ef82b c8 submodule moved)
+
+M mods/sub  +1/-1  (no symbol support)
+
+-- stderr 58
+
+1 files changed; symbols: 0 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:23 changed c9
+-- exit 1
+0
+-- stdout 190
+changed in c9 (0cf3a62 c9 delete, binary add)
+
+A bin/nul.dat  binary
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c9^:go/crlf.go:3
+
+-- stderr 58
+
+2 files changed; symbols: 1 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:24 changed c9 --json
+-- exit 1
+0
+-- stdout 458
+{"schema":1,"status":"A","file":"bin/nul.dat","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"R","file":"go/crlf2.go","old_file":"go/crlf.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Crlf2","address":"go/crlf2.go:Crlf2","line":3},{"change":"removed","kind":"function","name":"Crlf","old_line":3,"was":"c9^:go/crlf.go:3"}]}
+
+-- stderr 103
+changed in c9 (0cf3a62 c9 delete, binary add)
+2 files changed; symbols: 1 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:25 changed side
+-- exit 1
+0
+-- stdout 95
+changed in side (7dd68fc side work)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:26 changed v1
+-- exit 1
+0
+-- stdout 111
+changed in v1 (9bfad44 c4 big rewrite)
+
+M go/big.go  +2100/-2100
+  ~ function  Big  +2100/-2100  go/big.go:Big
+
+-- stderr 58
+
+1 files changed; symbols: 0 added, 0 removed, 1 modified
+
+
+=== changed-synthetic.txt:27 changed c1..c2
+-- exit 1
+0
+-- stdout 1093
+changed c1..c2
+
+M bin/blob.bin  binary
+
+R go/client.go -> go/client2.go  +2/-0
+  + method  Client.Undo    go/client2.go:Undo
+
+D go/gone.go  +0/-3
+  - function  Gone    was c1:go/gone.go:3
+
+M go/link.go  +1/-3
+  - function  Linked    was c1:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +7/-1
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+
+M java/A.java  +2/-1
+  + method  A.f         java/A.java:8-8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+D rename-me.txt  +0/-1  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 59
+
+13 files changed; symbols: 4 added, 2 removed, 8 modified
+
+
+=== changed-synthetic.txt:28 changed c1..c9
+-- exit 1
+0
+-- stdout 2283
+changed c1..c9
+
+A .gitmodules  +3/-0  (no symbol support)
+
+M bin/blob.bin  binary
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+D go/client.go  +0/-5
+  - struct  Client       was c1:go/client.go:3  (moved to go/client2.go)
+  - method  Client.Do    was c1:go/client.go:5  (moved to go/client2.go)
+
+A go/client2.go  +11/-0
+  + struct    Client         go/client2.go:Client  (moved from go/client.go)
+  + method    Client.Do      go/client2.go:Do  (moved from go/client.go)
+  + method    Client.Undo    go/client2.go:Undo
+  + function  Moved          go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c1:go/crlf.go:3
+
+M go/link.go  +1/-3
+  - function  Linked    was c1:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +6/-4
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+  - function  Moved                was c1:go/server.go:23  (moved to go/client2.go)
+
+R go/gone.go -> go/side.go  +1/-1
+  + function  Side    go/side.go:Side
+  - function  Gone    was c1:go/gone.go:3
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+M java/A.java  +2/-1
+  + method  A.f         java/A.java:8-8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+
+A mods/sub  +1/-0  (no symbol support)
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+D rename-me.txt  +0/-1  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+22 files changed; symbols: 17 added, 6 removed, 9 modified
+
+
+=== changed-synthetic.txt:29 changed c1..c9 --json
+-- exit 1
+0
+-- stdout 6219
+{"schema":1,"status":"A","file":".gitmodules","lines_added":3,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"bin/blob.bin","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"bin/nul.dat","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"go/big.go","lines_added":2104,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Big","address":"go/big.go:Big","line":3}]}
+{"schema":1,"status":"D","file":"go/client.go","lines_added":0,"lines_deleted":5,"symbols_supported":true,"symbols":[{"change":"removed","kind":"struct","name":"Client","old_line":3,"was":"c1:go/client.go:3","moved":"go/client2.go"},{"change":"removed","kind":"method","name":"Client.Do","old_line":5,"was":"c1:go/client.go:5","moved":"go/client2.go"}]}
+{"schema":1,"status":"A","file":"go/client2.go","lines_added":11,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Client","address":"go/client2.go:Client","line":3,"moved":"go/client.go"},{"change":"added","kind":"method","name":"Client.Do","address":"go/client2.go:Do","line":5,"moved":"go/client.go"},{"change":"added","kind":"method","name":"Client.Undo","address":"go/client2.go:Undo","line":7},{"change":"added","kind":"function","name":"Moved","address":"go/client2.go:Moved","line":9,"moved":"go/server.go"}]}
+{"schema":1,"status":"R","file":"go/crlf2.go","old_file":"go/crlf.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Crlf2","address":"go/crlf2.go:Crlf2","line":3},{"change":"removed","kind":"function","name":"Crlf","old_line":3,"was":"c1:go/crlf.go:3"}]}
+{"schema":1,"status":"M","file":"go/link.go","lines_added":1,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Linked","old_line":3,"was":"c1:go/link.go:3"}]}
+{"schema":1,"status":"A","file":"go/renamed.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"FromText","address":"go/renamed.go:FromText","line":3}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":6,"lines_deleted":4,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Added","address":"go/server.go:Added","line":27},{"change":"modified","kind":"struct","name":"Server","address":"go/server.go:Server","line":5,"old_line":3,"lines_added":1},{"change":"modified","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10,"old_line":7,"lines_added":1},{"change":"modified","kind":"function","name":"Helper","address":"go/server.go:Helper","line":19,"old_line":15,"lines_added":1,"lines_deleted":1},{"change":"removed","kind":"function","name":"Moved","old_line":23,"was":"c1:go/server.go:23","moved":"go/client2.go"}]}
+{"schema":1,"status":"R","file":"go/side.go","old_file":"go/gone.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Side","address":"go/side.go:Side","line":3},{"change":"removed","kind":"function","name":"Gone","old_line":3,"was":"c1:go/gone.go:3"}]}
+{"schema":1,"status":"A","file":"go/weird.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"W\ufffdx","address":"'go/weird.go:W\ufffdx'","line":3},{"change":"added","kind":"function","name":"Norm","address":"go/weird.go:Norm","line":5}]}
+{"schema":1,"status":"M","file":"java/A.java","lines_added":2,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"A.f","address":"java/A.java:8-8","line":8},{"change":"modified","kind":"method","name":"A.f","address":"java/A.java:2-4","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"A","file":"mods/sub","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"R","file":"odd/movedÙèΩÅ.txt","old_file":"odd/hiÙèΩÅ.txt","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"py/app.py","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"method","name":"App.run","address":"py/app.py:run","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"A","file":"py/dup.py","lines_added":8,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"X","address":"py/dup.py:X","line":1},{"change":"added","kind":"method","name":"X.same","address":"py/dup.py:2-3","line":2},{"change":"added","kind":"class","name":"Y","address":"py/dup.py:Y","line":6},{"change":"added","kind":"method","name":"Y.same","address":"py/dup.py:7-8","line":7}]}
+{"schema":1,"status":"M","file":"rb/model.rb","lines_added":5,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Shop.Cart.count","address":"rb/model.rb:count","line":7},{"change":"modified","kind":"method","name":"Shop.Cart.total","address":"rb/model.rb:total","line":3,"old_line":3,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"D","file":"rename-me.txt","lines_added":0,"lines_deleted":1,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"tool.sh","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"ts/util.ts","lines_added":2,"lines_deleted":2,"symbols_supported":true,"symbols":[{"change":"modified","kind":"function","name":"pad","address":"ts/util.ts:pad","line":10,"old_line":10,"lines_added":1,"lines_deleted":1},{"change":"modified","kind":"function","name":"pad2","address":"ts/util.ts:16-18","line":16,"old_line":16,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"yml/ci.yml","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"item","name":"jobs.build.steps[Test it]","address":"'yml/ci.yml:jobs.build.steps[Test it]'","line":6,"old_line":6,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 74
+changed c1..c9
+22 files changed; symbols: 17 added, 6 removed, 9 modified
+
+
+=== changed-synthetic.txt:30 changed c2..c3 --json
+-- exit 1
+0
+-- stdout 1590
+{"schema":1,"status":"M","file":"go/client2.go","lines_added":4,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Moved","address":"go/client2.go:Moved","line":9,"moved":"go/server.go"}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":0,"lines_deleted":4,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Moved","old_line":27,"was":"c2:go/server.go:27","moved":"go/client2.go"}]}
+{"schema":1,"status":"A","file":"go/weird.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"W\ufffdx","address":"'go/weird.go:W\ufffdx'","line":3},{"change":"added","kind":"function","name":"Norm","address":"go/weird.go:Norm","line":5}]}
+{"schema":1,"status":"A","file":"py/dup.py","lines_added":8,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"X","address":"py/dup.py:X","line":1},{"change":"added","kind":"method","name":"X.same","address":"py/dup.py:2-3","line":2},{"change":"added","kind":"class","name":"Y","address":"py/dup.py:Y","line":6},{"change":"added","kind":"method","name":"Y.same","address":"py/dup.py:7-8","line":7}]}
+{"schema":1,"status":"M","file":"rb/model.rb","lines_added":5,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Shop.Cart.count","address":"rb/model.rb:count","line":7},{"change":"modified","kind":"method","name":"Shop.Cart.total","address":"rb/model.rb:total","line":3,"old_line":3,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 72
+changed c2..c3
+5 files changed; symbols: 8 added, 1 removed, 1 modified
+
+
+=== changed-synthetic.txt:31 changed c9..c1
+-- exit 1
+0
+-- stdout 2269
+changed c9..c1
+
+D .gitmodules  +0/-3  (no symbol support)
+
+M bin/blob.bin  binary
+
+D bin/nul.dat  binary
+
+D go/big.go  +0/-2104
+  - function  Big    was c9:go/big.go:3
+
+A go/client.go  +5/-0
+  + struct  Client       go/client.go:Client  (moved from go/client2.go)
+  + method  Client.Do    go/client.go:Do  (moved from go/client2.go)
+
+D go/client2.go  +0/-11
+  - struct    Client         was c9:go/client2.go:3  (moved to go/client.go)
+  - method    Client.Do      was c9:go/client2.go:5  (moved to go/client.go)
+  - method    Client.Undo    was c9:go/client2.go:7
+  - function  Moved          was c9:go/client2.go:9  (moved to go/server.go)
+
+R go/crlf2.go -> go/crlf.go  +1/-1
+  + function  Crlf     go/crlf.go:Crlf
+  - function  Crlf2    was c9:go/crlf2.go:3
+
+R go/side.go -> go/gone.go  +1/-1
+  + function  Gone    go/gone.go:Gone
+  - function  Side    was c9:go/side.go:3
+
+M go/link.go  +3/-1
+  + function  Linked    go/link.go:Linked
+
+D go/renamed.go  +0/-3
+  - function  FromText    was c9:go/renamed.go:3
+
+M go/server.go  +4/-6
+  + function  Moved                go/server.go:Moved  (moved from go/client2.go)
+  ~ struct    Server        +0/-1  go/server.go:Server
+  ~ method    Server.Start  +0/-1  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+  - function  Added                was c9:go/server.go:27
+
+D go/weird.go  +0/-5
+  - function  Wˇx		was c9:go/weird.go:3
+  - function	Norm		was c9:go/weird.go:5
+
+M java/A.java  +1/-2
+  ~ method	A.f	+1/-1	java/A.java:2-4
+  - method	A.f		was c9:java/A.java:8
+
+D mods/sub  +0/-1  (no symbol support)
+
+R odd/movedÙèΩÅ.txt -> odd/hiÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +1/-1
+  ~ method	App.run	+1/-1	py/app.py:run
+
+D py/dup.py  +0/-8
+  - class	X		was c9:py/dup.py:1
+  - method	X.same		was c9:py/dup.py:2
+  - class	Y		was c9:py/dup.py:6
+  - method	Y.same		was c9:py/dup.py:7
+
+M rb/model.rb  +1/-5
+  ~ method	Shop.Cart.total	+1/-1	rb/model.rb:total
+  - method	Shop.Cart.count		was c9:rb/model.rb:7
+
+A rename-me.txt  +1/-0  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function	pad	+1/-1	ts/util.ts:pad
+  ~ function	pad2	+1/-1	ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item	jobs.build.steps[Test it]	+1/-1	'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+22 files changed; symbols: 6 added, 17 removed, 9 modified
+
+
+=== changed-synthetic.txt:32 changed c3..
+-- exit 1
+0
+-- stdout 360
+changed c3..HEAD
+
+A .gitmodules  +3/-0  (no symbol support)
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c3:go/crlf.go:3
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A mods/sub  +1/-0  (no symbol support)
+
+-- stderr 58
+
+6 files changed; symbols: 3 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:33 changed ..c3
+-- exit 1
+0
+-- stdout 374
+changed HEAD..c3
+
+D .gitmodules  +0/-3  (no symbol support)
+
+D bin/nul.dat  binary
+
+D go/big.go  +0/-2104
+  - function  Big    was HEAD:go/big.go:3
+
+R go/crlf2.go -> go/crlf.go  +1/-1
+  + function  Crlf     go/crlf.go:Crlf
+  - function  Crlf2    was HEAD:go/crlf2.go:3
+
+D go/side.go  +0/-3
+  - function  Side    was HEAD:go/side.go:3
+
+D mods/sub  +0/-1  (no symbol support)
+
+-- stderr 58
+
+6 files changed; symbols: 1 added, 3 removed, 0 modified
+
+
+=== changed-synthetic.txt:34 changed ..
+-- exit 1
+0
+-- stdout 30
+changed HEAD..HEAD
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:35 changed c2...side
+-- exit 1
+0
+-- stdout 659
+changed c2...side
+
+M go/client2.go  +4/-0
+  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
+
+M go/server.go  +0/-4
+  - function  Moved    was 21ba0c1:go/server.go:27  (moved to go/client2.go)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+-- stderr 58
+
+6 files changed; symbols: 9 added, 1 removed, 1 modified
+
+
+=== changed-synthetic.txt:36 changed side...c9
+-- exit 1
+0
+-- stdout 307
+changed side...c9
+
+A .gitmodules  +3/-0  (no symbol support)
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was 7dd68fc:go/crlf.go:3
+
+A mods/sub  +1/-0  (no symbol support)
+
+-- stderr 58
+
+5 files changed; symbols: 2 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:37 changed side...c9 --json
+-- exit 1
+0
+-- stdout 903
+{"schema":1,"status":"A","file":".gitmodules","lines_added":3,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"bin/nul.dat","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"go/big.go","lines_added":2104,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Big","address":"go/big.go:Big","line":3}]}
+{"schema":1,"status":"R","file":"go/crlf2.go","old_file":"go/crlf.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Crlf2","address":"go/crlf2.go:Crlf2","line":3},{"change":"removed","kind":"function","name":"Crlf","old_line":3,"was":"7dd68fc:go/crlf.go:3"}]}
+{"schema":1,"status":"A","file":"mods/sub","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+
+-- stderr 75
+changed side...c9
+5 files changed; symbols: 2 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:38 changed ...side
+-- exit 1
+0
+-- stdout 31
+changed HEAD...side
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:39 changed c1...
+-- exit 1
+0
+-- stdout 2316
+changed c1...HEAD
+
+A .gitmodules  +3/-0  (no symbol support)
+
+M bin/blob.bin  binary
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+D go/client.go  +0/-5
+  - struct  Client       was 5211ee4:go/client.go:3  (moved to go/client2.go)
+  - method  Client.Do    was 5211ee4:go/client.go:5  (moved to go/client2.go)
+
+A go/client2.go  +11/-0
+  + struct    Client         go/client2.go:Client  (moved from go/client.go)
+  + method    Client.Do      go/client2.go:Do  (moved from go/client.go)
+  + method    Client.Undo    go/client2.go:Undo
+  + function  Moved          go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was 5211ee4:go/crlf.go:3
+
+M go/link.go  +1/-3
+  - function  Linked    was 5211ee4:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +6/-4
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+  - function  Moved                was 5211ee4:go/server.go:23  (moved to go/client2.go)
+
+R go/gone.go -> go/side.go  +1/-1
+  + function  Side    go/side.go:Side
+  - function  Gone    was 5211ee4:go/gone.go:3
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+M java/A.java  +2/-1
+  + method  A.f         java/A.java:8-8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+
+A mods/sub  +1/-0  (no symbol support)
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+D rename-me.txt  +0/-1  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+22 files changed; symbols: 17 added, 6 removed, 9 modified
+
+
+=== changed-synthetic.txt:40 changed ...
+-- exit 1
+0
+-- stdout 31
+changed HEAD...HEAD
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:41 changed --since c1
+-- exit 1
+0
+-- stdout 2635
+changed since c1 (working tree: includes uncommitted and untracked changes)
+
+A .gitmodules  +3/-0  (no symbol support)
+
+M bin/blob.bin  binary
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+D go/client.go  +0/-5
+  - struct  Client       was c1:go/client.go:3  (moved to go/client2.go)
+  - method  Client.Do    was c1:go/client.go:5  (moved to go/client2.go)
+
+A go/client2.go  +11/-0
+  + struct    Client         go/client2.go:Client  (moved from go/client.go)
+  + method    Client.Do      go/client2.go:Do  (moved from go/client.go)
+  + method    Client.Undo    go/client2.go:Undo
+  + function  Moved          go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c1:go/crlf.go:3
+
+M go/link.go  +1/-3
+  + struct    Server          go/link.go:Server
+  + method    Server.Start    go/link.go:Start
+  + method    Server.Stop     go/link.go:Stop
+  + function  Helper          go/link.go:Helper
+  + function  Shifted         go/link.go:Shifted
+  + function  Added           go/link.go:Added
+  - function  Linked          was c1:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +6/-4
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+  - function  Moved                was c1:go/server.go:23  (moved to go/client2.go)
+
+R go/gone.go -> go/side.go  +1/-1
+  + function  Side    go/side.go:Side
+  - function  Gone    was c1:go/gone.go:3
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+M java/A.java  +2/-1
+  + method  A.f         java/A.java:8-8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+
+A mods/sub  +1/-0  (no symbol support)
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+D rename-me.txt  +0/-1  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+22 files changed; symbols: 23 added, 6 removed, 9 modified
+
+
+=== changed-synthetic.txt:42 changed --since c1 --json
+-- exit 1
+0
+-- stdout 6778
+{"schema":1,"status":"A","file":".gitmodules","lines_added":3,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"bin/blob.bin","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"bin/nul.dat","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"go/big.go","lines_added":2104,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Big","address":"go/big.go:Big","line":3}]}
+{"schema":1,"status":"D","file":"go/client.go","lines_added":0,"lines_deleted":5,"symbols_supported":true,"symbols":[{"change":"removed","kind":"struct","name":"Client","old_line":3,"was":"c1:go/client.go:3","moved":"go/client2.go"},{"change":"removed","kind":"method","name":"Client.Do","old_line":5,"was":"c1:go/client.go:5","moved":"go/client2.go"}]}
+{"schema":1,"status":"A","file":"go/client2.go","lines_added":11,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Client","address":"go/client2.go:Client","line":3,"moved":"go/client.go"},{"change":"added","kind":"method","name":"Client.Do","address":"go/client2.go:Do","line":5,"moved":"go/client.go"},{"change":"added","kind":"method","name":"Client.Undo","address":"go/client2.go:Undo","line":7},{"change":"added","kind":"function","name":"Moved","address":"go/client2.go:Moved","line":9,"moved":"go/server.go"}]}
+{"schema":1,"status":"R","file":"go/crlf2.go","old_file":"go/crlf.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Crlf2","address":"go/crlf2.go:Crlf2","line":3},{"change":"removed","kind":"function","name":"Crlf","old_line":3,"was":"c1:go/crlf.go:3"}]}
+{"schema":1,"status":"M","file":"go/link.go","lines_added":1,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Server","address":"go/link.go:Server","line":5},{"change":"added","kind":"method","name":"Server.Start","address":"go/link.go:Start","line":10},{"change":"added","kind":"method","name":"Server.Stop","address":"go/link.go:Stop","line":15},{"change":"added","kind":"function","name":"Helper","address":"go/link.go:Helper","line":19},{"change":"added","kind":"function","name":"Shifted","address":"go/link.go:Shifted","line":23},{"change":"added","kind":"function","name":"Added","address":"go/link.go:Added","line":27},{"change":"removed","kind":"function","name":"Linked","old_line":3,"was":"c1:go/link.go:3"}]}
+{"schema":1,"status":"A","file":"go/renamed.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"FromText","address":"go/renamed.go:FromText","line":3}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":6,"lines_deleted":4,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Added","address":"go/server.go:Added","line":27},{"change":"modified","kind":"struct","name":"Server","address":"go/server.go:Server","line":5,"old_line":3,"lines_added":1},{"change":"modified","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10,"old_line":7,"lines_added":1},{"change":"modified","kind":"function","name":"Helper","address":"go/server.go:Helper","line":19,"old_line":15,"lines_added":1,"lines_deleted":1},{"change":"removed","kind":"function","name":"Moved","old_line":23,"was":"c1:go/server.go:23","moved":"go/client2.go"}]}
+{"schema":1,"status":"R","file":"go/side.go","old_file":"go/gone.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Side","address":"go/side.go:Side","line":3},{"change":"removed","kind":"function","name":"Gone","old_line":3,"was":"c1:go/gone.go:3"}]}
+{"schema":1,"status":"A","file":"go/weird.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"W\ufffdx","address":"'go/weird.go:W\ufffdx'","line":3},{"change":"added","kind":"function","name":"Norm","address":"go/weird.go:Norm","line":5}]}
+{"schema":1,"status":"M","file":"java/A.java","lines_added":2,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"A.f","address":"java/A.java:8-8","line":8},{"change":"modified","kind":"method","name":"A.f","address":"java/A.java:2-4","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"A","file":"mods/sub","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"R","file":"odd/movedÙèΩÅ.txt","old_file":"odd/hiÙèΩÅ.txt","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"py/app.py","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"method","name":"App.run","address":"py/app.py:run","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"A","file":"py/dup.py","lines_added":8,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"X","address":"py/dup.py:X","line":1},{"change":"added","kind":"method","name":"X.same","address":"py/dup.py:2-3","line":2},{"change":"added","kind":"class","name":"Y","address":"py/dup.py:Y","line":6},{"change":"added","kind":"method","name":"Y.same","address":"py/dup.py:7-8","line":7}]}
+{"schema":1,"status":"M","file":"rb/model.rb","lines_added":5,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Shop.Cart.count","address":"rb/model.rb:count","line":7},{"change":"modified","kind":"method","name":"Shop.Cart.total","address":"rb/model.rb:total","line":3,"old_line":3,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"D","file":"rename-me.txt","lines_added":0,"lines_deleted":1,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"tool.sh","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"ts/util.ts","lines_added":2,"lines_deleted":2,"symbols_supported":true,"symbols":[{"change":"modified","kind":"function","name":"pad","address":"ts/util.ts:pad","line":10,"old_line":10,"lines_added":1,"lines_deleted":1},{"change":"modified","kind":"function","name":"pad2","address":"ts/util.ts:16-18","line":16,"old_line":16,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"yml/ci.yml","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"item","name":"jobs.build.steps[Test it]","address":"'yml/ci.yml:jobs.build.steps[Test it]'","line":6,"old_line":6,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 135
+changed since c1 (working tree: includes uncommitted and untracked changes)
+22 files changed; symbols: 23 added, 6 removed, 9 modified
+
+
+=== changed-synthetic.txt:43 changed --since c2 --in go
+-- exit 1
+0
+-- stdout 608
+changed since c2 (working tree: includes uncommitted and untracked changes) --in go
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+M go/client2.go  +4/-0
+  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c2:go/crlf.go:3
+
+M go/server.go  +0/-4
+  - function  Moved    was c2:go/server.go:27  (moved to go/client2.go)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+-- stderr 58
+
+6 files changed; symbols: 6 added, 2 removed, 0 modified
+
+
+=== changed-synthetic.txt:44 changed --since c2 --in go/
+-- exit 1
+0
+-- stdout 609
+changed since c2 (working tree: includes uncommitted and untracked changes) --in go/
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+M go/client2.go  +4/-0
+  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c2:go/crlf.go:3
+
+M go/server.go  +0/-4
+  - function  Moved    was c2:go/server.go:27  (moved to go/client2.go)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+-- stderr 58
+
+6 files changed; symbols: 6 added, 2 removed, 0 modified
+
+
+=== changed-synthetic.txt:45 changed --since c2 --in go/server.go
+-- exit 1
+0
+-- stdout 189
+changed since c2 (working tree: includes uncommitted and untracked changes) --in go/server.go
+
+M go/server.go  +0/-4
+  - function  Moved    was c2:go/server.go:27  (moved to go/client2.go)
+
+-- stderr 58
+
+1 files changed; symbols: 0 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:46 changed --since c2 --in ./go/../py
+-- exit 1
+0
+-- stdout 252
+changed since c2 (working tree: includes uncommitted and untracked changes) --in ./go/../py
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+-- stderr 58
+
+1 files changed; symbols: 4 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:47 changed --since c2 --in nonexistent
+-- exit 1
+0
+-- stdout 104
+changed since c2 (working tree: includes uncommitted and untracked changes) --in nonexistent
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:48 changed --since c2 --in /
+-- exit 1
+0
+-- stdout 1003
+changed since c2 (working tree: includes uncommitted and untracked changes) --in /
+
+A .gitmodules  +3/-0  (no symbol support)
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+M go/client2.go  +4/-0
+  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c2:go/crlf.go:3
+
+M go/server.go  +0/-4
+  - function  Moved    was c2:go/server.go:27  (moved to go/client2.go)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+A mods/sub  +1/-0  (no symbol support)
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+-- stderr 60
+
+11 files changed; symbols: 11 added, 2 removed, 1 modified
+
+
+=== changed-synthetic.txt:49 changed --since c2 --in ..
+-- exit 1
+0
+-- stdout 1004
+changed since c2 (working tree: includes uncommitted and untracked changes) --in ..
+
+A .gitmodules  +3/-0  (no symbol support)
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+M go/client2.go  +4/-0
+  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c2:go/crlf.go:3
+
+M go/server.go  +0/-4
+  - function  Moved    was c2:go/server.go:27  (moved to go/client2.go)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+A mods/sub  +1/-0  (no symbol support)
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+-- stderr 60
+
+11 files changed; symbols: 11 added, 2 removed, 1 modified
+
+
+=== changed-synthetic.txt:50 changed --since c2 --in "$corpus/go"
+-- exit 1
+0
+-- stdout 616
+changed since c2 (working tree: includes uncommitted and untracked changes) --in $CORPUS/go
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+M go/client2.go  +4/-0
+  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c2:go/crlf.go:3
+
+M go/server.go  +0/-4
+  - function  Moved    was c2:go/server.go:27  (moved to go/client2.go)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+-- stderr 58
+
+6 files changed; symbols: 6 added, 2 removed, 0 modified
+
+
+=== changed-synthetic.txt:51 changed --since c1 --in 'sp ace'
+-- exit 1
+0
+-- stdout 99
+changed since c1 (working tree: includes uncommitted and untracked changes) --in sp ace
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:52 changed --since c1 --in go --json
+-- exit 1
+0
+-- stdout 3788
+{"schema":1,"status":"A","file":"go/big.go","lines_added":2104,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Big","address":"go/big.go:Big","line":3}]}
+{"schema":1,"status":"D","file":"go/client.go","lines_added":0,"lines_deleted":5,"symbols_supported":true,"symbols":[{"change":"removed","kind":"struct","name":"Client","old_line":3,"was":"c1:go/client.go:3","moved":"go/client2.go"},{"change":"removed","kind":"method","name":"Client.Do","old_line":5,"was":"c1:go/client.go:5","moved":"go/client2.go"}]}
+{"schema":1,"status":"A","file":"go/client2.go","lines_added":11,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Client","address":"go/client2.go:Client","line":3,"moved":"go/client.go"},{"change":"added","kind":"method","name":"Client.Do","address":"go/client2.go:Do","line":5,"moved":"go/client.go"},{"change":"added","kind":"method","name":"Client.Undo","address":"go/client2.go:Undo","line":7},{"change":"added","kind":"function","name":"Moved","address":"go/client2.go:Moved","line":9,"moved":"go/server.go"}]}
+{"schema":1,"status":"R","file":"go/crlf2.go","old_file":"go/crlf.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Crlf2","address":"go/crlf2.go:Crlf2","line":3},{"change":"removed","kind":"function","name":"Crlf","old_line":3,"was":"c1:go/crlf.go:3"}]}
+{"schema":1,"status":"M","file":"go/link.go","lines_added":1,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Server","address":"go/link.go:Server","line":5},{"change":"added","kind":"method","name":"Server.Start","address":"go/link.go:Start","line":10},{"change":"added","kind":"method","name":"Server.Stop","address":"go/link.go:Stop","line":15},{"change":"added","kind":"function","name":"Helper","address":"go/link.go:Helper","line":19},{"change":"added","kind":"function","name":"Shifted","address":"go/link.go:Shifted","line":23},{"change":"added","kind":"function","name":"Added","address":"go/link.go:Added","line":27},{"change":"removed","kind":"function","name":"Linked","old_line":3,"was":"c1:go/link.go:3"}]}
+{"schema":1,"status":"A","file":"go/renamed.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"FromText","address":"go/renamed.go:FromText","line":3}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":6,"lines_deleted":4,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Added","address":"go/server.go:Added","line":27},{"change":"modified","kind":"struct","name":"Server","address":"go/server.go:Server","line":5,"old_line":3,"lines_added":1},{"change":"modified","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10,"old_line":7,"lines_added":1},{"change":"modified","kind":"function","name":"Helper","address":"go/server.go:Helper","line":19,"old_line":15,"lines_added":1,"lines_deleted":1},{"change":"removed","kind":"function","name":"Moved","old_line":23,"was":"c1:go/server.go:23","moved":"go/client2.go"}]}
+{"schema":1,"status":"R","file":"go/side.go","old_file":"go/gone.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Side","address":"go/side.go:Side","line":3},{"change":"removed","kind":"function","name":"Gone","old_line":3,"was":"c1:go/gone.go:3"}]}
+{"schema":1,"status":"A","file":"go/weird.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"W\ufffdx","address":"'go/weird.go:W\ufffdx'","line":3},{"change":"added","kind":"function","name":"Norm","address":"go/weird.go:Norm","line":5}]}
+
+-- stderr 142
+changed since c1 (working tree: includes uncommitted and untracked changes) --in go
+9 files changed; symbols: 17 added, 6 removed, 3 modified
+
+
+=== changed-synthetic.txt:53 changed --json --since c4 --in rb
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 141
+changed since c4 (working tree: includes uncommitted and untracked changes) --in rb
+0 files changed; symbols: 0 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:54 changed c2 --in go
+-- exit 1
+0
+-- stdout 611
+changed in c2 (21ba0c1 c2 edits, renames, delete, binary, mode, symlink) --in go
+
+R go/client.go -> go/client2.go  +2/-0
+  + method  Client.Undo    go/client2.go:Undo
+
+D go/gone.go  +0/-3
+  - function  Gone    was c2^:go/gone.go:3
+
+M go/link.go  +1/-3
+  - function  Linked    was c2^:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +7/-1
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+
+-- stderr 58
+
+5 files changed; symbols: 3 added, 2 removed, 3 modified
+
+
+=== changed-synthetic.txt:55 changed c2 --in java --json
+-- exit 1
+0
+-- stdout 338
+{"schema":1,"status":"M","file":"java/A.java","lines_added":2,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"A.f","address":"java/A.java:8-8","line":8},{"change":"modified","kind":"method","name":"A.f","address":"java/A.java:2-4","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 140
+changed in c2 (21ba0c1 c2 edits, renames, delete, binary, mode, symlink) --in java
+1 files changed; symbols: 1 added, 0 removed, 1 modified
+
+
+=== changed-synthetic.txt:56 @go changed c2 --in .
+-- exit 1
+0
+-- stdout 610
+changed in c2 (21ba0c1 c2 edits, renames, delete, binary, mode, symlink) --in .
+
+R go/client.go -> go/client2.go  +2/-0
+  + method  Client.Undo    go/client2.go:Undo
+
+D go/gone.go  +0/-3
+  - function  Gone    was c2^:go/gone.go:3
+
+M go/link.go  +1/-3
+  - function  Linked    was c2^:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +7/-1
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+
+-- stderr 58
+
+5 files changed; symbols: 3 added, 2 removed, 3 modified
+
+
+=== changed-synthetic.txt:57 @go changed c2 --in ../py
+-- exit 1
+0
+-- stdout 146
+changed in c2 (21ba0c1 c2 edits, renames, delete, binary, mode, symlink) --in ../py
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+-- stderr 58
+
+1 files changed; symbols: 0 added, 0 removed, 1 modified
+
+
+=== changed-synthetic.txt:58 @go changed --since c1 --in server.go
+-- exit 1
+0
+-- stdout 416
+changed since c1 (working tree: includes uncommitted and untracked changes) --in server.go
+
+M go/server.go  +6/-4
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+  - function  Moved                was c1:go/server.go:23  (moved to go/client2.go)
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 1 removed, 3 modified
+
+
+=== changed-synthetic.txt:59 @go changed --since c1
+-- exit 1
+0
+-- stdout 2635
+changed since c1 (working tree: includes uncommitted and untracked changes)
+
+A .gitmodules  +3/-0  (no symbol support)
+
+M bin/blob.bin  binary
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+D go/client.go  +0/-5
+  - struct  Client       was c1:go/client.go:3  (moved to go/client2.go)
+  - method  Client.Do    was c1:go/client.go:5  (moved to go/client2.go)
+
+A go/client2.go  +11/-0
+  + struct    Client         go/client2.go:Client  (moved from go/client.go)
+  + method    Client.Do      go/client2.go:Do  (moved from go/client.go)
+  + method    Client.Undo    go/client2.go:Undo
+  + function  Moved          go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c1:go/crlf.go:3
+
+M go/link.go  +1/-3
+  + struct    Server          go/link.go:Server
+  + method    Server.Start    go/link.go:Start
+  + method    Server.Stop     go/link.go:Stop
+  + function  Helper          go/link.go:Helper
+  + function  Shifted         go/link.go:Shifted
+  + function  Added           go/link.go:Added
+  - function  Linked          was c1:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +6/-4
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+  - function  Moved                was c1:go/server.go:23  (moved to go/client2.go)
+
+R go/gone.go -> go/side.go  +1/-1
+  + function  Side    go/side.go:Side
+  - function  Gone    was c1:go/gone.go:3
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+M java/A.java  +2/-1
+  + method  A.f         java/A.java:8-8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+
+A mods/sub  +1/-0  (no symbol support)
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+D rename-me.txt  +0/-1  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+22 files changed; symbols: 23 added, 6 removed, 9 modified
+
+
+=== changed-synthetic.txt:60 @yml changed c2 --json
+-- exit 1
+0
+-- stdout 3300
+{"schema":1,"status":"M","file":"bin/blob.bin","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"R","file":"go/client2.go","old_file":"go/client.go","lines_added":2,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Client.Undo","address":"go/client2.go:Undo","line":7}]}
+{"schema":1,"status":"D","file":"go/gone.go","lines_added":0,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Gone","old_line":3,"was":"c2^:go/gone.go:3"}]}
+{"schema":1,"status":"M","file":"go/link.go","lines_added":1,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Linked","old_line":3,"was":"c2^:go/link.go:3"}]}
+{"schema":1,"status":"A","file":"go/renamed.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"FromText","address":"go/renamed.go:FromText","line":3}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":7,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Added","address":"go/server.go:Added","line":31},{"change":"modified","kind":"struct","name":"Server","address":"go/server.go:Server","line":5,"old_line":3,"lines_added":1},{"change":"modified","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10,"old_line":7,"lines_added":1},{"change":"modified","kind":"function","name":"Helper","address":"go/server.go:Helper","line":19,"old_line":15,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"java/A.java","lines_added":2,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"A.f","address":"java/A.java:8-8","line":8},{"change":"modified","kind":"method","name":"A.f","address":"java/A.java:2-4","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"R","file":"odd/movedÙèΩÅ.txt","old_file":"odd/hiÙèΩÅ.txt","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"py/app.py","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"method","name":"App.run","address":"py/app.py:run","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"D","file":"rename-me.txt","lines_added":0,"lines_deleted":1,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"tool.sh","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"ts/util.ts","lines_added":2,"lines_deleted":2,"symbols_supported":true,"symbols":[{"change":"modified","kind":"function","name":"pad","address":"ts/util.ts:pad","line":10,"old_line":10,"lines_added":1,"lines_deleted":1},{"change":"modified","kind":"function","name":"pad2","address":"ts/util.ts:16-18","line":16,"old_line":16,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"yml/ci.yml","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"item","name":"jobs.build.steps[Test it]","address":"'yml/ci.yml:jobs.build.steps[Test it]'","line":6,"old_line":6,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 131
+changed in c2 (21ba0c1 c2 edits, renames, delete, binary, mode, symlink)
+13 files changed; symbols: 4 added, 2 removed, 8 modified
+
+
+=== changed-synthetic.txt:62 changed nope
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 38
+rnav changed: unknown revision "nope"
+
+
+=== changed-synthetic.txt:63 changed --since nope
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 38
+rnav changed: unknown revision "nope"
+
+
+=== changed-synthetic.txt:64 changed nope..c2
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 38
+rnav changed: unknown revision "nope"
+
+
+=== changed-synthetic.txt:65 changed c2..nope
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 38
+rnav changed: unknown revision "nope"
+
+
+=== changed-synthetic.txt:66 changed nope...c2
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 38
+rnav changed: unknown revision "nope"
+
+
+=== changed-synthetic.txt:67 changed c1^
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 37
+rnav changed: unknown revision "c1^"
+
+
+=== changed-synthetic.txt:68 changed HEAD:go/server.go
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 51
+rnav changed: unknown revision "HEAD:go/server.go"
+
+
+=== changed-synthetic.txt:69 changed c1 c2
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 60
+rnav changed: give one of --since <rev>, <rev>, or <a>..<b>
+
+
+=== changed-synthetic.txt:70 changed --since c1 c2
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 60
+rnav changed: give one of --since <rev>, <rev>, or <a>..<b>
+
+
+=== changed-synthetic.txt:71 changed --bogus
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 69
+rnav changed: unknown flag "--bogus" (accepts --since, --in, --json)
+
+
+=== changed-synthetic.txt:72 changed -x
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 64
+rnav changed: unknown flag "-x" (accepts --since, --in, --json)
+
+
+=== changed-synthetic.txt:73 changed -
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 35
+rnav changed: unknown revision "-"
+
+
+=== changed-synthetic.txt:74 changed -- c2
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 111
+rnav changed: unknown flag -- (usage: rnav changed [--since <rev> | <rev> | <a>..<b>] [--in <scope>] [--json])
+
+
+=== changed-synthetic.txt:75 changed --since
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 116
+rnav changed: unknown flag --since (usage: rnav changed [--since <rev> | <rev> | <a>..<b>] [--in <scope>] [--json])
+
+
+=== changed-synthetic.txt:76 changed --in
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 113
+rnav changed: unknown flag --in (usage: rnav changed [--since <rev> | <rev> | <a>..<b>] [--in <scope>] [--json])
+
+
+=== changed-synthetic.txt:77 changed --json --since
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 116
+rnav changed: unknown flag --since (usage: rnav changed [--since <rev> | <rev> | <a>..<b>] [--in <scope>] [--json])
+
+
+=== changed-synthetic.txt:78 changed --since c1 --since c2
+-- exit 1
+0
+-- stdout 996
+changed since c2 (working tree: includes uncommitted and untracked changes)
+
+A .gitmodules  +3/-0  (no symbol support)
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+M go/client2.go  +4/-0
+  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c2:go/crlf.go:3
+
+M go/server.go  +0/-4
+  - function  Moved    was c2:go/server.go:27  (moved to go/client2.go)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+A mods/sub  +1/-0  (no symbol support)
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+-- stderr 60
+
+11 files changed; symbols: 11 added, 2 removed, 1 modified
+
+
+=== changed-synthetic.txt:79 changed --in go --in py --since c1
+-- exit 1
+0
+-- stdout 306
+changed since c1 (working tree: includes uncommitted and untracked changes) --in py
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+-- stderr 58
+
+2 files changed; symbols: 4 added, 0 removed, 1 modified
+
+
+=== changed-synthetic.txt:80 changed c1 --since c2
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 60
+rnav changed: give one of --since <rev>, <rev>, or <a>..<b>
+
+
+=== changed-synthetic.txt:81 changed 'c1 c2'
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 39
+rnav changed: unknown revision "c1 c2"
+
+
+=== changed-synthetic.txt:82 changed c2 --json --json
+-- exit 1
+0
+-- stdout 3300
+{"schema":1,"status":"M","file":"bin/blob.bin","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"R","file":"go/client2.go","old_file":"go/client.go","lines_added":2,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Client.Undo","address":"go/client2.go:Undo","line":7}]}
+{"schema":1,"status":"D","file":"go/gone.go","lines_added":0,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Gone","old_line":3,"was":"c2^:go/gone.go:3"}]}
+{"schema":1,"status":"M","file":"go/link.go","lines_added":1,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Linked","old_line":3,"was":"c2^:go/link.go:3"}]}
+{"schema":1,"status":"A","file":"go/renamed.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"FromText","address":"go/renamed.go:FromText","line":3}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":7,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Added","address":"go/server.go:Added","line":31},{"change":"modified","kind":"struct","name":"Server","address":"go/server.go:Server","line":5,"old_line":3,"lines_added":1},{"change":"modified","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10,"old_line":7,"lines_added":1},{"change":"modified","kind":"function","name":"Helper","address":"go/server.go:Helper","line":19,"old_line":15,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"java/A.java","lines_added":2,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"A.f","address":"java/A.java:8-8","line":8},{"change":"modified","kind":"method","name":"A.f","address":"java/A.java:2-4","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"R","file":"odd/movedÙèΩÅ.txt","old_file":"odd/hiÙèΩÅ.txt","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"py/app.py","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"method","name":"App.run","address":"py/app.py:run","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"D","file":"rename-me.txt","lines_added":0,"lines_deleted":1,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"tool.sh","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"ts/util.ts","lines_added":2,"lines_deleted":2,"symbols_supported":true,"symbols":[{"change":"modified","kind":"function","name":"pad","address":"ts/util.ts:pad","line":10,"old_line":10,"lines_added":1,"lines_deleted":1},{"change":"modified","kind":"function","name":"pad2","address":"ts/util.ts:16-18","line":16,"old_line":16,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"yml/ci.yml","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"item","name":"jobs.build.steps[Test it]","address":"'yml/ci.yml:jobs.build.steps[Test it]'","line":6,"old_line":6,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 131
+changed in c2 (21ba0c1 c2 edits, renames, delete, binary, mode, symlink)
+13 files changed; symbols: 4 added, 2 removed, 8 modified
+
+
+=== changed-synthetic.txt:83 @mods/sub changed
+-- exit 1
+0
+-- stdout 89
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:84 @mods/sub changed HEAD
+-- exit 1
+0
+-- stdout 108
+changed in HEAD (fe34a0a sub2)
+
+M s.go  +3/-1
+  + function  T         s.go:T
+  ~ function  S  +1/-1  s.go:S
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 0 removed, 1 modified
+
+
+=== changed-synthetic.txt:85 @mods/sub changed HEAD~1..HEAD --json
+-- exit 1
+0
+-- stdout 313
+{"schema":1,"status":"M","file":"s.go","lines_added":3,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"T","address":"s.go:T","line":5},{"change":"modified","kind":"function","name":"S","address":"s.go:S","line":3,"old_line":3,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 78
+changed HEAD~1..HEAD
+1 files changed; symbols: 1 added, 0 removed, 1 modified
+
+
+=== changed-synthetic.txt:86 @shallow changed
+-- exit 1
+0
+-- stdout 89
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:87 @shallow changed HEAD
+-- exit 1
+0
+-- stdout 194
+changed in HEAD (0cf3a62 c9 delete, binary add)
+
+A bin/nul.dat  binary
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was HEAD^:go/crlf.go:3
+
+-- stderr 58
+
+2 files changed; symbols: 1 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:88 @shallow changed HEAD~1
+-- exit 1
+0
+-- stdout 3413
+changed in HEAD~1 (76ef82b c8 submodule moved)
+
+A .gitignore  +3/-0  (no symbol support)
+
+A .gitmodules  +3/-0  (no symbol support)
+
+A bin/blob.bin  binary
+
+A erb/show.html.erb  +3/-0
+  + section  content_for:title    erb/show.html.erb:content_for:title
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+A go/client2.go  +11/-0
+  + struct    Client         go/client2.go:Client
+  + method    Client.Do      go/client2.go:Do
+  + method    Client.Undo    go/client2.go:Undo
+  + function  Moved          go/client2.go:Moved
+
+A go/crlf.go  +5/-0
+  + function  Crlf    go/crlf.go:Crlf
+
+A go/empty.go  +0/-0  (no symbol changes)
+
+A go/it's.go  +3/-0
+  + function  Quoted    'go/it'\''s.go:Quoted'
+
+A go/link.go  +1/-0  (no symbol changes)
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+A go/server.go  +27/-0
+  + struct    Server          go/server.go:Server
+  + method    Server.Start    go/server.go:Start
+  + method    Server.Stop     go/server.go:Stop
+  + function  Helper          go/server.go:Helper
+  + function  Shifted         go/server.go:Shifted
+  + function  Added           go/server.go:Added
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+A go/√º.go  +3/-0
+  + function  Unicode    'go/√º.go:Unicode'
+
+A java/A.java  +9/-0
+  + class   A      java/A.java:A
+  + method  A.f    java/A.java:2-4
+  + method  A.f    java/A.java:5-7
+  + method  A.f    java/A.java:8-8
+
+A mods/sub  +1/-0  (no symbol support)
+
+A notes.txt  +1/-0  (no symbol support)
+
+A odd/.gitignore  +1/-0  (no symbol support)
+
+A odd/ignplain.txt  +2/-0  (no symbol support)
+
+A odd/movedÙèΩÅ.txt  +2/-0  (no symbol support)
+
+A odd/plain.go  +11/-0
+  + function  ZzOdd          odd/plain.go:ZzOdd
+  + function  ZzOddCaller    odd/plain.go:ZzOddCaller
+
+A py/app.py  +10/-0
+  + class     App         py/app.py:App
+  + method    App.run     py/app.py:run
+  + method    App.stop    py/app.py:stop
+  + function  main        py/app.py:main
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+A rb/model.rb  +11/-0
+  + class   Shop               rb/model.rb:Shop
+  + class   Shop.Cart          rb/model.rb:Cart
+  + method  Shop.Cart.total    rb/model.rb:total
+  + method  Shop.Cart.count    rb/model.rb:count
+
+A rs/lib.rs  +9/-0
+  + struct    Thing       rs/lib.rs:1-1
+  + impl      Thing       rs/lib.rs:3-7
+  + method    Thing.go    rs/lib.rs:go
+  + function  free        rs/lib.rs:free
+
+A sp ace/x y.go  +3/-0
+  + function  Spaced    'sp ace/x y.go:Spaced'
+
+A tool.sh  +2/-0  (no symbol support)
+
+A ts/util.ts  +18/-0
+  + class     Box          ts/util.ts:Box
+  + method    Box.open     ts/util.ts:open
+  + method    Box.close    ts/util.ts:close
+  + function  pad          ts/util.ts:pad
+  + function  pad2         ts/util.ts:14-14
+  + function  pad2         ts/util.ts:15-15
+  + function  pad2         ts/util.ts:16-18
+
+A yml/ci.yml  +7/-0
+  + key   jobs                           yml/ci.yml:jobs
+  + key   jobs.build                     yml/ci.yml:jobs.build
+  + key   jobs.build.steps               yml/ci.yml:jobs.build.steps
+  + item  jobs.build.steps[Check out]    'yml/ci.yml:jobs.build.steps[Check out]'
+  + item  jobs.build.steps[Test it]      'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+30 files changed; symbols: 54 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:89 @shallow changed HEAD~1 --json
+-- exit 1
+0
+-- stdout 8576
+{"schema":1,"status":"A","file":".gitignore","lines_added":3,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":".gitmodules","lines_added":3,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"bin/blob.bin","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"erb/show.html.erb","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"section","name":"content_for:title","address":"erb/show.html.erb:content_for:title","line":1}]}
+{"schema":1,"status":"A","file":"go/big.go","lines_added":2104,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Big","address":"go/big.go:Big","line":3}]}
+{"schema":1,"status":"A","file":"go/client2.go","lines_added":11,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Client","address":"go/client2.go:Client","line":3},{"change":"added","kind":"method","name":"Client.Do","address":"go/client2.go:Do","line":5},{"change":"added","kind":"method","name":"Client.Undo","address":"go/client2.go:Undo","line":7},{"change":"added","kind":"function","name":"Moved","address":"go/client2.go:Moved","line":9}]}
+{"schema":1,"status":"A","file":"go/crlf.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Crlf","address":"go/crlf.go:Crlf","line":3}]}
+{"schema":1,"status":"A","file":"go/empty.go","lines_added":0,"lines_deleted":0,"symbols_supported":true,"symbols":[]}
+{"schema":1,"status":"A","file":"go/it's.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Quoted","address":"'go/it'\\''s.go:Quoted'","line":3}]}
+{"schema":1,"status":"A","file":"go/link.go","lines_added":1,"lines_deleted":0,"symbols_supported":true,"symbols":[]}
+{"schema":1,"status":"A","file":"go/renamed.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"FromText","address":"go/renamed.go:FromText","line":3}]}
+{"schema":1,"status":"A","file":"go/server.go","lines_added":27,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Server","address":"go/server.go:Server","line":5},{"change":"added","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10},{"change":"added","kind":"method","name":"Server.Stop","address":"go/server.go:Stop","line":15},{"change":"added","kind":"function","name":"Helper","address":"go/server.go:Helper","line":19},{"change":"added","kind":"function","name":"Shifted","address":"go/server.go:Shifted","line":23},{"change":"added","kind":"function","name":"Added","address":"go/server.go:Added","line":27}]}
+{"schema":1,"status":"A","file":"go/side.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Side","address":"go/side.go:Side","line":3}]}
+{"schema":1,"status":"A","file":"go/weird.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"W\ufffdx","address":"'go/weird.go:W\ufffdx'","line":3},{"change":"added","kind":"function","name":"Norm","address":"go/weird.go:Norm","line":5}]}
+{"schema":1,"status":"A","file":"go/√º.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Unicode","address":"'go/√º.go:Unicode'","line":3}]}
+{"schema":1,"status":"A","file":"java/A.java","lines_added":9,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"A","address":"java/A.java:A","line":1},{"change":"added","kind":"method","name":"A.f","address":"java/A.java:2-4","line":2},{"change":"added","kind":"method","name":"A.f","address":"java/A.java:5-7","line":5},{"change":"added","kind":"method","name":"A.f","address":"java/A.java:8-8","line":8}]}
+{"schema":1,"status":"A","file":"mods/sub","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"notes.txt","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/.gitignore","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/ignplain.txt","lines_added":2,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/movedÙèΩÅ.txt","lines_added":2,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/plain.go","lines_added":11,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"ZzOdd","address":"odd/plain.go:ZzOdd","line":4},{"change":"added","kind":"function","name":"ZzOddCaller","address":"odd/plain.go:ZzOddCaller","line":11}]}
+{"schema":1,"status":"A","file":"py/app.py","lines_added":10,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"App","address":"py/app.py:App","line":1},{"change":"added","kind":"method","name":"App.run","address":"py/app.py:run","line":2},{"change":"added","kind":"method","name":"App.stop","address":"py/app.py:stop","line":5},{"change":"added","kind":"function","name":"main","address":"py/app.py:main","line":9}]}
+{"schema":1,"status":"A","file":"py/dup.py","lines_added":8,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"X","address":"py/dup.py:X","line":1},{"change":"added","kind":"method","name":"X.same","address":"py/dup.py:2-3","line":2},{"change":"added","kind":"class","name":"Y","address":"py/dup.py:Y","line":6},{"change":"added","kind":"method","name":"Y.same","address":"py/dup.py:7-8","line":7}]}
+{"schema":1,"status":"A","file":"rb/model.rb","lines_added":11,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"Shop","address":"rb/model.rb:Shop","line":1},{"change":"added","kind":"class","name":"Shop.Cart","address":"rb/model.rb:Cart","line":2},{"change":"added","kind":"method","name":"Shop.Cart.total","address":"rb/model.rb:total","line":3},{"change":"added","kind":"method","name":"Shop.Cart.count","address":"rb/model.rb:count","line":7}]}
+{"schema":1,"status":"A","file":"rs/lib.rs","lines_added":9,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Thing","address":"rs/lib.rs:1-1","line":1},{"change":"added","kind":"impl","name":"Thing","address":"rs/lib.rs:3-7","line":3},{"change":"added","kind":"method","name":"Thing.go","address":"rs/lib.rs:go","line":4},{"change":"added","kind":"function","name":"free","address":"rs/lib.rs:free","line":9}]}
+{"schema":1,"status":"A","file":"sp ace/x y.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Spaced","address":"'sp ace/x y.go:Spaced'","line":3}]}
+{"schema":1,"status":"A","file":"tool.sh","lines_added":2,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"ts/util.ts","lines_added":18,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"Box","address":"ts/util.ts:Box","line":1},{"change":"added","kind":"method","name":"Box.open","address":"ts/util.ts:open","line":2},{"change":"added","kind":"method","name":"Box.close","address":"ts/util.ts:close","line":5},{"change":"added","kind":"function","name":"pad","address":"ts/util.ts:pad","line":10},{"change":"added","kind":"function","name":"pad2","address":"ts/util.ts:14-14","line":14},{"change":"added","kind":"function","name":"pad2","address":"ts/util.ts:15-15","line":15},{"change":"added","kind":"function","name":"pad2","address":"ts/util.ts:16-18","line":16}]}
+{"schema":1,"status":"A","file":"yml/ci.yml","lines_added":7,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"key","name":"jobs","address":"yml/ci.yml:jobs","line":1},{"change":"added","kind":"key","name":"jobs.build","address":"yml/ci.yml:jobs.build","line":2},{"change":"added","kind":"key","name":"jobs.build.steps","address":"yml/ci.yml:jobs.build.steps","line":3},{"change":"added","kind":"item","name":"jobs.build.steps[Check out]","address":"'yml/ci.yml:jobs.build.steps[Check out]'","line":4},{"change":"added","kind":"item","name":"jobs.build.steps[Test it]","address":"'yml/ci.yml:jobs.build.steps[Test it]'","line":6}]}
+
+-- stderr 106
+changed in HEAD~1 (76ef82b c8 submodule moved)
+30 files changed; symbols: 54 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:90 @shallow changed HEAD~2
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 40
+rnav changed: unknown revision "HEAD~2"
+
+
+=== changed-synthetic.txt:91 @.git changed
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 100
+rnav changed: not a git repository: git rev-parse: fatal: this operation must be run in a work tree
+
+
+=== changed-synthetic.txt:92 @.git/refs changed
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 100
+rnav changed: not a git repository: git rev-parse: fatal: this operation must be run in a work tree
+
+
+=== changed-synthetic.txt:93 @../${corpus##*/}-nogit changed
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 120
+rnav changed: not a git repository: git rev-parse: fatal: not a git repository (or any of the parent directories): .git
+
+
+=== changed-synthetic.txt:94 @../${corpus##*/}-nogit changed --json
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 120
+rnav changed: not a git repository: git rev-parse: fatal: not a git repository (or any of the parent directories): .git
+
+
+=== changed-synthetic.txt:95 @../${corpus##*/}-unborn changed
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 46
+rnav changed: no commits yet (HEAD is unborn)
+
+
+=== changed-synthetic.txt:96 @../${corpus##*/}-unborn changed HEAD
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 38
+rnav changed: unknown revision "HEAD"
+
+
+=== changed-synthetic.txt:97 @../${corpus##*/}-unborn changed --since HEAD
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 38
+rnav changed: unknown revision "HEAD"
+
+
+=== changed-synthetic.txt:100 changed
+-- exit 1
+0
+-- stdout 111
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+A mods/sub/  +0/-0  (untracked)
+
+-- stderr 58
+
+1 files changed; symbols: 0 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:101 changed HEAD --json
+-- exit 1
+0
+-- stdout 1593
+{"schema":1,"status":"M","file":"go/client2.go","lines_added":4,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Moved","address":"go/client2.go:Moved","line":9,"moved":"go/server.go"}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":0,"lines_deleted":4,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Moved","old_line":27,"was":"HEAD^:go/server.go:27","moved":"go/client2.go"}]}
+{"schema":1,"status":"A","file":"go/weird.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"W\ufffdx","address":"'go/weird.go:W\ufffdx'","line":3},{"change":"added","kind":"function","name":"Norm","address":"go/weird.go:Norm","line":5}]}
+{"schema":1,"status":"A","file":"py/dup.py","lines_added":8,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"class","name":"X","address":"py/dup.py:X","line":1},{"change":"added","kind":"method","name":"X.same","address":"py/dup.py:2-3","line":2},{"change":"added","kind":"class","name":"Y","address":"py/dup.py:Y","line":6},{"change":"added","kind":"method","name":"Y.same","address":"py/dup.py:7-8","line":7}]}
+{"schema":1,"status":"M","file":"rb/model.rb","lines_added":5,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Shop.Cart.count","address":"rb/model.rb:count","line":7},{"change":"modified","kind":"method","name":"Shop.Cart.total","address":"rb/model.rb:total","line":3,"old_line":3,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 103
+changed in HEAD (b8ace91 c3 move, duplicates)
+5 files changed; symbols: 8 added, 1 removed, 1 modified
+
+
+=== changed-synthetic.txt:102 changed --since c1
+-- exit 1
+0
+-- stdout 2332
+changed since c1 (working tree: includes uncommitted and untracked changes)
+
+M bin/blob.bin  binary
+
+D go/client.go  +0/-5
+  - struct  Client       was c1:go/client.go:3  (moved to go/client2.go)
+  - method  Client.Do    was c1:go/client.go:5  (moved to go/client2.go)
+
+A go/client2.go  +11/-0
+  + struct    Client         go/client2.go:Client  (moved from go/client.go)
+  + method    Client.Do      go/client2.go:Do  (moved from go/client.go)
+  + method    Client.Undo    go/client2.go:Undo
+  + function  Moved          go/client2.go:Moved  (moved from go/server.go)
+
+D go/gone.go  +0/-3
+  - function  Gone    was c1:go/gone.go:3
+
+M go/link.go  +1/-3
+  + struct    Server          go/link.go:Server
+  + method    Server.Start    go/link.go:Start
+  + method    Server.Stop     go/link.go:Stop
+  + function  Helper          go/link.go:Helper
+  + function  Shifted         go/link.go:Shifted
+  + function  Added           go/link.go:Added
+  - function  Linked          was c1:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +6/-4
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+  - function  Moved                was c1:go/server.go:23  (moved to go/client2.go)
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+M java/A.java  +2/-1
+  + method  A.f         java/A.java:8-8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+
+A mods/sub/  +0/-0  (untracked)
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+D rename-me.txt  +0/-1  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+18 files changed; symbols: 20 added, 5 removed, 9 modified
+
+
+=== changed-synthetic.txt:114 changed
+-- exit 1
+0
+-- stdout 417
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+D go/it's.go  +0/-3
+  - function  Quoted    was HEAD:go/it's.go:3
+
+A go/new.go  +3/-0  (untracked)
+  + function  NewFile    go/new.go:NewFile
+
+M go/server.go  +2/-0
+  + method  Server.Dirty    go/server.go:Dirty
+
+A loose.bin  binary  (untracked)
+
+A loose.txt  +2/-0  (untracked)
+
+M py/app.py  +2/-0
+  + function  extra    py/app.py:extra
+
+-- stderr 58
+
+6 files changed; symbols: 3 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:115 changed --json
+-- exit 1
+0
+-- stdout 1144
+{"schema":1,"status":"D","file":"go/it's.go","lines_added":0,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Quoted","old_line":3,"was":"HEAD:go/it's.go:3"}]}
+{"schema":1,"status":"A","file":"go/new.go","lines_added":3,"lines_deleted":0,"untracked":true,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"NewFile","address":"go/new.go:NewFile","line":3}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":2,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Server.Dirty","address":"go/server.go:Dirty","line":29}]}
+{"schema":1,"status":"A","file":"loose.bin","lines_added":0,"lines_deleted":0,"binary":true,"untracked":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"loose.txt","lines_added":2,"lines_deleted":0,"untracked":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"py/app.py","lines_added":2,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"extra","address":"py/app.py:extra","line":11}]}
+
+-- stderr 135
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+6 files changed; symbols: 3 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:116 changed --since c1
+-- exit 1
+0
+-- stdout 2992
+changed since c1 (working tree: includes uncommitted and untracked changes)
+
+A .gitmodules  +3/-0  (no symbol support)
+
+M bin/blob.bin  binary
+
+A bin/nul.dat  binary
+
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+D go/client.go  +0/-5
+  - struct  Client       was c1:go/client.go:3  (moved to go/client2.go)
+  - method  Client.Do    was c1:go/client.go:5  (moved to go/client2.go)
+
+A go/client2.go  +11/-0
+  + struct    Client         go/client2.go:Client  (moved from go/client.go)
+  + method    Client.Do      go/client2.go:Do  (moved from go/client.go)
+  + method    Client.Undo    go/client2.go:Undo
+  + function  Moved          go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c1:go/crlf.go:3
+
+D go/it's.go  +0/-3
+  - function  Quoted    was c1:go/it's.go:3
+
+M go/link.go  +1/-3
+  + struct    Server          go/link.go:Server
+  + method    Server.Start    go/link.go:Start
+  + method    Server.Stop     go/link.go:Stop
+  + function  Helper          go/link.go:Helper
+  + function  Shifted         go/link.go:Shifted
+  + function  Added           go/link.go:Added
+  + method    Server.Dirty    go/link.go:Dirty
+  - function  Linked          was c1:go/link.go:3
+
+A go/new.go  +3/-0  (untracked)
+  + function  NewFile    go/new.go:NewFile
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +8/-4
+  + function  Added                go/server.go:Added
+  + method    Server.Dirty         go/server.go:Dirty
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+  - function  Moved                was c1:go/server.go:23  (moved to go/client2.go)
+
+R go/gone.go -> go/side.go  +1/-1
+  + function  Side    go/side.go:Side
+  - function  Gone    was c1:go/gone.go:3
+
+A go/weird.go  +5/-0
+  + function  Wˇx		'go/weird.go:Wˇx'
+  + function  Norm    go/weird.go:Norm
+
+M java/A.java  +2/-1
+  + method  A.f         java/A.java:8-8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+
+A loose.bin  binary  (untracked)
+
+A loose.txt  +2/-0  (untracked)
+
+A mods/sub  +1/-0  (no symbol support)
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +3/-1
+  + function  extra           py/app.py:extra
+  ~ method    App.run  +1/-1  py/app.py:run
+
+A py/dup.py  +8/-0
+  + class   X         py/dup.py:X
+  + method  X.same    py/dup.py:2-3
+  + class   Y         py/dup.py:Y
+  + method  Y.same    py/dup.py:7-8
+
+M rb/model.rb  +5/-1
+  + method  Shop.Cart.count         rb/model.rb:count
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+
+D rename-me.txt  +0/-1  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+26 files changed; symbols: 27 added, 7 removed, 9 modified
+
+
+=== changed-synthetic.txt:117 changed --since c1 --json --in go
+-- exit 1
+0
+-- stdout 4417
+{"schema":1,"status":"A","file":"go/big.go","lines_added":2104,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Big","address":"go/big.go:Big","line":3}]}
+{"schema":1,"status":"D","file":"go/client.go","lines_added":0,"lines_deleted":5,"symbols_supported":true,"symbols":[{"change":"removed","kind":"struct","name":"Client","old_line":3,"was":"c1:go/client.go:3","moved":"go/client2.go"},{"change":"removed","kind":"method","name":"Client.Do","old_line":5,"was":"c1:go/client.go:5","moved":"go/client2.go"}]}
+{"schema":1,"status":"A","file":"go/client2.go","lines_added":11,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Client","address":"go/client2.go:Client","line":3,"moved":"go/client.go"},{"change":"added","kind":"method","name":"Client.Do","address":"go/client2.go:Do","line":5,"moved":"go/client.go"},{"change":"added","kind":"method","name":"Client.Undo","address":"go/client2.go:Undo","line":7},{"change":"added","kind":"function","name":"Moved","address":"go/client2.go:Moved","line":9,"moved":"go/server.go"}]}
+{"schema":1,"status":"R","file":"go/crlf2.go","old_file":"go/crlf.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Crlf2","address":"go/crlf2.go:Crlf2","line":3},{"change":"removed","kind":"function","name":"Crlf","old_line":3,"was":"c1:go/crlf.go:3"}]}
+{"schema":1,"status":"D","file":"go/it's.go","lines_added":0,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Quoted","old_line":3,"was":"c1:go/it's.go:3"}]}
+{"schema":1,"status":"M","file":"go/link.go","lines_added":1,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Server","address":"go/link.go:Server","line":5},{"change":"added","kind":"method","name":"Server.Start","address":"go/link.go:Start","line":10},{"change":"added","kind":"method","name":"Server.Stop","address":"go/link.go:Stop","line":15},{"change":"added","kind":"function","name":"Helper","address":"go/link.go:Helper","line":19},{"change":"added","kind":"function","name":"Shifted","address":"go/link.go:Shifted","line":23},{"change":"added","kind":"function","name":"Added","address":"go/link.go:Added","line":27},{"change":"added","kind":"method","name":"Server.Dirty","address":"go/link.go:Dirty","line":29},{"change":"removed","kind":"function","name":"Linked","old_line":3,"was":"c1:go/link.go:3"}]}
+{"schema":1,"status":"A","file":"go/new.go","lines_added":3,"lines_deleted":0,"untracked":true,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"NewFile","address":"go/new.go:NewFile","line":3}]}
+{"schema":1,"status":"A","file":"go/renamed.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"FromText","address":"go/renamed.go:FromText","line":3}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":8,"lines_deleted":4,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Added","address":"go/server.go:Added","line":27},{"change":"added","kind":"method","name":"Server.Dirty","address":"go/server.go:Dirty","line":29},{"change":"modified","kind":"struct","name":"Server","address":"go/server.go:Server","line":5,"old_line":3,"lines_added":1},{"change":"modified","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10,"old_line":7,"lines_added":1},{"change":"modified","kind":"function","name":"Helper","address":"go/server.go:Helper","line":19,"old_line":15,"lines_added":1,"lines_deleted":1},{"change":"removed","kind":"function","name":"Moved","old_line":23,"was":"c1:go/server.go:23","moved":"go/client2.go"}]}
+{"schema":1,"status":"R","file":"go/side.go","old_file":"go/gone.go","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Side","address":"go/side.go:Side","line":3},{"change":"removed","kind":"function","name":"Gone","old_line":3,"was":"c1:go/gone.go:3"}]}
+{"schema":1,"status":"A","file":"go/weird.go","lines_added":5,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"W\ufffdx","address":"'go/weird.go:W\ufffdx'","line":3},{"change":"added","kind":"function","name":"Norm","address":"go/weird.go:Norm","line":5}]}
+
+-- stderr 143
+changed since c1 (working tree: includes uncommitted and untracked changes) --in go
+11 files changed; symbols: 20 added, 7 removed, 3 modified
+
+
+=== changed-synthetic.txt:118 changed HEAD --in py
+-- exit 1
+0
+-- stdout 67
+changed in HEAD (0cf3a62 c9 delete, binary add) --in py
+no changes
+
+-- stderr 0
+
+
+=== changed-synthetic.txt:119 @go changed
+-- exit 1
+0
+-- stdout 417
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+D go/it's.go  +0/-3
+  - function  Quoted    was HEAD:go/it's.go:3
+
+A go/new.go  +3/-0  (untracked)
+  + function  NewFile    go/new.go:NewFile
+
+M go/server.go  +2/-0
+  + method  Server.Dirty    go/server.go:Dirty
+
+A loose.bin  binary  (untracked)
+
+A loose.txt  +2/-0  (untracked)
+
+M py/app.py  +2/-0
+  + function  extra    py/app.py:extra
+
+-- stderr 58
+
+6 files changed; symbols: 3 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:120 @go changed --in .
+-- exit 1
+0
+-- stdout 298
+changed since HEAD (working tree: includes uncommitted and untracked changes) --in .
+
+D go/it's.go  +0/-3
+  - function  Quoted    was HEAD:go/it's.go:3
+
+A go/new.go  +3/-0  (untracked)
+  + function  NewFile    go/new.go:NewFile
+
+M go/server.go  +2/-0
+  + method  Server.Dirty    go/server.go:Dirty
+
+-- stderr 58
+
+3 files changed; symbols: 2 added, 1 removed, 0 modified
+
+
+=== changed-synthetic.txt:126 changed
+-- exit 1
+0
+-- stdout 1178
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+M go/client2.go  +1/-11
+  + struct    Server          go/client2.go:Server
+  + method    Server.Start    go/client2.go:Start
+  + method    Server.Stop     go/client2.go:Stop
+  + function  Helper          go/client2.go:Helper
+  + function  Shifted         go/client2.go:Shifted
+  + function  Added           go/client2.go:Added
+  + method    Server.Dirty    go/client2.go:Dirty
+  - struct    Client          was HEAD:go/client2.go:3
+  - method    Client.Do       was HEAD:go/client2.go:5
+  - method    Client.Undo     was HEAD:go/client2.go:7
+  - function  Moved           was HEAD:go/client2.go:9
+
+D go/it's.go  +0/-3
+  - function  Quoted    was HEAD:go/it's.go:3
+
+A go/ita.go  +3/-0
+  + function  Intent    go/ita.go:Intent
+
+A go/new.go  +3/-0  (untracked)
+  + function  NewFile    go/new.go:NewFile
+
+R go/renamed.go -> go/renamed2.go  +0/-0  (no symbol changes)
+
+M go/server.go  +2/-0
+  + method  Server.Dirty    go/server.go:Dirty
+
+A loose.bin  binary  (untracked)
+
+A loose.txt  +2/-0  (untracked)
+
+M py/app.py  +2/-0
+  + function  extra    py/app.py:extra
+
+M tool.sh  +0/-0  (no symbol support)
+
+-- stderr 60
+
+10 files changed; symbols: 11 added, 5 removed, 0 modified
+
+
+=== changed-synthetic.txt:127 changed --json
+-- exit 1
+0
+-- stdout 2802
+{"schema":1,"status":"M","file":"go/client2.go","lines_added":1,"lines_deleted":11,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Server","address":"go/client2.go:Server","line":5},{"change":"added","kind":"method","name":"Server.Start","address":"go/client2.go:Start","line":10},{"change":"added","kind":"method","name":"Server.Stop","address":"go/client2.go:Stop","line":15},{"change":"added","kind":"function","name":"Helper","address":"go/client2.go:Helper","line":19},{"change":"added","kind":"function","name":"Shifted","address":"go/client2.go:Shifted","line":23},{"change":"added","kind":"function","name":"Added","address":"go/client2.go:Added","line":27},{"change":"added","kind":"method","name":"Server.Dirty","address":"go/client2.go:Dirty","line":29},{"change":"removed","kind":"struct","name":"Client","old_line":3,"was":"HEAD:go/client2.go:3"},{"change":"removed","kind":"method","name":"Client.Do","old_line":5,"was":"HEAD:go/client2.go:5"},{"change":"removed","kind":"method","name":"Client.Undo","old_line":7,"was":"HEAD:go/client2.go:7"},{"change":"removed","kind":"function","name":"Moved","old_line":9,"was":"HEAD:go/client2.go:9"}]}
+{"schema":1,"status":"D","file":"go/it's.go","lines_added":0,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Quoted","old_line":3,"was":"HEAD:go/it's.go:3"}]}
+{"schema":1,"status":"A","file":"go/ita.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Intent","address":"go/ita.go:Intent","line":3}]}
+{"schema":1,"status":"A","file":"go/new.go","lines_added":3,"lines_deleted":0,"untracked":true,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"NewFile","address":"go/new.go:NewFile","line":3}]}
+{"schema":1,"status":"R","file":"go/renamed2.go","old_file":"go/renamed.go","lines_added":0,"lines_deleted":0,"symbols_supported":true,"symbols":[]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":2,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Server.Dirty","address":"go/server.go:Dirty","line":29}]}
+{"schema":1,"status":"A","file":"loose.bin","lines_added":0,"lines_deleted":0,"binary":true,"untracked":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"loose.txt","lines_added":2,"lines_deleted":0,"untracked":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"py/app.py","lines_added":2,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"extra","address":"py/app.py:extra","line":11}]}
+{"schema":1,"status":"M","file":"tool.sh","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+
+-- stderr 137
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+10 files changed; symbols: 11 added, 5 removed, 0 modified
+
+
+=== changed-synthetic.txt:130 changed
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 53
+rnav changed: read $CORPUS/go/dir.go: is a directory
+
+
+=== changed-synthetic.txt:132 changed
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 64
+rnav changed: open $CORPUS/go/dir.go: no such file or directory
+
+
+=== changed-synthetic.txt:133 changed --json
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 64
+rnav changed: open $CORPUS/go/dir.go: no such file or directory
+
+
+=== changed-synthetic.txt:140 changed
+-- exit 1
+0
+-- stdout 1217
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+A fresh/deep/f.go  +3/-0  (untracked)
+  + function  Fresh    fresh/deep/f.go:Fresh
+
+M go/client2.go  +1/-11
+  + struct    Server          go/client2.go:Server
+  + method    Server.Start    go/client2.go:Start
+  + method    Server.Stop     go/client2.go:Stop
+  + function  Helper          go/client2.go:Helper
+  + function  Shifted         go/client2.go:Shifted
+  + function  Added           go/client2.go:Added
+  + method    Server.Dirty    go/client2.go:Dirty
+  - struct    Client          was HEAD:go/client2.go:3
+  - method    Client.Do       was HEAD:go/client2.go:5
+  - method    Client.Undo     was HEAD:go/client2.go:7
+  - function  Moved           was HEAD:go/client2.go:9
+
+D go/it's.go  +0/-3
+  - function  Quoted    was HEAD:go/it's.go:3
+
+A go/ita.go  +3/-0
+  + function  Intent    go/ita.go:Intent
+
+R go/renamed.go -> go/renamed2.go  +0/-0  (no symbol changes)
+
+M go/server.go  +2/-0
+  + method  Server.Dirty    go/server.go:Dirty
+
+A loose.bin  binary  (untracked)
+
+A loose.txt  +2/-0  (untracked)
+
+A nested/  +0/-0  (untracked)
+
+M py/app.py  +2/-0
+  + function  extra    py/app.py:extra
+
+M tool.sh  +0/-0  (no symbol support)
+
+-- stderr 60
+
+11 files changed; symbols: 11 added, 5 removed, 0 modified
+
+
+=== changed-synthetic.txt:141 changed --in fresh
+-- exit 1
+0
+-- stdout 173
+changed since HEAD (working tree: includes uncommitted and untracked changes) --in fresh
+
+A fresh/deep/f.go  +3/-0  (untracked)
+  + function  Fresh    fresh/deep/f.go:Fresh
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:142 changed --json --in nested
+-- exit 1
+0
+-- stdout 133
+{"schema":1,"status":"A","file":"nested/","lines_added":0,"lines_deleted":0,"untracked":true,"symbols_supported":false,"symbols":[]}
+
+-- stderr 147
+changed since HEAD (working tree: includes uncommitted and untracked changes) --in nested
+1 files changed; symbols: 0 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:145 changed
+-- exit 1
+0
+-- stdout 136
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+M go/side.go  +4/-0
+  + function  Side    go/side.go:6-6
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:146 changed --json
+-- exit 1
+0
+-- stdout 204
+{"schema":1,"status":"M","file":"go/side.go","lines_added":4,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Side","address":"go/side.go:6-6","line":6}]}
+
+-- stderr 135
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== changed-synthetic.txt:148 changed
+-- exit 1
+0
+-- stdout 1199
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+A fresh/deep/f.go  +3/-0  (untracked)
+  + function  Fresh    fresh/deep/f.go:Fresh
+
+M go/client2.go  +1/-11
+  + struct    Server          go/client2.go:Server
+  + method    Server.Start    go/client2.go:Start
+  + method    Server.Stop     go/client2.go:Stop
+  + function  Helper          go/client2.go:Helper
+  + function  Shifted         go/client2.go:Shifted
+  + function  Added           go/client2.go:Added
+  + method    Server.Dirty    go/client2.go:Dirty
+  - struct    Client          was HEAD:go/client2.go:3
+  - method    Client.Do       was HEAD:go/client2.go:5
+  - method    Client.Undo     was HEAD:go/client2.go:7
+  - function  Moved           was HEAD:go/client2.go:9
+
+D go/it's.go  +0/-3
+  - function  Quoted    was HEAD:go/it's.go:3
+
+A go/ita.go  +3/-0  (untracked)
+  + function  Intent    go/ita.go:Intent
+
+R go/renamed.go -> go/renamed2.go  +0/-0  (no symbol changes)
+
+M go/server.go  +2/-0
+  + method  Server.Dirty    go/server.go:Dirty
+
+A loose.bin  binary  (untracked)
+
+A loose.txt  +2/-0  (untracked)
+
+M py/app.py  +2/-0
+  + function  extra    py/app.py:extra
+
+M tool.sh  +0/-0  (no symbol support)
+
+-- stderr 60
+
+10 files changed; symbols: 11 added, 5 removed, 0 modified
+
+
+=== changed-synthetic.txt:151 changed
+-- exit 1
+0
+-- stdout 1307
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+A fresh/deep/f.go  +3/-0  (untracked)
+  + function  Fresh    fresh/deep/f.go:Fresh
+
+M go/client2.go  +1/-11
+  + struct    Server          go/client2.go:Server
+  + method    Server.Start    go/client2.go:Start
+  + method    Server.Stop     go/client2.go:Stop
+  + function  Helper          go/client2.go:Helper
+  + function  Shifted         go/client2.go:Shifted
+  + function  Added           go/client2.go:Added
+  + method    Server.Dirty    go/client2.go:Dirty
+  - struct    Client          was HEAD:go/client2.go:3
+  - method    Client.Do       was HEAD:go/client2.go:5
+  - method    Client.Undo     was HEAD:go/client2.go:7
+  - function  Moved           was HEAD:go/client2.go:9
+
+D go/it's.go  +0/-3
+  - function  Quoted    was HEAD:go/it's.go:3
+
+A go/ita.go  +3/-0  (untracked)
+  + function  Intent    go/ita.go:Intent
+
+R go/renamed.go -> go/renamed2.go  +0/-0  (no symbol changes)
+
+M go/server.go  +4/-2
+  + method  Server.Dirty         go/server.go:Dirty
+  ~ method  Server.Start  +1/-1  go/server.go:Start
+  ~ method  Server.Stop   +1/-1  go/server.go:Stop
+
+A loose.bin  binary  (untracked)
+
+A loose.txt  +2/-0  (untracked)
+
+M py/app.py  +2/-0
+  + function  extra    py/app.py:extra
+
+M tool.sh  +0/-0  (no symbol support)
+
+-- stderr 60
+
+10 files changed; symbols: 11 added, 5 removed, 2 modified
+
+
+=== changed-synthetic.txt:152 changed --json
+-- exit 1
+0
+-- stdout 3123
+{"schema":1,"status":"A","file":"fresh/deep/f.go","lines_added":3,"lines_deleted":0,"untracked":true,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Fresh","address":"fresh/deep/f.go:Fresh","line":3}]}
+{"schema":1,"status":"M","file":"go/client2.go","lines_added":1,"lines_deleted":11,"symbols_supported":true,"symbols":[{"change":"added","kind":"struct","name":"Server","address":"go/client2.go:Server","line":5},{"change":"added","kind":"method","name":"Server.Start","address":"go/client2.go:Start","line":10},{"change":"added","kind":"method","name":"Server.Stop","address":"go/client2.go:Stop","line":15},{"change":"added","kind":"function","name":"Helper","address":"go/client2.go:Helper","line":19},{"change":"added","kind":"function","name":"Shifted","address":"go/client2.go:Shifted","line":23},{"change":"added","kind":"function","name":"Added","address":"go/client2.go:Added","line":27},{"change":"added","kind":"method","name":"Server.Dirty","address":"go/client2.go:Dirty","line":29},{"change":"removed","kind":"struct","name":"Client","old_line":3,"was":"HEAD:go/client2.go:3"},{"change":"removed","kind":"method","name":"Client.Do","old_line":5,"was":"HEAD:go/client2.go:5"},{"change":"removed","kind":"method","name":"Client.Undo","old_line":7,"was":"HEAD:go/client2.go:7"},{"change":"removed","kind":"function","name":"Moved","old_line":9,"was":"HEAD:go/client2.go:9"}]}
+{"schema":1,"status":"D","file":"go/it's.go","lines_added":0,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Quoted","old_line":3,"was":"HEAD:go/it's.go:3"}]}
+{"schema":1,"status":"A","file":"go/ita.go","lines_added":3,"lines_deleted":0,"untracked":true,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Intent","address":"go/ita.go:Intent","line":3}]}
+{"schema":1,"status":"R","file":"go/renamed2.go","old_file":"go/renamed.go","lines_added":0,"lines_deleted":0,"symbols_supported":true,"symbols":[]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":4,"lines_deleted":2,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Server.Dirty","address":"go/server.go:Dirty","line":29},{"change":"modified","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10,"old_line":10,"lines_added":1,"lines_deleted":1},{"change":"modified","kind":"method","name":"Server.Stop","address":"go/server.go:Stop","line":15,"old_line":15,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"A","file":"loose.bin","lines_added":0,"lines_deleted":0,"binary":true,"untracked":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"loose.txt","lines_added":2,"lines_deleted":0,"untracked":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"py/app.py","lines_added":2,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"extra","address":"py/app.py:extra","line":11}]}
+{"schema":1,"status":"M","file":"tool.sh","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+
+-- stderr 137
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+10 files changed; symbols: 11 added, 5 removed, 2 modified
+
+
+=== changed-synthetic.txt:154 changed
+-- exit 1
+0
+-- stdout 89
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+no changes
+
+-- stderr 0
+
+
+=== bytepaths-changed.txt:5 changed c1..c2
+-- exit 1
+0
+-- stdout 1093
+changed c1..c2
+
+M bin/blob.bin  binary
+
+R go/client.go -> go/client2.go  +2/-0
+  + method  Client.Undo    go/client2.go:Undo
+
+D go/gone.go  +0/-3
+  - function  Gone    was c1:go/gone.go:3
+
+M go/link.go  +1/-3
+  - function  Linked    was c1:go/link.go:3
+
+A go/renamed.go  +3/-0
+  + function  FromText    go/renamed.go:FromText
+
+M go/server.go  +7/-1
+  + function  Added                go/server.go:Added
+  ~ struct    Server        +1/-0  go/server.go:Server
+  ~ method    Server.Start  +1/-0  go/server.go:Start
+  ~ function  Helper        +1/-1  go/server.go:Helper
+
+M java/A.java  +2/-1
+  + method  A.f         java/A.java:8-8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+M py/app.py  +1/-1
+  ~ method  App.run  +1/-1  py/app.py:run
+
+D rename-me.txt  +0/-1  (no symbol support)
+
+M tool.sh  +0/-0  (no symbol support)
+
+M ts/util.ts  +2/-2
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
+
+M yml/ci.yml  +1/-1
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 59
+
+13 files changed; symbols: 4 added, 2 removed, 8 modified
+
+
+=== bytepaths-changed.txt:6 changed c1..c2 --json
+-- exit 1
+0
+-- stdout 3298
+{"schema":1,"status":"M","file":"bin/blob.bin","lines_added":0,"lines_deleted":0,"binary":true,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"R","file":"go/client2.go","old_file":"go/client.go","lines_added":2,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"Client.Undo","address":"go/client2.go:Undo","line":7}]}
+{"schema":1,"status":"D","file":"go/gone.go","lines_added":0,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Gone","old_line":3,"was":"c1:go/gone.go:3"}]}
+{"schema":1,"status":"M","file":"go/link.go","lines_added":1,"lines_deleted":3,"symbols_supported":true,"symbols":[{"change":"removed","kind":"function","name":"Linked","old_line":3,"was":"c1:go/link.go:3"}]}
+{"schema":1,"status":"A","file":"go/renamed.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"FromText","address":"go/renamed.go:FromText","line":3}]}
+{"schema":1,"status":"M","file":"go/server.go","lines_added":7,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"Added","address":"go/server.go:Added","line":31},{"change":"modified","kind":"struct","name":"Server","address":"go/server.go:Server","line":5,"old_line":3,"lines_added":1},{"change":"modified","kind":"method","name":"Server.Start","address":"go/server.go:Start","line":10,"old_line":7,"lines_added":1},{"change":"modified","kind":"function","name":"Helper","address":"go/server.go:Helper","line":19,"old_line":15,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"java/A.java","lines_added":2,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"added","kind":"method","name":"A.f","address":"java/A.java:8-8","line":8},{"change":"modified","kind":"method","name":"A.f","address":"java/A.java:2-4","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"R","file":"odd/movedÙèΩÅ.txt","old_file":"odd/hiÙèΩÅ.txt","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"py/app.py","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"method","name":"App.run","address":"py/app.py:run","line":2,"old_line":2,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"D","file":"rename-me.txt","lines_added":0,"lines_deleted":1,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"tool.sh","lines_added":0,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"M","file":"ts/util.ts","lines_added":2,"lines_deleted":2,"symbols_supported":true,"symbols":[{"change":"modified","kind":"function","name":"pad","address":"ts/util.ts:pad","line":10,"old_line":10,"lines_added":1,"lines_deleted":1},{"change":"modified","kind":"function","name":"pad2","address":"ts/util.ts:16-18","line":16,"old_line":16,"lines_added":1,"lines_deleted":1}]}
+{"schema":1,"status":"M","file":"yml/ci.yml","lines_added":1,"lines_deleted":1,"symbols_supported":true,"symbols":[{"change":"modified","kind":"item","name":"jobs.build.steps[Test it]","address":"'yml/ci.yml:jobs.build.steps[Test it]'","line":6,"old_line":6,"lines_added":1,"lines_deleted":1}]}
+
+-- stderr 73
+changed c1..c2
+13 files changed; symbols: 4 added, 2 removed, 8 modified
+
+
+=== bytepaths-changed.txt:7 changed c1..c2 --in odd
+-- exit 1
+0
+-- stdout 91
+changed c1..c2 --in odd
+
+R odd/hiÙèΩÅ.txt -> odd/movedÙèΩÅ.txt  +0/-0  (no symbol support)
+
+-- stderr 58
+
+1 files changed; symbols: 0 added, 0 removed, 0 modified
+
+
+=== bytepaths-changed.txt:8 changed c1..c2 --in $'odd/d\xffir'
+-- exit 1
+0
+-- stdout 40
+changed c1..c2 --in odd/dˇir
+no changes
+
+-- stderr 0
+
+
+=== bytepaths-changed.txt:9 changed c1..c2 $'odd/caf\xff.go'
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 60
+rnav changed: give one of --since <rev>, <rev>, or <a>..<b>
+
+
+=== bytepaths-changed.txt:10 changed c1..c2 $'odd/caf\xff.go' --json
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 60
+rnav changed: give one of --since <rev>, <rev>, or <a>..<b>
+
+
+=== bytepaths-changed.txt:11 changed c1..c2 $'odd/moved\xf4\x8f\xbd\x81.txt'
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 60
+rnav changed: give one of --since <rev>, <rev>, or <a>..<b>
+
+
+=== bytepaths-changed.txt:12 changed c1
+-- exit 1
+0
+-- stdout 2795
+changed in c1 (5211ee4 c1 root)
+
+A .gitignore  +3/-0  (no symbol support)
+
+A bin/blob.bin  binary
+
+A erb/show.html.erb  +3/-0
+  + section  content_for:title    erb/show.html.erb:content_for:title
+
+A go/client.go  +5/-0
+  + struct  Client       go/client.go:Client
+  + method  Client.Do    go/client.go:Do
+
+A go/crlf.go  +5/-0
+  + function  Crlf    go/crlf.go:Crlf
+
+A go/empty.go  +0/-0  (no symbol changes)
+
+A go/gone.go  +3/-0
+  + function  Gone    go/gone.go:Gone
+
+A go/it's.go  +3/-0
+  + function  Quoted    'go/it'\''s.go:Quoted'
+
+A go/link.go  +3/-0
+  + function  Linked    go/link.go:Linked
+
+A go/server.go  +25/-0
+  + struct    Server          go/server.go:Server
+  + method    Server.Start    go/server.go:Start
+  + method    Server.Stop     go/server.go:Stop
+  + function  Helper          go/server.go:Helper
+  + function  Shifted         go/server.go:Shifted
+  + function  Moved           go/server.go:Moved
+
+A go/√º.go  +3/-0
+  + function  Unicode    'go/√º.go:Unicode'
+
+A java/A.java  +8/-0
+  + class   A      java/A.java:A
+  + method  A.f    java/A.java:2-4
+  + method  A.f    java/A.java:5-7
+
+A notes.txt  +1/-0  (no symbol support)
+
+A odd/.gitignore  +1/-0  (no symbol support)
+
+A odd/hiÙèΩÅ.txt  +2/-0  (no symbol support)
+
+A odd/ignplain.txt  +2/-0  (no symbol support)
+
+A odd/plain.go  +11/-0
+  + function  ZzOdd          odd/plain.go:ZzOdd
+  + function  ZzOddCaller    odd/plain.go:ZzOddCaller
+
+A py/app.py  +10/-0
+  + class     App         py/app.py:App
+  + method    App.run     py/app.py:run
+  + method    App.stop    py/app.py:stop
+  + function  main        py/app.py:main
+
+A rb/model.rb  +7/-0
+  + class   Shop               rb/model.rb:Shop
+  + class   Shop.Cart          rb/model.rb:Cart
+  + method  Shop.Cart.total    rb/model.rb:total
+
+A rename-me.txt  +1/-0  (no symbol support)
+
+A rs/lib.rs  +9/-0
+  + struct    Thing       rs/lib.rs:1-1
+  + impl      Thing       rs/lib.rs:3-7
+  + method    Thing.go    rs/lib.rs:go
+  + function  free        rs/lib.rs:free
+
+A sp ace/x y.go  +3/-0
+  + function  Spaced    'sp ace/x y.go:Spaced'
+
+A tool.sh  +2/-0  (no symbol support)
+
+A ts/util.ts  +18/-0
+  + class     Box          ts/util.ts:Box
+  + method    Box.open     ts/util.ts:open
+  + method    Box.close    ts/util.ts:close
+  + function  pad          ts/util.ts:pad
+  + function  pad2         ts/util.ts:14-14
+  + function  pad2         ts/util.ts:15-15
+  + function  pad2         ts/util.ts:16-18
+
+A yml/ci.yml  +7/-0
+  + key   jobs                           yml/ci.yml:jobs
+  + key   jobs.build                     yml/ci.yml:jobs.build
+  + key   jobs.build.steps               yml/ci.yml:jobs.build.steps
+  + item  jobs.build.steps[Check out]    'yml/ci.yml:jobs.build.steps[Check out]'
+  + item  jobs.build.steps[Test it]      'yml/ci.yml:jobs.build.steps[Test it]'
+
+-- stderr 60
+
+25 files changed; symbols: 43 added, 0 removed, 0 modified
+
+
+=== bytepaths-changed.txt:13 changed c1 --in odd --json
+-- exit 1
+0
+-- stdout 688
+{"schema":1,"status":"A","file":"odd/.gitignore","lines_added":1,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/hiÙèΩÅ.txt","lines_added":2,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/ignplain.txt","lines_added":2,"lines_deleted":0,"symbols_supported":false,"symbols":[]}
+{"schema":1,"status":"A","file":"odd/plain.go","lines_added":11,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"ZzOdd","address":"odd/plain.go:ZzOdd","line":4},{"change":"added","kind":"function","name":"ZzOddCaller","address":"odd/plain.go:ZzOddCaller","line":11}]}
+
+-- stderr 98
+changed in c1 (5211ee4 c1 root) --in odd
+4 files changed; symbols: 2 added, 0 removed, 0 modified
+
+
+=== bytepaths-changed.txt:16 changed
+-- exit 1
+0
+-- stdout 156
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+A odd/uÙèΩÅ.go  +3/-0  (untracked)
+  + function  ZzHi    'odd/uÙèΩÅ.go:ZzHi'
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== bytepaths-changed.txt:17 changed --json
+-- exit 1
+0
+-- stdout 228
+{"schema":1,"status":"A","file":"odd/uÙèΩÅ.go","lines_added":3,"lines_deleted":0,"untracked":true,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"ZzHi","address":"'odd/uÙèΩÅ.go:ZzHi'","line":3}]}
+
+-- stderr 135
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== bytepaths-changed.txt:18 changed --in odd
+-- exit 1
+0
+-- stdout 165
+changed since HEAD (working tree: includes uncommitted and untracked changes) --in odd
+
+A odd/uÙèΩÅ.go  +3/-0  (untracked)
+  + function  ZzHi    'odd/uÙèΩÅ.go:ZzHi'
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== bytepaths-changed.txt:19 changed $'odd/u\xff.go'
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 46
+rnav changed: unknown revision "odd/u\xff.go"
+
+
+=== bytepaths-changed.txt:20 @odd changed
+-- exit 1
+0
+-- stdout 156
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+A odd/uÙèΩÅ.go  +3/-0  (untracked)
+  + function  ZzHi    'odd/uÙèΩÅ.go:ZzHi'
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== bytepaths-changed.txt:22 changed
+-- exit 1
+0
+-- stdout 143
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+
+A odd/uÙèΩÅ.go  +3/-0
+  + function  ZzHi    'odd/uÙèΩÅ.go:ZzHi'
+
+-- stderr 58
+
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== bytepaths-changed.txt:23 changed --json
+-- exit 1
+0
+-- stdout 211
+{"schema":1,"status":"A","file":"odd/uÙèΩÅ.go","lines_added":3,"lines_deleted":0,"symbols_supported":true,"symbols":[{"change":"added","kind":"function","name":"ZzHi","address":"'odd/uÙèΩÅ.go:ZzHi'","line":3}]}
+
+-- stderr 135
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+1 files changed; symbols: 1 added, 0 removed, 0 modified
+
+
+=== bytepaths-changed.txt:25 changed
+-- exit 1
+0
+-- stdout 89
+changed since HEAD (working tree: includes uncommitted and untracked changes)
+no changes
+
+-- stderr 0
+
+
+=== index dirs (RNAV_HOME/repos)
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 0
+
+

@@ -1,0 +1,8 @@
+=== index (trigram)
+-- trigram.idx sha256 64
+3212cdb01acd2a1f25d5595be4f8ce0b6bb10823e8263310068e61d951757912
+-- trigram.idx size 7
+2149373
+-- trigram.idx header 85
+magic=b'RNAVTRI\x00' version=4 files=1289 trigrams=56873 symbols=0 namekeys=0 flags=0
+

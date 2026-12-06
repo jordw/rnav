@@ -1,0 +1,104 @@
+=== list
+-- text 4096
+refs fingerprint --in .leanto-files --json
+refs NAT
+@rust/crates/parsers/testdata/targeted refs X
+refs --in-loop a
+refs --in-loop require_relative
+refs if
+refs scripts/eval/fixtures/lua-demo/app.lua:compute
+refs definitive
+refs a --json
+refs spec/Specs/Mask.lean:filtr
+refs b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20
+@scripts/eval/fixtures/csharp-method refs --json ../cpp-hierarchy/src/Greeter.cpp:sring
+refs a --json
+refs scripts/eval/fixtures/c-extern/api.h:compute_double --json --ballot
+refs vscode
+refs --in-loop id
+refs --in-loop square
+refs --in-loop plus
+refs --in internal/codeindex/ondemand/testdata/leanto/java math
+refs compute --ballot
+refs php
+@rust/crates/rnav/testdata refs --in ./. Abb
+refs ifndef
+refs compilerOptions
+refs rust/crates/rnav/testdata/winpath.golden:b
+@internal/editcore refs --in --ballot . fingerprint
+refs 'content_for:?'
+refs --in ./scripts/eval/fixtures/python-classmethod/pkg scripts/eval/fixtures/python-classmethod/pkg/app.py:
+refs --in scripts/eval/fixtures/ts-cjs exports
+refs rust/crates/parsers/testdata/targeted/php_heredoc_short.php: --in rust/crates/parsers/testdata/targeted
+refs go.mod:
+refs --json Foo
+refs scripts/eval/fixtures/c-extern/api.h:API_H
+@scripts/eval/fixtures/c-demo/src refs --in-loop ../../../../../spec/Specs/Mask.lean:eactly --ballot
+refs Exe
+refs --in . scripts/eval/fixtures/python-classmethod/pkg/app.py:run
+refs ./experiments/agent/results-v5/results.jsonl:thi --json
+refs --json --ballot Project
+refs go.mod:rna
+refs internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:tally
+refs identifier
+refs help/focus.md:partal
+refs module --ballot
+refs scripts/eval/fixtures/c-extern/api.h:compute_double
+refs function
+refs --in scripts/eval/fixtures/ts-paths src
+refs internal/editcore/.leanto-files:rnvcore
+refs LONGLABEL
+@scripts/eval/fixtures/cpp-ambiguous/src refs Foo.hpp:Foo --ballot
+refs int --in Foo.hpp
+refs LONG --in rust/crates/parsers/testdata/targeted
+refs least
+refs more
+refs straight --in-loop --in .
+refs jordw
+refs --ballot define --in nowhere/at/all
+refs scripts/eval/fixtures/ts-paths/tsconfig.json:bseUrl
+refs ./internal/refs/classify_fuzz_test.go:er --in-loop
+refs --in scripts/eval/fixtures/c-demo/src,scripts/eval/fixtures/ruby-modcall module
+refs with
+@scripts/eval/fixtures/ts-paths/src/components refs UNCA
+@scripts/eval/fixtures/lua-pairs refs --json ../../../../spec/Specs/Mask.lean:
+refs --json ./rust/crates/parsers/testdata/targeted/cs_using.cs:N
+refs plan --in scripts/eval/fixtures/c-demo/src,internal/output --json
+refs bAb --in ./rust/crates/rnav/testdata
+refs scripts/eval/fixtures/c-demo/src/compute.c:
+@experiments/rust/src refs get_esc --in .
+refs scripts/eval/fixtures/c-demo/src/compute.c:square --json
+refs LONGLABEL
+refs square
+refs checksum --json
+refs --json experiments/rust/src/gomatch.rs:scan_chunk
+@spec/Specs refs --in . --in-loop --ballot every
+@scripts/eval/fixtures/cpp-hierarchy/src refs return --ballot --in .
+refs json --ballot
+refs syntax
+@internal/codeindex/ondemand/testdata/leanto/java refs --in nowhere/at/all basic
+refs type --in --ballot .
+refs decodeField --ballot
+refs n
+refs help/focus.md:nmbers --ballot
+refs --json a
+refs ./scripts/eval/fixtures/cpp-hierarchy/src/Greeter.cpp:tag
+refs err
+refs API_H
+refs --in . helper
+refs vote
+refs position --in Mask.lean
+refs internal/editcore/.leanto-files:r
+refs scripts/eval/fixtures/cpp-hierarchy/src/Greeter.cpp:retur
+refs rust/crates/parsers/testdata/targeted/cs_using.cs:N --json
+refs is
+@scripts/eval/fixtures/ts-cjs refs --ballot lib.js:compute --in ./. --in-loop
+refs --ballot --in scripts/eval/fixtures/python-decorator/pkg,rust/crates/editcore/bench scripts/eval/fixtures/c-demo/src/compute.c:cube
+@rust/crates/parsers/testdata/targeted refs php
+refs --in Demo.csproj scripts/eval/fixtures/csharp-record/Demo.csproj:OutputTye
+@scripts/eval/fixtures/lua-many-calls refs p
+refs experiments/rust/src/gomatch.rs:PartiaEq --in-loop --in experiments/rust/src
+refs --json scripts/eval/fixtures/ts-paths/tsconfig.json:taget
+@scripts/eval/fixtures/lua-demo refs --in --in-loop ./. ok --json
+
+

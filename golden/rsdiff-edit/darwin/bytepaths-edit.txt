@@ -1,0 +1,1962 @@
+=== 1 plan replace --old zzodd --new zzODD
+-- exit 1
+0
+-- stdout 247
+odd/hi􏽁.txt:1       zzodd plain text
+odd/hi􏽁.txt:2       another zzodd line
+odd/ignplain.txt:1  zzodd plain text
+odd/ignplain.txt:2  another zzodd line
+odd/plain.go:3      // ZzOdd: zzodd
+odd/plain.go:6      ZzOddCaller() // zzodd in a loop
+
+-- stderr 224
+
+warning: the old text matches 6 sites; commit refuses without --all (or widen --old until it is unique)
+
+plan — 6 occurrence(s) of the old text — apply with:
+  rnav commit replace --old <…> --new <…> --all --verify
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 a049a249d042b9c099077ceb7dd93c85af6fdacf8fee80cb18462380c2a0008c
+odd/ignplain.txt	0o644 a049a249d042b9c099077ceb7dd93c85af6fdacf8fee80cb18462380c2a0008c
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 2 plan replace --old zzodd --new zzODD --in odd
+-- exit 1
+0
+-- stdout 247
+odd/hi􏽁.txt:1       zzodd plain text
+odd/hi􏽁.txt:2       another zzodd line
+odd/ignplain.txt:1  zzodd plain text
+odd/ignplain.txt:2  another zzodd line
+odd/plain.go:3      // ZzOdd: zzodd
+odd/plain.go:6      ZzOddCaller() // zzodd in a loop
+
+-- stderr 242
+
+warning: the old text matches 6 sites; commit refuses without --all (or widen --old until it is unique)
+
+plan — 6 occurrence(s) of the old text --in odd — apply with:
+  rnav commit replace --old <…> --new <…> --in odd --all --verify
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 a049a249d042b9c099077ceb7dd93c85af6fdacf8fee80cb18462380c2a0008c
+odd/ignplain.txt	0o644 a049a249d042b9c099077ceb7dd93c85af6fdacf8fee80cb18462380c2a0008c
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 3 commit replace --old 'zzodd plain' --new 'zzodd PLAIN' --all
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 207
+replaced 2 occurrence(s)
+  now: odd/hi􏽁.txt:1-1
+  now: odd/ignplain.txt:1-1
+  odd/hi􏽁.txt:1
+    -zzodd plain text
+    +zzodd PLAIN text
+  odd/ignplain.txt:1
+    -zzodd plain text
+    +zzodd PLAIN text
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 4 commit replace --old 'zzodd in a loop' --new 'zzodd looped' --in $'odd/caf\xff.go'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 94
+rnav commit replace: no occurrences of "zzodd in a loop" --in odd/caf�.go — nothing changed
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 5 commit replace --old zzodd --new zzODD --in $'odd/d\xffir' --all
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 81
+rnav commit replace: no occurrences of "zzodd" --in odd/d�ir — nothing changed
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 6 commit replace --old zzodd --new zzODD --in $'odd/d\xffir'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 81
+rnav commit replace: no occurrences of "zzodd" --in odd/d�ir — nothing changed
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 7 commit replace --in $'odd/caf\xff.go:ZzOddCaller' --new 'func ZzOddCaller() { _ = 1 }'
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 223
+rnav commit replace: nothing to find — give --old <text>, a range (--in file:lo-hi), or edit blocks on stdin:
+  rnav commit replace --in <file> <<'EOF'
+  <<<<<<< old
+  <text>
+  =======
+  <replacement>
+  >>>>>>> new
+  EOF
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 8 focus $'odd/caf\xff.go'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 97
+rnav focus: symbol "odd/caf\xff.go" not found (try: rnav files "odd/caf\xff.go" for text search)
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 9 commit replace --in $'odd/caf\xff.go:ZzOdd' --old 'return 1' --new 'return 2'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 93
+rnav commit replace: no occurrences of "return 1" --in odd/caf�.go:ZzOdd — nothing changed
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 10 commit replace --in $'odd/caf\xff.go:3-4' --new $'// ZzOdd: three\nfunc ZzOdd() int {'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 65
+rnav commit: open $CORPUS/odd/caf�.go: no such file or directory
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 11 plan replace --in $'odd/caf\xff.go:1-2' --new 'package odd'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 63
+rnav plan: open $CORPUS/odd/caf�.go: no such file or directory
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 12 commit replace --in $'odd/\xf4\x8f\xbd\x81dir/\xf4\x8f\xbf\xbf.py' <<< $'<<<<<<< old\ndef ZzOddCaller(x):\n=======\ndef ZzOddCaller(x, y=1):\n>>>>>>> new'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 119
+rnav commit replace: edit 1 of 1: no occurrences of "def ZzOddCaller(x):" --in odd/􏽁dir/􏿿.py — nothing written
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 13 commit replace <<< $'<<<<<<< odd/plain.go\nfunc ZzOddCaller() {}\n=======\nfunc ZzOddCaller() { return }\n>>>>>>> new\n<<<<<<< odd/mix\xf4\x8f\xbd\x81\xff.go\nfunc ZzOddCaller() {}\n=======\nfunc ZzOddCaller() { return }\n>>>>>>> new'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 203
+rnav commit replace: edit 2 of 2: no occurrences of "func ZzOddCaller() {}" --in odd/mix􏽁�.go — nothing written
+  (edits apply in order: it is matched against the text the edits before it produced)
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 14 commit replace <<< $'<<<<<<< odd/caf\xff.go\nnot there\n=======\nx\n>>>>>>> new'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 101
+rnav commit replace: edit 1 of 1: no occurrences of "not there" --in odd/caf�.go — nothing written
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 15 commit insert --after $'odd/caf\xff.go:ZzOdd' --content 'func ZzAfter() {}'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 46
+rnav commit insert: odd/caf�.go is not a file
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 16 commit insert --before $'odd/d\xffir/deeper/x.rb:ZzOdd' --content '# above'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 55
+rnav commit insert: odd/d�ir/deeper/x.rb is not a file
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 17 commit insert --after $'odd/hi\xf4\x8f\xbd\x81.txt' --content 'tail line'
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 106
+inserted 1 line(s) after odd/hi􏽁.txt
+  now: odd/hi􏽁.txt:3-4
+  odd/hi􏽁.txt:3
+    +
+    +tail line
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 e8a08bffc2b00c073fce3255f18edd39b8c832619d6f2d7c61e263a567381566
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 18 commit insert --after $'odd/hi\xf4\x8f\xbd\x81.txt:1' --content 'second line'
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 104
+inserted 1 line(s) after odd/hi􏽁.txt:1
+  now: odd/hi􏽁.txt:2-2
+  odd/hi􏽁.txt:2
+    +second line
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 8f8f0d29f64cd2a9017a2b6f3ef0d2dcb490030d14c608066ab098f96d3dfb81
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 19 commit drop --in $'odd/hi\xf4\x8f\xbd\x81.txt:1-1'
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 106
+dropped odd/hi􏽁.txt:1-1 (1 line(s))
+  now: odd/hi􏽁.txt:1-1
+  odd/hi􏽁.txt:1
+    -zzodd PLAIN text
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 20 plan drop --in $'odd/tail\xc3:1-1'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 61
+rnav plan: open $CORPUS/odd/tail�: no such file or directory
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 21 commit drop --in $'odd/tail\xc3:1-1'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 63
+rnav commit: open $CORPUS/odd/tail�: no such file or directory
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 22 commit create $'odd/new\xff.go' --content $'package odd\n\nfunc ZzNew() {}\n'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 103
+rnav commit: atomic: create temp in $CORPUS/odd: open $CORPUS/odd/new�.go.N.tmp: illegal byte sequence
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 23 commit create $'odd/n\xffdir/deep/new.txt' --content 'zzodd created'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 98
+rnav commit: atomic: mkdir $CORPUS/odd/n�dir/deep: mkdir $CORPUS/odd/n�dir: illegal byte sequence
+
+-- files 1331
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 24 commit create $'odd/\xf4\x8f\xbd\x81new.txt' --content 'zzodd created hi'
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 35
+created odd/􏽁new.txt (16 bytes)
+
+-- files 1418
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 25 commit create $'odd/new\xff.go' --content 'again'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 103
+rnav commit: atomic: create temp in $CORPUS/odd: open $CORPUS/odd/new�.go.N.tmp: illegal byte sequence
+
+-- files 1418
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 26 orient ZzNew
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 11
+
+0 symbols
+
+-- files 1418
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 27 focus $'odd/new\xff.go:ZzNew'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 60
+rnav focus: "odd/new\xff.go" is neither a file nor a symbol
+
+-- files 1418
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 28 commit replace --in $'odd/nosuch\xff.go' --old a --new b
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 83
+rnav commit replace: no occurrences of "a" --in odd/nosuch�.go — nothing changed
+
+-- files 1418
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 29 commit insert --after $'odd/nosuch\xff.go:Sym' --content x
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 49
+rnav commit insert: odd/nosuch�.go is not a file
+
+-- files 1418
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 30 commit drop --in $'odd/nosuch\xff.go:1-2'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 68
+rnav commit: open $CORPUS/odd/nosuch�.go: no such file or directory
+
+-- files 1418
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 31 plan set $'odd/no\xff.json' a 1
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 82
+rnav plan set: odd/no�.json: open $CORPUS/odd/no�.json: no such file or directory
+
+-- files 1418
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 33 plan set $'odd/s\xff.json' a 2
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 80
+rnav plan set: odd/s�.json: open $CORPUS/odd/s�.json: no such file or directory
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/s􏽁.yaml	0o644 26da0c20250395b95b5c55d90c9ee666440a4c7dc05208a63608297a8871e6fc
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 34 commit set $'odd/s\xff.json' a 2
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 82
+rnav commit set: odd/s�.json: open $CORPUS/odd/s�.json: no such file or directory
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/s􏽁.yaml	0o644 26da0c20250395b95b5c55d90c9ee666440a4c7dc05208a63608297a8871e6fc
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 35 commit set $'odd/s\xf4\x8f\xbd\x81.yaml' k w
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 109
+set odd/s􏽁.yaml k — v → w
+  now: 'odd/s􏽁.yaml:k'  lines 1-1
+  odd/s􏽁.yaml:1
+    -k: v
+    +k: w
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 ce7596f4d2d476d1ef957dbd8a1d37d69fb459e7f82b01792ce0c70b4fe4656a
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 36 @odd commit replace --in plain.go --old ZzOddCaller --new ZzOddCaller2 --all
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 297
+replaced 2 occurrence(s) --in odd/plain.go
+  now: odd/plain.go:ZzOdd  lines 4-9
+  now: odd/plain.go:ZzOddCaller2  lines 11-11
+  odd/plain.go:6
+    -		ZzOddCaller() // zzodd in a loop
+    +		ZzOddCaller2() // zzodd in a loop
+  odd/plain.go:11
+    -func ZzOddCaller() {}
+    +func ZzOddCaller2() {}
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 37 &cd $'odd/d\xffir' && "$B" commit replace --in inner.go --old 'package inner' --new 'package inner2'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 54
+bash: line 0: cd: odd/d�ir: No such file or directory
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 38 &cd $'odd/d\xffir' && "$B" commit insert --after deeper/x.rb:ZzOdd --content '# after'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 54
+bash: line 0: cd: odd/d�ir: No such file or directory
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 40 commit replace --in $'odd/caf\xff.go' --old 'return 2' --new 'return 3' --verify
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 87
+rnav commit replace: no occurrences of "return 2" --in odd/caf�.go — nothing changed
+
+-- files 1588
+.rnav/verify	0o755 099018a601992de51b36430424efb59c922ac10bb489a8f3440653bacdbda874
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 41 commit create $'odd/v\xff.txt' --content v --verify
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 102
+rnav commit: atomic: create temp in $CORPUS/odd: open $CORPUS/odd/v�.txt.N.tmp: illegal byte sequence
+
+-- files 1588
+.rnav/verify	0o755 099018a601992de51b36430424efb59c922ac10bb489a8f3440653bacdbda874
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 43 plan rename ZzOddCaller --to ZzOddCaller3
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 158
+
+plan — 0 candidate hunks (rename ZzOddCaller -> ZzOddCaller3). Vote a bit-vector, then:
+  rnav commit rename ZzOddCaller --to ZzOddCaller3 <mask> --verify
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 44 plan rename ZzOddCaller --to ZzOddCaller3 --in $'odd/d\xffir'
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 186
+
+plan — 0 candidate hunks (rename ZzOddCaller -> ZzOddCaller3 --in odd/d�ir). Vote a bit-vector, then:
+  rnav commit rename ZzOddCaller --to ZzOddCaller3 --in odd/d�ir <mask> --verify
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 45 plan rename ZzOdd --to ZzEven --in odd --expand all
+-- exit 1
+0
+-- stdout 360
+[0] odd/plain.go:4  (in function ZzOdd)
+    func ZzOdd() int {
+    	for i := 0; i < 2; i++ {
+    		ZzOddCaller2() // zzodd in a loop
+    	}
+    	return 1
+    }
+
+[1] odd/plain.go:3  (in ±6 lines)
+    package plain
+    
+    // ZzOdd: zzodd
+    func ZzOdd() int {
+    	for i := 0; i < 2; i++ {
+    		ZzOddCaller2() // zzodd in a loop
+    	}
+    	return 1
+    }
+
+
+-- stderr 0
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 46 plan rename ZzOdd --to ZzEven --in odd --round tight
+-- exit 1
+0
+-- stdout 235
+[0] odd/plain.go:4  func «ZzOdd»() int {
+— comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
+[1] odd/plain.go:3  comment  // «ZzOdd»: zzodd
+
+-- stderr 180
+
+plan — 2 candidate hunks (rename ZzOdd -> ZzEven --in odd --round tight). Vote a bit-vector, then:
+  rnav commit rename ZzOdd --to ZzEven --in odd --round tight <mask> --verify
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 47 commit rename ZzOdd --to ZzEven --code --in $'odd/d\xffir'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 139
+rnav commit: no code occurrences of ZzOdd to rename (`rnav plan rename ZzOdd --to ZzEven --in odd/d�ir` lists any in comments and strings)
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 0885f3469400b1cbe27f4313238b144ba7251b0ba16263c9e2c9a3814a20d3dd
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 48 commit rename ZzOdd --to ZzEven --code --in odd
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 162
+committed 1/2 hunks: rename ZzOdd->ZzEven
+  renamed 1 site(s) in 1 file(s): odd/plain.go 1
+  left: no code occurrences of ZzOdd; 1 in comments/strings, unchanged
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 49 commit rename ZzOdd --to ZzEven --code --force --in odd
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 134
+rnav commit: no code occurrences of ZzOdd to rename (`rnav plan rename ZzOdd --to ZzEven --in odd` lists any in comments and strings)
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 50 plan rename zzodd --to zzEVEN --substring --in $'odd/hi\xf4\x8f\xbd\x81.txt'
+-- exit 1
+0
+-- stdout 45
+[0] odd/hi􏽁.txt:2  another «zzodd» line
+
+-- stderr 198
+
+plan — 1 candidate hunks (rename zzodd -> zzEVEN --in odd/hi􏽁.txt --substring). Vote a bit-vector, then:
+  rnav commit rename zzodd --to zzEVEN --in odd/hi􏽁.txt --substring <mask> --verify
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 51 commit rename zzodd --to zzEVEN --substring --in $'odd/hi\xf4\x8f\xbd\x81.txt' 1111
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 144
+rnav commit: mask has 4 votes but the ballot has 1 candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 52 plan rename ZzOddCaller3 --to ZzOddCaller4 --in odd
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 178
+
+plan — 0 candidate hunks (rename ZzOddCaller3 -> ZzOddCaller4 --in odd). Vote a bit-vector, then:
+  rnav commit rename ZzOddCaller3 --to ZzOddCaller4 --in odd <mask> --verify
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 53 commit rename ZzOddCaller3 --to ZzOddCaller4 --in odd 1011
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 144
+rnav commit: mask has 4 votes but the ballot has 0 candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 54 plan drop --match zzodd --in odd
+-- exit 1
+0
+-- stdout 425
+[0] odd/hi􏽁.txt:2       another zzodd line
+[1] odd/ignplain.txt:1  zzodd PLAIN text
+[2] odd/ignplain.txt:2  another zzodd line
+[3] odd/􏽁new.txt:1      zzodd created hi
+— comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
+[4] odd/plain.go:3  comment  // ZzOdd: zzodd
+[5] odd/plain.go:6  comment  ZzOddCaller2() // zzodd in a loop
+
+-- stderr 190
+
+plan — 6 candidate hunks (drop --match "zzodd" --in odd). Accepting a hunk deletes its whole line(s). Vote a bit-vector, then:
+  rnav commit drop --match "zzodd" --in odd <mask> --verify
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 55 plan drop --match zzodd --in $'odd/tail\xc3'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 77
+rnav plan drop: no occurrences of "zzodd" --in odd/tail� — nothing to drop
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 56 commit drop --match zzodd --in $'odd/tail\xc3' 1
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 144
+rnav commit: mask has 1 votes but the ballot has 0 candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 57 commit drop --match zzodd --in $'odd/tail\xc3' 01
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 144
+rnav commit: mask has 2 votes but the ballot has 0 candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote.
+
+-- files 1504
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 59 plan rename $'Zz\xffOdd' --to ZzFixed
+-- exit 1
+0
+-- stdout 39
+[0] odd/nplain.py:1  def «Zz�Odd»():
+
+-- stderr 138
+
+plan — 1 candidate hunks (rename Zz�Odd -> ZzFixed). Vote a bit-vector, then:
+  rnav commit rename Zz�Odd --to ZzFixed <mask> --verify
+
+-- files 1589
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/nplain.py	0o644 48f02370a137846dad9786878c36c7b4d69b8163b610966eea14454a5ff2fdf7
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 60 plan rename $'Zz\xffOdd' --to ZzFixed --expand all
+-- exit 1
+0
+-- stdout 74
+[0] odd/nplain.py:1  (in function Zz�Odd)
+    def Zz�Odd():
+        pass
+
+
+-- stderr 0
+
+-- files 1589
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/nplain.py	0o644 48f02370a137846dad9786878c36c7b4d69b8163b610966eea14454a5ff2fdf7
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 61 plan rename $'Zz\xffOdd->Zz\xf4\x8f\xbd\x81Hi'
+-- exit 1
+0
+-- stdout 39
+[0] odd/nplain.py:1  def «Zz�Odd»():
+
+-- stderr 140
+
+plan — 1 candidate hunks (rename Zz�Odd -> Zz􏽁Hi). Vote a bit-vector, then:
+  rnav commit rename Zz�Odd --to Zz􏽁Hi <mask> --verify
+
+-- files 1589
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/nplain.py	0o644 48f02370a137846dad9786878c36c7b4d69b8163b610966eea14454a5ff2fdf7
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 62 commit rename $'Zz\xffOdd' --to ZzFixed --code
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 132
+committed 1/1 hunks: rename Zz�Odd->ZzFixed
+  renamed 1 site(s) in 1 file(s): odd/nplain.py 1
+  left: no code occurrences of Zz�Odd
+
+-- files 1589
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/nplain.py	0o644 535cbd6a3e452c3a8b6088ba5933d722213d62b7788af5df83e3f850df021f51
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 63 commit rename $'Zz\xffOdd' --to ZzFixed --code --force
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 128
+rnav commit: no code occurrences of Zz�Odd to rename (`rnav plan rename Zz�Odd --to ZzFixed` lists any in comments and strings)
+
+-- files 1589
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/nplain.py	0o644 535cbd6a3e452c3a8b6088ba5933d722213d62b7788af5df83e3f850df021f51
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 64 plan drop --match $'zz\xffodd'
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 66
+rnav plan drop: no occurrences of "zz\xffodd" — nothing to drop
+
+-- files 1589
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/nplain.py	0o644 535cbd6a3e452c3a8b6088ba5933d722213d62b7788af5df83e3f850df021f51
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 65 commit drop --match $'zz\xffodd'
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 44
+dropped 0/0 hunks: drop --match "zz\xffodd"
+
+-- files 1589
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/nplain.py	0o644 535cbd6a3e452c3a8b6088ba5933d722213d62b7788af5df83e3f850df021f51
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 66 plan rename $'\xff' --to x --substring --in odd
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 158
+
+plan — 0 candidate hunks (rename � -> x --in odd --substring). Vote a bit-vector, then:
+  rnav commit rename � --to x --in odd --substring <mask> --verify
+
+-- files 1589
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/nplain.py	0o644 535cbd6a3e452c3a8b6088ba5933d722213d62b7788af5df83e3f850df021f51
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
+=== 67 commit drop --match $'\xf4\x8f\xbd' --in odd
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 47
+dropped 0/0 hunks: drop --match "\xf4\x8f\xbd"
+
+-- files 1589
+bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
+crlf.go	0o644 c0da48c6122c63e75ab37bfebf70533b5bb30527457e77d68757e9d9136e31ab
+deploy.yml	0o644 60809d7085a944f26e819b2f7368cd825efa067d6514442e92b49638e13d8101
+dup/a.go	0o644 37188edb6724142a83ef0f123f6a3e77122732bf37db1ec67b0d6f27ff3028f8
+exec.sh	0o755 0e64357cae2ad2179b07c073a4c064823af8e492c6a1a3439ab2b206157bc5ba
+gen.pb.go	0o644 fb7923554fb779134cbadc5496601ebd5e2114ca3d5f76a26dd9b60fda1ff31b
+link.go	link crlf.go
+mixed.txt	0o644 0441b8ff6ff54ea18e3f8cd2c8c73fe763bf225e7b2737ce07df88df34a067ba
+noeol.c	0o644 c43114bd86fb13a513c2ee4a1d23f5142e5611bc750d074afa735a2a88070492
+odd/.gitignore	0o644 1b881b5279bcad0927a10203e7f5a40d3c96b53249d5e4db96d2034f57f6210e
+odd/hi􏽁.txt	0o644 1aba0552e071ddab2a01ffc8257ef3db47bcdc8ccfc4f93a9e79536a8e5775a8
+odd/ignplain.txt	0o644 fcaa113da3a21cc53ffeffec637253c7d55ba490d1761142875e3e66d8386201
+odd/nplain.py	0o644 535cbd6a3e452c3a8b6088ba5933d722213d62b7788af5df83e3f850df021f51
+odd/plain.go	0o644 4129b23d8ccc7a5d9eec8af30b09c5cb69046647a5f0951c3779ac25a749f92e
+odd/s􏽁.yaml	0o644 0324ef7a31fb9cb63ff2f6424dd39d8c68bd379e8de23fc016d8816702db9554
+odd/􏽁new.txt	0o600 c5e90acfb6647a0b921c855f67b743b722a7ef91e18fd52d5197a591d8d5a9a4
+other/a.go	0o644 96246b9d17a05d5821ecf7a0c3c4b29d17aa326b240241de60690d0849d22265
+ro.rs	0o444 6dd0a4369704ccbd2b220d09008eca0be8930daefeddab83ea7f9e9b4cc7a27f
+sub/esc.txt	0o644 38978f1f37463ad273fb5a06607fcd0c3bab3979d91729aab20cf417e5b3d797
+sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea978a
+
+
