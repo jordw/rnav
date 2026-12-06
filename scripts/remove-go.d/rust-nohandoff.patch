@@ -219,7 +219,7 @@ index b728a1a..7f21d62 100644
          assert_eq!(kind("trait"), 0);
      }
 diff --git a/rust/crates/rnav/src/files.rs b/rust/crates/rnav/src/files.rs
-index 736461c..e0c365c 100644
+index 5ab643d..0a04976 100644
 --- a/rust/crates/rnav/src/files.rs
 +++ b/rust/crates/rnav/src/files.rs
 @@ -1140,9 +1140,8 @@ fn go_errno(e: &std::io::Error) -> String {
@@ -247,7 +247,7 @@ index 736461c..e0c365c 100644
  }
  
 diff --git a/rust/crates/rnav/src/front.rs b/rust/crates/rnav/src/front.rs
-index d96f968..be6b44a 100644
+index d96f968..7fad63d 100644
 --- a/rust/crates/rnav/src/front.rs
 +++ b/rust/crates/rnav/src/front.rs
 @@ -3,9 +3,9 @@
@@ -263,7 +263,7 @@ index d96f968..be6b44a 100644
  
  use crate::cmdspec::{self, Category, Command};
  use crate::files::Out;
-@@ -22,13 +22,11 @@ pub const AGENT_DOC: &str = embedded::AGENT_DOC;
+@@ -22,13 +22,13 @@ pub const AGENT_DOC: &str = embedded::AGENT_DOC;
  /// `rnav version` (build.rs; buildvcs.rs says how it is made).
  pub const VERSION: &str = env!("RNAV_VERSION_STRING");
  
@@ -277,34 +277,38 @@ index d96f968..be6b44a 100644
 +/// The entry argv falls under, in the order Go's main tested them: `help` for
 +/// no arguments, `-h`/`--help`, `help`, `<x> --help|-h` and an unknown
 +/// command (the usage on stderr); `version` for `version` and `--version`;
-+/// one of the hidden `__` hooks; otherwise argv[1], a command.
-+pub fn native_key(args: &[Vec<u8>]) -> String {
++/// one of the hidden `__` hooks when `hooks` (RNAV_HOOKS=1: the golden
++/// harnesses) — otherwise a hook is an unknown command, as it was to Go;
++/// otherwise argv[1], a command.
++pub fn native_key(args: &[Vec<u8>], hooks: bool) -> String {
      let Some(a0) = args.first() else { return "help".into() };
      match a0.as_slice() {
          b"-h" | b"--help" | b"help" => return "help".into(),
-@@ -39,9 +37,7 @@ pub fn native_key(args: &[Vec<u8>], from_rs: bool, on: &dyn Fn(&str) -> bool) ->
+@@ -38,10 +38,8 @@ pub fn native_key(args: &[Vec<u8>], from_rs: bool, on: &dyn Fn(&str) -> bool) ->
+     if args.len() == 2 && (args[1] == b"--help" || args[1] == b"-h") {
          return "help".into();
      }
-     if let Some(hook) = HOOKS.iter().find(|h| h.as_bytes() == a0.as_slice()) {
+-    if let Some(hook) = HOOKS.iter().find(|h| h.as_bytes() == a0.as_slice()) {
 -        if on(hook) || (*hook == "__ensure-index" && args.len() == 1 && from_rs) {
 -            return hook.to_string();
 -        }
++    if let Some(hook) = HOOKS.iter().find(|h| hooks && h.as_bytes() == a0.as_slice()) {
 +        return hook.to_string();
      }
      if cmdspec::lookup(a0).is_none() {
          return "help".into();
-@@ -49,8 +45,8 @@ pub fn native_key(args: &[Vec<u8>], from_rs: bool, on: &dyn Fn(&str) -> bool) ->
+@@ -49,8 +47,8 @@ pub fn native_key(args: &[Vec<u8>], from_rs: bool, on: &dyn Fn(&str) -> bool) ->
      String::from_utf8_lossy(a0).into_owned()
  }
  
 -/// This binary's hidden entries (main.rs): test hooks, and Go's
 -/// `__ensure-index`. To Go, each is an unknown command.
-+/// The hidden entries (main.rs): the golden harnesses' hooks. Not in the
-+/// usage or `help`.
++/// The hidden entries (main.rs): the golden harnesses' hooks, on only with
++/// RNAV_HOOKS=1. Not in the usage or `help`.
  const HOOKS: &[&str] = &["__ensure-index", "__symdump", "__build-index", "__buildvcs", "__setdump"];
  
  /// The `help` key's work (see native_key): returns the exit code.
-@@ -208,27 +204,23 @@ mod tests {
+@@ -208,27 +206,25 @@ mod tests {
          v.iter().map(|s| s.as_bytes().to_vec()).collect()
      }
  
@@ -317,29 +321,29 @@ index d96f968..be6b44a 100644
 -        assert_eq!(native_key(&a(&[]), false), "help");
 -        assert_eq!(native_key(&a(&["__symdump", "a", "b"]), false), "__symdump");
 -        assert_eq!(native_key(&a(&["__build-index", "a", "b"]), false), "help");
-+        assert_eq!(native_key(&a(&[])), "help");
-+        assert_eq!(native_key(&a(&["__symdump", "a", "b"])), "__symdump");
-+        assert_eq!(native_key(&a(&["__build-index", "a", "b"])), "__build-index");
++        assert_eq!(native_key(&a(&[]), true), "help");
++        assert_eq!(native_key(&a(&["__symdump", "a", "b"]), true), "__symdump");
++        assert_eq!(native_key(&a(&["__build-index", "a", "b"]), true), "__build-index");
          for v in
              [&["-h"][..], &["--help"], &["help", "x"], &["orient", "--help"], &["nope", "-h"], &["nope"], &["ORIENT"]]
          {
 -            assert_eq!(native_key(&a(v), false), "help", "{v:?}");
-+            assert_eq!(native_key(&a(v)), "help", "{v:?}");
++            assert_eq!(native_key(&a(v), true), "help", "{v:?}");
          }
 -        assert_eq!(native_key(&a(&["version", "--help"]), false), "version");
 -        assert_eq!(native_key(&a(&["--version"]), false), "version");
 -        assert_eq!(native_key(&a(&["install", "--print"]), false), "install");
 -        assert_eq!(native_key(&a(&["orient", "--help", "x"]), false), "orient");
--        assert_eq!(native_key(&a(&["__ensure-index"]), true), "__ensure-index");
--        assert_eq!(native_key(&a(&["__ensure-index"]), false), "help");
++        assert_eq!(native_key(&a(&["version", "--help"]), true), "version");
++        assert_eq!(native_key(&a(&["--version"]), true), "version");
++        assert_eq!(native_key(&a(&["install", "--print"]), true), "install");
++        assert_eq!(native_key(&a(&["orient", "--help", "x"]), true), "orient");
+         assert_eq!(native_key(&a(&["__ensure-index"]), true), "__ensure-index");
++        assert_eq!(native_key(&a(&["__nope"]), true), "help");
++        assert_eq!(native_key(&a(&["__symdump", "a", "b"]), false), "help");
+         assert_eq!(native_key(&a(&["__ensure-index"]), false), "help");
 -        assert_eq!(native_key(&[vec![0xff]], false), "help");
-+        assert_eq!(native_key(&a(&["version", "--help"])), "version");
-+        assert_eq!(native_key(&a(&["--version"])), "version");
-+        assert_eq!(native_key(&a(&["install", "--print"])), "install");
-+        assert_eq!(native_key(&a(&["orient", "--help", "x"])), "orient");
-+        assert_eq!(native_key(&a(&["__ensure-index"])), "__ensure-index");
-+        assert_eq!(native_key(&a(&["__nope"])), "help");
-+        assert_eq!(native_key(&[vec![0xff]]), "help");
++        assert_eq!(native_key(&[vec![0xff]], true), "help");
      }
  
      #[test]
@@ -552,7 +556,7 @@ index b369241..0000000
 -    }
 -}
 diff --git a/rust/crates/rnav/src/index.rs b/rust/crates/rnav/src/index.rs
-index 47f623c..3fe1b59 100644
+index 8934231..d0f5cc4 100644
 --- a/rust/crates/rnav/src/index.rs
 +++ b/rust/crates/rnav/src/index.rs
 @@ -1,19 +1,9 @@
@@ -675,7 +679,7 @@ index 47f623c..3fe1b59 100644
  }
  
 diff --git a/rust/crates/rnav/src/main.rs b/rust/crates/rnav/src/main.rs
-index 2b4f14f..804a81d 100644
+index a477395..b02236a 100644
 --- a/rust/crates/rnav/src/main.rs
 +++ b/rust/crates/rnav/src/main.rs
 @@ -1,13 +1,10 @@
@@ -706,7 +710,7 @@ index 2b4f14f..804a81d 100644
  mod index;
  mod install;
  mod isprint_table;
-@@ -70,19 +66,12 @@ static RELEASE_STAMP: [u8; env!("RNAV_RELEASE_STAMP").len()] = {
+@@ -70,19 +66,13 @@ static RELEASE_STAMP: [u8; env!("RNAV_RELEASE_STAMP").len()] = {
  
  fn main() {
      std::hint::black_box(&RELEASE_STAMP);
@@ -726,11 +730,12 @@ index 2b4f14f..804a81d 100644
 -    }
 +    // Which entry this invocation falls under (front.rs): `help` covers the
 +    // usage text, `help`, `<x> --help` and unknown commands.
-+    let key = front::native_key(&raw);
++    let hooks = std::env::var_os("RNAV_HOOKS").is_some_and(|v| v == "1");
++    let key = front::native_key(&raw, hooks);
      native_main(args, raw, &key);
  }
  
-@@ -98,6 +87,13 @@ fn os_path(b: &[u8]) -> std::path::PathBuf {
+@@ -98,6 +88,13 @@ fn os_path(b: &[u8]) -> std::path::PathBuf {
      bstr::os_from_bytes(b).into()
  }
  
@@ -744,7 +749,7 @@ index 2b4f14f..804a81d 100644
  fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> ! {
      let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
      // The front (front.rs, install.rs): no index, no parsers.
-@@ -144,7 +140,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -144,7 +141,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
              o = out;
              c
          }
@@ -753,7 +758,7 @@ index 2b4f14f..804a81d 100644
          b"orient" | b"focus" => {
              let which = if raw[0] == b"orient" { "orient" } else { "focus" };
              match readcmd::run(which, raw[1..].to_vec()) {
-@@ -152,7 +148,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -152,7 +149,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
                      o = out;
                      code
                  }
@@ -762,7 +767,7 @@ index 2b4f14f..804a81d 100644
              }
          }
          // verify and changed (verify.rs, changed.rs; rust/SPIKE-step4-verify-changed.md).
-@@ -176,16 +172,16 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -176,16 +173,16 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
                          Err(files::Exit(c)) => c,
                      }
                  }
@@ -782,7 +787,7 @@ index 2b4f14f..804a81d 100644
          },
          // Test hook for the symbol/loop differential (`tools/rsoracle`'s
          // format): every walked file's symbols and loops, from Rust.
-@@ -200,10 +196,8 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -200,10 +197,8 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
                  _ => 1,
              }
          }
@@ -795,7 +800,7 @@ index 2b4f14f..804a81d 100644
          b"__ensure-index" if raw.len() == 1 => files::ensure_index_here(),
          // Test hook for scripts/rs-version-check: what `rnav version` would
          // say for a dev build of the checkout at <dir> (buildvcs.rs).
-@@ -222,11 +216,6 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -222,11 +217,6 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
      std::process::exit(code);
  }
  
@@ -808,11 +813,11 @@ index 2b4f14f..804a81d 100644
  /// UTF-16 only: Go decodes rune by rune (each byte of an invalid sequence one
  /// U+FFFD), where Rust's console writer would refuse the bytes outright.
 diff --git a/rust/crates/rnav/tests/common/mod.rs b/rust/crates/rnav/tests/common/mod.rs
-index 464de05..11afa65 100644
+index 5da96e2..500870b 100644
 --- a/rust/crates/rnav/tests/common/mod.rs
 +++ b/rust/crates/rnav/tests/common/mod.rs
 @@ -1,18 +1,12 @@
- //! Shared harness for the CLI tests ported from Go (rust/GO-TESTS-cmd.md):
+ //! Shared harness for the CLI tests ported from Go (rust/GO-TESTS.md):
  //! a scratch repository with its own HOME, USERPROFILE and RNAV_HOME, and
 -//! `rnav` run on it natively. A command that would be handed to the Go
 -//! binary fails loudly instead: RNAV_GO points at a file that does not

@@ -74,6 +74,9 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+# The harnesses call rnav's hidden `__` hooks (front.rs: on only with
+# RNAV_HOOKS=1); a harness run on its own gets them too.
+os.environ.setdefault("RNAV_HOOKS", "1")
 XZ_OVER = 2 << 20
 
 
