@@ -157,7 +157,15 @@ pseudo-version. Fixed before commit (the check caught it).
 for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`, `cargo test` (new:
 the registry against cmdspec.go, the embedded topic list against help/,
 native_key, the splice cases, golang.org/x/mod's semver and pseudo-version
-tables), and the full `scripts/rs-ci-diff`: RESULT_PLACEHOLDER
+tables), and the full `scripts/rs-ci-diff` on the final commit: **all differential
+checks passed**, every step (rsdiff lists 103/102/178/1119/452/81/80,
+rsdiff-index and writer ticks identical, rsdiff-edit 82/82 and 21/21,
+`changed` 66 + 116, verify_diff 267/267, front_diff 231/231,
+rs-version-check 27/27). An earlier run failed only rs-version-check's
+"this checkout" line: I wrote a file into the tree mid-run, so the
+algorithm (run at the end) saw `+dirty` and the Go binary (built at the
+start) did not. rs-ci-diff now saves the algorithm's answer right after the
+Go build (`$RS_VCS_AT_BUILD`).
 
 **Not run here: macOS and Windows.** Step 8 runs in the `native` CI job.
 Windows specifics worth watching: Go's ReadFile on a directory (Go opens it
