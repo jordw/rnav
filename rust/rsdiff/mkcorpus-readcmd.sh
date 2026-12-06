@@ -19,7 +19,11 @@
 set -euo pipefail
 odd=$(cd "$(dirname "$0")" && pwd)/oddnames.py # non-UTF-8 and U+10FFxx names (macOS: skipped)
 d=$1; big=${2:-}
-rm -rf "$d"; mkdir -p "$d"; cd "$d"
+rm -rf "$d"; mkdir -p "$d"
+# A file outside any repo, by absolute path (readcmd-synthetic.txt; fixed
+# contents, unlike a system file such as /etc/hostname).
+printf 'outside any repo\nsecond line\n' > "$d.outside.txt"
+cd "$d"
 git init -q .
 printf 'ignored/\n*.gen.go\n' > .gitignore
 mkdir -p go/sub py ts js rs java kt scala lua zig cs swift php cpp c rb yml ignored sub dir.go 'sp ace'
