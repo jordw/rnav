@@ -132,7 +132,7 @@ fi
 for c in $symdirs; do
   rm -rf "$T/sym-go" "$T/sym-rs"
   "$T/rsoracle$exe" "$c" "$T/sym-go" 2>/dev/null && RNAV_RS_NATIVE=__symdump "$RNAV_RS" __symdump "$c" "$T/sym-rs" 2>/dev/null || { bad "symdump run ($c)"; continue; }
-  n=$(diff -rq "$T/sym-go" "$T/sym-rs" | wc -l)
+  n=$(diff -rq "$T/sym-go" "$T/sym-rs" | wc -l | tr -d " ")
   echo "symdump $c: $(find "$T/sym-go" -name '*.o' | wc -l) annotated files, $n differ"
   [ "$n" = 0 ] || bad "symdump differs on $c"
 done
