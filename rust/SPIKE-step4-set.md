@@ -143,7 +143,10 @@ on the 1 GiB big-stack thread, Go's own goroutine limit).
 **Gates**: go test ./..., go vet, gofmt, cargo fmt --check, `cargo clippy
 --workspace --all-targets -D warnings`, `cargo clippy -p rnav --all-targets
 -D warnings` for x86_64-pc-windows-msvc and aarch64-apple-darwin: clean.
-rs-ci-diff (with the new step 8): see the report.
+Full `scripts/rs-ci-diff` (with the new step 8): all differential checks
+passed. Step 8 on this repo's JSON/YAML: 42,093 core cases, 0 diffs; CLI
+oracle 0 diffs; set list 71/71; step 6's crash script with the set commits:
+91 crash points, 220 kills, 0 failures.
 
 ## Diff classes found
 
