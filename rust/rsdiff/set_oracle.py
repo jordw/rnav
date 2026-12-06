@@ -226,7 +226,9 @@ def main():
         logged = open(golog, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(golog) else []
         calls = len(logged)
         for line in logged:
-            handed_why["verify" if "--verify" in line else " ".join(line.split()[:2])] += 1
+            w = line.split()
+            handed_why["verify" if "--verify" in line else "set" if w[1:2] == ["set"] else
+                       "rename (verb after the file)"] += 1
         steps_total += len(steps)
         handed += calls
         native += len(steps) - min(calls, len(steps))
