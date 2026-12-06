@@ -1,0 +1,100 @@
+=== clean clone, no tags
+-- version 39
+rnav v0.0.0-20261206051909-e5dc04ad6b86
+
+=== untracked file
+-- version 45
+rnav v0.0.0-20261206051909-e5dc04ad6b86+dirty
+
+=== modified file
+-- version 45
+rnav v0.0.0-20261206051909-e5dc04ad6b86+dirty
+
+=== staged file
+-- version 45
+rnav v0.0.0-20261206051909-e5dc04ad6b86+dirty
+
+=== tag v1.2.3 at HEAD
+-- version 11
+rnav v1.2.3
+
+=== tag at HEAD, dirty
+-- version 17
+rnav v1.2.3+dirty
+
+=== annotated v1.3.0 above it
+-- version 11
+rnav v1.3.0
+
+=== v1.10.0 and v1.9.0 (numeric order)
+-- version 12
+rnav v1.10.0
+
+=== prerelease at HEAD
+-- version 16
+rnav v1.4.0-rc.1
+
+=== prerelease and release at HEAD
+-- version 11
+rnav v1.4.0
+
+=== +build tag at HEAD
+-- version 41
+rnav v1.2.4-0.20261206051909-e5dc04ad6b86
+
+=== v2.0.0 at HEAD only (no go.mod /v2)
+-- version 39
+rnav v0.0.0-20261206051909-e5dc04ad6b86
+
+=== v0.9.0 and v2.0.0 at HEAD
+-- version 11
+rnav v0.9.0
+
+=== base below HEAD
+-- version 41
+rnav v1.2.4-0.20261206051909-e5dc04ad6b86
+
+=== prerelease base below HEAD
+-- version 48
+rnav v1.5.0-beta.2.0.20261206051909-e5dc04ad6b86
+
+=== base below, dirty
+-- version 54
+rnav v1.5.0-beta.2.0.20261206051909-e5dc04ad6b86+dirty
+
+=== patch 9 base
+-- version 42
+rnav v1.5.10-0.20261206051909-e5dc04ad6b86
+
+=== tag only on another branch
+-- version 39
+rnav v0.0.0-20261206051909-e5dc04ad6b86
+
+=== and one non-v tag
+-- version 39
+rnav v0.0.0-20261206051909-e5dc04ad6b86
+
+=== pseudo-version-shaped tag
+-- version 39
+rnav v0.0.0-20261206051909-e5dc04ad6b86
+
+=== short tags v1 and v1.2
+-- version 39
+rnav v0.0.0-20261206051909-e5dc04ad6b86
+
+=== new commit after tag
+-- version 41
+rnav v0.3.1-0.20270101000000-cf24ed8c8780
+
+=== shallow clone, depth 3
+-- version 41
+rnav v1.1.1-0.20261206051909-e5dc04ad6b86
+
+=== no repository (archive)
+-- version 30
+rnav (devel, unknown revision)
+
+=== unborn repository
+-- version 30
+rnav (devel, unknown revision)
+
