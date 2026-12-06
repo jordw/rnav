@@ -1,8 +1,14 @@
 #!/bin/sh
 # rnav build check — run by `rnav commit --verify` (resolved before the go-vet
-# default). Full signal: compile, vet, AND tests, so a runtime/format break
+# default). Full signal: compile, lint, AND tests, so a runtime/format break
 # (e.g. a changed on-disk magic) is caught at verify time, not three steps later.
 set -e
+# go-only-begin
 go build ./...
 go vet ./...
 go test ./...
+# go-only-else
+# cargo build --workspace --all-targets --locked -q
+# cargo clippy --workspace --all-targets --locked -q -- -D warnings
+# cargo test --workspace --locked -q
+# go-only-end

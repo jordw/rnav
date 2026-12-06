@@ -4,8 +4,8 @@
 #
 #   scripts/release-dry-run [tag (default v0.0.0-dry)] [outdir (default dist-dry)]
 #
-# Builds every archive this machine can build (all six with Go; the Rust
-# front for each target whose toolchain is installed: `rustup target add`,
+# Builds every archive this machine can build (the Rust binary for each
+# target whose toolchain is installed: `rustup target add`,
 # plus cargo-zigbuild and zig for Linux, the macOS SDK for darwin, MSVC for
 # windows), writes SHA256SUMS, and checks each archive: `full` for this
 # host's own platform, `static` for the rest. A target it cannot build is
@@ -20,7 +20,12 @@ tag=${1:-v0.0.0-dry}; out=${2:-dist-dry}
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here" || exit 2
 rm -rf "$out"; mkdir -p "$out"
-hostos=$(go env GOHOSTOS); hostarch=$(go env GOHOSTARCH)
+hostos=$(go env GOHOSTOS); hostarch=$(go env GOHOSTARCH)  # go-only
+# go-only-begin
+# go-only-else
+# case $(uname -s) in Linux) hostos=linux;; Darwin) hostos=darwin;; *) hostos=windows;; esac
+# case $(uname -m) in x86_64|amd64) hostarch=amd64;; *) hostarch=arm64;; esac
+# go-only-end
 built=(); skipped=(); failed=()
 for goos in linux darwin windows; do
   for goarch in amd64 arm64; do

@@ -3,6 +3,7 @@
 #
 #   scripts/release-check <archive> <tag> [full|version|static]
 #
+# go-only-begin
 # static  (any host) the archive holds exactly <dir>/{rnav,rnav-go[.exe],
 #         LICENSE,README.md,CHANGELOG.md} under rnav_<tag>_<os>_<arch>/, and
 #         the Rust binary carries the stamp of <tag> (rnav-rs-version:<tag>;)
@@ -11,6 +12,14 @@
 #         Rust front hands `version` to rnav-go, found next to it, or, once
 #         `version` is on handoff::NATIVE, prints the tag build.rs baked in)
 # full    (default; native host) also: scripts/handoff-test on the pair
+# go-only-else
+# # static  (any host) the archive holds exactly <dir>/{rnav[.exe],
+# #         LICENSE,README.md,CHANGELOG.md} under rnav_<tag>_<os>_<arch>/, and
+# #         the binary carries the stamp of <tag> (rnav-rs-version:<tag>;)
+# # version (a host that runs the binary, natively or emulated) also:
+# #         `rnav version` prints `rnav <tag>`
+# # full    (default; native host) the same as version
+# go-only-end
 set -euo pipefail
 [ $# -ge 2 ] || { sed -n 2,13p "$0"; exit 2; }
 arc=$1; tag=$2; level=${3:-full}
@@ -39,18 +48,31 @@ if bad:
 PY
 [ -z "$(find "$T" -mindepth 1 -maxdepth 1 ! -name "$base")" ] || { echo "release-check: entries outside $base/" >&2; exit 1; }
 got=$(cd "$T/$base" && ls -A | LC_ALL=C sort | tr '\n' ' ')
-want=$(printf '%s\n' CHANGELOG.md LICENSE README.md "rnav$exe" "rnav-go$exe" | LC_ALL=C sort | tr '\n' ' ')
+want=$(printf '%s\n' CHANGELOG.md LICENSE README.md "rnav$exe" "rnav-go$exe" | LC_ALL=C sort | tr '\n' ' ')  # go-only
+# go-only-begin
+# go-only-else
+# want=$(printf '%s\n' CHANGELOG.md LICENSE README.md "rnav$exe" | LC_ALL=C sort | tr '\n' ' ')
+# go-only-end
 [ "$got" = "$want" ] || { echo "release-check: contents [$got], want [$want]" >&2; exit 1; }
 grep -aq "rnav-rs-version:${tag};" "$T/$base/rnav$exe" || { echo "release-check: rnav lacks the stamp rnav-rs-version:${tag};" >&2; exit 1; }
 echo "release-check: $base: contents and Rust stamp OK"
 [ "$level" = static ] && exit 0
 
-chmod +x "$T/$base/rnav$exe" "$T/$base/rnav-go$exe" 2>/dev/null || true
-for b in rnav rnav-go; do
+chmod +x "$T/$base/rnav$exe" "$T/$base/rnav-go$exe" 2>/dev/null || true  # go-only
+for b in rnav rnav-go; do  # go-only
+# go-only-begin
+# go-only-else
+# chmod +x "$T/$base/rnav$exe" 2>/dev/null || true
+# for b in rnav; do
+# go-only-end
   v=$(cd "$T" && env -u RNAV_GO "$T/$base/$b$exe" version | tr -d '\r')
   [ "$v" = "rnav ${tag}" ] || { echo "release-check: $b version printed '$v', want 'rnav ${tag}'" >&2; exit 1; }
 done
+# go-only-begin
 echo "release-check: $base: rnav version = rnav-go version = rnav ${tag}"
 [ "$level" = version ] && exit 0
 
 "$here/scripts/handoff-test" "$T/$base/rnav$exe" "$T/$base/rnav-go$exe" 20
+# go-only-else
+# echo "release-check: $base: rnav version = rnav ${tag}"
+# go-only-end

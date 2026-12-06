@@ -30,7 +30,11 @@ export RNAV_HOME="$work/rnav-home" # a cold index, not the user's
 
 if [ -z "${RNAV:-}" ]; then
   echo "== building rnav"
-  (cd "$here" && go build -o "$work/rnav" .)
+  (cd "$here" && go build -o "$work/rnav" .)  # go-only
+  # go-only-begin
+  # go-only-else
+  # (cd "$here/rust" && cargo build --release --locked -q -p rnav) && cp "$here/rust/target/release/rnav" "$work/rnav"
+  # go-only-end
   RNAV="$work/rnav"
 fi
 

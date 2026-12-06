@@ -2,8 +2,8 @@ name: Release
 
 # Pushing a v* tag builds rnav for every supported platform and publishes a
 # GitHub release with the archives and their SHA256SUMS. Each archive holds
-# the Rust front `rnav` and the Go `rnav-go` side by side (rust/README.md),
-# both stamped with the tag. RELEASING.md has the checklist to run before
+# the `rnav` binary, stamped with the tag (until Go is deleted, also the Go
+# `rnav-go` beside it: rust/README.md). RELEASING.md has the checklist to run before
 # tagging.
 #
 # Dry run: run this workflow by hand (Actions → Release → Run workflow, or
@@ -39,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # go-only-begin
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24.x'
@@ -47,6 +48,7 @@ jobs:
         run: |
           go vet ./...
           go test -count=1 ./...
+      # go-only-end
       - name: Install Rust
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
@@ -63,7 +65,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # check: full = contents, stamp, `version`, scripts/handoff-test;
+          # check: full = contents, stamp, `version` (+ scripts/handoff-test until Go is deleted);
           # version = contents, stamp, `version` (emulated); static = contents
           # and stamp only (no way to run the binary on that runner).
           - { goos: linux, goarch: amd64, runner: ubuntu-latest, check: full }
@@ -82,10 +84,12 @@ jobs:
           git config --global user.name "rnav CI"
           git config --global user.email "ci@rnav.invalid"
       - uses: actions/checkout@v4
+      # go-only-begin
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24.x'
           cache: false
+      # go-only-end
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

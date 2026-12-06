@@ -2,8 +2,8 @@
 """release-pack.py <dir> <archive.tar.gz|archive.zip> <mtime epoch>
 
 Packs <dir> as <basename(dir)>/... into a .tar.gz or .zip, deterministically:
-entries sorted, one fixed mtime, owner 0/0, mode 0755 for the binaries (rnav,
-rnav-go, with or without .exe) and 0644 for everything else, gzip without a
+entries sorted, one fixed mtime, owner 0/0, mode 0755 for the binary (rnav,
+with or without .exe) and 0644 for everything else, gzip without a
 name or timestamp. The same inputs give the same bytes on Linux, macOS and
 Windows (scripts/release-build).
 """
@@ -11,7 +11,11 @@ import gzip, io, os, sys, tarfile, time, zipfile
 
 src, arc, epoch = sys.argv[1], sys.argv[2], int(sys.argv[3])
 top = os.path.basename(os.path.normpath(src))
-EXEC = {"rnav", "rnav-go", "rnav.exe", "rnav-go.exe"}
+EXEC = {"rnav", "rnav-go", "rnav.exe", "rnav-go.exe"}  # go-only
+# go-only-begin
+# go-only-else
+# EXEC = {"rnav", "rnav.exe"}
+# go-only-end
 names = sorted(os.listdir(src))
 for n in names:
     if not os.path.isfile(os.path.join(src, n)):
