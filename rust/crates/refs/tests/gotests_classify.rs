@@ -2,7 +2,7 @@
 //! TestFind_SkipsIgnoredAndBinary, which is in rnav's refscmd/gotests.rs) and
 //! classify_fuzz_test.go's FuzzClassify (seed set plus 20,000 fixed
 //! splices). FuzzClassifyGo's seeds are in gotests_goscan.rs. See
-//! rust/GO-TESTS-index-E.md.
+//! rust/GO-TESTS.md.
 use refs::classify::{self, Lang};
 use refs::{class_of, classified_ranges, lang_for, name_occurrences, scan_file, Class, LineTable, Range};
 

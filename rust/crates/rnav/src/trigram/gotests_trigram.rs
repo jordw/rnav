@@ -1,5 +1,5 @@
 //! Ports of the ExtractTrigrams tests of internal/codeindex/store
-//! (index_test.go, trigram_dedup_test.go). Map: rust/GO-TESTS-index-C.md.
+//! (index_test.go, trigram_dedup_test.go). Map: rust/GO-TESTS.md.
 
 use super::*;
 use crate::index::{build_postings, IntMap};

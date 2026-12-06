@@ -10,7 +10,7 @@
 //! Input: Go's own sources under `$GOROOT/src` (or `go env GOROOT`), one
 //! file in 25 (Go's -short sampling); RNAV_GOSCAN_ALL=1 checks every file.
 //! With no Go tree on disk it prints a skip note and passes: Go sources are
-//! input here, never a dependency. See rust/GO-TESTS-index-E.md.
+//! input here, never a dependency. See rust/GO-TESTS.md.
 use refs::classify::GO;
 use refs::{classified_ranges, Class, Range};
 use std::path::{Path, PathBuf};

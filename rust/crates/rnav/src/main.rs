@@ -43,7 +43,7 @@ mod trigram;
 mod verify;
 mod walk;
 mod walkcache;
-// Go test ports of the index/walk side (rust/GO-TESTS-index-D.md).
+// Go test ports of the index/walk side (rust/GO-TESTS.md).
 #[cfg(test)]
 mod gotests_langs;
 #[cfg(test)]

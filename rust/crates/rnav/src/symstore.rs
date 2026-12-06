@@ -828,7 +828,7 @@ mod tests {
     }
 }
 
-// Go test port (rust/GO-TESTS-index-D.md).
+// Go test port (rust/GO-TESTS.md).
 #[cfg(test)]
 #[path = "gotests_symstore.rs"]
 mod gotests_symstore;

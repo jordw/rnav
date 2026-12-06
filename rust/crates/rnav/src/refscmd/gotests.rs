@@ -1,6 +1,6 @@
 //! Port of internal/refs/refs_test.go TestFind_SkipsIgnoredAndBinary (the
 //! rest of that file is in crates/refs/tests/gotests_classify.rs; see
-//! rust/GO-TESTS-index-E.md).
+//! rust/GO-TESTS.md).
 use super::*;
 
 /// Build output that git ignores (a nested .gitignore) or that is binary is

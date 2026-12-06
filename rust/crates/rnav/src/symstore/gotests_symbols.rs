@@ -2,7 +2,7 @@
 //! LoadSymbolIndex half of format_corrupt_test.go): the symbol table as
 //! commands read it, `SymIndex` (store.LoadSymbolIndex + the ghost filter of
 //! loadSymbolIndexCached + QuerySymbolsWithIDs) and the per-command `Store`
-//! cache over it. Map: rust/GO-TESTS-index-C.md.
+//! cache over it. Map: rust/GO-TESTS.md.
 
 use super::*;
 use crate::index::gotests_store::{corrupt_cases, entry, fe, good_index_bytes, seed_index, shared, TempDir};

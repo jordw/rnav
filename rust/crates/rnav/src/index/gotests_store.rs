@@ -1,6 +1,6 @@
 //! Ports of the Go tests of internal/codeindex/store (format, build, query,
 //! locks, patch, stat, tick) and internal/codeindex/{codeindex,version}_test.go
-//! (EnsureFreshTrigram). Map: rust/GO-TESTS-index-C.md.
+//! (EnsureFreshTrigram). Map: rust/GO-TESTS.md.
 //!
 //! Go's builds take a walk function; Rust's always walk with `walk::Walker`,
 //! which skips what the Go tests' walkers skip (.git, .rnav) and more

@@ -1,4 +1,4 @@
-//! Ports of internal/loops/loops_test.go and crlf_test.go (rust/GO-TESTS-index-E.md).
+//! Ports of internal/loops/loops_test.go and crlf_test.go (rust/GO-TESTS.md).
 //! corpus_test.go (TestCorpusBalance) is dropped: it only prints, reads its
 //! corpus from LOOPS_CORPUS and uses Go scanner counters.
 use super::*;

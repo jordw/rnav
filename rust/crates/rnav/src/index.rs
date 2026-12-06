@@ -1590,7 +1590,7 @@ mod tests {
     }
 }
 
-// Go test port (rust/GO-TESTS-index-D.md).
+// Go test port (rust/GO-TESTS.md).
 #[cfg(test)]
 #[path = "gotests_staleness.rs"]
 mod gotests_staleness;

@@ -233,7 +233,7 @@ mod tests {
     }
 }
 
-// Go test port (rust/GO-TESTS-index-D.md).
+// Go test port (rust/GO-TESTS.md).
 #[cfg(test)]
 #[path = "gotests_blockscan.rs"]
 mod gotests_blockscan;
