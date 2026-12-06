@@ -93,11 +93,8 @@ def pin_mtimes():
 
 
 def gold(title, fields):
-    global fails
-    if not GT.record_or_check(title, fields):
-        fails += 1
-        return False
-    return True
+    """A golden record; a difference is counted by GT.save() at the end."""
+    return GT.record_or_check(title, fields)
 
 
 def run(side, home, extra_env=None, want_rc=0):
