@@ -3,7 +3,7 @@ import Specs.Splice
 /-!
 # Proofs: splicing one file
 
-The Go loop splices edits from the last to the first, each closing
+The reference loop splices edits from the last to the first, each closing
 deletion's gap stopping at the edit spliced before it. Under validation the
 edits sit in ascending order without overlap (`Fits`), and the loop's
 result has a closed form, `take pos d ++ tailRef d pos L` (`foldR_closed`,
@@ -42,7 +42,7 @@ theorem gapLen_stop (x : UInt8) (l : List UInt8) (h1 : x ≠ nl) (h2 : x = cr �
       · simp [hc]
     simp [gapLen, hx, this]
 
-/-- Blank lines at the front, as the Go loop counts them: they are whole
+/-- Blank lines at the front, as the reference loop counts them: they are whole
 blank lines, within the list, and the last of them ends with a newline. -/
 theorem gapLen_facts : ∀ l : List UInt8,
     Spec.BlankLines (l.take (gapLen l)) ∧ gapLen l ≤ l.length ∧
@@ -105,7 +105,7 @@ theorem seg_drop (d : List UInt8) (lo hi k : Nat) : (seg d lo hi).drop k = seg d
   simp only [seg, List.drop_take, List.drop_drop]
   congr 1; omega
 
-/-! ## The closed form of the Go loop -/
+/-! ## The closed form of the reference loop -/
 
 /-- Edits in ascending order, without overlap, within `[pos, len]`. -/
 def Fits (len : Nat) : Nat → List Edit → Prop
@@ -163,7 +163,7 @@ theorem closes_take_append (d X : List UInt8) (e : Edit) (h : e.stop ≤ d.lengt
     · simp [hlt]
   · simp only [Bool.not_eq_true] at hc; simp [hc]
 
-/-- One step of the Go loop on a file whose bytes from `e.stop` on are
+/-- One step of the reference loop on a file whose bytes from `e.stop` on are
 already spliced (`X`). -/
 theorem stepRef_take_append (lim : Nat) (d X : List UInt8) (e : Edit) (h1 : e.start ≤ e.stop)
     (h2 : e.stop ≤ d.length) :
@@ -206,7 +206,7 @@ theorem tailRef_drop (d : List UInt8) (q k : Nat) (es : List Edit) (h : Fits d.l
     simp only [tailRef, List.append_assoc]
     rw [List.drop_append_of_le_length (by omega), seg_drop]
 
-/-- The Go loop's splicing, written over the ascending list: each edit's
+/-- The reference loop's splicing, written over the ascending list: each edit's
 gap stops at the start of the next. -/
 def foldR (d : List UInt8) : List Edit → List UInt8
   | [] => d
@@ -247,7 +247,7 @@ theorem lastStart_reverse (len : Nat) : ∀ es : List Edit, lastStart len es.rev
   | [] => rfl
   | n :: r => by rw [List.reverse_cons, lastStart_append_single]; rfl
 
-/-- The Go loop over the descending list is `foldR` over the ascending one. -/
+/-- The reference loop over the descending list is `foldR` over the ascending one. -/
 theorem loopRef_reverse (d : List UInt8) : ∀ L : List Edit, loopRef d.length d L.reverse = foldR d L
   | [] => rfl
   | e :: es => by
@@ -265,7 +265,7 @@ theorem getD_eq_getElem (a : Array UInt8) (i : Nat) (h : i < a.size) :
     a.getD i 0 = a.toList[i]'(by simpa using h) := by
   rw [getD_toList, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h)]; rfl
 
-/-- `skipGap` passes exactly the blank lines the Go loop's scan counts. -/
+/-- `skipGap` passes exactly the blank lines the reference loop's scan counts. -/
 theorem skipGap_eq (src : Array UInt8) (lo hi : Nat) (hhi : hi ≤ src.size) (hle : lo ≤ hi) :
     skipGap src lo hi = lo + gapLen (seg src.toList lo hi) := by
   unfold skipGap
@@ -368,7 +368,7 @@ theorem validate_fits (len : Nat) (s : List Edit) (h : validate len none s = non
     Fits len 0 s.reverse :=
   fitsDesc_reverse len s (validate_fitsDesc len none s h)
 
-/-- The Go loop's result, in closed form. -/
+/-- The reference loop's result, in closed form. -/
 theorem loopRef_closed (d : List UInt8) (s : List Edit) (h : validate d.length none s = none) :
     loopRef d.length d s = tailRef d 0 s.reverse := by
   have := foldR_closed d 0 s.reverse (validate_fits _ s h)

@@ -26,7 +26,7 @@
 # Usage:
 #   ./setup.sh                       # clone the real repos first (one-time)
 #   ./rename_correctness.sh          # all languages whose toolchain is present
-#   EVAL_LANGS='go rust' ./rename_correctness.sh
+#   EVAL_LANGS='rust py' ./rename_correctness.sh
 #   RNAV=/path/to/rnav ./rename_correctness.sh
 #   EVAL_TOOL=rg ./rename_correctness.sh   # the ripgrep baseline (see below)
 #
@@ -190,12 +190,12 @@ for tuple in "${TUPLES[@]}"; do
       oracle_dir="$root/scripts/eval/fixtures/$fixture_name"
       ;;
   esac
-  # rnav self-host targets: scope to the Go source so the rename can't rewrite
+  # rnav self-host targets: scope to the Rust sources so the rename can't rewrite
   # this corpus's own tuple files (which mention the symbol names verbatim) —
   # that self-reference would otherwise break the round-trip check. Real repos
   # don't contain the corpus, so they need no such scope.
   if [ "$repo" = rnav ] && [ -z "$scope_arg" ]; then
-    scope_arg="--in internal"; oracle_dir="$root/internal"
+    scope_arg="--in crates"; oracle_dir="$root/crates"
   fi
 
   before_old=$(count_word "$oracle_dir" "$old_name")

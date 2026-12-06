@@ -699,15 +699,14 @@ def mask_for(rng, n_guess, ballot=None):
     return m
 
 
-def probe_ballot(go, base, argv, scratch):
+def probe_ballot(binary, base, argv, scratch):
     """The ballot `plan` prints for argv on the base tree (the given binary,
     a throwaway RNAV_HOME): (candidates, code candidates), or None."""
     home = os.path.join(scratch, "probe-home")
     fresh(home)
     av = [a.replace("/ABS/", base + "/") for a in argv]
     env = dict(os.environ, RNAV_HOME=home, PWD=base, HOME=home, USERPROFILE=home)
-    env.pop("RNAV_RS_NATIVE", None)
-    p = subprocess.run([go] + av, cwd=base, capture_output=True, env=env, timeout=120)
+    p = subprocess.run([binary] + av, cwd=base, capture_output=True, env=env, timeout=120)
     if p.returncode != 0:
         return None
     total = code = 0

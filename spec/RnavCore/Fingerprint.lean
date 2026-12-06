@@ -3,11 +3,11 @@ import Leanto
 /-!
 # The plan fingerprint's input
 
-`plan.Plan.Fingerprint` digests the ordered hunk sequence (sha256, first 12
+A plan's fingerprint digests the ordered hunk sequence (sha256, first 12
 hex digits) so that a positional vote binds to the ballot it was cast on.
 This is the byte string it digests: per hunk the file, the offset and the
-length in decimal, and the replacement, each followed by a NUL byte (Go's
-`fmt.Fprintf(h, "%s\x00%d\x00%d\x00%s\x00", …)`). The hashing stays in Go.
+length in decimal, and the replacement, each followed by a NUL byte (as
+`"%s\x00%d\x00%d\x00%s\x00"` formats them). The hashing stays in the caller.
 -/
 
 namespace RnavCore.Fingerprint

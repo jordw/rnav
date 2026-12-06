@@ -1,11 +1,10 @@
 # Goldens: rnav's expected outputs, byte for byte
 
 Every harness checks rnav against a record in this directory: what rnav
-printed, exited with, and left on disk, for every case. The records started
-as the Go implementation's outputs, frozen at the cutover (the port's
-differential checks ran Go and Rust side by side until then;
-[docs/port/](../../docs/port/README.md)), so they still say what rnav did
-then, except where a later change re-recorded them on purpose.
+printed, exited with, and left on disk, for every case. They were frozen
+when every command had been checked byte for byte
+([docs/port/](../docs/port/README.md) has their history), and they change only
+when a change re-records them on purpose.
 
 ```
 scripts/rs-ci-diff            # check (the default): rnav vs golden/, byte for byte
@@ -74,9 +73,9 @@ golden/
   (`--history`: the bundle cloned, real commit ids; `--fresh`: PIN's tree
   committed once with a fixed author and date). Every file's mtime is fixed
   (`.git/index` a minute later, refreshed, so git never rewrites it), so the
-  index bytes are the same on every run and every path. PIN is rnav as it was
-  before the cutover, so its tree still has the Go implementation's sources
-  (`internal/`, `tools/`, …): they are corpus files, inputs like any other.
+  index bytes are the same on every run and every path. PIN is an older rnav
+  tree, mostly Go sources (`internal/`, `tools/`, …): corpus files, inputs
+  in a language rnav supports, like any other.
 - **Fixed seeds, fixed counts.** Goldens are recorded at `RSDIFF_SEED=1`,
   `RS_CI_CASES=1`. Generated command lists and cases are stored in the
   golden itself (as a record), so check mode never depends on the generator
@@ -84,8 +83,9 @@ golden/
 - **Generated corpora** (`harness/mkcorpus*.sh`) are deterministic
   scripts; where index bytes are compared their mtimes are fixed after
   generation.
-- Inputs that were generated from the Go implementation's test literals are
-  frozen under `corpus/` and never regenerated.
+- The fixture corpora (test literals of the parsers, the classifier and the
+  loop analysis, plus mutants) are frozen under `corpus/` and never
+  regenerated.
 
 ## The pure-computation dumps (rs-ci-diff steps 2, 3, 3b, 4)
 

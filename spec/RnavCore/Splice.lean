@@ -3,18 +3,18 @@ import Leanto
 /-!
 # Splicing one file
 
-The pure core of `edit.Transaction.Commit` for one file: sort the file's
+The pure core of a transaction's commit for one file: sort the file's
 edits, validate their spans, and splice them into the file's bytes. Reading,
-hashing, writing, fsync and rollback stay in Go.
+hashing, writing, fsync and rollback stay in the caller (crates/rnav).
 
-The Go loop this replaces reverses the edits, stable-sorts them by
+The reference loop reverses the edits, stable-sorts them by
 descending start and splices them one by one (`spliceRef` below models it
 exactly: `stepRef` is one iteration), so edits at one offset land in the
 order they were added. A closing whole-line deletion also consumes the
 blank lines after it, LF (`"\n"`) or CRLF (`"\r\n"`), but only up to the
 start of the next edit: past it are that edit's bytes, and a blank line it
 inserts is kept. `splice` computes the same bytes in one forward pass.
-Replacements reach it already in the file's line ending (Go converts them).
+Replacements reach it already in the file's line ending (the caller converts).
 -/
 
 namespace RnavCore.Splice
@@ -59,7 +59,7 @@ def conflicts (e next : Edit) : Bool :=
 /-- `[start, stop)` is a span of a `len`-byte file. -/
 def inRange (e : Edit) (len : Nat) : Bool := decide (e.start ≤ e.stop) && decide (e.stop ≤ len)
 
-/-- Validate edits sorted descending, as the Go loop does: for each edit,
+/-- Validate edits sorted descending, as the reference loop does: for each edit,
 its range, then its overlap with the one before it in the list. -/
 def validate (len : Nat) : Option Edit → List Edit → Option SpliceError
   | _, [] => none
@@ -71,7 +71,7 @@ def validate (len : Nat) : Option Edit → List Edit → Option SpliceError
         else validate len (some e) es
       | none => validate len (some e) es
 
-/-! ## The reference: the Go loop -/
+/-! ## The reference loop -/
 
 /-- The span `[sb, eb)` is whole lines of `d`. -/
 def wholeLines (d : List UInt8) (sb eb : Nat) : Bool :=
@@ -82,7 +82,7 @@ def closes (d : List UInt8) (e : Edit) : Bool :=
   e.closeGap && e.repl.isEmpty && wholeLines d e.start e.stop
 
 /-- How many bytes at the front of `l` are blank lines, each `"\n"` or
-`"\r\n"`: the Go loop's gap scan (`data[eb]=='\n'`: one byte; else
+`"\r\n"`: the reference loop's gap scan (`data[eb]=='\n'`: one byte; else
 `data[eb]=='\r' && data[eb+1]=='\n'`: two; else stop). -/
 def gapLen : List UInt8 → Nat
   | [] => 0
@@ -92,7 +92,7 @@ def gapLen : List UInt8 → Nat
       | c :: r' => if b == cr && c == nl then gapLen r' + 2 else 0
       | [] => 0
 
-/-- One iteration of the Go loop: splice `e` into the current bytes, a
+/-- One iteration of the reference loop: splice `e` into the current bytes, a
 closing whole-line deletion also consuming the blank lines after it that
 lie below `lim` (the start of the next edit, or the end of the file: past
 it the bytes are another edit's, already spliced). -/
@@ -100,14 +100,14 @@ def stepRef (lim : Nat) (d : List UInt8) (e : Edit) : List UInt8 :=
   let eb := if closes d e then e.stop + gapLen ((d.drop e.stop).take (lim - e.stop)) else e.stop
   d.take e.start ++ e.repl.toList ++ d.drop eb
 
-/-- The Go loop over edits sorted descending: each edit's gap stops at the
+/-- The reference loop over edits sorted descending: each edit's gap stops at the
 start of the edit spliced before it (`lim`; the file's length for the
 first). -/
 def loopRef : Nat → List UInt8 → List Edit → List UInt8
   | _, d, [] => d
   | lim, d, e :: es => loopRef e.start (stepRef lim d e) es
 
-/-- The Go `Commit` loop for one file: reverse the edits, sort them
+/-- The reference commit loop for one file: reverse the edits, sort them
 descending (stably, so at one offset the edit added last comes first and
 the edits land in the order they were added), validate, splice each in
 turn. -/

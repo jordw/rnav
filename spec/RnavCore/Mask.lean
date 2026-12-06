@@ -4,11 +4,11 @@ import Leanto
 # The vote mask
 
 A ballot is the plan's ordered list of candidate hunks; a mask is the vote, one
-byte per candidate. This is the pure logic behind `checkMask`
-(internal/dispatch) and `accepted` (internal/plan): which masks are refused,
+byte per candidate. This is the pure logic behind the commit's mask check
+and the vote (`accepted`): which masks are refused,
 and which hunks a mask applies.
 
-The mask is taken as its bytes, as the Go code indexes it (`mask[id]`,
+The mask is taken as its bytes, as the caller indexes it (`mask[id]`,
 `len(mask)`); a ballot is given by the class of each candidate.
 -/
 

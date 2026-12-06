@@ -41,9 +41,9 @@ rnav's behaviour is pinned byte for byte by goldens under `golden/`
 stderr, exit code and files written of every command in its lists, on a
 pinned copy of this repo (`golden/corpus/`) and on generated adversarial
 corpora (`harness/mkcorpus*.sh`), the index files included (as a hash and a
-decoded summary). They were recorded from the Go rnav when the Rust port
-replaced it ([docs/port/](docs/port/README.md)), so they still say what rnav
-did then, except where a later change re-recorded them on purpose.
+decoded summary). They were frozen when every command had been checked byte
+for byte ([docs/port/](docs/port/README.md) has their history), and they
+change only when a change re-records them on purpose.
 
 `scripts/rs-ci-diff --check` runs the Rust binary alone against them. A
 check fails on any differing byte, a missing record, or a record the harness

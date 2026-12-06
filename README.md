@@ -237,7 +237,7 @@ It isn't a language server or a type checker, and it isn't meant to run refactor
 - [STABILITY.md](STABILITY.md) is the 1.x compatibility promise; [CHANGELOG.md](CHANGELOG.md) lists releases.
 - [AGENTS.md](AGENTS.md) is the cheat sheet rnav gives to agents.
 - [experiments/agent/](experiments/agent/) measures what rnav saves an agent; the vote measurements behind the design are in docs/history.md (§10, §12).
-- [CONTRIBUTING.md](CONTRIBUTING.md) is how to build and test rnav; [docs/port/](docs/port/README.md) is how it was ported from Go to Rust.
+- [CONTRIBUTING.md](CONTRIBUTING.md) is how to build and test rnav; [docs/port/](docs/port/README.md) is the history of how rnav became one Rust program.
 - `rnav help <topic>` has details on focus, search, replace, rename, drop, set, changed and verify.
 
 ## License

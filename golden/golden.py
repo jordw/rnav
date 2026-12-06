@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Goldens: rnav's expected outputs, byte for byte (golden/README.md).
-They are Go's outputs frozen at the cutover, re-recorded from rnav after an
-intentional behaviour change.
+They are frozen, and re-recorded from rnav only after an intentional
+behaviour change.
 
 Every harness has two modes, picked by RS_GOLDEN (or the harness's own
 --record/--check flag, which sets it):

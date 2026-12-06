@@ -272,12 +272,11 @@ for h in homes.values():  # clear FlagSymbolsComplete: a trigram-only index
     open(p, "wb").write(b)
 both("flag cleared (rebuild)")
 
-# One more round, a plain tick (the golden title keeps the cross-writer
-# round's name: it was Go and Rust ticking each other's index).
+# One more round, a plain tick.
 edit_round(100)
 pin_mtimes()
 if GMODE:
-    both("round 100, own index (the cross-writer round without Go)")
+    both("round 100, own index")
 
 # Injected parser panic: the Rust index drops that file's symbols, nothing else.
 def syms(b):  # files, and (path, name, rest) per symbol

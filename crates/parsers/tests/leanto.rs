@@ -1,4 +1,4 @@
-//! Port of internal/codeindex/ondemand/leanto_test.go: the outlines of one
+//! The outlines of one
 //! program compiled by leanto into six languages (testdata/leanto, see its
 //! README). The expected API comes from the Lean sources
 //! (testdata/leanto/expected.json), never from rnav's own output.

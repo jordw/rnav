@@ -27,3 +27,12 @@ rust:blocking-create-pool-fn|tokio|tokio/src/runtime/blocking/mod.rs:create_bloc
 rust:blocking-schedule-struct|tokio|tokio/src/runtime/blocking/schedule.rs:BlockingSchedule|BlockingSchedule2|cargo check --quiet --package tokio
 rust:process-kill-trait|tokio|tokio/src/process/kill.rs:Kill|Kill2|cargo check --quiet --package tokio
 rust:idle-set-move-to-new-list-fn|tokio|tokio/src/util/idle_notified_set.rs:move_to_new_list|move_to_new_list2|cargo check --quiet --package tokio
+
+# rnav as self-host (no fixture dir; targets in the rnav repo itself). Each
+# symbol is unique in the repo, so an accept-all rename is the scope-correct
+# rename and `cargo check` is a definitive correctness oracle.
+rust:rnav-filter_round|rnav|crates/rnav/src/edit/cmd/vote.rs:filter_round|filter_round_renamed|cargo check --quiet --workspace
+rust:rnav-marked_line|rnav|crates/rnav/src/edit/cmd/vote.rs:marked_line|marked_line_renamed|cargo check --quiet --workspace
+rust:rnav-extend_statement|rnav|crates/rnav/src/edit/cmd/vote.rs:extend_statement|extend_statement_renamed|cargo check --quiet --workspace
+rust:rnav-case_variants|rnav|crates/rnav/src/edit/cmd/vote.rs:case_variants|case_variants_renamed|cargo check --quiet --workspace --all-targets
+rust:rnav-splice_whole|rnav|crates/rnav/src/edit/txn.rs:splice_whole|splice_whole_renamed|cargo check --quiet --workspace

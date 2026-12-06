@@ -1,8 +1,8 @@
 name: CI
 
 # Build, test and lint the Cargo workspace on every OS, then check the Rust
-# binary against the goldens (golden/README.md: Go's outputs, frozen at the
-# cutover; re-recorded from Rust after an intentional change). No Go.
+# binary against the goldens (golden/README.md: rnav's expected outputs,
+# frozen, and re-recorded only after an intentional change).
 
 on:
   push:

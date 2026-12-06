@@ -6,8 +6,8 @@
 #
 #   scripts/rs-ci-diff [--native] [--check | --record] [scratch dir]
 #
-# Modes (golden/README.md; the goldens are Go's outputs, frozen at the
-# cutover, and re-recorded from Rust after an intentional change):
+# Modes (golden/README.md; the goldens are frozen, and re-recorded only
+# after an intentional change):
 #   --check    (default) rnav must equal golden/ byte for byte
 #   --record   rnav's outputs are written to golden/: an intentional
 #              behaviour change; review `git diff golden`, then commit

@@ -6,7 +6,7 @@
 #
 # Release builds print `rnav <tag>` (RNAV_VERSION; scripts/release-check checks
 # the archives). Dev builds print a string build.rs computes from the git
-# checkout, Go's VCS stamping as it was at the cutover:
+# checkout, as the Go 1.24 toolchain's VCS stamping does:
 #   1. this checkout: the string baked into <rnav> against the algorithm run
 #      now (`rnav __buildvcs .`, or $RS_VCS_AT_BUILD, its output saved at build
 #      time); a dev build's `+dirty` lag is reported, not failed;

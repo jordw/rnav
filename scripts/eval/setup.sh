@@ -62,4 +62,4 @@ done < <(jq -r '.[] | [.name, .url, (.shallow|tostring), (.commit // "")] | @tsv
 echo "---"
 echo "cloned $count repo(s) into $CORPUS_DIR"
 echo "run the oracle with:  ./rename_correctness.sh        (all installed langs)"
-echo "                      EVAL_LANGS='go rust' ./rename_correctness.sh"
+echo "                      EVAL_LANGS='rust py' ./rename_correctness.sh"

@@ -45,7 +45,7 @@ echo "release-check: $base: contents and Rust stamp OK"
 
 chmod +x "$T/$base/rnav$exe" 2>/dev/null || true
 for b in rnav; do
-  v=$(cd "$T" && env -u RNAV_GO "$T/$base/$b$exe" version | tr -d '\r')
+  v=$(cd "$T" && "$T/$base/$b$exe" version | tr -d '\r')
   [ "$v" = "rnav ${tag}" ] || { echo "release-check: $b version printed '$v', want 'rnav ${tag}'" >&2; exit 1; }
 done
 echo "release-check: $base: rnav version = rnav ${tag}"

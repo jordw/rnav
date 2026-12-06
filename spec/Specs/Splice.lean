@@ -6,7 +6,7 @@ import RnavCore.Splice
 What `splice` (the generated code) does with a file's bytes and its edits,
 for every file and every list of edits:
 
-- it computes exactly what rnav's Go loop computed (`spliceRef`: reverse,
+- it computes exactly what the reference loop computed (`spliceRef`: reverse,
   stable-sort by descending start, validate, splice one by one from the
   end, a closing whole-line deletion also taking the blank lines after it,
   `"\n"` or `"\r\n"`, up to the next edit);
@@ -58,14 +58,14 @@ def Ascending (len : Nat) : Nat → List Edit → Prop
   | pos, [] => pos ≤ len
   | pos, e :: es => pos ≤ e.start ∧ e.start ≤ e.stop ∧ Ascending len e.stop es
 
-/-- The generated splice is rnav's Go loop (`spliceRef`), on every input:
+/-- The generated splice is the reference loop (`spliceRef`), on every input:
 the same bytes, or the same refusal. -/
 def sameAsGoLoop : Prop :=
   ∀ (data : Array UInt8) (es : Array Edit),
     (splice data es).map Array.toList = spliceRef data.toList es.toList
 
 /-- A file's edits are applied exactly when every span is in range and no
-two overlap; otherwise nothing is (the result is an error, and Go writes
+two overlap; otherwise nothing is (the result is an error, and rnav writes
 nothing). -/
 def appliedIffValid : Prop :=
   ∀ (data : Array UInt8) (es : Array Edit),
@@ -93,7 +93,7 @@ def changesOnlyEdits : Prop :=
     (∀ e ∈ es, e.closeGap = false) → splice data es = .ok out →
       ∃ L, InOrder L es.toList ∧ out.toList = interleave data.toList 0 L
 
-/-- Splicing back to front (the Go loop, and so `splice`) equals splicing
+/-- Splicing back to front (the reference loop, and so `splice`) equals splicing
 front to back with shifted offsets, for ascending non-overlapping literal
 edits. -/
 def reverseIsSequential : Prop :=

@@ -20,7 +20,7 @@ The fixtures run quickly and need only each language's compiler. The real repos 
 ```sh
 cd scripts/eval
 
-# fixtures and rnav's own Go code; no clones needed:
+# fixtures and rnav's own Rust code; no clones needed:
 ./rename_correctness.sh
 
 # clone the real repos (into $RNAV_EVAL_CORPUS, default ~/.cache/rnav-eval-corpus):
@@ -28,7 +28,7 @@ cd scripts/eval
 ./setup.sh tokio react     # or a subset
 
 # one language, or a few:
-EVAL_LANGS='go rust ts' ./rename_correctness.sh
+EVAL_LANGS='rust ts' ./rename_correctness.sh
 ```
 
 To compare the two tools, run the eval once with each and line the results up:
