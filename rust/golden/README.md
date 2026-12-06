@@ -78,3 +78,24 @@ rust/golden/
   generation.
 - Inputs that only Go code could generate (the fixture corpora from Go test
   literals) are frozen as tarballs under `corpus/`.
+
+## The pure-computation dumps (rs-ci-diff steps 2, 3, 3b, 4)
+
+- **Fixture corpora**: `corpus/fixtures-{parsers,classify,loops}.tar.xz`,
+  what Go's `fixturecorpus` wrote from Go test literals (plus mutants), each
+  input once with its extensions listed (`corpus/fixtures.py freeze|expand`;
+  USTAR, sorted, mtime 0, owner 0, xz 9). `--record` (from Go) regenerates
+  and refreezes them, rewriting a tarball only when its content changed;
+  `--record-from-rust` and `--check` only expand them.
+- **parsers/common/, classify/common/**: the symdump and classifydump JSON
+  lines (`dumpgold.py`), on `fixtures` (the corpus plus the crate's
+  `testdata/targeted`) and `repo` (the pinned corpus). Lines are grouped
+  per root label and extension with the path made relative and the
+  extension dropped; a group equal to an earlier one is a `same` reference.
+- **editcore/common/core.txt**: the 20000 cases themselves and the oracle's
+  output (`core_diff.py`); check replays the stored cases.
+- **annotations/<os>/{repo,synth}.txt, annotations/common/{loops,lits}.txt**:
+  step 3b's `.o` tree, one record per annotated file (`treegold.py`).
+- **Step 2's generated tables** are not re-derived without Go: the committed
+  `golower_table.rs` and `rust/crates/rnav/testdata/{winpath,unixpath}.golden`
+  (the gopath.rs cargo tests' goldens) are the frozen output.

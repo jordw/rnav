@@ -212,6 +212,12 @@ gitpin rust/rsdiff/mkcorpus-refs.sh "$T/refsyn" >/dev/null && RSDIFF_GOLDEN=$gd/
   rust/rsdiff/refs.txt rust/rsdiff/refs-synthetic.txt rust/rsdiff/bytepaths.txt || bad "rsdiff refs (refs corpus)"
 chmod 755 "$T/refsyn" 2>/dev/null
 
+if [ $gmode = check ] || [ "${RS_GOLDEN_FROM:-go}" = rust ]; then
+  # The committed tables are the frozen output: golower_table.rs is compiled in, and
+  # rust/crates/rnav/testdata/{winpath,unixpath}.golden are the gopath.rs cargo tests'
+  # goldens. Whether they are stale against Go's generators needs Go (record, diff).
+  step "2. index writer: generated Go tables: skipped (no Go; the committed tables are the goldens)"
+else
 step "2. index writer: generated Go tables are current"
 go run ./tools/golowerdump | cmp - rust/crates/rnav/src/golower_table.rs || bad "golower_table.rs is stale (go run ./tools/golowerdump)"
 python3 tools/winpathdump/gen.py "$(go env GOROOT)" | cmp - tools/winpathdump/winpath.go || bad "tools/winpathdump/winpath.go is stale (tools/winpathdump/gen.py)"
@@ -219,6 +225,7 @@ python3 tools/winpathdump/gen.py --unix "$(go env GOROOT)" | cmp - tools/winpath
 td=rust/crates/rnav/testdata
 go run ./tools/winpathdump < $td/winpath.in | cmp - $td/winpath.golden || bad "winpath.golden is stale (go run ./tools/winpathdump)"
 go run ./tools/winpathdump -unix < $td/winpath.in | cmp - $td/unixpath.golden || bad "unixpath.golden is stale (go run ./tools/winpathdump -unix)"
+fi
 step "2. index writer: rsdiff-index (full and trigram half), rs-writer-ticks"
 if [ $gmode = diff ]; then
   scripts/rsdiff-index . || bad "rsdiff-index (full, this repo)"
@@ -239,8 +246,63 @@ fi
 rm -rf "$T/ticks"; fresh_copy "$T/ticks" || bad "rs-writer-ticks setup"
 python3 scripts/rs-writer-ticks --go "$T/rnav-go$exe" --deep --rounds $((4 * cases)) --seed "$seed" "$T/ticks" || bad "rs-writer-ticks"
 
+# Steps 3, 3b and 4 in golden modes (record/check): "this repo" is the pinned corpus
+# (rust/golden/corpus/materialize.py --fresh, in $T/pin-dumps); the fixture corpora
+# that Go's fixturecorpus generated from Go test literals are the frozen tarballs
+# rust/golden/corpus/fixtures-{parsers,classify,loops}.tar.xz (record from Go
+# regenerates and refreezes them first; from Rust or check they are only expanded).
+# Goldens: rust/golden/{parsers,classify,editcore}/common/, annotations/<os>|common/.
+gfx=rust/golden/corpus
+gogen=0; [ $gmode = record ] && [ "${RS_GOLDEN_FROM:-go}" = go ] && gogen=1
+fxcorpus() {  # fxcorpus <name> <dest> <fixturecorpus args...>: the corpus in <dest>
+  local name=$1 dest=$2; shift 2
+  rm -rf "$dest"
+  if [ $gogen = 1 ]; then
+    go run ./internal/codeindex/ondemand/cmd/fixturecorpus -out "$dest" "$@" >/dev/null || return 1
+    [ "$name" = parsers ] && { python3 -c 'import glob,os,sys;[os.link(f,f[:-3]+e) for f in glob.glob(sys.argv[1]+"/*.go") for e in (".java",".kt",".scala")]' "$dest" || return 1; }
+    python3 $gfx/fixtures.py freeze "$dest" "$gfx/fixtures-$name.tar.xz" || return 1
+    rm -rf "$dest"
+  fi
+  python3 $gfx/fixtures.py expand "$gfx/fixtures-$name.tar.xz" "$dest" >/dev/null
+}
+if [ $gmode != diff ]; then
+  python3 rust/golden/corpus/materialize.py "$T/pin-dumps" --fresh >/dev/null || bad "materialize the pinned corpus (steps 3, 3b)"
+fi
 if [ $native = 1 ]; then
   step "3, 4. parsers and editcore: skipped (--native; checked on Linux)"
+elif [ $gmode != diff ]; then
+step "3. parsers ($gmode): fixtures corpus, targeted inputs, this repo (pinned)"
+fx=$T/fixtures; rm -rf "$fx"; mkdir -p "$fx/targeted"
+fxcorpus parsers "$fx/lits" -mutants 10 internal/codeindex/ondemand/*_test.go internal/lexkit/*_test.go || bad "fixtures corpus (parsers)"
+for f in rust/crates/parsers/testdata/targeted/*; do
+  b=$(basename "$f"); cp "$f" "$fx/targeted/${b%.in}"   # *.go.in: kept out of gofmt's way
+done
+p=$T/pin-dumps
+for set in "fixtures|$fx/lits $fx/targeted|$fx/lits=fixtures $fx/targeted=targeted" \
+           "repo|$p/internal $p/rust $p/tools $p/scripts|$p=repo"; do
+  IFS='|' read -r gname dirs roots <<< "$set"
+  # shellcheck disable=SC2086
+  res=$(OUT=$T/parsers GOLDEN=parsers/common/$gname.txt GOLDEN_ROOTS=$roots rust/crates/parsers/diff.sh all $dirs) || { echo "$res"; bad "parsers $gname"; continue; }
+  echo "$res" | tail -2 | head -1; echo "  ($gname)"
+done
+
+step "3. classifier ($gmode): fixtures corpus as every classifier language, targeted inputs, this repo (pinned)"
+cx=$T/classify
+fxcorpus classify "$cx" -mutants 5 \
+  -exts .go,.c,.h,.cpp,.hpp,.c++,.java,.cs,.kt,.kts,.swift,.scala,.sc,.rs,.js,.ts,.tsx,.mjs,.php,.zig,.py,.pyi,.rb,.rake,.gemspec,.sh,.bash,.zsh,.lua,.yml,.yaml,.txt \
+  -alpha '~^%rRbfu$#=-[]' internal/refs/*_test.go internal/codeindex/ondemand/*_test.go internal/lexkit/*_test.go \
+  internal/loops/*_test.go || bad "fixtures corpus (classifier)"
+GOLDEN=classify/common/fixtures.txt GOLDEN_ROOTS="$cx=fixtures $here/rust/crates/refs/testdata/targeted=targeted" \
+  rust/crates/refs/diff.sh "$cx" rust/crates/refs/testdata/targeted || bad "classifier (fixtures)"
+GOLDEN=classify/common/repo.txt GOLDEN_ROOTS="$p=repo" \
+  rust/crates/refs/diff.sh "$p/internal" "$p/rust/crates" "$p/scripts" "$p/docs" || bad "classifier (this repo)"
+rm -rf "$cx"
+
+step "4. editcore ($gmode): the generated core"
+cg=$T/no-go-coredump
+if [ $gogen = 1 ]; then cg=$T/coredump-go$exe; go build -o "$cg" ./tools/coredump || bad "build coredump"; fi
+python3 rust/crates/editcore/difftest/core_diff.py "$cg" rust/target/release/coredump \
+  -n $((20000 * cases)) --seed "$seed" || bad "editcore core_diff"
 else
 step "3. parsers: fixtures corpus, targeted inputs, this repo"
 fx=$T/fixtures; rm -rf "$fx"; mkdir -p "$fx/targeted"
@@ -274,6 +336,24 @@ python3 rust/crates/editcore/difftest/core_diff.py "$T/coredump-go$exe" rust/tar
 
 fi
 
+if [ $gmode != diff ]; then
+  # Golden: one side runs (record: RS_GOLDEN_FROM's; check: Rust), its .o tree is the
+  # transcript. this repo and the synthetic corpus per OS; the loops and lits corpora common.
+  step "3b. files annotations ($gmode): symbols and loops, one record per annotated file"
+  [ $gogen = 1 ] && { go build -o "$T/rsoracle$exe" ./tools/rsoracle || bad "build rsoracle"; }
+  sets="$T/pin-dumps|annotations/$golden_os/repo.txt $T/synth|annotations/$golden_os/synth.txt"
+  if [ $native = 0 ]; then
+    fxcorpus loops "$fx/loops" -mutants 10 internal/loops/*_test.go || bad "fixtures corpus (loops)"
+    sets="$sets $fx/loops|annotations/common/loops.txt $fx/lits|annotations/common/lits.txt"
+  fi
+  for set in $sets; do
+    c=${set%%|*}; g=${set#*|}
+    rm -rf "$T/sym-out"
+    if [ $gogen = 1 ]; then "$T/rsoracle$exe" "$c" "$T/sym-out" 2>/dev/null
+    else RNAV_RS_NATIVE=__symdump "$RNAV_RS" __symdump "$c" "$T/sym-out" 2>/dev/null; fi || { bad "symdump run ($c)"; continue; }
+    python3 rust/golden/treegold.py "$gmode" "$g" "$T/sym-out" || bad "annotations differ ($g)"
+  done
+else
 step "3b. files annotations: symbols and loops, tools/rsoracle (Go) vs rnav __symdump (Rust)"
 go build -o "$T/rsoracle$exe" ./tools/rsoracle || bad "build rsoracle"
 symdirs=". $T/synth"
@@ -288,6 +368,7 @@ for c in $symdirs; do
   echo "symdump $c: $(find "$T/sym-go" -name '*.o' | wc -l) annotated files, $n differ"
   [ "$n" = 0 ] || bad "symdump differs on $c"
 done
+fi
 
 step "5. one shared index: Go and Rust alternating and racing"
 python3 scripts/rs-shared-index --go "$T/rnav-go$exe" --races 2 --seed "$seed" || bad "rs-shared-index"

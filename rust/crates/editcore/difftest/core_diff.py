@@ -7,8 +7,20 @@ Accepted, fingerprint Preimage). Inputs follow FuzzTransactionSplice
 close-gap rule.
 
   core_diff.py <go coredump> <rust coredump> [-n N] [--seed S]
+
+Golden modes (rust/golden/README.md; RS_GOLDEN=record|check): the cases
+themselves and the oracle's output are one record of
+rust/golden/editcore/common/core.txt ("core n=<N> seed=<S>"). record runs one
+side (RS_GOLDEN_FROM=go, the default: the Go coredump; rust: the Rust one);
+check reads the cases back from the golden (not from Python's random) and
+runs the Rust coredump alone (the Go path may be anything).
 """
-import random, subprocess, sys
+import os, random, subprocess, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "golden"))
+import golden  # noqa: E402
+
+GOLDEN = "editcore/common/core.txt"
 
 PIECES = [b"", b"x", b"YY", b"\n", b"z\n", b"\r\n", b"q\r\nr", "é".encode(), b"\n\n", b"\r\n\r\n"]
 
@@ -52,9 +64,31 @@ def main():
     go, rs = sys.argv[1], sys.argv[2]
     n = int(sys.argv[sys.argv.index("-n") + 1]) if "-n" in sys.argv else 200000
     seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 1
-    rng = random.Random(seed)
-    cases = "\n".join(gen(rng) for _ in range(n)) + "\n"
-    a = subprocess.run([go], input=cases.encode(), capture_output=True, check=True).stdout.split(b"\n")
+    gm = golden.mode()
+    title = f"core n={n} seed={seed}"
+    if gm == "check":
+        recs = golden.load(GOLDEN)
+        if recs is None:
+            sys.exit(f"core_diff: no golden {golden.path(GOLDEN)} (record it: RS_GOLDEN=record)")
+        rec = dict(recs).get(title.encode())
+        if rec is None:
+            sys.exit(f"core_diff: no record [{title}] in {GOLDEN} (re-record at this -n/--seed)")
+        rec = dict(rec)
+        cases = rec[b"cases"].decode()
+        a = rec[b"out"].split(b"\n")
+    else:
+        rng = random.Random(seed)
+        cases = "\n".join(gen(rng) for _ in range(n)) + "\n"
+    if gm == "record":
+        side = os.environ.get("RS_GOLDEN_FROM", "") or "go"
+        if side not in ("go", "rust"):
+            sys.exit(f"RS_GOLDEN_FROM={side!r}: want go or rust")
+        out = subprocess.run([go if side == "go" else rs], input=cases.encode(), capture_output=True, check=True).stdout
+        golden.store(GOLDEN, [(title.encode(), [(b"cases", cases.encode()), (b"out", out)])])
+        print(f"cases={n} recorded {GOLDEN} [{title}] from {side}")
+        return
+    if gm is None:
+        a = subprocess.run([go], input=cases.encode(), capture_output=True, check=True).stdout.split(b"\n")
     b = subprocess.run([rs], input=cases.encode(), capture_output=True, check=True).stdout.split(b"\n")
     lines = cases.split("\n")
     bad = [(lines[i], x, y) for i, (x, y) in enumerate(zip(a, b)) if x != y]
