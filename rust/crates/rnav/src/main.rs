@@ -32,6 +32,7 @@ mod isprint_table;
 mod loops;
 mod readcmd;
 mod signature;
+mod structedit;
 mod symbols;
 mod symstore;
 mod tabwriter;
@@ -186,6 +187,8 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
         // Test hook for the symbol/loop differential (`tools/rsoracle`'s
         // format): every walked file's symbols and loops, from Rust.
         b"__symdump" if raw.len() == 3 => symbols::dump(&os_path(&raw[1]), &os_path(&raw[2])),
+        // Test hook for the structedit differential (tools/setdump's framing).
+        b"__setdump" if raw.len() == 3 => structedit::dump(&os_path(&raw[1]), &os_path(&raw[2])),
         // Test hook for scripts/rsdiff-index: a full trigram-only build into a
         // scratch dir, as Go's tools/rsoracle -index (no symbols).
         b"__build-index" if raw.len() == 3 => {

@@ -47,6 +47,7 @@ pub fn implemented() -> &'static [&'static str] {
         "__ensure-index",
         "__symdump",
         "__buildvcs",
+        "__setdump",
     ]
 }
 

@@ -47,6 +47,12 @@
 #      unknown commands, `version`, and `install` with the files it leaves),
 #      then scripts/rs-version-check (`rnav version` against `go build`'s VCS
 #      stamping on scratch clones)
+#   9. `plan`/`commit set` (rust/SPIKE-step4-set.md): structedit's core,
+#      tools/setdump (Go) vs `rnav __setdump`, on Go's own test cases, this
+#      repo's JSON/YAML (mutated too) and synthetic documents, with paths
+#      probed from Go; the CLI oracle (set_oracle.py: argument forms,
+#      sequences, files, modes, homes, locks); rsdiff-edit's set list. The
+#      crash and concurrency checks of step 6 include set commits.
 # Env: RSDIFF_SEED (default 1) seeds 3, 4, 6 and 7; RS_CI_CASES scales 4, 6 and 7.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -172,6 +178,15 @@ python3 rust/rsdiff/verify_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scr
 step "8. the front: usage, help for every topic and command, unknown commands, version, install (files compared)"
 python3 rust/rsdiff/front_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scratch "$T/front" || bad "front_diff"
 RS_VCS_AT_BUILD=$T/vcs-at-build scripts/rs-version-check "$T/rnav-go$exe" "$RNAV_RS" "$T/version" || bad "rs-version-check"
+
+step "9. set: structedit core ($((3000 * cases)) documents), CLI oracle ($((150 * cases)) cases), mutation list"
+go build -o "$T/setdump$exe" ./tools/setdump && go run rust/rsdiff/set_seeds.go internal/structedit > "$T/set-seeds.bin" || bad "build setdump / seeds"
+python3 rust/rsdiff/set_diff.py --go-dump "$T/setdump$exe" --rust "$RNAV_RS" --seeds "$T/set-seeds.bin" --corpus . \
+  -n $((500 * cases)) --synth $((2500 * cases)) --seed "$seed" --scratch "$T/setdiff" || bad "set_diff (structedit core)"
+python3 rust/rsdiff/set_oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --go-dump "$T/setdump$exe" \
+  --corpus . -n $((150 * cases)) --seed "$seed" --scratch "$T/setoracle" || bad "set_oracle (plan/commit set)"
+rust/rsdiff/mkcorpus-edit.sh "$T/setsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-set python3 scripts/rsdiff-edit "$T/setsyn" \
+  rust/rsdiff/set-synthetic.txt || bad "rsdiff-edit (set list)"
 
 echo
 if [ $fails = 0 ]; then echo "rs-ci-diff: all differential checks passed"; rm -rf "$T"; else echo "rs-ci-diff: $fails failed (scratch: $T)"; fi

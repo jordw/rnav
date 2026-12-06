@@ -49,6 +49,8 @@ fn err(b: &[u8]) {
 }
 macro_rules! eout { ($($t:tt)*) => { err(format!($($t)*).as_bytes()) } }
 
+mod set; // plan/commit set (after eout!, which it uses)
+
 /// os.Exit after the buffered output (Go writes as it goes; the bytes are
 /// the same).
 fn exit(code: i32) -> ! {
@@ -131,7 +133,7 @@ pub fn run(args: Vec<OsString>) -> ! {
     let sub = first_positional(&rest);
     let native = matches!(
         (cmd.as_str(), sub.as_slice()),
-        ("plan", b"replace" | b"drop") | ("commit", b"replace" | b"create" | b"insert" | b"drop")
+        ("plan", b"replace" | b"drop" | b"set") | ("commit", b"replace" | b"create" | b"insert" | b"drop" | b"set")
     );
     // drop --match is step 4c's; until it lands Go runs any drop naming it.
     if !native || (sub == b"drop" && rest.iter().any(|a| a == b"--match")) {
@@ -145,6 +147,8 @@ pub fn run(args: Vec<OsString>) -> ! {
     let h = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
         match (cmd.as_str(), sub.as_slice()) {
             ("plan", b"replace") => run_plan_replace(&rest),
+            ("plan", b"set") => set::run_set("plan", &rest, false),
+            (_, b"set") => set::run_set("commit", &rest, true),
             ("plan", _) => run_plan_drop(&rest),
             (_, b"replace") => run_commit_replace(&rest),
             (_, b"create") => run_commit_create(&rest),
