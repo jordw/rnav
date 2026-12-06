@@ -6,6 +6,8 @@ pub mod cpp;
 pub mod csharp;
 pub mod erb;
 pub mod go;
+#[cfg(test)]
+mod gotests_lexkit;
 pub mod java;
 pub mod kotlin;
 pub mod lexkit;

@@ -795,6 +795,10 @@ fn levenshtein(a: &[u8], b: &[u8]) -> usize {
 }
 
 #[cfg(test)]
+#[path = "symstore/gotests_symbols.rs"]
+mod gotests_symbols;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -823,3 +827,8 @@ mod tests {
         assert_eq!(kind_string(13), "unknown");
     }
 }
+
+// Go test port (rust/GO-TESTS-index-D.md).
+#[cfg(test)]
+#[path = "gotests_symstore.rs"]
+mod gotests_symstore;

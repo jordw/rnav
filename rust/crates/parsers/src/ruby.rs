@@ -67,7 +67,7 @@ struct RbParser<'a> {
 
 /// lexkit.ScanInterpolatedString with interpOpen "#{" and rbSkipInterp as
 /// the callback (kept local so the shared lexkit stays untouched).
-fn rb_scan_interp_string(s: &mut Scanner, quote: u8) {
+pub(crate) fn rb_scan_interp_string(s: &mut Scanner, quote: u8) {
     if s.pos >= s.src.len() || s.src[s.pos] != quote {
         return;
     }

@@ -1796,3 +1796,6 @@ mod tests {
         assert_eq!(lang(b"d/Rakefile"), Some(Lang::Ruby));
     }
 }
+
+#[cfg(test)]
+mod gotests;

@@ -1251,3 +1251,8 @@ mod go_tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 }
+
+// Go test port (rust/GO-TESTS-index-D.md).
+#[cfg(test)]
+#[path = "gotests_search.rs"]
+mod gotests_search;
