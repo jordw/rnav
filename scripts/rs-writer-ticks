@@ -157,7 +157,7 @@ def edit_round(i):
     w = lambda p: os.path.join(tree, p)
     pick = lambda k: rnd.sample(fs, min(k, len(fs)))
     for p in pick(4):  # append a definition
-        with open(w(p), "a") as f:
+        with open(w(p), "a", encoding="utf-8", newline="") as f:
             f.write(snippet(p))
     for p in pick(1):  # rewrite: keep the first half
         b = read(w(p)) or b""
@@ -169,12 +169,12 @@ def edit_round(i):
     d = os.path.dirname(rnd.choice(fs))
     for ext in rnd.sample(sorted(SNIPPETS), 3):  # add next to existing files
         p = os.path.join(d, f"zz_added_{i}{ext}")
-        with open(w(p), "w") as f:
+        with open(w(p), "w", encoding="utf-8", newline="") as f:
             f.write(snippet(p))
     nd = os.path.join(d, f"zz_newdir_{i}", "deeper")  # add in new directories
     os.makedirs(w(nd), exist_ok=True)
     for ext in (".go", ".ts", ".py"):
-        with open(w(os.path.join(nd, "x" + ext)), "w") as f:
+        with open(w(os.path.join(nd, "x" + ext)), "w", encoding="utf-8", newline="") as f:
             f.write(snippet(ext))
     fs = sources()
     for p in pick(2):  # delete
@@ -191,7 +191,7 @@ def edit_round(i):
     if i == 2:  # deep nesting past the walk's cap: a patch re-reads it anyway
         fs2 = [p for p in sources() if p.endswith(".ts")]
         if fs2:
-            with open(w(fs2[0]), "a") as f:
+            with open(w(fs2[0]), "a", encoding="utf-8", newline="") as f:
                 f.write("\nconst zzDeep = " + "`${" * 700_000 + ";\n")
     if i % 3 == 2:  # move .git/index
         subprocess.run(["git", "add", "-A"], cwd=tree, check=True, capture_output=True)
@@ -207,7 +207,7 @@ DEEP = {  # (prefix, repeated opener): the deepest recursion found per parser fa
 }
 if a.deep:
     for name, (pre, op) in DEEP.items():
-        with open(os.path.join(tree, name), "w") as f:
+        with open(os.path.join(tree, name), "w", encoding="utf-8", newline="") as f:
             f.write("function zzBefore() {}\n" + pre + op * (((1 << 20) - 64) // len(op)) + "\n")
     subprocess.run(["git", "add", "-A"], cwd=tree, check=True, capture_output=True)
     subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "deep", "--no-verify"],
@@ -223,7 +223,7 @@ for i in range(a.rounds):
 
 # Rebuild paths.
 for h in homes.values():
-    with open(os.path.join(idx_dir(h), "extractor-version"), "w") as f:
+    with open(os.path.join(idx_dir(h), "extractor-version"), "w", encoding="utf-8", newline="") as f:
         f.write("format 4 extractor 0\n")
 both("stale extractor stamp (rebuild)")
 for h in homes.values():  # clear FlagSymbolsComplete: a trigram-only index
@@ -261,6 +261,11 @@ def syms(b):  # files, and (path, name, rest) per symbol
     return files, out
 
 
+def go_root():  # the repo root Go resolved (EvalSymlinks, on-disk case on Windows)
+    with open(os.path.join(idx_dir(homes["go"]), "root.txt"), "rb") as f:
+        return f.read().decode().rstrip("\n")
+
+
 def panic_check(label, victim, debug):
     global fails
     rr = run("rs", homes["rs"], {"RNAV_RS_TEST_PANIC": victim, "RNAV_DEBUG": "1" if debug else ""})
@@ -269,7 +274,10 @@ def panic_check(label, victim, debug):
     gf, gs = syms(gi)
     rf, rs_ = syms(ri)
     want = [s for s in gs if s[0] != victim]
-    want_msg = f"rnav: parser panic on {tree}/{victim}: injected parser panic (RNAV_RS_TEST_PANIC)\n" if debug else ""
+    # Go prints pi.abs: its repo root (root.txt, as Go resolved it) joined
+    # with the slash path in OS separators.
+    want_path = go_root() + os.sep + victim.replace("/", os.sep)
+    want_msg = f"rnav: parser panic on {want_path}: injected parser panic (RNAV_RS_TEST_PANIC)\n" if debug else ""
     ok = gf == rf and want == rs_ and len(want) < len(gs) and msg == want_msg
     ok = ok and struct.unpack_from("<I", ri, 68)[0] == 1
     print(f"injected panic, {label}, on {victim}: {'OK' if ok else 'FAILED'} (Go {len(gs)} symbols, Rust {len(rs_)}, "
@@ -289,7 +297,7 @@ if os.path.getsize(os.path.join(idx_dir(homes["go"]), "trigram.idx")) < 32 << 20
         os.remove(os.path.join(idx_dir(h), "trigram.idx"))
     run("go", homes["go"])
     run("rs", homes["rs"])
-    with open(os.path.join(tree, victim), "a") as f:
+    with open(os.path.join(tree, victim), "a", encoding="utf-8", newline="") as f:
         f.write(snippet(victim))
     age_stamps()
     run("go", homes["go"])
@@ -300,19 +308,30 @@ both("rebuild after the panic")
 
 # A path that is not UTF-8: this port keeps paths as Strings, so the Rust
 # writer hands that write to Go (exit 3) instead of storing a lossy path.
-bad = os.path.join(tree.encode(), b"zz_\xff_latin1.go")
-with open(bad, "wb") as f:
-    f.write(b"package zz\n\nfunc ZzLatin1() {}\n")
-age_stamps()
-run("go", homes["go"])
-run("rs", homes["rs"], want_rc=3)
-compare("non-UTF-8 path, tick (Rust hands the write to Go)")
-for h in homes.values():
-    os.remove(os.path.join(idx_dir(h), "trigram.idx"))
-run("go", homes["go"])
-run("rs", homes["rs"], want_rc=3)
-compare("non-UTF-8 path, full build (Rust hands the write to Go)")
-os.remove(bad)
+# Unix: a name with the byte 0xff. macOS (APFS) refuses such names, so there
+# the case is skipped. Windows names are UTF-16: the analogue is an unpaired
+# surrogate (Go reads it as U+FFFD, Rust's OsStr::to_str fails on it).
+if os.name == "nt":
+    bad, what = os.path.join(tree, "zz_\udcff_latin1.go"), "unpaired-surrogate"
+else:
+    bad, what = os.path.join(tree.encode(), b"zz_\xff_latin1.go"), "non-UTF-8"
+try:
+    with open(bad, "wb") as f:
+        f.write(b"package zz\n\nfunc ZzLatin1() {}\n")
+except (OSError, UnicodeError) as e:
+    bad = None
+    print(f"{what} path: SKIPPED, this filesystem refuses such a name ({e.__class__.__name__}: {e})")
+if bad is not None:
+    age_stamps()
+    run("go", homes["go"])
+    run("rs", homes["rs"], want_rc=3)
+    compare(f"{what} path, tick (Rust hands the write to Go)")
+    for h in homes.values():
+        os.remove(os.path.join(idx_dir(h), "trigram.idx"))
+    run("go", homes["go"])
+    run("rs", homes["rs"], want_rc=3)
+    compare(f"{what} path, full build (Rust hands the write to Go)")
+    os.remove(bad)
 
 print(f"rs-writer-ticks: {'all identical' if not fails else f'{fails} FAILED'} (scratch {tmp})")
 if not fails:

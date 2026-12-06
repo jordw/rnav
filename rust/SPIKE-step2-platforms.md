@@ -127,6 +127,40 @@ extra tools): on this VM it measured 10–40 % slower on a warm `files` and
 ~17 % on a cold index build in a quiet run (later runs were within noise),
 so glibc 2.17 was chosen; Alpine users have `go install`.
 
+## First CI run on macOS and Windows: fixes
+
+The first run (2026-12-06) gave rsdiff on this repo 0 diffs on both OSes
+and the synthetic corpus 180/180 on macOS. Every failure was in a harness or
+the release plumbing, none in the port's output:
+
+- **macOS, rs-writer-ticks**: APFS refuses the name `zz_\xff_latin1.go`
+  (EILSEQ). The non-UTF-8 case is skipped when the filesystem refuses the
+  name, and the output says so. On Windows the case is the UTF-16 analogue,
+  an unpaired surrogate (`zz_\udcff_latin1.go`: Go reads it as U+FFFD,
+  `OsStr::to_str` fails, so Rust must hand the write to Go).
+- **Windows, cp1252**: mkcorpus.sh, gen.py, rs-writer-ticks and
+  rs-shared-index read and wrote text in the locale's encoding (and CRLF).
+  All now use UTF-8 with no newline translation, or bytes; reproduced and
+  checked on Linux under a generated `en_US.CP1252` locale (the whole
+  `rs-ci-diff --native` passes under it).
+- **Windows, unixpath.golden**: `winpathdump -unix` used the host's
+  path/filepath, which on Windows is the Windows code. gen.py now also
+  copies Go's Unix path code (`--unix` → `tools/winpathdump/unixpath`), so
+  the Unix golden is the same on every host; on Linux it reproduces
+  unixpath.golden byte for byte. `.gitattributes` marks the goldens, the
+  corpus and the generated files `-text`.
+- **Windows, rs-writer-ticks setup**: GNU tar read `-C D:\a\_temp/...` as a
+  remote host; it now gets the shell's spelling (`/d/a/_temp/...`). The
+  injected-panic hook (`RNAV_RS_TEST_PANIC`, a slash path) is matched in OS
+  separators, and the expected message uses Go's root from root.txt.
+- **Release, Windows stamp**: `#[used]` keeps the stamp in the object file,
+  but MSVC's `/OPT:REF` drops an unreferenced section (`#[used(linker)]` is
+  unstable). main() takes its address through `black_box`; the emitted COFF
+  assembly shows main referencing it.
+- **Release, linux/arm64**: the runner image (Ubuntu "resolute") has no
+  qemu-user-static; it installs qemu-user + qemu-user-binfmt (both in noble
+  and resolute). Not an arm64 runner: this repo is private.
+
 ## Left open
 
 - The macOS and Windows `native` jobs and the release workflow have not run

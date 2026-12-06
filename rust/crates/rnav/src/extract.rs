@@ -67,12 +67,16 @@ thread_local! {
 
 /// Test hook, never set in use: a path ending in this value panics inside the
 /// extractor, as a parser bug would (scripts/rs-writer-test checks that the
-/// release binary degrades it like Go's safeParse). Read once.
+/// release binary degrades it like Go's safeParse). Read once. The value is a
+/// repo-relative slash path; `path` is absolute in OS separators.
 fn injected_panic(path: &str) -> bool {
     static V: OnceLock<Option<String>> = OnceLock::new();
-    V.get_or_init(|| std::env::var("RNAV_RS_TEST_PANIC").ok().filter(|v| !v.is_empty()))
-        .as_deref()
-        .is_some_and(|v| path.ends_with(v))
+    V.get_or_init(|| {
+        let v = std::env::var("RNAV_RS_TEST_PANIC").ok().filter(|v| !v.is_empty())?;
+        Some(if cfg!(windows) { v.replace('/', "\\") } else { v })
+    })
+    .as_deref()
+    .is_some_and(|v| path.ends_with(v))
 }
 
 /// indexExtractor(path, data): `path` is the absolute path (Go passes

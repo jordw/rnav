@@ -4,3 +4,10 @@
 AGENTS.md text eol=lf
 help/*.md text eol=lf
 internal/editcore/** linguist-generated
+# Compared byte for byte with generated output (scripts/rs-ci-diff): no CRLF
+# conversion on checkout, whatever core.autocrlf says.
+rust/crates/rnav/testdata/winpath.in -text
+rust/crates/rnav/testdata/*.golden -text
+tools/winpathdump/winpath.go -text
+tools/winpathdump/unixpath/unixpath.go -text
+rust/crates/rnav/src/golower_table.rs -text

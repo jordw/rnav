@@ -114,10 +114,16 @@ jobs:
           cargo install cargo-zigbuild --version "$CARGO_ZIGBUILD_VERSION" --locked
       - name: Emulation (qemu for linux/arm64)
         if: matrix.emulate == 'qemu'
+        # qemu-user + qemu-user-binfmt, not qemu-user-static: Ubuntu 25.10+
+        # (the runner image is "resolute") follows Debian, where qemu-user is
+        # itself static and qemu-user-static is gone; 24.04 has both packages.
+        # Not an ubuntu-24.04-arm runner: this repo is private, and GitHub's
+        # free arm64 Linux runners are for public repos.
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q qemu-user-static binfmt-support libc6-arm64-cross
+          sudo apt-get install -y -q qemu-user qemu-user-binfmt libc6-arm64-cross
           echo "QEMU_LD_PREFIX=/usr/aarch64-linux-gnu" >> "$GITHUB_ENV"
+          cat /proc/sys/fs/binfmt_misc/qemu-aarch64
       - name: Emulation (Rosetta for darwin/amd64)
         if: matrix.emulate == 'rosetta'
         run: sudo softwareupdate --install-rosetta --agree-to-license || true

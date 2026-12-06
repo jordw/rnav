@@ -49,6 +49,7 @@ rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_TMP=$T/rsdiff-synth scri
 step "2. index writer: generated Go tables are current"
 go run ./tools/golowerdump | cmp - rust/crates/rnav/src/golower_table.rs || bad "golower_table.rs is stale (go run ./tools/golowerdump)"
 python3 tools/winpathdump/gen.py "$(go env GOROOT)" | cmp - tools/winpathdump/winpath.go || bad "tools/winpathdump/winpath.go is stale (tools/winpathdump/gen.py)"
+python3 tools/winpathdump/gen.py --unix "$(go env GOROOT)" | cmp - tools/winpathdump/unixpath/unixpath.go || bad "tools/winpathdump/unixpath/unixpath.go is stale (tools/winpathdump/gen.py --unix)"
 td=rust/crates/rnav/testdata
 go run ./tools/winpathdump < $td/winpath.in | cmp - $td/winpath.golden || bad "winpath.golden is stale (go run ./tools/winpathdump)"
 go run ./tools/winpathdump -unix < $td/winpath.in | cmp - $td/unixpath.golden || bad "unixpath.golden is stale (go run ./tools/winpathdump -unix)"
@@ -56,7 +57,9 @@ step "2. index writer: rsdiff-index (full and trigram half), rs-writer-ticks"
 scripts/rsdiff-index . || bad "rsdiff-index (full, this repo)"
 scripts/rsdiff-index "$T/synth" || bad "rsdiff-index (full, synthetic)"
 scripts/rsdiff-index --trigram-only . || bad "rsdiff-index (trigram half)"
-mkdir -p "$T/ticks" && git archive HEAD | tar -x -C "$T/ticks" && (cd "$T/ticks" && git init -q && git add -A &&
+# tar -C as the shell spells the dir (Git Bash: /d/a/_temp/..., not
+# D:\a\_temp/...): GNU tar reads a leading "D:" as a remote host.
+mkdir -p "$T/ticks" && git archive HEAD | tar -x -C "$(cd "$T/ticks" && pwd)" && (cd "$T/ticks" && git init -q && git add -A &&
   git -c user.name=t -c user.email=t@t commit -qm init) || bad "rs-writer-ticks setup"
 python3 scripts/rs-writer-ticks --go "$T/rnav-go$exe" --deep --rounds $((4 * cases)) --seed "$seed" "$T/ticks" || bad "rs-writer-ticks"
 

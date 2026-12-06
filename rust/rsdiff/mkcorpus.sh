@@ -36,19 +36,23 @@ printf 'nested gitignore\n' > src/deep/.gitignore; echo 'ignored' > src/deep/.gi
 echo 'needle ignored by nested' > src/deep/ignored; echo 'needle kept nested' > src/deep/kept
 echo 'needle space name' > 'with space.txt'; echo 'needle bracket' > '[x].txt'; echo 'needle naive' > 'naïve.txt'
 python3 - <<'P'
+# Bytes, UTF-8, LF: the same corpus on every OS (Windows' text mode would
+# write cp1252 and CRLF).
+def put(name, text):
+    open(name, "wb").write(text.encode("utf-8"))
 lines = []
 for i in range(1, 400):
     lines.append(("    " * (i % 4)) + f"line {i} " + ("needle " if i % 3 == 0 else "") + ("x" * (i % 50)))
-open("many.txt", "w").write("\n".join(lines) + "\n")
-open("long.txt", "w").write("a" * 70000 + " needle " + "b" * 10 + "\n")
+put("many.txt", "\n".join(lines) + "\n")
+put("long.txt", "a" * 70000 + " needle " + "b" * 10 + "\n")
 open("cr_mid.txt", "wb").write(b"needle\rmid\r\r\nneedle end\r\r\r\n")
-open("noeol.txt", "w").write("last needle")
-open("wide.txt", "w").write("日本語 needle 中文\n" + "e\u0301 needle combining\n")
-open("emptylines.txt", "w").write("\n\n\nneedle\n\n\n")
-open("src/deep/er/main.go", "w").write("package main\n\nfunc main() {\n\tfor i := 0; i < 3; i++ {\n\t\tneedle(i)\n\t}\n}\n\nfunc needle(i int) {}\n")
-open("src/app.rb", "w").write("class A\n  def go\n    items.each do |x|\n      needle(x)\n    end\n  end\nend\n")
-open("src/app.py", "w").write("def f():\n    for x in y:\n        needle(x)\n    while True:\n        needle()\n")
-open("src/app.ts", "w").write("export class C {\n  m() {\n    xs.forEach(x => needle(x));\n    xs.map(x =>\n      needle(x));\n  }\n}\n")
+put("noeol.txt", "last needle")
+put("wide.txt", "日本語 needle 中文\n" + "e\u0301 needle combining\n")
+put("emptylines.txt", "\n\n\nneedle\n\n\n")
+put("src/deep/er/main.go", "package main\n\nfunc main() {\n\tfor i := 0; i < 3; i++ {\n\t\tneedle(i)\n\t}\n}\n\nfunc needle(i int) {}\n")
+put("src/app.rb", "class A\n  def go\n    items.each do |x|\n      needle(x)\n    end\n  end\nend\n")
+put("src/app.py", "def f():\n    for x in y:\n        needle(x)\n    while True:\n        needle()\n")
+put("src/app.ts", "export class C {\n  m() {\n    xs.forEach(x => needle(x));\n    xs.map(x =>\n      needle(x));\n  }\n}\n")
 P
 git add -A >/dev/null 2>&1 || true
 git -c user.email=t@t -c user.name=t commit -qm init >/dev/null 2>&1 || true

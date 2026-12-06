@@ -17,18 +17,19 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/jordw/rnav/tools/winpathdump/unixpath"
 )
 
 func main() {
-	unix := flag.Bool("unix", false, "use this host's path/filepath (run on Linux or macOS) instead of the Windows code")
+	unix := flag.Bool("unix", false, "Go's Unix path code (unixpath, as on Linux and macOS) instead of the Windows code")
 	flag.Parse()
 	clean, join, rel, dir, base, isAbs, vol := Clean, join, Rel, Dir, Base, IsAbs, VolumeName
 	if *unix {
-		clean, rel, dir, base, isAbs, vol = filepath.Clean, filepath.Rel, filepath.Dir, filepath.Base, filepath.IsAbs, filepath.VolumeName
-		join = func(e []string) string { return filepath.Join(e...) }
+		clean, rel, dir, base, isAbs, vol = unixpath.Clean, unixpath.Rel, unixpath.Dir, unixpath.Base, unixpath.IsAbs, unixpath.VolumeName
+		join = func(e []string) string { return unixpath.Join(e...) }
 	}
 	sc := bufio.NewScanner(os.Stdin)
 	w := bufio.NewWriter(os.Stdout)

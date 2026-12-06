@@ -83,9 +83,9 @@ def counting_wrapper(tmp):
     if not os.path.exists(exe):
         src = os.path.join(tmp, "wrapsrc")
         os.makedirs(src, exist_ok=True)
-        with open(os.path.join(src, "main.go"), "w") as f:
+        with open(os.path.join(src, "main.go"), "w", encoding="utf-8", newline="") as f:
             f.write(WRAPPER_GO)
-        with open(os.path.join(src, "go.mod"), "w") as f:
+        with open(os.path.join(src, "go.mod"), "w", encoding="utf-8", newline="") as f:
             f.write("module wrap\n\ngo 1.21\n")
         sh(["go", "build", "-o", exe, "."], cwd=src)
     return exe
@@ -170,14 +170,14 @@ class Repo:
     def ensure_calls(self):
         """How many times Rust ran Go's __ensure-index (handed a write to Go)."""
         try:
-            with open(self.go_log) as f:
+            with open(self.go_log, encoding="utf-8", errors="replace") as f:
                 return sum(1 for l in f.read().splitlines() if l.startswith("__ensure-index"))
         except OSError:
             return 0
 
     def go_calls(self):
         try:
-            with open(self.go_log) as f:
+            with open(self.go_log, encoding="utf-8", errors="replace") as f:
                 return len(f.read().splitlines())
         except OSError:
             return 0
@@ -207,7 +207,7 @@ class Repo:
         # The temp file lives outside the tree (same filesystem), so no
         # reader ever lists a half-written or vanishing file.
         tmp = os.path.join(self.tmp, "write.%d.%d.tmp" % (os.getpid(), threading.get_ident()))
-        with open(tmp, "w") as f:
+        with open(tmp, "w", encoding="utf-8", newline="") as f:
             f.write(text)
         os.replace(tmp, p)
 
@@ -248,7 +248,7 @@ def alternate(repo, rng, steps):
         lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
         lambda i: repo.write("scripts/zz_new_%d.py" % i, "def zzpy_%d():\n    return 'zzmarker'\n" % i),
         lambda i: os.path.exists(os.path.join(repo.root, "scripts/zz_new_%d.py" % (i - 1))) and os.remove(os.path.join(repo.root, "scripts/zz_new_%d.py" % (i - 1))),
-        lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md")).read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
+        lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md"), encoding="utf-8", newline="").read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
         lambda i: [repo.write("newdir%d/f%d.ts" % (i, k), "export function zzts_%d_%d() { return 'zzmarker' }\n" % (i, k)) for k in range(30)],
         lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),
     ]
