@@ -20,8 +20,26 @@ probe rounds walk each document as Go's parser sees it. Ops then set, insert
 (missing final keys, --create chains), delete, and miss (bad indexes, labels,
 syntax errors), with values from a pool of every kind (scalars that need
 quoting, typed-looking strings, flow literals, block text, invalid UTF-8...).
+
+Golden modes (rust/golden/README.md; RS_GOLDEN=record|check):
+  record  the oracle side (RS_GOLDEN_FROM=go: --go-dump; rust: `rnav
+          __setdump`) probes, generates and answers the cases; every case
+          and its result go to rust/golden/setdiff/common/setdiff.txt (docs
+          stored once each, by sha256). A --corpus of "." means the pinned
+          corpus (rust/golden/corpus/materialize.py --fresh); --seeds
+          defaults to rust/golden/corpus/set-seeds.bin, Go's test seeds
+          frozen by `go run rust/rsdiff/set_seeds.go internal/structedit`.
+  check   the cases come from the golden; `rnav __setdump` alone answers
+          them and each result must equal the golden's. No go, no setdump.
 """
 import argparse, os, random, struct, subprocess, sys, re
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "golden"))
+import golden  # noqa: E402
+import gharness as gh  # noqa: E402
+
+GOLDEN = "setdiff/common/setdiff.txt"
+FROZEN_SEEDS = os.path.join(HERE, "..", "golden", "corpus", "set-seeds.bin")
 
 EXTS = (".json", ".yaml", ".yml", ".jsonc", ".json5", ".geojson", ".webmanifest")
 
@@ -76,14 +94,24 @@ def read_results(path):
 
 
 def run_go(tool, cases_path, out_path):
+    """tool: Go's setdump, or a callable (cases_path, out_path) -> results
+    (the Rust side standing in for it: rust_dumper)."""
+    if callable(tool):
+        return tool(cases_path, out_path)
     subprocess.run([tool, cases_path, out_path], check=True)
     return read_results(out_path)
 
 
 def run_rust(rnav, cases_path, out_path):
     env = dict(os.environ, RNAV_RS_NATIVE="__setdump")
+    if golden.mode():  # a hand-off to Go fails loudly
+        env["RNAV_GO"] = os.path.join(os.path.dirname(os.path.abspath(out_path)), gh.NOGO)
     subprocess.run([rnav, "__setdump", cases_path, out_path], check=True, env=env)
     return read_results(out_path)
+
+
+def rust_dumper(rnav):
+    return lambda cp, op: run_rust(rnav, cp, op)
 
 
 # ------------------------------------------------------------- sources
@@ -92,8 +120,8 @@ def corpus_files(dirs, rng, n, max_size=256 << 10):
     found = []
     for d in dirs:
         for root, ds, fs in os.walk(d):
-            ds[:] = [x for x in ds if x not in (".git", "node_modules")]
-            for f in fs:
+            ds[:] = sorted(x for x in ds if x not in (".git", "node_modules"))
+            for f in sorted(fs):
                 if f.lower().endswith(EXTS) or f in ("tsconfig.json", ".eslintrc", ".babelrc", "Chart.lock"):
                     p = os.path.join(root, f)
                     try:
@@ -487,9 +515,67 @@ def read_seeds(path):
     return cases, pool
 
 
+def result_fields(r):
+    if r[0] == b"O":
+        return [("result", b"O")] + list(zip(("start", "end", "text", "action", "old", "rpath"), r[1:]))
+    if r[0] == b"E":
+        return [("result", b"E"), ("error", r[1])]
+    return [("result", r[0])]
+
+
+def case_fields(case, r):
+    name, src, p, v, fl = case
+    return [("name", name), ("src", golden.sha256(src)), ("path", p), ("value", v),
+            ("flags", str(fl))] + result_fields(r)
+
+
+def record(cases, results, rel=GOLDEN):
+    t = golden.Transcript(rel, "record")
+    seen = set()
+    for i, (case, r) in enumerate(zip(cases, results)):
+        h = golden.sha256(case[1])
+        if h not in seen:
+            seen.add(h)
+            t.put(b"src " + h, [("data", case[1])])
+        t.put("case %d" % i, case_fields(case, r))
+    t.save()
+    print(f"recorded {len(cases)} cases ({len(seen)} documents) to {golden.path(rel)}")
+
+
+def check(rnav, scratch, show, rel=GOLDEN):
+    t = golden.Transcript(rel, "check")
+    srcs, cases, titles = {}, [], []
+    for title in t.order:
+        f = dict(t.golden[title])
+        if title.startswith(b"src "):
+            srcs[title[4:]] = f[b"data"]
+    for title in t.order:
+        if title.startswith(b"case "):
+            f = dict(t.golden[title])
+            cases.append((f[b"name"], srcs[f[b"src"]], f[b"path"], f[b"value"], int(f[b"flags"])))
+            titles.append(title)
+    for h, data in srcs.items():
+        t.check(b"src " + h, [("data", data)])
+    cp = os.path.join(scratch, "cases")
+    write_cases(cp, cases)
+    r = run_rust(rnav, cp, os.path.join(scratch, "rs.out"))
+    if len(r) != len(cases):
+        print(f"result count differs: golden {len(cases)} rust {len(r)}")
+        return 1
+    shown = 0
+    for title, case, res in zip(titles, cases, r):
+        ok = t.check(title, case_fields(case, res), quiet=shown >= show)
+        if not ok and shown < show:
+            shown += 1
+            print(f"    case: name={case[0]!r} path={case[2]!r} value={case[3]!r} flags={case[4]} src={case[1][:200]!r}")
+    fails = t.save()
+    print(f"set_diff check: {len(cases)} cases against {golden.path(rel)}, {fails} differ")
+    return 1 if fails else 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--go-dump", required=True)
+    ap.add_argument("--go-dump", help="Go's tools/setdump (diff mode, record from go)")
     ap.add_argument("--rust", required=True)
     ap.add_argument("--corpus", nargs="*", default=[])
     ap.add_argument("-n", type=int, default=500, help="real files")
@@ -503,7 +589,28 @@ def main():
     ap.add_argument("--show", type=int, default=5)
     ap.add_argument("--seeds", help="set_seeds.go output (Go's test cases and literals)")
     a = ap.parse_args()
+    a.scratch = os.path.abspath(a.scratch)
     os.makedirs(a.scratch, exist_ok=True)
+    gmode, side = golden.mode(), gh.side()
+    if gmode == "check":
+        return check(a.rust, a.scratch, a.show)
+    if side == "rust":
+        oracle = rust_dumper(a.rust)
+    elif a.go_dump:
+        oracle = a.go_dump
+    else:
+        ap.error("--go-dump is required (diff mode, or record with RS_GOLDEN_FROM=go)")
+    if gmode == "record":
+        if a.seeds is None:
+            a.seeds = FROZEN_SEEDS
+        if a.corpus == ["."]:
+            pinned = os.path.join(a.scratch, "pinned")
+            if os.path.exists(pinned):
+                import shutil
+                shutil.rmtree(pinned)
+            subprocess.run([sys.executable, os.path.join(HERE, "..", "golden", "corpus", "materialize.py"), pinned,
+                            "--fresh"], check=True, stdout=subprocess.DEVNULL)
+            a.corpus = [pinned]
     rng = random.Random(a.seed)
     if a.cases:
         cases = read_cases(a.cases)
@@ -531,12 +638,18 @@ def main():
             for lit in pool:
                 if len(lit) < 300:
                     VALUES.append(lit.decode("utf-8", "surrogateescape"))
-        known = probe(a.go_dump, a.scratch, docs, rng, a.rounds)
+        known = probe(oracle, a.scratch, docs, rng, a.rounds)
         for (name, src), paths in zip(docs, known):
             cases.extend(make_ops(rng, name, src, paths, a.ops))
     cp = a.save_cases or os.path.join(a.scratch, "cases")
     write_cases(cp, cases)
-    g = run_go(a.go_dump, cp, os.path.join(a.scratch, "go.out"))
+    g = run_go(oracle, cp, os.path.join(a.scratch, "go.out"))
+    if gmode == "record":
+        if len(g) != len(cases):
+            print(f"result count differs: {len(cases)} cases, {len(g)} results")
+            return 1
+        record(cases, g)
+        return 0
     r = run_rust(a.rust, cp, os.path.join(a.scratch, "rs.out"))
     if len(g) != len(r):
         print(f"result count differs: go {len(g)} rust {len(r)}")
@@ -557,7 +670,6 @@ def main():
         write_cases(os.path.join(a.scratch, "diff.cases"), [cases[i] for i in diffs])
         print(f"diff cases saved to {os.path.join(a.scratch, 'diff.cases')}")
     return 1 if diffs else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

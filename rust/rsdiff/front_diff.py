@@ -11,6 +11,16 @@ with RNAV_RS_NATIVE=help,version,install and RNAV_GO pointing nowhere, so a
 hand-off to Go fails loudly instead of matching trivially.
 
   front_diff.py --go <rnav-go> --rust <rnav> --scratch <dir> [--only <substr>] [-v]
+
+Golden modes (rust/golden/README.md; RS_GOLDEN=record|check):
+  record  one binary runs (Go, or the Rust one with RS_GOLDEN_FROM=rust) and
+          rust/golden/front/<os>/front.txt is rewritten: per case its argv,
+          exit, stdout, stderr and the scratch tree (gh.snap_bytes), the
+          scratch dir normalised to $SCRATCH.
+  check   the Rust binary runs alone and must equal the golden; --go unused.
+The command list (the Registry's names) comes from the Rust cmdspec.rs in
+golden modes; recording from Go also checks it equals internal/cmdspec's
+and freezes it as the "commands" record, which check compares too.
 """
 import argparse
 import hashlib
@@ -22,6 +32,9 @@ import subprocess
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harnessfs  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "golden"))
+import golden  # noqa: E402
+import gharness as gh  # noqa: E402
 
 WINDOWS = os.name == "nt"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,10 +45,20 @@ def topics():
     return sorted(n[:-3] for n in os.listdir(os.path.join(ROOT, "help")) if n.endswith(".md"))
 
 
-def commands():
-    # The Registry's names, in order (the same list cmdspec.rs is tested against).
+def go_commands():
     src = open(os.path.join(ROOT, "internal", "cmdspec", "cmdspec.go"), encoding="utf-8").read()
     return re.findall(r'Name:\s+"([^"]+)"', src)
+
+
+def rs_commands():
+    src = open(os.path.join(ROOT, "rust", "crates", "rnav", "src", "cmdspec.rs"), encoding="utf-8").read()
+    return re.findall(r'^        name: "([^"]+)"', src, re.M)
+
+
+def commands():
+    # The Registry's names, in order (the same list cmdspec.rs is tested against).
+    # Golden modes read the Rust copy: no Go source is needed to check.
+    return rs_commands() if golden.mode() else go_commands()
 
 
 ALIASES = ["orient", "read", "address", "addresses", "files", "refs", "grep", "edit", "create",
@@ -279,6 +302,8 @@ def main():
     go, rs = os.path.abspath(a.go), os.path.abspath(a.rust)
     os.makedirs(a.scratch, exist_ok=True)
     work = os.path.join(os.path.abspath(a.scratch), "w")
+    if golden.mode():
+        return golden_main(a, go, rs, work)
     total = same = 0
     for case in front_cases() + install_cases():
         if a.only and a.only not in case["name"]:
@@ -312,8 +337,51 @@ def main():
                 if gsnap.get(k) != rsnap.get(k):
                     print("    %s: go %s rs %s" % (k, gsnap.get(k), rsnap.get(k)))
     print("front_diff: %d cases, %d identical, %d differ" % (total, same, total - same))
-    sys.exit(0 if same == total else 1)
+    return 0 if same == total else 1
+
+
+def golden_main(a, go, rs, work):
+    which = gh.side()
+    if a.only and golden.mode() == "record":
+        print("front_diff: --only and record mode: a partial golden would be written")
+        return 2
+    binary, is_rust = (go, False) if which == "go" else (rs, True)
+    scratch = os.path.dirname(work)
+    t = golden.Transcript("front/%s/front.txt" % golden.osname())
+    cmds = "\n".join(commands()).encode()
+    if golden.mode() == "record" and which == "go" and go_commands() != commands():
+        print("front_diff: cmdspec.rs's command list differs from internal/cmdspec: %r vs %r" % (commands(), go_commands()))
+        return 1
+    t.record_or_check("commands", [("names", cmds)])
+    # `rnav version` prints the dev build's VCS string (the live checkout's
+    # commit and date): learned from the binary, stored as $VERSION.
+    # rs-version-check checks the string itself.
+    vo = subprocess.run([binary, "version"], env=dict(gh.side_env(os.environ, which, "help,version,install",
+                        os.path.join(scratch, gh.NOGO))), capture_output=True).stdout
+    m = re.fullmatch(rb"rnav (\S+)\r?\n", vo)
+    vsubs = [(m.group(1), b"$VERSION")] if m else []
+    total = 0
+    seen = {}
+    for case in front_cases() + install_cases():
+        if a.only and a.only not in case["name"]:
+            continue
+        if case["unix"] and WINDOWS:
+            continue
+        total += 1
+        (out, err, code), snap = run_side(binary, is_rust, case, work)
+        subs = [(work, "$SCRATCH/w"), (scratch, "$SCRATCH")] + vsubs
+        argv = b" ".join(x if isinstance(x, bytes) else x.encode("utf-8", "surrogateescape") for x in case["argv"])
+        fields = [("argv", argv), ("exit", code), ("stdout", golden.norm(out, subs)),
+                  ("stderr", golden.norm(err, subs)), ("tree", golden.norm(gh.snap_bytes(snap), subs))]
+        seen[case["name"]] = seen.get(case["name"], 0) + 1
+        title = case["name"] + ("" if seen[case["name"]] == 1 else " #%d" % seen[case["name"]])
+        ok = t.record_or_check(title, fields)
+        if a.v and ok:
+            print("ok   %s" % case["name"])
+    fails = t.fails if a.only else t.save()
+    print("front_diff (%s from %s): %d cases, %d golden differences" % (golden.mode(), which, total, fails))
+    return 1 if fails else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

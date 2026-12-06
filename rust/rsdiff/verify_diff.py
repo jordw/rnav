@@ -15,6 +15,25 @@ Then two file-safety checks of `verify --save` (atomic.WriteFile):
   of them, and no temp file is left behind.
 
   verify_diff.py --go <rnav-go> --rust <rnav> --scratch <dir> [--only <substr>] [-v]
+
+Golden modes (rust/golden/README.md; RS_GOLDEN=record|check):
+  record  one binary runs the fixtures (Go, or the Rust one with
+          RS_GOLDEN_FROM=rust) and rust/golden/verify/<os>/verify.txt is
+          rewritten: per command its exit, stdout and stderr, per case the
+          work tree and RNAV_HOME after the commands (file contents of
+          RNAV_HOME, content hashes of the tree), all normalised: scratch,
+          work and home dirs as placeholders, the names rnav hashes from the
+          work tree's paths (home key, lock files) as <home:…>/<lock:…>.
+          The --save crash and race checks do not run (nothing to freeze).
+  check   the Rust binary alone, compared with the golden; then the --save
+          kill -9 rounds (Rust, as before) and the races Rust-vs-Rust (8 Rust
+          saves at once). The Go/Rust mixed race is gone with Go.
+In both modes no `go` is on the children's PATH: the go.mod cases (govet-*,
+gotest-*) get rust/golden/gharness.py's go shim, which answers `go vet`/`go
+test` from `// goshim-fail: <msg>` lines (added to the bad fixtures in
+golden modes only), and one golden-only case (govet-missing) runs the go.mod
+default with no go at all. So rnav's side (the command it picks, its cwd,
+output relay, exit, address parsing) is what is checked, not the toolchain.
 """
 import argparse
 import hashlib
@@ -27,6 +46,9 @@ import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harnessfs  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "golden"))
+import golden  # noqa: E402
+import gharness as gh  # noqa: E402
 
 WINDOWS = os.name == "nt"
 
@@ -36,7 +58,7 @@ WINDOWS = os.name == "nt"
 # (argv, env, cwd-subdir)), unix (skip on Windows).
 
 
-def C(name, files=None, cmds=None, post=None, sh=None, git=True, unix=False, env=None, norm=None):
+def C(name, files=None, cmds=None, post=None, sh=None, git=True, unix=False, env=None, norm=None, gopath="nogo"):
     norm_re = norm
     cmds = cmds or [["verify"]]
     norm = []
@@ -45,7 +67,8 @@ def C(name, files=None, cmds=None, post=None, sh=None, git=True, unix=False, env
             norm.append(c)
         else:
             norm.append((c, env or {}, ""))
-    return dict(name=name, files=files or {}, post=post or {}, sh=sh, git=git, cmds=norm, unix=unix, norm=norm_re)
+    return dict(name=name, files=files or {}, post=post or {}, sh=sh, git=git, cmds=norm, unix=unix, norm=norm_re,
+                gopath=gopath)
 
 
 def V(cmd, *args, cwd="", env=None):
@@ -244,11 +267,18 @@ def cases():
     cs.append(C("effects-none", {"a.txt": "a\n"}, [V("cat a.txt >/dev/null")], post={"u.txt": "u\n"}))
 
     # --- the built-in go vet check (needs go on PATH)
-    cs.append(C("govet-ok", GO_SRC, [["verify"], ["verify", "--related", "a.go", "sub/b.go", "README.md"], ["verify", "--detect"]]))
-    cs.append(C("govet-bad", VET_BAD, [["verify"], ["verify", "--related", "a.go"]]))
+    vet_bad, test_bad = VET_BAD, TEST_BAD
+    if golden.mode():  # the go shim's failures (gharness.GO_SHIM)
+        vet_bad = dict(VET_BAD, **{"a.go": VET_BAD["a.go"] + "// goshim-fail: fmt.Printf format %d has arg \"x\" of wrong type string\n"})
+        test_bad = dict(TEST_BAD, **{"sub/b_test.go": TEST_BAD["sub/b_test.go"] + "// goshim-fail: --- FAIL: TestB: want 2\n"})
+    cs.append(C("govet-ok", GO_SRC, [["verify"], ["verify", "--related", "a.go", "sub/b.go", "README.md"], ["verify", "--detect"]],
+                gopath="shim"))
+    cs.append(C("govet-bad", vet_bad, [["verify"], ["verify", "--related", "a.go"]], gopath="shim"))
     # go test prints its run time: compared as "<t>s"
-    cs.append(C("gotest-bad", TEST_BAD, [["verify", "--related", "sub/b.go"], ["verify", "--related", "sub/b_test.go", "a.go"]],
-                norm=rb"\t[0-9.]+s\n"))
+    cs.append(C("gotest-bad", test_bad, [["verify", "--related", "sub/b.go"], ["verify", "--related", "sub/b_test.go", "a.go"]],
+                norm=rb"\t[0-9.]+s\n", gopath="shim"))
+    if golden.mode():  # the go.mod default with no go on PATH
+        cs.append(C("govet-missing", GO_SRC, [["verify"], ["verify", "--related", "a.go"], ["verify", "--detect"]]))
     return cs
 
 
@@ -323,6 +353,8 @@ def run_side(binary, is_rust, case, work, home, verbose):
     for argv, env, cwd in case["cmds"]:
         e = {k: v for k, v in os.environ.items() if not k.startswith("RNAV_")}
         e["RNAV_HOME"] = home
+        if case.get("PATH"):
+            e["PATH"] = case["PATH"]
         e.update(env)
         if is_rust:
             e["RNAV_RS_NATIVE"] = "verify"
@@ -342,9 +374,10 @@ def show(a, b, label):
         print("    " + l[:240])
 
 
-def crash_and_race(go, rs, scratch, rounds, seed):
+def crash_and_race(go, rs, scratch, rounds, seed, rust_only=False):
     """verify --save: kill -9 mid-write never tears the hook; concurrent
-    Go and Rust saves leave one whole script and no temp files."""
+    Go and Rust saves (rust_only: eight Rust saves) leave one whole script
+    and no temp files."""
     rnd = random.Random(seed)
     repo = os.path.join(scratch, "crash")
     if os.path.exists(repo):
@@ -394,7 +427,7 @@ def crash_and_race(go, rs, scratch, rounds, seed):
         for k in range(8):
             cmd = "race%d-%d %s" % (r, k, big[: 1000 * (k + 1)])
             want.append(script(cmd))
-            b, e = (go, env) if k % 2 == 0 else (rs, rsenv)
+            b, e = (go, env) if k % 2 == 0 and not rust_only else (rs, rsenv)
             procs.append(subprocess.Popen([b, "verify", "--save", cmd], cwd=repo, env=e, stdout=subprocess.DEVNULL,
                                           stderr=subprocess.PIPE))
         for p in procs:
@@ -413,7 +446,7 @@ def crash_and_race(go, rs, scratch, rounds, seed):
         if not WINDOWS and os.stat(hook).st_mode & 0o777 != 0o755:
             print("RACE: hook mode %o" % (os.stat(hook).st_mode & 0o777))
             bad += 1
-    print("race: %d rounds of 4 Go + 4 Rust saves" % max(1, rounds // 10))
+    print("race: %d rounds of %s saves" % (max(1, rounds // 10), "8 Rust" if rust_only else "4 Go + 4 Rust"))
     return bad
 
 
@@ -430,6 +463,8 @@ def main():
     go, rs = os.path.abspath(a.go), os.path.abspath(a.rust)
     scratch = os.path.abspath(a.scratch)
     os.makedirs(scratch, exist_ok=True)
+    if golden.mode():
+        return golden_main(a, go, rs, scratch)
     total = same = differ = skipped = 0
     for case in cases():
         if a.only and a.only not in case["name"]:
@@ -486,8 +521,79 @@ def main():
     bad = 0
     if not a.only and a.crash_rounds > 0:
         bad = crash_and_race(go, rs, scratch, a.crash_rounds, a.seed)
-    sys.exit(1 if differ or bad else 0)
+    return 1 if differ or bad else 0
+
+
+def golden_snapshot(root, subs, contents):
+    """Like snapshot(), normalised: names and (contents=True) the file bytes
+    themselves through golden.norm, else a hash of the normalised bytes."""
+    out = []
+    rb = os.fsencode(root)
+    for dp, dns, fns in os.walk(rb):
+        dns[:] = sorted(d for d in dns if not (dp == rb and d == b".git"))
+        for n in sorted(dns + fns):
+            p = os.path.join(dp, n)
+            rel = golden.norm(os.path.relpath(p, rb).replace(b"\\", b"/"), subs)
+            st = os.lstat(p)
+            mode = b"" if WINDOWS else b"%o" % (st.st_mode & 0o7777)
+            if stat.S_ISLNK(st.st_mode):
+                out.append(rel + b"\tlink " + mode + b" " + golden.norm(os.readlink(p), subs) + b"\n")
+            elif stat.S_ISDIR(st.st_mode):
+                out.append(rel + b"\tdir " + mode + b"\n")
+            else:
+                with open(p, "rb") as f:
+                    data = golden.norm(f.read(), subs)
+                if contents:
+                    out.append(rel + b"\tfile " + mode + b" %d\n" % len(data) + data + b"\n")
+                else:
+                    out.append(rel + b"\tfile " + mode + b" " + golden.sha256(data)[:16] + b"\n")
+    return b"".join(out)
+
+
+def golden_main(a, go, rs, scratch):
+    which = gh.side()
+    if a.only and golden.mode() == "record":
+        print("verify_diff: --only and record mode: a partial golden would be written")
+        return 2
+    binary, is_rust = (go, False) if which == "go" else (rs, True)
+    t = golden.Transcript("verify/%s/verify.txt" % golden.osname())
+    paths = {"nogo": gh.child_path(scratch, False), "shim": gh.child_path(scratch, True)}
+    total = skipped = 0
+    for case in cases():
+        if a.only and a.only not in case["name"]:
+            continue
+        if case["unix"] and WINDOWS:
+            skipped += 1
+            continue
+        tpl = os.path.join(scratch, "tpl", case["name"])
+        build_fixture(case, tpl)
+        case["tpl"] = tpl
+        case["PATH"] = paths[case["gopath"]]
+        work = os.path.join(scratch, "work", "repo")
+        home = os.path.join(scratch, "work", "home")
+        res, _, _ = run_side(binary, is_rust, case, work, home, a.v)
+        # a relative path from the work tree to / (cmd-env's /abs/z.go) is as deep as the scratch dir
+        up = "../" * len([c for c in work.replace("\\", "/").split("/") if c and not c.endswith(":")])
+        subs = ([(work, "$WORK"), (home, "$RNAV_HOME"), (scratch, "$SCRATCH"), (up, "$UP_TO_ROOT/")] + gh.uid_subs() +
+                gh.hash_subs(gh.tree_paths(work, b"$WORK")))
+        for i, (o, e, c) in enumerate(res):
+            argv, env, cwd = case["cmds"][i]
+            total += 1
+            title = "%s %d: rnav %s" % (case["name"], i, " ".join(argv))
+            fields = [("env", gh.jdump(env)), ("cwd", cwd), ("exit", c),
+                      ("stdout", golden.norm(o, subs)), ("stderr", golden.norm(e, subs))]
+            t.record_or_check(title, fields)
+        total += 1
+        t.record_or_check(case["name"] + ": after", [("tree", golden_snapshot(work, subs, False)),
+                                                    ("RNAV_HOME", golden_snapshot(home, subs, True))])
+    fails = t.fails if a.only else t.save()
+    print("verify_diff (%s from %s): %d checks, %d golden differences%s" % (
+        golden.mode(), which, total, fails, (", %d cases skipped (Unix only)" % skipped) if skipped else ""))
+    bad = 0
+    if golden.mode() == "check" and not a.only and a.crash_rounds > 0:
+        bad = crash_and_race(None, rs, scratch, a.crash_rounds, a.seed, rust_only=True)
+    return 1 if fails or bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
