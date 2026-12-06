@@ -412,3 +412,7 @@ pub fn changed_runs(before: &[u8], after: &[u8]) -> Option<Vec<Run>> {
     }
     Some(runs)
 }
+
+#[cfg(test)]
+#[path = "diff_tests.rs"]
+mod go_tests;

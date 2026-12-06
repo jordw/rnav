@@ -607,3 +607,7 @@ mod tests {
         assert_eq!(base_slash("a/b/"), "b");
     }
 }
+
+#[cfg(test)]
+#[path = "plan_tests.rs"]
+mod go_tests;

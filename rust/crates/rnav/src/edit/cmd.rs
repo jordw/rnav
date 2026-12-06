@@ -1619,3 +1619,7 @@ mod tests {
         assert_eq!(excerpt(b"ab\ncd"), "\"ab …\"".as_bytes());
     }
 }
+
+#[cfg(test)]
+#[path = "cmd_tests.rs"]
+mod go_tests;
