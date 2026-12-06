@@ -1,27 +1,42 @@
 #!/usr/bin/env python3
-"""Benchmark `files`, Go rnav vs the Rust rnav with `files` switched on natively
-(RNAV_RS_NATIVE=files; rust/SPIKE-files.md). Since the writer step the Rust
-binary writes the index itself (rust/SPIKE-writer.md): its cold, tick and edit
-numbers are its own build, tick and patch.
+"""Benchmark `files`: the Go rnav against one or more Rust rnav builds with
+`files` switched on natively (RNAV_RS_NATIVE=files). The Rust binary writes
+the index itself (rust/SPIKE-writer.md), so its cold, tick and edit numbers
+are its own build, tick and patch.
 
-    python3 rust/bench_files.py <corpus> <rounds> <go-bin> <rs-bin> <oracle-dir> -- <query args>...
+    python3 rust/bench_files.py <corpus> <rounds> go=<go-bin> <name>=<rs-bin>... \\
+        [--modes warm,warm+tick] -- <query args>... [';;' <query args>...]
 
-Queries are separated by `;;` in the argv tail. Per query and binary it times:
-  cold      fresh RNAV_HOME: full index build + query (1 run per round)
+The first binary is the baseline (its name must start with "go" to run it
+without RNAV_RS_NATIVE). Per query and binary it times, in the --modes given
+(default: all four):
+  cold      fresh RNAV_HOME: full index build + query (1 run per round, first
+            query only)
   warm      index built, walk stamp just touched: Staleness fast path
   warm+tick index built, walk stamp aged past the 3 s TTL: stat-walk tick
   warm+edit as warm+tick, after rewriting one .go file (zz_bench_edit.go, created
             at the corpus root): the tick patches it (or, at >= 32 MiB of
             index, defers it to the dirty tracker)
-Rounds interleave Go and Rust. Prints median / min wall ms and peak RSS.
-Rust runs twice per mode: with the symbol sidecar (RNAV_RS_ORACLE, what the
-harness diffs) and without (annotations dropped; no symbol work at all).
+Rounds interleave the binaries. Prints median / min wall ms and peak RSS.
 """
-import os, resource, shutil, statistics, subprocess, sys, tempfile, time
+import os, shutil, statistics, subprocess, sys, tempfile, time
 
-corpus, rounds, gobin, rsbin, oracle = sys.argv[1:6]
-rounds = int(rounds)
-tail = sys.argv[sys.argv.index("--") + 1:]
+argv = sys.argv[1:]
+tail = argv[argv.index("--") + 1:]
+head = argv[:argv.index("--")]
+corpus, rounds = head[0], int(head[1])
+modes = ["cold", "warm", "warm+tick", "warm+edit"]
+bins = []
+i = 2
+while i < len(head):
+    if head[i] == "--modes":
+        modes = head[i + 1].split(",")
+        i += 2
+        continue
+    name, path = head[i].split("=", 1)
+    bins.append((name, os.path.abspath(path)))
+    i += 1
+gobin = next(p for n, p in bins if n.startswith("go"))
 queries, cur = [], []
 for a in tail:
     if a == ";;":
@@ -43,8 +58,7 @@ def edit():
 
 
 edit()
-rsenv = {"RNAV_RS_NATIVE": "files", "RNAV_GO": os.path.abspath(gobin)}
-variants = [("go", gobin, {}), ("rs+oracle", rsbin, dict(rsenv, RNAV_RS_ORACLE=oracle)), ("rs", rsbin, rsenv)]
+variants = [(n, p, {} if n.startswith("go") else {"RNAV_RS_NATIVE": "files", "RNAV_GO": gobin}) for n, p in bins]
 
 
 def run(binary, args, env_extra, home):
@@ -71,38 +85,46 @@ res = {}
 for q in queries:
     key = " ".join(q)
     for name, b, env in variants:
-        home = os.path.join(tmp, name.replace("+", "_") + "-warmhome")
+        home = os.path.join(tmp, name + "-warmhome")
         shutil.rmtree(home, ignore_errors=True)
-        run(b, q, env, home)  # build the warm index once
+        # Build the warm index once (a glob alone never builds one, and in a
+        # real session it exists: the walk cache lives in it), then let any
+        # per-repo cache settle.
+        run(b, ["files", "zz_bench_warmup"], env, home)
+        run(b, q, env, home)
     for r in range(rounds):
         for name, b, env in variants:
-            if q is queries[0]:  # cold is dominated by the index build: time it once per corpus
+            if q is queries[0] and "cold" in modes:  # cold is the index build: once per corpus
                 cold = os.path.join(tmp, "cold")
                 shutil.rmtree(cold, ignore_errors=True)
                 res.setdefault((key, name, "cold"), []).append(run(b, q, env, cold))
-            home = os.path.join(tmp, name.replace("+", "_") + "-warmhome")
-            stamps(home, 0)
-            res.setdefault((key, name, "warm"), []).append(run(b, q, env, home))
-            stamps(home, 10)
-            res.setdefault((key, name, "warm+tick"), []).append(run(b, q, env, home))
-            edit()
-            stamps(home, 10)
-            res.setdefault((key, name, "warm+edit"), []).append(run(b, q, env, home))
+            home = os.path.join(tmp, name + "-warmhome")
+            if "warm" in modes:
+                stamps(home, 0)
+                res.setdefault((key, name, "warm"), []).append(run(b, q, env, home))
+            if "warm+tick" in modes:
+                stamps(home, 10)
+                res.setdefault((key, name, "warm+tick"), []).append(run(b, q, env, home))
+            if "warm+edit" in modes:
+                edit()
+                stamps(home, 10)
+                res.setdefault((key, name, "warm+edit"), []).append(run(b, q, env, home))
 
+names = [n for n, _ in bins]
+base = names[0]
 print(f"corpus={corpus} rounds={rounds}")
-print(f"{'query':45} {'mode':10} {'go ms':>9} {'rs+orc ms':>10} {'rs ms':>9} {'go/rs+orc':>9} {'go/rs':>7}  rss go/rs MB")
+print(f"{'query':44} {'mode':10}" + "".join(f" {n + ' ms':>11}" for n in names)
+      + "".join(f" {base + '/' + n:>13}" for n in names[1:]) + "  rss MB   (min ms)")
 for q in queries:
     key = " ".join(q)
-    for mode in ("cold", "warm", "warm+tick", "warm+edit"):
-        if (key, "go", mode) not in res:
+    for mode in modes:
+        if (key, base, mode) not in res:
             continue
-        g = [x[0] for x in res[(key, "go", mode)]]
-        ro = [x[0] for x in res[(key, "rs+oracle", mode)]]
-        r = [x[0] for x in res[(key, "rs", mode)]]
-        gm, rom, rm = statistics.median(g), statistics.median(ro), statistics.median(r)
-        grss = max(x[1] for x in res[(key, "go", mode)])
-        rrss = max(x[1] for x in res[(key, "rs", mode)])
-        print(f"{key[:45]:45} {mode:10} {gm:9.1f} {rom:10.1f} {rm:9.1f} {gm/rom:9.2f} {gm/rm:7.2f}  {grss}/{rrss}"
-              f"   (min {min(g):.0f}/{min(ro):.0f}/{min(r):.0f})")
+        med = {n: statistics.median([x[0] for x in res[(key, n, mode)]]) for n in names}
+        mins = {n: min(x[0] for x in res[(key, n, mode)]) for n in names}
+        rss = "/".join(str(max(x[1] for x in res[(key, n, mode)])) for n in names)
+        print(f"{key[:44]:44} {mode:10}" + "".join(f" {med[n]:11.1f}" for n in names)
+              + "".join(f" {med[base] / med[n]:13.2f}" for n in names[1:])
+              + f"  {rss}   ({'/'.join(f'{mins[n]:.0f}' for n in names)})")
 shutil.rmtree(tmp, ignore_errors=True)
 os.remove(edit_path)

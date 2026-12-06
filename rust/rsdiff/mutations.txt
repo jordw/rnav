@@ -1,0 +1,179 @@
+# Mutation-heavy `files` list (rust/SPIKE-step2-files.md): edits between
+# commands, within and past the walk TTL, aimed at everything Go's per-query
+# walk sees and the Rust walk cache (walkcache.rs) must see too. Runs in any
+# git corpus: it works under zzmut/, keeps root .gitignore edits reversible
+# (backup in .git/), commits only on a scratch copy (see rs-ci-diff), and
+# removes what it made at the end. Run it on a scratch copy or clone.
+#
+# Queries after each step: Q1 literal, Q2 regex, Q3 glob, Q4 scoped, Q5 json.
+!rm -rf zzmut && mkdir -p zzmut/a/b zzmut/only/sub zzmut/sub && cp .gitignore .git/zz-gi-bak 2>/dev/null; true
+!printf 'zzneedle one\n' > zzmut/a/one.txt && printf 'package zz\n\nfunc ZzOne() { _ = "zzneedle go" }\n' > zzmut/a/b/one.go && printf 'zzneedle deep\n' > zzmut/only/sub/deep.txt
+files zzneedle
+files --regex 'zzneedle [a-z]+'
+files 'zzmut/**/*.txt'
+files zzneedle --in zzmut/a
+files zzneedle --json
+# Added within the TTL, into an existing dir and into a dir holding only dirs.
+!printf 'zzneedle two\n' > zzmut/a/two.txt && mkdir -p zzmut/only/new1 && printf 'zzneedle new1\n' > zzmut/only/new1/n.txt
+files zzneedle
+files 'zzmut/**/*.txt'
+files zzneedle --in zzmut/only
+# Records observed safely (past the racy window), then in-place changes only.
+!sleep 3.2
+files zzneedle
+!printf 'zzneedle one grown longer\n' > zzmut/a/one.txt
+files zzneedle
+files --regex 'grown'
+# Same size, mtime put back: Go's index check misses it for a literal (the
+# index still has the old trigrams), a regex reads every file. Both sides
+# must agree in both cases.
+!sleep 3.2
+files zzneedle
+!cp -p zzmut/a/two.txt .git/zz-two && printf 'zzhidden two\n' > zzmut/a/two.txt && touch -r .git/zz-two zzmut/a/two.txt
+files zzhidden
+files --regex 'zzhidden'
+files zzneedle
+# Over the 1 MiB cap and back, in place (the directory does not change).
+!sleep 3.2
+files zzneedle
+!python3 -c "open('zzmut/a/one.txt','w').write('zzneedle big\n' + 'x' * (1 << 20))"
+files zzneedle
+files 'zzmut/**/*.txt'
+!printf 'zzneedle small again\n' > zzmut/a/one.txt
+files zzneedle
+files 'zzmut/**/*.txt'
+# Binary in place.
+!printf 'zzneedle bin\0\n' > zzmut/a/two.txt
+files zzneedle
+files --regex 'zzneedle'
+!printf 'zzneedle two\n' > zzmut/a/two.txt
+# Nested repo: .git dir, then a .git file, then gone.
+!sleep 3.2
+files zzneedle
+!mkdir zzmut/only/sub/.git
+files zzneedle
+files 'zzmut/**/*.txt'
+!rmdir zzmut/only/sub/.git && printf 'gitdir: /nowhere\n' > zzmut/only/sub/.git
+files zzneedle
+!rm zzmut/only/sub/.git
+files zzneedle
+!sleep 3.2
+files zzneedle
+!mkdir zzmut/only/sub/.git
+!sleep 3.2
+files zzneedle
+!rmdir zzmut/only/sub/.git
+files zzneedle
+files zzneedle --in zzmut/only
+# A dir becomes a nested repo while a sibling sorts between it and its
+# subdirs ("n" < "n-b" < "n/x"): its whole old subtree must go.
+!mkdir -p zzmut/n/x zzmut/n-b && printf 'zzneedle n-x\n' > zzmut/n/x/f.txt && printf 'zzneedle n-b\n' > zzmut/n-b/f.txt
+files zzneedle
+!sleep 3.2
+files zzneedle
+!mkdir zzmut/n/.git
+files zzneedle
+!sleep 3.2
+files zzneedle
+!rmdir zzmut/n/.git && mv zzmut/n zzmut/n-gone
+files zzneedle
+!rm -rf zzmut/n-gone zzmut/n-b
+# Nested .gitignore: created, edited in place (same dir), removed.
+!sleep 3.2
+files zzneedle
+!printf 'two.txt\n' > zzmut/a/.gitignore
+files zzneedle
+files 'zzmut/**/*.txt'
+!sleep 3.2
+files zzneedle
+!printf 'one.txt\n' > zzmut/a/.gitignore
+files zzneedle
+files 'zzmut/**/*.txt'
+!sleep 3.2
+!printf 'b/\n' > zzmut/a/.gitignore
+files zzneedle
+!rm zzmut/a/.gitignore
+files zzneedle
+# Root .gitignore: edited in place past the TTL, then removed (the walk's
+# default ignores apply), then restored.
+!sleep 3.2
+files zzneedle
+!printf '\nzzmut/only/\n' >> .gitignore
+files zzneedle
+files 'zzmut/**/*.txt'
+!cp .git/zz-gi-bak .gitignore 2>/dev/null || rm -f .gitignore
+files zzneedle
+!mkdir -p zzmut/build && printf 'zzneedle in build\n' > zzmut/build/b.txt && mv .gitignore .git/zz-gi-moved 2>/dev/null; true
+files zzneedle
+files 'zzmut/**/*.txt'
+!mv .git/zz-gi-moved .gitignore 2>/dev/null; true
+files zzneedle
+# Symlinks: to a file, to a dir; a file replaced by a symlink (atomic).
+!ln -s one.txt zzmut/a/link.txt && ln -s ../a zzmut/sub/dirlink
+files zzneedle
+files 'zzmut/**/*.txt'
+!sleep 3.2
+files zzneedle
+!printf 'zzneedle target\n' > zzmut/target.txt && rm zzmut/a/two.txt && ln -s ../target.txt zzmut/a/two.txt
+files zzneedle
+!rm zzmut/a/two.txt && printf 'zzneedle two\n' > zzmut/a/two.txt
+# Permissions: an unreadable dir, an unreadable file.
+!sleep 3.2
+files zzneedle
+!chmod 000 zzmut/only/sub
+files zzneedle
+files 'zzmut/**/*.txt'
+!chmod 755 zzmut/only/sub && chmod 000 zzmut/a/one.txt
+files zzneedle
+!chmod 644 zzmut/a/one.txt
+files zzneedle
+# Renames: file, dir; a dir replaced by a file and back.
+!mv zzmut/a/one.txt zzmut/a/uno.txt && mv zzmut/only zzmut/solo
+files zzneedle
+files zzneedle --in zzmut/solo
+!rm -rf zzmut/solo/sub && printf 'zzneedle was a dir\n' > zzmut/solo/sub
+files zzneedle
+!sleep 3.2
+!rm zzmut/solo/sub && mkdir zzmut/solo/sub && printf 'zzneedle dir again\n' > zzmut/solo/sub/x.txt
+files zzneedle
+# Atomic-rename edits (what rnav's own commits do), then a burst of files.
+!printf 'zzneedle renamed in\n' > zzmut/a/.tmp && mv zzmut/a/.tmp zzmut/a/uno.txt
+files zzneedle
+!for i in $(seq 1 40); do mkdir -p zzmut/burst/d$i && printf 'zzneedle burst %s\n' $i > zzmut/burst/d$i/f.txt; done
+files zzneedle
+files zzneedle --in zzmut/burst/d7
+files 'zzmut/burst/**/*.txt'
+!sleep 3.2
+!rm -rf zzmut/burst/d1 zzmut/burst/d2 && printf 'zzneedle burst3 edited\n' > zzmut/burst/d3/f.txt
+files zzneedle
+# A name that is not UTF-8: the walk cache steps aside (the query walks).
+# Off: Rust keeps paths as String and misses the hit, walk or no walk (a
+# known diff, rust/README.md "Known issues"; walk.rs needs byte paths).
+#!printf 'zzneedle latin1\n' > "$(printf 'zzmut/caf\351.txt')"
+#files zzneedle
+#!rm -f "$(printf 'zzmut/caf\351.txt')"
+#files zzneedle
+# A .git symlink, dangling then resolving, and a .gitignore symlink: the
+# walk cache steps aside (the query walks), and comes back after.
+!ln -s ../nowhere zzmut/a/b/.git
+files zzneedle
+!mkdir -p zzmut/there && rm zzmut/a/b/.git && ln -s ../../there zzmut/a/b/.git
+files zzneedle
+!rm zzmut/a/b/.git && printf 'uno.txt\n' > zzmut/ign && ln -s ../ign zzmut/a/.gitignore
+files zzneedle
+!rm zzmut/a/.gitignore
+files zzneedle
+# A dir with a future mtime (racy until it is past).
+!touch -d '+1 hour' zzmut/a && printf 'zzneedle future\n' > zzmut/a/future.txt
+files zzneedle
+!sleep 3.2
+!printf 'zzneedle after future\n' > zzmut/a/after.txt
+files zzneedle
+# A commit (the tick sees .git/index move), then the cleanup.
+!git add -A zzmut >/dev/null 2>&1 && git -c user.email=t@t -c user.name=t commit -qm zzmut >/dev/null 2>&1; true
+files zzneedle
+files --regex 'zzneedle (one|two|deep)'
+files zzneedle --context 1
+!rm -rf zzmut && (cp .git/zz-gi-bak .gitignore 2>/dev/null; rm -f .git/zz-gi-bak .git/zz-two); true
+files zzneedle
+files 'zzmut/**/*.txt'

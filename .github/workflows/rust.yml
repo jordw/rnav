@@ -59,8 +59,11 @@ jobs:
   # The native read path and index writer on macOS and Windows: rsdiff on
   # this repo, the synthetic and the platform corpus (rust/rsdiff/platform.txt:
   # backslashes, drive letters, case-variant working dirs, path sort order),
-  # rsdiff-index, rs-writer-ticks and rs-shared-index, with the native
-  # commands switched on through RNAV_RS_NATIVE (scripts/rs-ci-diff --native).
+  # orient/focus (readcmd lists, random files, the readcmd corpus), the
+  # mutation list (walk cache vs the walk; RNAV_RS_WALKCHECK), the symdump
+  # annotations differential on this repo, rsdiff-index, rs-writer-ticks and
+  # rs-shared-index, with the native commands switched on through
+  # RNAV_RS_NATIVE (scripts/rs-ci-diff --native).
   # Linux runs the same, and more, in the rust job. Windows runs under Git Bash.
   native:
     name: native (${{ matrix.os }})

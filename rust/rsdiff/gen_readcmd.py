@@ -20,6 +20,9 @@ corpus, nfiles, seed = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 here = os.path.dirname(os.path.abspath(__file__))
 symdump = sys.argv[4] if len(sys.argv) > 4 else os.path.join(here, "..", "target", "release", "symdump")
 rng = random.Random(seed)
+# One command per line, UTF-8 and LF on every OS (Windows would write the
+# locale's code page and CRLF, and rsdiff would pass the CR on as argv).
+sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 
 PARSE = {".go", ".py", ".pyi", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".rs", ".java",
          ".rb", ".c", ".h", ".cpp", ".cc", ".hpp", ".cxx", ".hxx", ".hh", ".cs", ".kt", ".kts", ".swift",
