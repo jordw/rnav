@@ -31,6 +31,8 @@ mod tabwriter;
 mod trigram;
 #[cfg(unix)]
 mod walk;
+#[cfg(unix)]
+mod walkcache;
 
 fn main() {
     // Raw argv: Go's os.Args are bytes, std::env::args() would panic on

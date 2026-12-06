@@ -34,7 +34,7 @@ pub const DEFAULT_IGNORE: &[&str] = &[
     ".zig-cache",
     ".bundle",
 ];
-const MAX_SIZE: u64 = 1 << 20;
+pub const MAX_SIZE: u64 = 1 << 20;
 
 static NON_UTF8: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

@@ -7,7 +7,10 @@
 #
 #   1. rsdiff: `files` natively in Rust vs Go on this repo's own tree
 #      (common + rnav lists), with separate and with one shared RNAV_HOME,
-#      and on the synthetic adversarial corpus (rust/rsdiff/mkcorpus.sh)
+#      on the synthetic adversarial corpus (rust/rsdiff/mkcorpus.sh), and the
+#      mutation list (rust/rsdiff/mutations.txt: edits between commands, on a
+#      scratch copy of HEAD) with RNAV_RS_WALKCHECK=1 (every Rust query's file
+#      set also checked against a real walk)
 #   2. the index writer: rsdiff-index (the full index, symbols included, and
 #      the trigram half) on this repo and the synthetic corpus, then
 #      rs-writer-ticks (Go- vs Rust-ticked indexes over rounds of edits, the
@@ -41,6 +44,14 @@ step "1. rsdiff on this repo, one shared home"
 RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-shared scripts/rsdiff . rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (shared home)"
 step "1. rsdiff on the synthetic corpus"
 rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_TMP=$T/rsdiff-synth scripts/rsdiff "$T/synth" rust/rsdiff/synthetic.txt || bad "rsdiff (synthetic)"
+
+step "1. rsdiff mutations (index-driven search vs the walk), separate and shared homes"
+for mode in sep shared; do
+  m=$T/mut-$mode; mkdir -p "$m" && git archive HEAD | tar -x -C "$m" && (cd "$m" && git init -q && git add -A &&
+    git -c user.name=t -c user.email=t@t commit -qm init) || { bad "mutations setup"; continue; }
+  sh=""; [ $mode = shared ] && sh=1
+  RSDIFF_SHARED=$sh RNAV_RS_WALKCHECK=1 RSDIFF_TMP=$T/rsdiff-mut-$mode scripts/rsdiff "$m" rust/rsdiff/mutations.txt || bad "rsdiff (mutations, $mode)"
+done
 
 step "2. index writer: generated Go tables are current"
 go run ./tools/golowerdump | cmp - rust/crates/rnav/src/golower_table.rs || bad "golower_table.rs is stale (go run ./tools/golowerdump)"

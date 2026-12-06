@@ -8,6 +8,7 @@ use crate::index;
 use crate::symbols::{self, Cache};
 use crate::tabwriter::TabWriter;
 use crate::walk::{self, Walker};
+use crate::walkcache;
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::os::unix::ffi::OsStrExt;
@@ -278,19 +279,25 @@ fn finish_norm_scope(s: String) -> String {
     s.trim_end_matches('/').to_string()
 }
 
-/// plan.InScope with a repo-relative file.
-fn in_scope(rel: &str, root: &str, scope: &str, cache: &mut HashMap<String, String>) -> bool {
+/// plan.InScope with a repo-relative file; `norm` holds every part of the
+/// scope normalized (`scope_norms`), so the test is pure and shareable.
+fn in_scope(rel: &str, scope: &str, norm: &HashMap<String, String>) -> bool {
     if scope.is_empty() {
         return true;
     }
     if scope.contains(',') {
-        return scope.split(',').any(|s| in_scope(rel, root, s, cache));
+        return scope.split(',').any(|s| in_scope(rel, s, norm));
     }
-    let sc = cache.entry(scope.to_string()).or_insert_with(|| norm_scope(root, scope)).clone();
+    let sc = &norm[scope];
     if sc.is_empty() {
         return true;
     }
     rel == sc || path_base(rel) == sc || rel.ends_with(&format!("/{}", sc)) || rel.starts_with(&format!("{}/", sc))
+}
+
+/// plan.normScope of every part of a (comma-list) scope.
+fn scope_norms(root: &str, scope: &str) -> HashMap<String, String> {
+    scope.split(',').filter(|s| !s.is_empty()).map(|s| (s.to_string(), norm_scope(root, s))).collect()
 }
 
 // --------------------------------------------------------------- rnav dir
@@ -305,20 +312,8 @@ fn normalize_root(root: &Path) -> PathBuf {
 
 /// ondemand.HomeRnavDir.
 pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
-    use sha2::Digest;
     let abs = std::fs::canonicalize(repo_root).unwrap_or(repo_root.to_path_buf());
-    let base = match std::env::var_os("RNAV_HOME").filter(|v| !v.is_empty()) {
-        Some(b) => PathBuf::from(b),
-        None => match std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-            Some(h) => PathBuf::from(h).join(".rnav"),
-            None => return repo_rnav_dir(&abs),
-        },
-    };
-    let h = sha2::Sha256::digest(abs.as_os_str().as_bytes());
-    let hexs: String = h.iter().map(|b| format!("{:02x}", b)).collect();
-    let key =
-        format!("{}_{}", &hexs[..12], abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or("/".into()));
-    let dir = base.join("repos").join(key);
+    let Some(dir) = home_key_dir(&abs) else { return repo_rnav_dir(&abs) };
     if !writable_dir(&dir) {
         return repo_rnav_dir(&abs);
     }
@@ -333,6 +328,32 @@ pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
         }
     }
     dir
+}
+
+/// HomeRnavDir's `$RNAV_HOME/repos/<key>` (or `$HOME/.rnav/...`) for the
+/// canonical root `abs`; None without either variable.
+fn home_key_dir(abs: &Path) -> Option<PathBuf> {
+    use sha2::Digest;
+    let base = match std::env::var_os("RNAV_HOME").filter(|v| !v.is_empty()) {
+        Some(b) => PathBuf::from(b),
+        None => PathBuf::from(std::env::var_os("HOME").filter(|v| !v.is_empty())?).join(".rnav"),
+    };
+    let h = sha2::Sha256::digest(abs.as_os_str().as_bytes());
+    let hexs: String = h.iter().map(|b| format!("{:02x}", b)).collect();
+    let key =
+        format!("{}_{}", &hexs[..12], abs.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or("/".into()));
+    Some(base.join("repos").join(key))
+}
+
+/// The index dir HomeRnavDir would use, if it already exists, found without
+/// creating or writing anything (Go's glob path never touches the index).
+fn existing_rnav_dir(root: &Path) -> Option<PathBuf> {
+    let n = normalize_root(root);
+    let abs = std::fs::canonicalize(&n).unwrap_or(n);
+    if let Some(d) = home_key_dir(&abs).filter(|d| d.is_dir()) {
+        return Some(d);
+    }
+    Some(abs.join(".rnav")).filter(|d| d.is_dir())
 }
 
 fn repo_rnav_dir(abs: &Path) -> PathBuf {
@@ -410,83 +431,147 @@ fn memchr_find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     None
 }
 
-/// codeindex.ContentFilter: None = read everything.
-type PathFilter<'a> = Box<dyn Fn(&str) -> bool + 'a>;
+/// The files a query searches: what the walk would admit now, from the
+/// walk cache (walkcache.rs; index-driven search), or None to walk.
+type FileSet = Option<Vec<walkcache::Admitted>>;
 
-fn content_filter<'a>(rnav_dir: &Path, root: &'a Path, pattern: &[u8]) -> Option<PathFilter<'a>> {
-    let tris = index::query_trigrams(&to_lower(pattern));
-    if tris.is_empty() {
+/// The walk cache's answer, filtered by path (`keep`) before any file is
+/// stat'd. No cache without an index dir, or with RNAV_RS_WALK=1 (tests,
+/// benchmarks: the walk-based search).
+fn file_set(root: &Path, rnav_dir: Option<&Path>, keep: &(dyn Fn(&str) -> bool + Sync)) -> FileSet {
+    if std::env::var_os("RNAV_RS_WALK").is_some_and(|v| v == "1") {
         return None;
     }
-    let cands = index::query(rnav_dir, &tris)?;
-    let files = index::load_file_table(rnav_dir)?;
-    let cand: HashSet<String> = cands.into_iter().collect();
-    let indexed: HashMap<String, (i64, i64)> = files.into_iter().map(|f| (f.path, (f.mtime, f.size))).collect();
-    Some(Box::new(move |rel: &str| {
-        if cand.contains(rel) {
-            return true;
-        }
-        let Some(&(mt, sz)) = indexed.get(rel) else { return true };
-        match std::fs::metadata(root.join(rel)) {
-            Err(_) => true,
-            Ok(md) => index::mtime_nanos(&md) != mt || md.len() as i64 != sz,
-        }
-    }))
+    walkcache::admitted(root, rnav_dir?, keep)
 }
 
-/// search.Fulltext.
-fn fulltext(root: &Path, rnav_dir: &Path, pattern: &[u8]) -> Vec<LineMatch> {
-    let pred = content_filter(rnav_dir, root, pattern);
+/// Grep `rels` (in no order) on a few threads; `hits` returns a file's
+/// matching lines.
+fn grep_files(root: &Path, rels: &[&str], hits: &(dyn Fn(&str, &[u8]) -> Vec<LineMatch> + Sync)) -> Vec<LineMatch> {
+    walkcache::par_map(rels, |rel| match std::fs::read(root.join(rel)) {
+        Ok(data) => hits(rel, &data),
+        Err(_) => Vec::new(),
+    })
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// search.Fulltext's per-file body: the lines containing the pattern.
+fn fulltext_hits(rel: &str, data: &[u8], has: &(dyn Fn(&[u8]) -> bool + Sync)) -> Vec<LineMatch> {
     let mut out = Vec::new();
-    let finder = (!pattern.is_empty())
-        .then(|| regex::bytes::Regex::new(&regex::escape(&String::from_utf8_lossy(pattern))).ok())
-        .flatten();
-    let has = |d: &[u8]| -> bool {
-        match &finder {
-            // A literal regex is a memmem search; only valid for UTF-8 patterns.
-            Some(f) if std::str::from_utf8(pattern).is_ok() => f.is_match(d),
-            _ => contains(d, pattern),
+    if !has(data) || walk::is_binary(data) {
+        return out;
+    }
+    for (n, line) in lines_of(data) {
+        if has(line) {
+            out.push(LineMatch { path: rel.to_string(), line: n, text: trim_right_cr(line).to_vec() });
         }
-    };
-    Walker::new(root).each(|rel| {
-        if let Some(p) = &pred {
-            if !p(&rel) {
-                return;
-            }
-        }
-        let Ok(data) = std::fs::read(root.join(&rel)) else { return };
-        if !has(&data) || walk::is_binary(&data) {
-            return;
-        }
-        for (n, line) in lines_of(&data) {
-            if has(line) {
-                out.push(LineMatch { path: rel.clone(), line: n, text: trim_right_cr(line).to_vec() });
-            }
-        }
-    });
+    }
     out
 }
 
-/// search.Regex.
-fn regex_search(root: &Path, re: &regex::bytes::Regex, go_src: &str) -> Vec<LineMatch> {
-    let whole = goregex::compile(&format!("(?m){}", go_src)).ok();
-    let mut out = Vec::new();
-    Walker::new(root).each(|rel| {
-        let Ok(data) = std::fs::read(root.join(&rel)) else { return };
-        if let Some(w) = &whole {
-            if !w.is_match(&goregex::go_lossy(&data)) {
+/// search.Fulltext over `set` (or a walk), reading only what `keep` passes
+/// and codeindex.ContentFilter admits: a trigram candidate, a file the index
+/// does not list, or one whose stat differs from the index's (or cannot be
+/// taken). A pattern with no trigram, or no usable index, reads every file.
+fn fulltext(
+    root: &Path,
+    rnav_dir: &Path,
+    pattern: &[u8],
+    set: &FileSet,
+    keep: &(dyn Fn(&str) -> bool + Sync),
+) -> Vec<LineMatch> {
+    let tris = index::query_trigrams(&to_lower(pattern));
+    index::with_content_filter(rnav_dir, &tris, |pred| {
+        walkcache::mark("content filter loaded");
+        let finder = (!pattern.is_empty())
+            .then(|| regex::bytes::Regex::new(&regex::escape(&String::from_utf8_lossy(pattern))).ok())
+            .flatten();
+        let utf8 = std::str::from_utf8(pattern).is_ok();
+        let has = |d: &[u8]| -> bool {
+            match &finder {
+                // A literal regex is a memmem search; only valid for UTF-8 patterns.
+                Some(f) if utf8 => f.is_match(d),
+                _ => contains(d, pattern),
+            }
+        };
+        // None: read it whatever its stat; Some(entry): compare the stat.
+        let lookup = |rel: &str| -> Option<(i64, i64)> {
+            let m = pred?;
+            match m.get(rel.as_bytes()) {
+                Some(&(mt, sz, false)) => Some((mt, sz)),
+                _ => None,
+            }
+        };
+        if let Some(set) = set {
+            let rels: Vec<&str> = set
+                .iter()
+                .filter(|a| keep(&a.rel) && lookup(&a.rel).is_none_or(|(mt, sz)| mt != a.mtime || sz != a.size as i64))
+                .map(|a| a.rel.as_str())
+                .collect();
+            return grep_files(root, &rels, &|rel, data| fulltext_hits(rel, data, &has));
+        }
+        let mut out = Vec::new();
+        Walker::new(root).each(|rel| {
+            if !keep(&rel) {
                 return;
             }
+            if let Some((mt, sz)) = lookup(&rel) {
+                if let Ok(md) = std::fs::metadata(root.join(&rel)) {
+                    if index::mtime_nanos(&md) == mt && md.len() as i64 == sz {
+                        return;
+                    }
+                }
+            }
+            let Ok(data) = std::fs::read(root.join(&rel)) else { return };
+            out.extend(fulltext_hits(&rel, &data, &has));
+        });
+        out
+    })
+}
+
+/// search.Regex's per-file body, with the `(?m)` whole-file precheck.
+fn regex_hits(rel: &str, data: &[u8], re: &regex::bytes::Regex, whole: Option<&regex::bytes::Regex>) -> Vec<LineMatch> {
+    let mut out = Vec::new();
+    if let Some(w) = whole {
+        if !w.is_match(&goregex::go_lossy(data)) {
+            return out;
         }
-        if walk::is_binary(&data) {
+    }
+    if walk::is_binary(data) {
+        return out;
+    }
+    for (n, line) in lines_of(data) {
+        let line = trim_right_cr(line);
+        if re.is_match(&goregex::go_lossy(line)) {
+            out.push(LineMatch { path: rel.to_string(), line: n, text: line.to_vec() });
+        }
+    }
+    out
+}
+
+/// search.Regex over `set` (or a walk): every file is read, as in Go (no
+/// trigram pruning for a regex).
+fn regex_search(
+    root: &Path,
+    re: &regex::bytes::Regex,
+    go_src: &str,
+    set: &FileSet,
+    keep: &(dyn Fn(&str) -> bool + Sync),
+) -> Vec<LineMatch> {
+    let whole = goregex::compile(&format!("(?m){}", go_src)).ok();
+    if let Some(set) = set {
+        let rels: Vec<&str> = set.iter().filter(|a| keep(&a.rel)).map(|a| a.rel.as_str()).collect();
+        return grep_files(root, &rels, &|rel, data| regex_hits(rel, data, re, whole.as_ref()));
+    }
+    let mut out = Vec::new();
+    Walker::new(root).each(|rel| {
+        if !keep(&rel) {
             return;
         }
-        for (n, line) in lines_of(&data) {
-            let line = trim_right_cr(line);
-            if re.is_match(&goregex::go_lossy(line)) {
-                out.push(LineMatch { path: rel.clone(), line: n, text: line.to_vec() });
-            }
-        }
+        let Ok(data) = std::fs::read(root.join(&rel)) else { return };
+        out.extend(regex_hits(&rel, &data, re, whole.as_ref()));
     });
     out
 }
@@ -524,12 +609,15 @@ fn word_only(lines: Vec<LineMatch>, pattern: &[u8]) -> Vec<LineMatch> {
 }
 
 /// searchLines.
+#[allow(clippy::too_many_arguments)] // Go's four, the output, and the index-driven file set
 fn search_lines(
     root: &Path,
     rnav_dir: &Path,
     patterns: &[Arg],
     regex: bool,
     word: bool,
+    set: &FileSet,
+    keep: &(dyn Fn(&str) -> bool + Sync),
     o: &mut Out,
 ) -> Result<(Vec<LineMatch>, String), Exit> {
     let mut mode = String::from("fulltext");
@@ -548,11 +636,11 @@ fn search_lines(
                 }
             };
             let p = String::from_utf8(p).unwrap(); // compile_bytes accepted it
-            all.extend(regex_search(root, &re, &p));
+            all.extend(regex_search(root, &re, &p, set, keep));
         }
     } else {
         for p in patterns {
-            let mut lines = fulltext(root, rnav_dir, p);
+            let mut lines = fulltext(root, rnav_dir, p, set, keep);
             if word {
                 lines = word_only(lines, p);
             }
@@ -630,7 +718,7 @@ fn loop_at(cache: &Cache, rel: &str, line: i64, text: &[u8], cols: &[regex::byte
 
 static REGEX_SYNTAX: &str = r"\\[|()bswd]|\.\*|\.\+|^\^|\$$|\[[^\]]+\]|\([^)]*\|[^)]*\)";
 
-fn regex_hint(root: &Path, patterns: &[Arg]) -> Vec<u8> {
+fn regex_hint(root: &Path, patterns: &[Arg], set: &FileSet) -> Vec<u8> {
     let rs = regex::bytes::Regex::new(REGEX_SYNTAX).unwrap();
     let mut b = Vec::new();
     for p in patterns {
@@ -639,7 +727,7 @@ fn regex_hint(root: &Path, patterns: &[Arg]) -> Vec<u8> {
         }
         let re = go_replacer(p);
         let n: i64 = match goregex::compile_bytes(&re) {
-            Ok(rx) => regex_search(root, &rx, std::str::from_utf8(&re).unwrap()).len() as i64,
+            Ok(rx) => regex_search(root, &rx, std::str::from_utf8(&re).unwrap(), set, &|_| true).len() as i64,
             Err(_) => -1,
         };
         b.extend_from_slice(
@@ -734,15 +822,17 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         return Err(die(o, "rnav files: needs a pattern (fulltext, or a path glob)\n", 2));
     }
     let patterns = args;
-    let mut scope_cache = HashMap::new();
+    let scope_s = String::from_utf8_lossy(&scope).into_owned();
+    let norms = scope_norms(&root_s, &scope_s);
+    let keep = |rel: &str| in_scope(rel, &scope_s, &norms);
 
     if patterns.len() == 1 && !regex && is_glob(&patterns[0]) {
         let pattern = &patterns[0];
-        let mut matches: Vec<String> =
-            Walker::new(&root).collect().into_iter().filter(|r| match_glob(pattern, r)).collect();
-        if !scope.is_empty() {
-            matches.retain(|m| in_scope(m, &root_s, &String::from_utf8_lossy(&scope), &mut scope_cache));
-        }
+        let glob_keep = |r: &str| match_glob(pattern, r) && keep(r);
+        let mut matches: Vec<String> = match file_set(&root, existing_rnav_dir(&root).as_deref(), &glob_keep) {
+            Some(set) => set.into_iter().map(|a| a.rel).collect(),
+            None => Walker::new(&root).collect().into_iter().filter(|r| glob_keep(r)).collect(),
+        };
         matches.sort();
         if as_json {
             let mut j = Vec::new();
@@ -774,12 +864,17 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
 
     // Fulltext.
     let rnav_dir = home_rnav_dir(&normalize_root(&root));
+    walkcache::mark("start");
     index::ensure_fresh(&root, &rnav_dir);
-    let (mut lines, mode) = search_lines(&root, &rnav_dir, &patterns, regex, word, o)?;
+    walkcache::mark("index fresh");
+    // Index-driven: the files the walk would admit now (walkcache.rs),
+    // read only where the index or their stat says they may match.
+    let set = file_set(&root, Some(&rnav_dir), &keep);
+    let (mut lines, mode) = search_lines(&root, &rnav_dir, &patterns, regex, word, &set, &keep, o)?;
+    walkcache::mark("searched");
     let mut mode = mode.into_bytes();
     if !scope.is_empty() {
-        let sc = String::from_utf8_lossy(&scope).into_owned();
-        lines.retain(|l| in_scope(&l.path, &root_s, &sc, &mut scope_cache));
+        lines.retain(|l| keep(&l.path));
         mode.extend_from_slice(b", in ");
         mode.extend_from_slice(&scope);
     }
@@ -923,7 +1018,12 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         );
     }
     if n_all == 0 && !regex {
-        let h = regex_hint(&root, &patterns);
+        // The hint's regex runs over the whole repo, whatever the scope.
+        let h = if scope.is_empty() {
+            regex_hint(&root, &patterns, &set)
+        } else {
+            regex_hint(&root, &patterns, &file_set(&root, Some(&rnav_dir), &|_| true))
+        };
         o.stderr.extend_from_slice(&h);
     }
     Ok(())
