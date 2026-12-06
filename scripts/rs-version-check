@@ -9,7 +9,8 @@
 # computes the same string in build.rs (rust/crates/rnav/src/buildvcs.rs).
 # This script checks that computation against Go itself:
 #   1. this checkout: <rnav-go> (built from it just before) against the
-#      algorithm run now (`rnav __buildvcs .`), and the string baked into
+#      algorithm run now (`rnav __buildvcs .`; or $RS_VCS_AT_BUILD, its
+#      output saved when <rnav-go> was built), and the string baked into
 #      <rust rnav> against the same (a dev build's `+dirty` is fixed when
 #      build.rs last ran, so a lag there is reported, not failed);
 #   2. scratch clones of HEAD in every state the algorithm distinguishes:
@@ -27,7 +28,10 @@ ok() { pass=$((pass+1)); echo "ok    $1: $2"; }
 bad() { failed=$((failed+1)); echo "FAIL  $1: go '$2' rs '$3'"; }
 vcs() { (cd "$1" && RNAV_RS_NATIVE=__buildvcs RNAV_GO=/nonexistent "$RS" __buildvcs . | tr -d '\r'); }
 
-g=$("$GO_BIN" version | tr -d '\r'); r=$(vcs "$here")
+# RS_VCS_AT_BUILD: the algorithm's answer saved when <rnav-go> was built
+# (rs-ci-diff), so a file written during a long run does not count.
+g=$("$GO_BIN" version | tr -d '\r')
+if [ -n "${RS_VCS_AT_BUILD:-}" ]; then r=$(cat "$RS_VCS_AT_BUILD"); else r=$(vcs "$here"); fi
 [ "$g" = "$r" ] && ok "this checkout (algorithm)" "$g" || bad "this checkout (algorithm)" "$g" "$r"
 b=$(RNAV_RS_NATIVE=version RNAV_GO=/nonexistent "$RS" version | tr -d '\r')
 if [ "$b" = "$r" ]; then ok "this checkout (baked into rnav)" "$b"
