@@ -3,6 +3,7 @@
 # (rust/README.md, "Harnesses"). CI runs it on Linux; it is the local
 # pre-push check too. Needs go, cargo, python3 and git on PATH.
 #
+# go-only-begin
 #   scripts/rs-ci-diff [--native] [--record | --check] [scratch dir]
 #
 # Modes (rust/golden/README.md):
@@ -14,6 +15,15 @@
 #              an intentional behaviour change, once Go is gone
 #   --check    Rust runs alone and must equal rust/golden/ byte for byte
 #              (no go anywhere: not on PATH, not built)
+# go-only-else
+# #   scripts/rs-ci-diff [--native] [--check | --record] [scratch dir]
+# #
+# # Modes (rust/golden/README.md; the goldens are Go's outputs, frozen at the
+# # cutover, and re-recorded from Rust after an intentional change):
+# #   --check    (default) rnav must equal rust/golden/ byte for byte
+# #   --record   rnav's outputs are written to rust/golden/: an intentional
+# #              behaviour change; review `git diff rust/golden`, then commit
+# go-only-end
 #
 # --native: only what depends on the OS (the macOS and Windows CI jobs):
 # steps 1, 2, 5, 6, 7 and 8 with the rnav crate alone, and step 3's annotations
@@ -80,6 +90,7 @@
 # Env: RSDIFF_SEED (default 1) seeds 3, 4, 6 and 7; RS_CI_CASES scales 4, 6 and 7.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
+# go-only-begin
 native=0; gmode=diff
 while :; do
   case ${1:-} in
@@ -90,6 +101,17 @@ while :; do
     *) break;;
   esac
 done
+# go-only-else
+# native=0; gmode=check
+# while :; do
+#   case ${1:-} in
+#     --native) native=1; shift;;
+#     --record|--record-from-rust) gmode=record; export RS_GOLDEN_FROM=rust; shift;;
+#     --check) gmode=check; shift;;
+#     *) break;;
+#   esac
+# done
+# go-only-end
 case $gmode in diff) unset RS_GOLDEN;; *) export RS_GOLDEN=$gmode;; esac
 golden_os=$(python3 "$here/rust/golden/golden.py" os)
 T=${1:-$(mktemp -d)}; mkdir -p "$T"
@@ -104,11 +126,13 @@ exe=""; [ "$golden_os" = windows ] && exe=.exe
 # makes that the tree's state now, as the Go build below sees it.
 touch rust/crates/rnav/build.rs
 if [ $native = 1 ]; then (cd rust && cargo build --release -q -p rnav && cargo build --release -q -p parsers --bin symdump) || exit 1; else (cd rust && cargo build --release -q) || exit 1; fi
+# go-only-begin
 if [ $gmode = check ] || [ "${RS_GOLDEN_FROM:-go}" = rust ]; then
   : # No Go: RNAV_GO names a file that does not exist, so a hand-off fails loudly (exit 2).
 else
   go build -o "$T/rnav-go$exe" . || exit 1
 fi
+# go-only-end
 # The dev version string as the tree is now, next to the Go build (step 8).
 (RNAV_RS_NATIVE=__buildvcs rust/target/release/rnav$exe __buildvcs . | tr -d '\r') > "$T/vcs-at-build"
 export RNAV_GO=$T/rnav-go$exe RNAV_RS=$here/rust/target/release/rnav$exe
