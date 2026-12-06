@@ -22,6 +22,7 @@
 # <dir>-subsrc (the submodule's source); in <dir>: shallow/ (a depth-2
 # clone, ignored).
 set -euo pipefail
+odd=$(cd "$(dirname "$0")" && pwd)/oddnames.py # non-UTF-8 and U+10FFxx names (macOS: skipped)
 d=$1
 rm -rf "$d" "$d-nogit" "$d-unborn" "$d-subsrc"
 mkdir -p "$d" "$d-nogit" "$d-unborn" "$d-subsrc"
@@ -166,6 +167,7 @@ printf '\x00\x01\x02binary\x00' > bin/blob.bin
 printf '#!/bin/sh\necho hi\n' > tool.sh
 printf 'package l\n\nfunc Linked() {}\n' > go/link.go
 if printf 'package bad\n\nfunc Bad() {}\n' > "$(printf 'go/bad\377.go')" 2>/dev/null; then :; fi
+python3 "$odd" .
 git add -A && commit -m 'c1 root' && git tag c1
 
 # c2
@@ -224,6 +226,16 @@ chmod +x tool.sh
 rm go/link.go && ln -s server.go go/link.go
 sed -i.bak 's/return s;/return s + "";/' ts/util.ts && rm ts/util.ts.bak
 sed -i.bak 's/go test .\/\.\.\./go test -race .\/.../' yml/ci.yml && rm yml/ci.yml.bak
+python3 - <<'P' # c2 edits the odd names: a symbol added, one deleted, one renamed
+import glob, os
+for p in glob.glob('odd/caf*.go') + glob.glob('odd/d*ir/inner.go'):
+    s = open(p, 'rb').read()
+    open(p, 'wb').write(s.replace(b'func ZzOddCaller() {}', b'func ZzOddCaller() { _ = 2 }\n\nfunc ZzOddNew() {}'))
+for p in glob.glob('odd/*lead.py'):
+    os.remove(p)
+for p in glob.glob('odd/hi*.txt'):
+    os.rename(p, p.replace('hi', 'moved', 1))
+P
 printf 'public class A {\n    void f(int x) {\n        System.out.println(x + 1);\n    }\n    void f(String s) {\n        System.out.println(s);\n    }\n    void f() {}\n}\n' > java/A.java
 git add -A && commit -m 'c2 edits, renames, delete, binary, mode, symlink' && git tag c2
 

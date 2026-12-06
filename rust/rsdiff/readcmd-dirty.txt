@@ -55,7 +55,8 @@ orient --address Later
 !sleep 3.2
 orient OnlyDirty
 focus Server:Dirty1
-# a name that is not UTF-8: Rust hands the whole command to Go
+# a name that is not UTF-8 (in the dirty tracker, the walk and the output):
+# native, as every path (rust/SPIKE-step6-bytepaths.md)
 !printf 'package server\n\nfunc OddName() {}\n' > "go/od$(printf '\377')d.go"
 !sleep 3.2
 orient OddName

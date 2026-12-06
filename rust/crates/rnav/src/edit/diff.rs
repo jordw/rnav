@@ -204,7 +204,7 @@ pub fn unified_diff(label: &str, old: &[u8], new: &[u8]) -> Vec<u8> {
     if hunks.is_empty() {
         return Vec::new();
     }
-    let mut b = format!("--- a/{label}\n+++ b/{label}\n").into_bytes();
+    let mut b = crate::bstr::dec(&format!("--- a/{label}\n+++ b/{label}\n")).into_owned();
     for h in hunks {
         b.extend_from_slice(&h);
     }

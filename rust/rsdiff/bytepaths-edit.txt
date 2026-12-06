@@ -1,0 +1,48 @@
+# One sequence on mkcorpus-edit.sh's corpus (scripts/rsdiff-edit): the edit
+# commands on paths that are not UTF-8 and in U+10FF00..U+10FFFF
+# (rust/rsdiff/oddnames.py's odd/ tree; macOS skips the non-UTF-8 names, and
+# those lines then compare two errors). rust/SPIKE-step6-bytepaths.md.
+# U+10FF41 is $'\xf4\x8f\xbd\x81', U+10FFFF $'\xf4\x8f\xbf\xbf'.
+plan replace --old zzodd --new zzODD
+plan replace --old zzodd --new zzODD --in odd
+commit replace --old 'zzodd plain' --new 'zzodd PLAIN' --all
+commit replace --old 'zzodd in a loop' --new 'zzodd looped' --in $'odd/caf\xff.go'
+commit replace --old zzodd --new zzODD --in $'odd/d\xffir' --all
+commit replace --old zzodd --new zzODD --in $'odd/d\xffir'
+commit replace --in $'odd/caf\xff.go:ZzOddCaller' --new 'func ZzOddCaller() { _ = 1 }'
+focus $'odd/caf\xff.go'
+commit replace --in $'odd/caf\xff.go:ZzOdd' --old 'return 1' --new 'return 2'
+commit replace --in $'odd/caf\xff.go:3-4' --new $'// ZzOdd: three\nfunc ZzOdd() int {'
+plan replace --in $'odd/caf\xff.go:1-2' --new 'package odd'
+commit replace --in $'odd/\xf4\x8f\xbd\x81dir/\xf4\x8f\xbf\xbf.py' <<< $'<<<<<<< old\ndef ZzOddCaller(x):\n=======\ndef ZzOddCaller(x, y=1):\n>>>>>>> new'
+commit replace <<< $'<<<<<<< odd/plain.go\nfunc ZzOddCaller() {}\n=======\nfunc ZzOddCaller() { return }\n>>>>>>> new\n<<<<<<< odd/mix\xf4\x8f\xbd\x81\xff.go\nfunc ZzOddCaller() {}\n=======\nfunc ZzOddCaller() { return }\n>>>>>>> new'
+commit replace <<< $'<<<<<<< odd/caf\xff.go\nnot there\n=======\nx\n>>>>>>> new'
+commit insert --after $'odd/caf\xff.go:ZzOdd' --content 'func ZzAfter() {}'
+commit insert --before $'odd/d\xffir/deeper/x.rb:ZzOdd' --content '# above'
+commit insert --after $'odd/hi\xf4\x8f\xbd\x81.txt' --content 'tail line'
+commit insert --after $'odd/hi\xf4\x8f\xbd\x81.txt:1' --content 'second line'
+commit drop --in $'odd/hi\xf4\x8f\xbd\x81.txt:1-1'
+plan drop --in $'odd/tail\xc3:1-1'
+commit drop --in $'odd/tail\xc3:1-1'
+commit create $'odd/new\xff.go' --content $'package odd\n\nfunc ZzNew() {}\n'
+commit create $'odd/n\xffdir/deep/new.txt' --content 'zzodd created'
+commit create $'odd/\xf4\x8f\xbd\x81new.txt' --content 'zzodd created hi'
+commit create $'odd/new\xff.go' --content 'again'
+orient ZzNew
+focus $'odd/new\xff.go:ZzNew'
+commit replace --in $'odd/nosuch\xff.go' --old a --new b
+commit insert --after $'odd/nosuch\xff.go:Sym' --content x
+commit drop --in $'odd/nosuch\xff.go:1-2'
+plan set $'odd/no\xff.json' a 1
+!printf '{"a": 1}\n' > "$(printf 'odd/s\377.json')" 2>/dev/null; printf 'k: v\n' > "$(printf 'odd/s\364\217\275\201.yaml')"; true
+plan set $'odd/s\xff.json' a 2
+commit set $'odd/s\xff.json' a 2
+commit set $'odd/s\xf4\x8f\xbd\x81.yaml' k w
+@odd commit replace --in plain.go --old ZzOddCaller --new ZzOddCaller2 --all
+&cd $'odd/d\xffir' && "$B" commit replace --in inner.go --old 'package inner' --new 'package inner2'
+&cd $'odd/d\xffir' && "$B" commit insert --after deeper/x.rb:ZzOdd --content '# after'
+# --verify: the check's changed-file list carries the bytes
+!mkdir -p .rnav && printf '#!/bin/sh\nprintf "[%%s]\\n" "$RNAV_CHANGED_FILES"\nexit 0\n' > .rnav/verify && chmod +x .rnav/verify
+commit replace --in $'odd/caf\xff.go' --old 'return 2' --new 'return 3' --verify
+commit create $'odd/v\xff.txt' --content v --verify
+!rm -rf .rnav

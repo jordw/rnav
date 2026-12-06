@@ -239,6 +239,10 @@ puts names on it, every command goes to Go unless `RNAV_RS_NATIVE` lists it
 | `main.rs` `changed` arm | the big-stack thread cannot start | resource |
 | `index.rs` `ensure_fresh` → `rnav-go __ensure-index` (`find_go`) | `NeedGo::NonUtf8Path` (a walked, indexed or dirty-tracked path not UTF-8), `NeedGo::NoStack`, or `RNAV_RS_GO_WRITER=1` (debugging) | the index write goes to Go's writer |
 
+**Update (SPIKE-step6-bytepaths.md):** the non-UTF-8 rows above are gone
+(`paths_utf8`, `exit`/`before_write`, readcmd's non-UTF-8 cases and
+`NeedGo::NonUtf8Path`), and `files` finds hits in such files.
+
 **Not a hand-off, but Go-only today:** `files` misses hits in files whose
 name is not UTF-8 (README "Known issues"); `RNAV_CPUPROFILE`.
 

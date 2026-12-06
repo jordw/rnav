@@ -9,10 +9,8 @@
 //! - `get_symbol`, `get_symbols_by_file`: a live parse of one file (Parse +
 //!   resolveReceivers, as parseFile), cached per process.
 //!
-//! Go keeps paths as bytes; this port keeps them as Strings. A path that is
-//! not UTF-8 (in the index, the tracker or a walk) is recorded with
-//! `walk::note_non_utf8` and the command hands itself to Go
-//! (readcmd::run), so no lossy path ever reaches the output.
+//! Paths are `bstr`-encoded Strings (Go's bytes, losslessly); messages that
+//! hold one are decoded to Go's bytes where they are rendered.
 //!
 //! Where Go iterates a map (parseCandidateFiles's and parseAll's results),
 //! its order is random; this port takes files in path order. Only an
@@ -84,13 +82,13 @@ impl Error {
                         format!("{}:{} ({})", rel, c.start_line, c.typ)
                     })
                     .collect();
-                format!(
+                crate::bstr::dec(&format!(
                     "symbol {} is ambiguous ({} definitions): {} — use [file] <symbol> to disambiguate",
                     quote(name),
                     candidates.len(),
                     parts.join(", ")
-                )
-                .into_bytes()
+                ))
+                .into_owned()
             }
         }
     }
@@ -110,7 +108,7 @@ pub fn path_error(op: &str, path: &str, e: &std::io::Error) -> String {
 /// when the read does, e.g. a directory).
 pub fn read_file(path: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
-    let mut f = crate::fsx::open(path).map_err(|e| path_error("open", path, &e))?;
+    let mut f = crate::fsx::open(crate::bstr::os(path)).map_err(|e| path_error("open", path, &e))?;
     let mut v = Vec::new();
     f.read_to_end(&mut v).map_err(|e| path_error("read", path, &e))?;
     Ok(v)
@@ -302,13 +300,7 @@ impl SymIndex {
             if pos + pl + 16 > ft.len() {
                 break;
             }
-            let p = match std::str::from_utf8(&ft[pos..pos + pl]) {
-                Ok(s) => s.to_string(),
-                Err(_) => {
-                    walk::note_non_utf8();
-                    String::from_utf8_lossy(&ft[pos..pos + pl]).into_owned()
-                }
-            };
+            let p = crate::bstr::enc(&ft[pos..pos + pl]);
             pos += pl;
             sizes.push(u64le(ft, pos + 8) as i64);
             pos += 16;
@@ -429,15 +421,9 @@ fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
         if t.is_empty() || t == b"1" {
             continue;
         }
-        match std::str::from_utf8(t) {
-            Ok(s) => set.push(s.to_string()),
-            Err(_) => {
-                walk::note_non_utf8();
-                set.push(String::from_utf8_lossy(t).into_owned());
-            }
-        }
+        set.push(crate::bstr::enc(t));
     }
-    set.sort();
+    set.sort_by(|a, b| crate::bstr::cmp(a, b));
     set.dedup();
     set
 }
@@ -490,7 +476,7 @@ impl Store {
             return p.clone();
         }
         let r = (|| {
-            fs::metadata(abs).map_err(|e| path_error("stat", abs, &e))?;
+            fs::metadata(crate::bstr::os(abs)).map_err(|e| path_error("stat", abs, &e))?;
             if !parseable(abs) {
                 return Ok(Rc::new(Vec::new()));
             }
@@ -523,7 +509,7 @@ impl Store {
     /// GetSymbol: definitions over implementations, then the largest span;
     /// symbols without a valid span are skipped.
     pub fn get_symbol(&self, file: &str, name: &[u8]) -> Result<SymbolInfo, Error> {
-        let syms = self.parse_file(&self.abs_path(file)).map_err(|e| Error::Msg(e.into_bytes()))?;
+        let syms = self.parse_file(&self.abs_path(file)).map_err(|e| Error::Msg(crate::bstr::dec(&e).into_owned()))?;
         let is_def = |t: &str| matches!(t, "struct" | "class" | "enum" | "type" | "interface" | "variable");
         let span = |s: &SymbolInfo| s.end_line as i64 - s.start_line as i64;
         let mut best: Option<&SymbolInfo> = None;
@@ -549,10 +535,10 @@ impl Store {
         let q = quote(name);
         let syms = match self.parse_file(&self.abs_path(file)) {
             Ok(s) => s,
-            Err(_) => return format!("symbol {q} not found in {file}").into_bytes(),
+            Err(_) => return crate::bstr::dec(&format!("symbol {q} not found in {file}")).into_owned(),
         };
         if syms.is_empty() {
-            return format!("symbol {q} not found in {file} (no symbols found)").into_bytes();
+            return crate::bstr::dec(&format!("symbol {q} not found in {file} (no symbols found)")).into_owned();
         }
         let lname = to_lower(name);
         let mut best: Option<&[u8]> = None;
@@ -582,9 +568,9 @@ impl Store {
         }
         match best {
             Some(b) if !b.is_empty() => {
-                format!("symbol {q} not found in {file} — did you mean {}?", quote(b)).into_bytes()
+                crate::bstr::dec(&format!("symbol {q} not found in {file} — did you mean {}?", quote(b))).into_owned()
             }
-            _ => format!("symbol {q} not found in {file}").into_bytes(),
+            _ => crate::bstr::dec(&format!("symbol {q} not found in {file}")).into_owned(),
         }
     }
 
@@ -701,7 +687,7 @@ impl Store {
     /// parseAll: every Supported file of the walk, parsed (in path order;
     /// Go's map order is random).
     fn parse_all(&self) -> BTreeMap<String, Rc<Vec<SymbolInfo>>> {
-        let root = PathBuf::from(&self.root);
+        let root = crate::bstr::os(&self.root);
         let mut out = BTreeMap::new();
         for rel in walk::Walker::new(&root).collect() {
             let abs = join(&self.root, &rel);
@@ -750,7 +736,7 @@ impl Store {
         if tris.is_empty() {
             return self.parse_all();
         }
-        let has_text = |p: &str| crate::fsx::read(p).is_ok_and(|d| contains(&to_lower(&d), &lower));
+        let has_text = |p: &str| crate::fsx::read(crate::bstr::os(p)).is_ok_and(|d| contains(&to_lower(&d), &lower));
         let mut out = BTreeMap::new();
         let handled: HashSet<String> = cand.iter().filter_map(|p| crate::files::rel(&self.root, p)).collect();
         for p in &cand {

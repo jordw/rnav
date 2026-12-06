@@ -275,10 +275,11 @@ fn fix_long_path(p: &Path) -> std::path::PathBuf {
     {
         return p.to_path_buf();
     }
-    let s = p.to_string_lossy();
-    let mut n = s.len(); // Go's len(path): UTF-8 bytes, U+FFFD for a lone surrogate
+    // Go's len(path): its WTF-8 bytes (a lone surrogate is 3).
+    let s = crate::bstr::from_path(p);
+    let mut n = p.as_os_str().as_encoded_bytes().len();
     if !crate::gopath::OS.is_abs(&s) {
-        n += std::env::current_dir().map(|d| d.to_string_lossy().len()).unwrap_or(0) + 1;
+        n += std::env::current_dir().map(|d| d.as_os_str().as_encoded_bytes().len()).unwrap_or(0) + 1;
     }
     if n < 248 {
         return p.to_path_buf();

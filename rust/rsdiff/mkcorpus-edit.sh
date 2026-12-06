@@ -5,6 +5,7 @@
 # generated files, doc comments, decorators and preprocessor lines, one
 # basename in two dirs, YAML addresses.
 set -euo pipefail
+odd=$(cd "$(dirname "$0")" && pwd)/oddnames.py # non-UTF-8 and U+10FFxx names (macOS: skipped)
 d=$1
 rm -rf "$d"; mkdir -p "$d" && cd "$d"
 printf 'package p\r\n\r\n// A doc.\r\nfunc A() int {\r\n\treturn 1\r\n}\r\n\r\n// B doc\r\n// more B.\r\nfunc B() int {\r\n\treturn 1\r\n}\r\n\r\ntype T struct{ same int }\r\n\r\nfunc (t T) M() {}\r\n' > crlf.go
@@ -21,5 +22,7 @@ printf 'package pkg\n\nfunc O() {}\n' > other/a.go
 printf 'say "hi" $HOME\nsame\n' > sub/esc.txt
 printf 'plain text, no newline' > sub/plain.txt
 ln -s crlf.go link.go
-git init -q . && git -c user.name=t -c user.email=t@t.invalid -c core.autocrlf=false add -A \
+git init -q .
+python3 "$odd" .
+git -c user.name=t -c user.email=t@t.invalid -c core.autocrlf=false add -A \
   && git -c user.name=t -c user.email=t@t.invalid commit -qm init

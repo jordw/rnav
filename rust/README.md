@@ -31,6 +31,9 @@ unknown commands, `version` and `install`, from the same AGENTS.md and
 help/*.md Go embeds.
 `refs` runs natively too (`RNAV_RS_NATIVE=refs`, every OS;
 `SPIKE-step3-refs.md`), on the comment/string classifier crate `crates/refs`.
+Paths are Go's bytes end to end: names that are not UTF-8 (Windows: not
+UTF-16) run natively in every command and in the index writer, with no
+hand-off to Go (`SPIKE-step6-bytepaths.md`).
 
 The spikes that came before this are logged in `SPIKE-files.md` (`files`, the
 index and the harness), `SPIKE-parsers.md` (all 16 parsers),
@@ -148,11 +151,12 @@ rebuilds the other's index, and they share one lock protocol:
     complete index), or tick and patch (symbols re-extracted, the table
     carried over), or defer to the dirty tracker; same flag rule, same
     stamp, same locks;
-  - hands a write to `rnav-go __ensure-index` (with `RNAV_FROM_RS=1`, in the
-    same cwd and env) only when it meets a path that is not UTF-8 (this port
-    keeps paths as `String`), when no big-stack parser thread can start, or
-    when `RNAV_RS_GO_WRITER=1` asks it to (debugging). Without
-    `RNAV_FROM_RS`, `__ensure-index` is an unknown command to Go, as before.
+  - stores every path as Go's bytes (paths that are not UTF-8, or on
+    Windows not UTF-16, included: `SPIKE-step6-bytepaths.md`), and hands a
+    write to `rnav-go __ensure-index` (with `RNAV_FROM_RS=1`, in the same
+    cwd and env) only when no big-stack parser thread can start, or when
+    `RNAV_RS_GO_WRITER=1` asks it to (debugging). Without `RNAV_FROM_RS`,
+    `__ensure-index` is an unknown command to Go, as before.
   - Parser panics degrade to "no symbols for this file" as in Go's
     `safeParse` (the release profile unwinds), and parsers run on big-stack
     threads (Go's goroutine stacks grow; `SPIKE-writer.md`, decisions a, b).
@@ -211,6 +215,7 @@ starts a symbol table), so format 4 records that evidence as a header flag.
 | `rnav version` vs `go build`'s VCS stamping (tags, dirty, shallow, unborn, no repo) | `scripts/rs-version-check <rnav-go> <rnav> [DIR]` | git, go |
 | `set` core (structedit), Go vs Rust | `go build -o setdump ./tools/setdump && go run rust/rsdiff/set_seeds.go internal/structedit > seeds.bin && python3 rust/rsdiff/set_diff.py --go-dump setdump --rust <rnav> --seeds seeds.bin --corpus <dirs>`; uncovered Go blocks: build setdump with `-cover -coverpkg=./internal/structedit,./tools/setdump`, then `rust/rsdiff/set_cov_gaps.py <profile> internal/structedit`; seeded bugs: `rust/rsdiff/set_mutants.py` | go |
 | `plan`/`commit set` CLI | `python3 rust/rsdiff/set_oracle.py --go <rnav-go> --rust <rnav> --go-dump setdump --corpus <dirs> -n N --scratch DIR`; list: `scripts/rsdiff-edit <mkcorpus-edit.sh dir> rust/rsdiff/set-synthetic.txt` | go, git |
+| paths that are not UTF-8 (Windows: not UTF-16) and in U+10FF00..U+10FFFF, every command | `rust/rsdiff/oddnames.py` adds them to every `mkcorpus*.sh` corpus (macOS skips the non-UTF-8 ones); `rsdiff/bytepaths.txt` (files, orient, focus, refs), `bytepaths-edit.txt` (rsdiff-edit), `bytepaths-changed.txt`, `mutations.txt`, rs-writer-ticks; rsdiff and rsdiff-edit fail any line the Rust side hands to Go that it must run natively (`tools/handofflog` stands in for `rnav-go` and logs each hand-off; SPIKE-step6-bytepaths.md) | |
 | `refs` output | `scripts/rsdiff <corpus> rust/rsdiff/refs.txt rust/rsdiff/refs-<corpus>.txt`; random: `python3 rust/rsdiff/gen_refs.py <corpus> <commands> <seed>`; edges and edits: `rust/rsdiff/mkcorpus-refs.sh DIR` with `refs-synthetic.txt` | `symdump` built |
 | comment/string classifier | `rust/crates/refs/diff.sh <dir>…` (Go `internal/refs/cmd/classifydump` vs Rust `classifydump`: ranges and occurrences per file); corpus: `fixturecorpus -exts <the classifier's> …` (rs-ci-diff step 3) | |
 | `orient`/`focus` speed (warm) | `python3 rust/bench_readcmd.py <corpus> <rounds> <rnav-go> <rust rnav> -- <args> ;; …` | |
@@ -293,6 +298,7 @@ things:
 | `crates/parsers` | the 16 parsers + `symdump`; `simd` (memchr) on by default |
 | `crates/refs` | the comment/string classifier (`classify.rs`, Go's classify.go) and occurrence finding (refs.go's per-file half): the library `refs` and the rename/replace ports call; bin `classifydump` (the oracle's Rust side). `rnav`'s `refscmd.rs` is the command |
 | `crates/rnav/src/{front,cmdspec,install,buildvcs}.rs` | the front: usage and help (`front.rs`, on `cmdspec.rs`, Go's registry, tested against cmdspec.go), `install`, and `rnav version`'s dev string (`buildvcs.rs`, also run by build.rs, which embeds AGENTS.md and help/*.md) |
+| `crates/rnav/src/bstr.rs` | paths as Go's bytes: the lossless `String` encoding every module carries paths in, decoded at the filesystem, output, index and sort boundaries; Go's WTF-8 on Windows (SPIKE-step6-bytepaths.md) |
 | `crates/rnav/src/edit` | the edit engine and commands: `txn.rs` (transaction, locks, EOL, atomic write), `plan.rs`, `diff.rs`, `cmd.rs` (SPIKE-step4-edit.md), `cmd/set.rs` (`plan`/`commit set`, SPIKE-step4-set.md) |
 | `crates/rnav/src/structedit.rs` | internal/structedit: JSON/YAML span parsers and the set-by-path splice (SPIKE-step4-set.md) |
 | `crates/editcore` | the leanto-generated core re-exported, bin `coredump`, the core and CLI oracles (`difftest/`) |
@@ -303,6 +309,7 @@ things:
 | `../tools/winpathdump` | Go's Windows path code, runnable on any host: the oracle for `gopath.rs` |
 | `../tools/setdump` | Go's structedit over framed cases: the oracle for `rnav __setdump` |
 | `../tools/rsoracle`, `../tools/coredump`, `../tools/isprintdump`, `../tools/golowerdump`, `../internal/codeindex/ondemand/cmd/{symdump,fixturecorpus}` | Go-side oracles (test tooling only) |
+| `../tools/handofflog` | stands in for `rnav-go` in rsdiff/rsdiff-edit, logging every hand-off (test tooling only) |
 
 ## Next steps, in order
 
@@ -417,10 +424,6 @@ index writer run on Linux, macOS and Windows, byte-identical to Go on each
     lint.
 
   Details are in SPIKE-editcore.md.
-- **Paths that are not UTF-8** are handed to Go for writes (above); Rust
-  keeps paths as `String`. Bytes paths through `walk.rs`/`files.rs` fix it.
-  Until then `files` misses hits in a file whose name is not UTF-8
-  (walk or walk cache alike; the step is off in `rsdiff/mutations.txt`).
 - **The walk cache trusts directory timestamps**, as git's untracked cache
   does, on the file systems listed under "Platforms" only: an entry added,
   removed or renamed moves its directory's mtime and ctime, and the clock is

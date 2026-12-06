@@ -17,10 +17,43 @@ use rnav_core::rnav_core::splice as gsplice;
 use rnav_core::rt::{List, Nat};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::{Read, Write};
-use std::path::Path;
 use std::sync::OnceLock;
+
+/// The std::fs calls this module makes, on `bstr`-encoded path strings (Go's
+/// bytes; `bstr::os` gives the OS path), so no call can pass the encoded
+/// form to the OS by mistake. The edit commands (cmd.rs) use it too.
+pub mod fs {
+    use crate::bstr::os;
+    #[allow(unused_imports)]
+    pub use std::fs::{DirBuilder, File, Metadata, OpenOptions, Permissions};
+    use std::io::Result;
+
+    pub fn metadata(p: &str) -> Result<Metadata> {
+        std::fs::metadata(os(p))
+    }
+    pub fn symlink_metadata(p: &str) -> Result<Metadata> {
+        std::fs::symlink_metadata(os(p))
+    }
+    pub fn remove_file(p: &str) -> Result<()> {
+        std::fs::remove_file(os(p))
+    }
+    pub fn set_permissions(p: &str, perm: Permissions) -> Result<()> {
+        std::fs::set_permissions(os(p), perm)
+    }
+    #[cfg_attr(unix, allow(dead_code))]
+    pub fn create_dir(p: &str) -> Result<()> {
+        std::fs::create_dir(os(p))
+    }
+    pub fn open(o: &OpenOptions, p: &str) -> Result<std::fs::File> {
+        o.open(os(p))
+    }
+    #[allow(dead_code)]
+    pub fn read(p: &str) -> Result<Vec<u8>> {
+        crate::fsx::read(os(p))
+    }
+}
 
 pub fn hex(b: &[u8]) -> String {
     const H: &[u8; 16] = b"0123456789abcdef";
@@ -67,8 +100,8 @@ pub fn path_err(op: &str, path: &str, e: &std::io::Error) -> String {
 /// os.ReadFile with Go's error text: "open …" when the open fails, "read …"
 /// when the read does (a directory).
 pub fn read_file(path: &str) -> Result<Vec<u8>, (String, bool)> {
-    let mut f =
-        crate::fsx::open(path).map_err(|e| (path_err("open", path, &e), e.kind() == std::io::ErrorKind::NotFound))?;
+    let mut f = crate::fsx::open(crate::bstr::os(path))
+        .map_err(|e| (path_err("open", path, &e), e.kind() == std::io::ErrorKind::NotFound))?;
     let mut v = Vec::new();
     f.read_to_end(&mut v).map_err(|e| (path_err("read", path, &e), false))?;
     Ok(v)
@@ -127,7 +160,7 @@ fn temp_dir() -> String {
         return gopath::path_string(&std::env::temp_dir());
     }
     match std::env::var_os("TMPDIR").filter(|v| !v.is_empty()) {
-        Some(v) => gopath::path_string(Path::new(&v)),
+        Some(v) => gopath::path_string(std::path::Path::new(&v)),
         None => "/tmp".into(),
     }
 }
@@ -138,7 +171,7 @@ fn temp_dir() -> String {
 fn lock_key(f: &str) -> String {
     let mut k = gopath::abs(f).unwrap_or_else(|| f.to_string());
     if cfg!(any(windows, target_os = "macos")) {
-        k = String::from_utf8_lossy(&crate::gocompat::to_lower(k.as_bytes())).into_owned();
+        k = crate::bstr::enc(&crate::gocompat::to_lower(&crate::bstr::dec(&k)));
     }
     k
 }
@@ -150,18 +183,18 @@ pub struct Locks(#[allow(dead_code)] Vec<File>);
 /// best-effort: a lock that cannot be taken is skipped, as in Go.
 pub fn lock_files(files: &[String]) -> Locks {
     let dir = OS.join(&[&temp_dir(), &format!("rnav-locks-{}", uid())]);
-    if fsx::mkdir_all(Path::new(&dir), 0o700).is_err() {
+    if fsx::mkdir_all(&crate::bstr::os(&dir), 0o700).is_err() {
         return Locks(Vec::new());
     }
     let mut keys: Vec<String> = files.iter().map(|f| lock_key(f)).collect();
-    keys.sort();
+    keys.sort_by(|a, b| crate::bstr::cmp(a, b));
     keys.dedup();
     let mut held = Vec::new();
     for k in keys {
-        let p = OS.join(&[&dir, &format!("{}.lock", hex(&Sha256::digest(k.as_bytes())[..12]))]);
+        let p = OS.join(&[&dir, &format!("{}.lock", hex(&Sha256::digest(crate::bstr::dec(&k))[..12]))]);
         let mut o = fs::OpenOptions::new();
         o.read(true).write(true).create(true).truncate(false);
-        let Ok(lf) = fsx::with_mode(&mut o, 0o600).open(&p) else { continue };
+        let Ok(lf) = fs::open(fsx::with_mode(&mut o, 0o600), &p) else { continue };
         if lf.lock().is_err() {
             continue;
         }
@@ -199,7 +232,7 @@ fn create_temp(dir: &str, prefix: &str, suffix: &str) -> Result<(File, String), 
         let name = format!("{dir}{}{prefix}{}{suffix}", OS.separator() as char, rand_u32());
         let mut o = fs::OpenOptions::new();
         o.read(true).write(true).create_new(true);
-        match fsx::with_mode(&mut o, 0o600).open(&name) {
+        match fs::open(fsx::with_mode(&mut o, 0o600), &name) {
             Ok(f) => return Ok((f, name)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries < 10000 => tries += 1,
             Err(e) => {
@@ -248,14 +281,14 @@ fn sync_dir(dir: &str) {
     if cfg!(windows) {
         return;
     }
-    if let Ok(d) = File::open(dir) {
+    if let Ok(d) = File::open(crate::bstr::os(dir)) {
         let _ = d.sync_all();
     }
 }
 
 /// atomic.Rename (`fsx::rename`: Go's os.Rename on each OS, and its retry).
 fn rename(from: &str, to: &str) -> std::io::Result<()> {
-    fsx::rename(Path::new(from), Path::new(to))
+    fsx::rename(&crate::bstr::os(from), &crate::bstr::os(to))
 }
 
 fn write_sync(f: &mut File, name: &str, data: &[u8]) -> Result<(), (&'static str, String)> {
@@ -340,7 +373,7 @@ fn restore_backups(cause: String, completed: &[Written]) -> String {
                 continue;
             }
         };
-        let r = match fsx::create_mode(Path::new(&w.file), w.mode, true) {
+        let r = match fsx::create_mode(&crate::bstr::os(&w.file), w.mode, true) {
             Err(e) => Err(path_err("open", &w.file, &e)),
             Ok(mut f) => f.write_all(&orig).map_err(|e| path_err("write", &w.file, &e)),
         };
@@ -531,7 +564,7 @@ fn mkdir_all(path: &str) -> Result<(), String> {
     #[cfg(unix)]
     let r = {
         use std::os::unix::fs::DirBuilderExt;
-        fs::DirBuilder::new().mode(0o700).create(path)
+        fs::DirBuilder::new().mode(0o700).create(crate::bstr::os(path))
     };
     #[cfg(not(unix))]
     let r = fs::create_dir(path);
@@ -577,6 +610,7 @@ pub fn write_file(path: &str, body: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn eol_rules() {

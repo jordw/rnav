@@ -36,28 +36,9 @@ pub const DEFAULT_IGNORE: &[&str] = &[
 ];
 pub const MAX_SIZE: u64 = 1 << 20;
 
-static NON_UTF8: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// A directory entry's name as a String. Go keeps a name's bytes; this port
-/// keeps Strings, so a name that is not UTF-8 is recorded (`non_utf8_seen`)
-/// and the index writer hands that write to Go rather than store a lossy path.
+/// A directory entry's name as Go sees it, `bstr`-encoded (bstr.rs).
 pub fn name_of(n: &std::ffi::OsStr) -> String {
-    match n.to_str() {
-        Some(s) => s.to_string(),
-        None => {
-            note_non_utf8();
-            n.to_string_lossy().into_owned()
-        }
-    }
-}
-
-pub fn note_non_utf8() {
-    NON_UTF8.store(true, Ordering::Relaxed);
-}
-
-/// Whether this process met a path that is not UTF-8 (sticky).
-pub fn non_utf8_seen() -> bool {
-    NON_UTF8.load(Ordering::Relaxed)
+    crate::bstr::from_os(n)
 }
 
 pub fn is_always_ignored_path(rel: &str) -> bool {
@@ -94,7 +75,7 @@ impl<'a> Walker<'a> {
         if ALWAYS_IGNORE.contains(&name) {
             return true;
         }
-        if std::fs::metadata(self.root.join(rel).join(".git")).is_ok() {
+        if std::fs::metadata(crate::bstr::join(self.root, rel).join(".git")).is_ok() {
             return true;
         }
         match &self.gi {
@@ -104,7 +85,7 @@ impl<'a> Walker<'a> {
     }
 
     fn admit_file(&self, rel: &str, name: &str, ft: std::fs::FileType) -> bool {
-        if ALWAYS_IGNORE.contains(&name) || is_go_symlink(ft, &self.root.join(rel)) {
+        if ALWAYS_IGNORE.contains(&name) || is_go_symlink(ft, &crate::bstr::join(self.root, rel)) {
             return false;
         }
         if let Some(gi) = &self.gi {
@@ -112,7 +93,7 @@ impl<'a> Walker<'a> {
                 return false;
             }
         }
-        match std::fs::symlink_metadata(self.root.join(rel)) {
+        match std::fs::symlink_metadata(crate::bstr::join(self.root, rel)) {
             Ok(md) => md.len() <= MAX_SIZE,
             Err(_) => false,
         }
@@ -120,7 +101,7 @@ impl<'a> Walker<'a> {
 
     /// filepath.WalkDir over one subtree (lexical order).
     fn walk_dir(&self, rel: &str, out: &mut dyn FnMut(String)) {
-        let rd = match std::fs::read_dir(self.root.join(rel)) {
+        let rd = match std::fs::read_dir(crate::bstr::join(self.root, rel)) {
             Ok(rd) => rd,
             Err(_) => return,
         };
@@ -131,7 +112,7 @@ impl<'a> Walker<'a> {
                 Some((name_of(&e.file_name()), ft))
             })
             .collect();
-        ents.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        ents.sort_unstable_by(|a, b| crate::bstr::cmp(&a.0, &b.0));
         for (name, ft) in ents {
             let child = join(rel, &name);
             if ft.is_dir() {
@@ -231,7 +212,7 @@ fn is_go_symlink(ft: std::fs::FileType, abs: &Path) -> bool {
 fn is_go_regular(abs: &Path, md: &std::fs::Metadata) -> bool {
     #[cfg(windows)]
     {
-        return abs.to_str().is_some_and(|p| crate::gopath::win::go_regular(p, md));
+        return crate::gopath::win::go_regular(abs, md);
     }
     #[allow(unreachable_code)]
     {
@@ -281,14 +262,14 @@ impl IgnoreFilter {
         if self.ignored(rel) {
             return false;
         }
-        let abs = root.join(rel);
+        let abs = crate::bstr::join(root, rel);
         match std::fs::symlink_metadata(&abs) {
             Ok(md) if is_go_regular(&abs, &md) && md.len() <= MAX_SIZE => {}
             _ => return false,
         }
         let mut dir = parent(rel);
         while dir != "." && dir != "/" {
-            if std::fs::metadata(root.join(dir).join(".git")).is_ok() {
+            if std::fs::metadata(crate::bstr::join(root, dir).join(".git")).is_ok() {
                 return false;
             }
             dir = parent(dir);
@@ -320,7 +301,7 @@ impl IgnoreFilter {
                 }
             }
         }
-        std::fs::metadata(root.join(rel).join(".git")).is_ok()
+        std::fs::metadata(crate::bstr::join(root, rel).join(".git")).is_ok()
     }
 }
 

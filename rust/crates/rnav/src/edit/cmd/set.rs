@@ -141,7 +141,7 @@ pub(super) fn run_set(cmd: &str, args: &[Arg], apply: bool) {
 
 /// plan.Set: the set compiled into a one-hunk plan, with its diff preview.
 fn plan_set(root: &str, file: &str, op: &Op) -> Result<(Plan, SetResult), Vec<u8>> {
-    let data = plan::read_source(file).map_err(String::into_bytes)?;
+    let data = plan::read_source(file).map_err(|e| crate::bstr::dec(&e).into_owned())?;
     let fh = txn::hash_bytes(&data);
     let r = structedit::set(&data, structedit::format_for(file, &data), op).map_err(|e| e.text())?;
     let h = plan::Hunk {

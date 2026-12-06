@@ -9,10 +9,11 @@
 //! filesystem calls (`getwd`, `eval_symlinks`, `abs`) use [`OS`], the
 //! flavour of the build target, exactly where Go's runtime.GOOS decides.
 //!
-//! Paths are `String`s in Go's encoding: the bytes on Unix, UTF-8 (WTF-16
-//! decoded, unpaired surrogates as U+FFFD) on Windows, as Go's syscall
-//! package converts them. A Unix path that is not UTF-8 is noted
-//! (`walk::note_non_utf8`) like any other: that write goes to Go.
+//! Paths are `String`s holding Go's bytes in `bstr`'s lossless encoding:
+//! the raw bytes on Unix, WTF-8 on Windows (WTF-16 decoded as Go's syscall
+//! package does, unpaired surrogates kept). The string algorithms only look
+//! at ASCII, so they run on the encoded form; the filesystem calls decode
+//! (`bstr::os`).
 
 // Go's names (FromSlash, FromUser) on a flavour value.
 #![allow(clippy::wrong_self_convention)]
@@ -487,19 +488,20 @@ impl Flavor {
 /// they stand for (one root prefix, then the OS form: `\` on Windows).
 pub fn os_path_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     if !OS.windows {
-        return a.cmp(b);
+        return crate::bstr::cmp(a, b);
     }
-    let m = |c: u8| if c == b'/' { b'\\' } else { c };
-    a.bytes().map(m).cmp(b.bytes().map(m))
+    let m = |c: &u8| if *c == b'/' { b'\\' } else { *c };
+    crate::bstr::dec(a).iter().map(m).cmp(crate::bstr::dec(b).iter().map(m))
 }
 
 /// strings.EqualFold for paths. Go folds by Unicode simple case folding; this
 /// compares rune by rune through the one-to-one lower and upper mappings,
 /// which give the same pairs (the Kelvin sign and long s included) for every
-/// letter with a single-rune case mapping.
+/// letter with a single-rune case mapping. Runes as Go decodes them
+/// (`bstr::go_chars`): two invalid bytes are both U+FFFD, so equal, as in Go.
 pub fn equal_fold(a: &str, b: &str) -> bool {
-    let mut ia = a.chars();
-    let mut ib = b.chars();
+    let mut ia = crate::bstr::go_chars(a);
+    let mut ib = crate::bstr::go_chars(b);
     loop {
         match (ia.next(), ib.next()) {
             (None, None) => return true,
@@ -533,17 +535,10 @@ pub fn equal_fold(a: &str, b: &str) -> bool {
 
 // ------------------------------------------------------------ filesystem
 
-/// A path as Go sees it: UTF-8 on Windows (lossy, as Go decodes WTF-16),
-/// the raw bytes on Unix (noted when they are not UTF-8).
+/// A path as Go sees it, `bstr`-encoded: the raw bytes on Unix, WTF-8 on
+/// Windows (as Go decodes WTF-16).
 pub fn path_string(p: &Path) -> String {
-    match p.to_str() {
-        Some(s) => s.to_string(),
-        None => {
-            #[cfg(unix)]
-            crate::walk::note_non_utf8();
-            p.to_string_lossy().into_owned()
-        }
-    }
+    crate::bstr::from_path(p)
 }
 
 /// os.Getwd: on Unix $PWD when it is absolute and names the same directory
@@ -580,7 +575,7 @@ pub fn user_home_dir() -> Option<String> {
 pub fn abs(p: &str) -> Option<String> {
     if OS.windows {
         let p = if p.is_empty() { "." } else { p };
-        let full = std::path::absolute(p).ok()?;
+        let full = std::path::absolute(crate::bstr::os(p)).ok()?;
         return Some(OS.clean(&path_string(&full)));
     }
     if OS.is_abs(p) {
@@ -602,11 +597,11 @@ pub enum LKind {
 /// symlink; a junction (mount point) is neither a symlink nor a directory
 /// (Go 1.23's rule, os/types_windows.go).
 pub fn lstat_kind(p: &str) -> std::io::Result<LKind> {
-    let md = std::fs::symlink_metadata(p)?;
+    let md = std::fs::symlink_metadata(crate::bstr::os(p))?;
     let ft = md.file_type();
     #[cfg(windows)]
     if ft.is_symlink() {
-        return Ok(if win::reparse_tag(p) == Some(win::IO_REPARSE_TAG_SYMLINK) {
+        return Ok(if win::reparse_tag(&crate::bstr::os(p)) == Some(win::IO_REPARSE_TAG_SYMLINK) {
             LKind::Symlink
         } else {
             LKind::Other
@@ -624,7 +619,7 @@ pub fn lstat_kind(p: &str) -> std::io::Result<LKind> {
 /// os.Readlink. Windows: Go turns `\??\C:\x` into `C:\x` and `\??\UNC\h\s`
 /// into `\\h\s`; Rust's read_link gives those as `\\?\C:\x` / `\\?\UNC\…`.
 pub fn readlink(p: &str) -> std::io::Result<String> {
-    let t = path_string(&std::fs::read_link(p)?);
+    let t = path_string(&std::fs::read_link(crate::bstr::os(p))?);
     if OS.windows {
         if let Some(rest) = t.strip_prefix("\\\\?\\") {
             let r = rest.as_bytes();
@@ -757,7 +752,7 @@ pub fn eval_symlinks(path: &str) -> Option<String> {
 pub mod win {
     //! The kernel32 calls Go's os and path/filepath make on Windows that
     //! std does not expose (Go itself calls kernel32 directly).
-    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use std::os::windows::ffi::OsStrExt;
 
     pub const IO_REPARSE_TAG_SYMLINK: u32 = 0xA000_000C;
     pub const IO_REPARSE_TAG_DEDUP: u32 = 0x8000_0013;
@@ -799,8 +794,8 @@ pub mod win {
         ) -> u32;
     }
 
-    fn find_first(p: &str) -> Option<Win32FindDataW> {
-        let mut w: Vec<u16> = std::ffi::OsStr::new(p).encode_wide().collect();
+    fn find_first(p: &std::path::Path) -> Option<Win32FindDataW> {
+        let mut w: Vec<u16> = p.as_os_str().encode_wide().collect();
         if w.contains(&0) {
             return None;
         }
@@ -819,21 +814,21 @@ pub mod win {
 
     /// path/filepath.normBase: the on-disk spelling of p's last element.
     pub fn norm_base(p: &str) -> Option<String> {
-        let d = find_first(p)?;
+        let d = find_first(&crate::bstr::os(p))?;
         let n = d.file_name.iter().position(|&c| c == 0).unwrap_or(d.file_name.len());
-        Some(std::ffi::OsString::from_wide(&d.file_name[..n]).to_string_lossy().into_owned())
+        Some(crate::bstr::enc(&crate::bstr::decode_wtf16(&d.file_name[..n])))
     }
 
     /// The reparse tag of p (FindFirstFile's dwReserved0, as Go's ReadDir
     /// reads it), None when p is not a reparse point.
-    pub fn reparse_tag(p: &str) -> Option<u32> {
+    pub fn reparse_tag(p: &std::path::Path) -> Option<u32> {
         let d = find_first(p)?;
         (d.attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0).then_some(d.reserved0)
     }
 
     /// Whether Go's os.Lstat calls p a regular file: no reparse point, or a
     /// DEDUP one (anything else is ModeIrregular or a link).
-    pub fn go_regular(p: &str, md: &std::fs::Metadata) -> bool {
+    pub fn go_regular(p: &std::path::Path, md: &std::fs::Metadata) -> bool {
         use std::os::windows::fs::MetadataExt;
         if !md.file_type().is_file() && !md.file_type().is_symlink() {
             return false;
@@ -847,7 +842,7 @@ pub mod win {
     /// Whether Go's ReadDir types this entry a symlink (IO_REPARSE_TAG_SYMLINK
     /// only; a junction is ModeIrregular, walked as a file).
     pub fn go_symlink(p: &std::path::Path) -> bool {
-        p.to_str().is_some_and(|s| reparse_tag(s) == Some(IO_REPARSE_TAG_SYMLINK))
+        reparse_tag(p) == Some(IO_REPARSE_TAG_SYMLINK)
     }
 
     /// syscall.Errno.Error: FormatMessage in US English, trailing CR/LF

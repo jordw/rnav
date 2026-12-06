@@ -162,7 +162,7 @@ pub enum BatchErr {
 /// codeindex.RepoFiles: every admitted file as an absolute OS path
 /// (filepath.Join(root, rel)), in walk order.
 pub fn repo_files(root: &str) -> Vec<String> {
-    walk::Walker::new(std::path::Path::new(root)).collect().into_iter().map(|r| OS.rpath_abs(root, &r)).collect()
+    walk::Walker::new(&crate::bstr::os(root)).collect().into_iter().map(|r| OS.rpath_abs(root, &r)).collect()
 }
 
 /// plan.readSource: os.ReadFile; a failure other than a missing file is
@@ -286,11 +286,9 @@ fn base_slash(p: &str) -> &str {
     }
 }
 
-/// A scope given as bytes: the walk compares Strings, so a scope that is not
-/// UTF-8 matches no file (as no UTF-8 path equals it in Go either, unless the
-/// tree holds a non-UTF-8 name, which hands the command to Go).
+/// A scope given as bytes, `bstr`-encoded like the walk's paths.
 fn scope_str(s: &[u8]) -> String {
-    String::from_utf8_lossy(s).into_owned()
+    crate::bstr::enc(s)
 }
 
 fn edit_scope<'a>(e: &'a Edit, scope: &'a [u8]) -> &'a [u8] {
@@ -361,7 +359,7 @@ pub fn replace_batch(root: &str, edits: &[Edit], scope: &[u8]) -> Result<(Plan, 
             break;
         }
     }
-    order.sort();
+    order.sort_by(|a, b| crate::bstr::cmp(a, b));
 
     let mut results: Vec<EditResult> = Vec::with_capacity(edits.len());
     for (k, e) in edits.iter().enumerate() {
@@ -448,7 +446,7 @@ pub fn replace(root: &str, old: &[u8], new: &[u8], scope: &[u8]) -> Result<Plan,
             off = pos + ob.len();
         }
     }
-    hunks.sort_by(|a, b| a.file.cmp(&b.file).then(a.offset.cmp(&b.offset)));
+    hunks.sort_by(|a, b| crate::bstr::cmp(&a.file, &b.file).then(a.offset.cmp(&b.offset)));
     for (i, h) in hunks.iter_mut().enumerate() {
         h.id = i;
     }

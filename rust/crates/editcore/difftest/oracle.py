@@ -142,6 +142,25 @@ def load_corpus(dirs, limit=4000):
     return files[:limit]
 
 
+def _odd_names():
+    """Names that are not UTF-8 (Windows: an unpaired surrogate; a backslash-udcXX escape is
+    the byte XX on Unix) where the file system takes them (not macOS's APFS),
+    and names in U+10FF00..U+10FFFF everywhere (rust/SPIKE-step6-bytepaths.md)."""
+    names = ["\U0010ff41hi", "z\U0010ffff"]
+    import tempfile
+    d = tempfile.mkdtemp(prefix="rnav-oddprobe-")
+    try:
+        open(os.path.join(d, "caf\udcff"), "wb").close()
+        names += ["caf\udcff", "\udc80lead", "d\udcc3"]
+    except (OSError, UnicodeError):
+        pass
+    harnessfs.rmtree(d, ignore_errors=True)
+    return names
+
+
+ODD_NAMES = _odd_names()
+
+
 def build_tree(rng, corpus, dest):
     if os.path.exists(dest):
         harnessfs.rmtree(dest)
@@ -162,6 +181,10 @@ def build_tree(rng, corpus, dest):
         name = os.path.splitext(os.path.basename(src))[0].replace(" ", "_") or "f"
         if rng.random() < 0.08:
             name = rng.choice(["naïve name", "日本", "a b", "x,y", "dash-", "-lead"]) + name[:5]
+        elif rng.random() < 0.06:
+            name = rng.choice(ODD_NAMES) + name[:5]
+        if rng.random() < 0.03:
+            d = rng.choice(ODD_NAMES)
         ext = os.path.splitext(src)[1]
         if ext.lower() in PARSED and rng.random() < 0.6:
             rel = (d + "/" if d else "") + name + ext

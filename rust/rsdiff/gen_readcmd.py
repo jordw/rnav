@@ -14,7 +14,7 @@ sometimes given with ./ or a ../<repo-name>/ prefix, and some commands run
 from a subdirectory (`@dir`), so the cwd-relative rebasing is exercised.
 
 symdump defaults to rust/target/release/symdump next to this script."""
-import json, os, random, shlex, subprocess, sys
+import json, os, random, subprocess, sys
 
 corpus, nfiles, seed = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 here = os.path.dirname(os.path.abspath(__file__))
@@ -35,10 +35,7 @@ LANG = {".go": "go", ".py": "python", ".js": "javascript", ".ts": "TypeScript", 
 ls = subprocess.run(["git", "ls-files", "-z"], cwd=corpus, capture_output=True).stdout.split(b"\0")
 files = []
 for f in ls:
-    try:
-        f = f.decode()
-    except UnicodeDecodeError:
-        continue
+    f = f.decode("utf-8", "surrogateescape")  # names that are not UTF-8 too (shq.quote)
     if f and not f.startswith("rust/rsdiff/") and os.path.isfile(os.path.join(corpus, f)) \
             and os.path.getsize(os.path.join(corpus, f)) <= (1 << 20) and "\n" not in f:
         files.append(f)
@@ -57,7 +54,7 @@ while len(sample) < nfiles and any(by_ext.values()):
 sample += rng.sample(other, min(len(other), max(1, nfiles // 10)))
 dirs = sorted({os.path.dirname(f) for f in files if os.path.dirname(f)})
 
-out = subprocess.run([symdump], cwd=corpus, input="\n".join(sample).encode(), capture_output=True).stdout
+out = subprocess.run([symdump], cwd=corpus, input="\n".join(sample).encode("utf-8", "surrogateescape"), capture_output=True).stdout
 syms = {}
 for line in out.decode("utf-8", "replace").splitlines():
     try:
@@ -66,7 +63,10 @@ for line in out.decode("utf-8", "replace").splitlines():
         continue
     syms[d["f"]] = d["s"]
 
-q = shlex.quote
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shq  # noqa: E402
+
+q = shq.quote
 name = os.path.basename(os.path.abspath(corpus))
 
 
@@ -82,7 +82,7 @@ def path(f):
 def emit(*args, sub=None):
     line = " ".join(q(a) for a in args)
     if sub is not None:
-        line = f"@{sub} " + line
+        line = f"@{q(sub)} " + line
     print(line)
 
 
