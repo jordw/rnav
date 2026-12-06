@@ -219,10 +219,10 @@ def main():
             argv = [("@" + os.path.join(scratch, "value.in")) if a == "@VALUEFILE" else a for a in argv]
             mode = rng.choices(["file", "pipe", "idle"], [85, 13, 2])[0]
             steps.append((argv, stdin, cwd, extra, mode))
-        g = oracle.run_seq(args.go, base, work, steps, scratch, go_env)
+        g = oracle.run_seq(args.go, base, work, steps, scratch, go_env, {})
         if os.path.exists(golog):
             os.remove(golog)
-        r = oracle.run_seq(args.rust, base, work, steps, scratch, rs_env)
+        r = oracle.run_seq(args.rust, base, work, steps, scratch, rs_env, {})
         logged = open(golog, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(golog) else []
         calls = len(logged)
         for line in logged:

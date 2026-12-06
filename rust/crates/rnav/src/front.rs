@@ -51,7 +51,7 @@ pub fn native_key(args: &[Vec<u8>], from_rs: bool, on: &dyn Fn(&str) -> bool) ->
 
 /// This binary's hidden entries (main.rs): test hooks, and Go's
 /// `__ensure-index`. To Go, each is an unknown command.
-const HOOKS: &[&str] = &["__ensure-index", "__symdump", "__build-index", "__buildvcs"];
+const HOOKS: &[&str] = &["__ensure-index", "__symdump", "__build-index", "__buildvcs", "__setdump"];
 
 /// The `help` key's work (see native_key): returns the exit code.
 pub fn run_help_key(args: &[Vec<u8>], o: &mut Out) -> i32 {
