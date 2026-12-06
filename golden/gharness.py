@@ -196,7 +196,13 @@ def git_init(dest):
     for k, v in (("core.autocrlf", "false"), ("gc.auto", "0"), ("maintenance.auto", "false"),
                  ("gc.autoDetach", "false"), ("user.name", "t"), ("user.email", "t@t.invalid")):
         subprocess.run(["git", "config", k, v], cwd=dest, check=True, env=env)
-    subprocess.run(g + ["add", "-A"], cwd=dest, check=True, env=env, capture_output=True)
+    r = subprocess.run(g + ["add", "-A"], cwd=dest, env=env, capture_output=True)
+    if r.returncode != 0:
+        if os.name != "nt":
+            raise subprocess.CalledProcessError(r.returncode, g + ["add", "-A"], r.stdout, r.stderr)
+        # Windows git cannot index some names (unpaired surrogates, device
+        # names): add the rest; rnav's walk still sees every file
+        subprocess.run(g + ["add", "-A", "--ignore-errors"], cwd=dest, env=env, capture_output=True)
     subprocess.run(g + ["commit", "-qm", "init", "--allow-empty"], cwd=dest, check=True, env=env, capture_output=True)
 
 
