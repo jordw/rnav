@@ -7,13 +7,20 @@
 # all. Override the install dir with BIN=... (default ~/.local/bin).
 
 BIN ?= $(HOME)/.local/bin
+# go-only-begin
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
 LDFLAGS := -X main.version=$(VERSION)
+# go-only-end
 
 .PHONY: build install uninstall instructions test
 
 build:
+# go-only-begin
 	go build -ldflags "$(LDFLAGS)" -o rnav .
+# go-only-else
+#	cd rust && cargo build --release --locked -p rnav
+#	cp rust/target/release/rnav rnav
+# go-only-end
 
 install: build
 	mkdir -p "$(BIN)"
@@ -31,15 +38,21 @@ uninstall:
 	rm -f "$(BIN)/rnav"
 
 test:
+# go-only-begin
 	go test ./...
+# go-only-else
+#	cd rust && cargo test --workspace --locked
+#	scripts/rs-ci-diff --check
+# go-only-end
 
 # The Lean model of the edit core (spec/README.md). Needs elan; rnav's own
 # build and tests don't. `editcore-rs` regenerates the Rust crate
 # (rust/crates/editcore/leanto) from it, `editcore-rs-check` fails if the
-# committed Rust is stale; `editcore`/`editcore-check` do the same for the Go
-# (internal/editcore) until Go is deleted. `spec-check` checks every spec is
-# proved with no sorry and no non-standard axiom.
-.PHONY: editcore editcore-check editcore-rs editcore-rs-check spec-check
+# committed Rust is stale. `spec-check` checks every spec is proved with no
+# sorry and no non-standard axiom.
+# `editcore`/`editcore-check`: the same for the Go (internal/editcore).  go-only
+.PHONY: editcore editcore-check editcore-rs editcore-rs-check spec-check  # go-only
+.PHONY: editcore-rs editcore-rs-check spec-check
 
 editcore-rs:
 	rust/crates/editcore/gen.sh
@@ -47,11 +60,13 @@ editcore-rs:
 editcore-rs-check:
 	rust/crates/editcore/gen.sh --check
 
+# go-only-begin
 editcore:
 	scripts/gen-editcore.sh
 
 editcore-check:
 	scripts/gen-editcore.sh --check
+# go-only-end
 
 spec-check:
 	cd spec && lake build && lake exe leanto check Specs Proofs

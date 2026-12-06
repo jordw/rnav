@@ -44,6 +44,7 @@ jobs:
         run: make spec-check
       - name: Generated Rust up to date
         run: make editcore-rs-check
-      # go-only: scripts/remove-go deletes this step.
+      # go-only-begin (scripts/remove-go deletes this step)
       - name: Generated Go up to date
         run: make editcore-check
+      # go-only-end
