@@ -65,6 +65,10 @@ impl Drop for Install {
 fn run(bin: &Path, args: &[OsString], stdin: Option<&[u8]>, cwd: &Path, env: &[(&str, &str)]) -> Output {
     let mut c = Command::new(bin);
     c.args(args).current_dir(cwd).env_remove("RNAV_GO").env_remove("RNAV_RS_NATIVE");
+    // A scratch home: a command that runs natively (e.g. `install`) must never
+    // write into the real ~/.claude or ~/.rnav. Tests that check env
+    // pass-through set their own values after this.
+    c.env("HOME", cwd).env("USERPROFILE", cwd).env("RNAV_HOME", cwd.join(".rnav-home"));
     for (k, v) in env {
         c.env(k, v);
     }
@@ -244,15 +248,17 @@ fn rnav_as_its_own_go_binary_is_refused() {
 }
 
 #[test]
-fn native_switch_ignores_unported_commands() {
+fn native_switch_only_runs_listed_commands() {
     let inst = Install::new("native", true);
-    // `install` has no native implementation: handed over even when listed.
+    // `install` is not on the switch (only `files` and a name no build
+    // implements): handed over. (Every command is ported now, so there is no
+    // unported one left to list.)
     let out = run(
         &inst.rnav(),
         &[os("install"), os("x")],
         None,
         &inst.dir,
-        &[("RNAV_RS_NATIVE", "install,files"), ("PROBE_EXIT", "5")],
+        &[("RNAV_RS_NATIVE", "files,no-such-command"), ("PROBE_EXIT", "5")],
     );
     assert_eq!(out.status.code(), Some(5));
 }
