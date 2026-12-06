@@ -1566,3 +1566,8 @@ mod tests {
         assert_eq!(index_stamp(), "format 4 extractor 3\n");
     }
 }
+
+// Go test port (rust/GO-TESTS-index-D.md).
+#[cfg(test)]
+#[path = "gotests_staleness.rs"]
+mod gotests_staleness;

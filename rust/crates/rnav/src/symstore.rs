@@ -823,3 +823,8 @@ mod tests {
         assert_eq!(kind_string(13), "unknown");
     }
 }
+
+// Go test port (rust/GO-TESTS-index-D.md).
+#[cfg(test)]
+#[path = "gotests_symstore.rs"]
+mod gotests_symstore;
