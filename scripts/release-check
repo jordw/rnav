@@ -8,7 +8,8 @@
 #         the Rust binary carries the stamp of <tag> (rnav-rs-version:<tag>;)
 # version (a host that runs the binaries, natively or emulated) also:
 #         `rnav version` and `rnav-go version` both print `rnav <tag>` (the
-#         Rust front hands `version` to rnav-go, found next to it)
+#         Rust front hands `version` to rnav-go, found next to it, or, once
+#         `version` is on handoff::NATIVE, prints the tag build.rs baked in)
 # full    (default; native host) also: scripts/handoff-test on the pair
 set -euo pipefail
 [ $# -ge 2 ] || { sed -n 2,13p "$0"; exit 2; }

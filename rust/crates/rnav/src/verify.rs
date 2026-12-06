@@ -1200,20 +1200,25 @@ pub fn atomic_write(path: &str, body: &[u8]) -> Result<(), String> {
     let dir = OS.dir(path);
     mkdir_all(&dir).map_err(|e| format!("atomic: mkdir {dir}: {e}"))?;
     let base = OS.base(path);
+    // os.CreateTemp's joinPath: dir + separator + "<base>.", no Clean (a
+    // dir of "." gives "./<base>.<random>.tmp").
+    let sep_end = dir.ends_with('/') || (cfg!(windows) && dir.ends_with('\\'));
+    let prefix = if sep_end { format!("{dir}{base}.") } else { format!("{dir}{}{base}.", std::path::MAIN_SEPARATOR) };
     let mut seed =
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0)
             ^ ((std::process::id() as u64) << 32);
     let mut tries = 0;
     let (tmp, mut f) = loop {
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        let name = OS.join(&[&dir, &format!("{base}.{}.tmp", (seed >> 32) as u32)]);
+        let name = format!("{prefix}{}.tmp", (seed >> 32) as u32);
         match crate::fsx::with_mode(fs::OpenOptions::new().write(true).create_new(true), 0o600).open(bstr::os(&name)) {
             Ok(f) => break (name, f),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries < 10000 => tries += 1,
-            Err(e) => {
-                let pat = OS.join(&[&dir, &format!("{base}.*.tmp")]);
-                return Err(format!("atomic: create temp in {dir}: createtemp {pat}: {}", goexec::errno_text(&e)));
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                return Err(format!("atomic: create temp in {dir}: createtemp {prefix}*.tmp: file exists"));
             }
+            // os.CreateTemp returns OpenFile's own error, the name included.
+            Err(e) => return Err(format!("atomic: create temp in {dir}: open {name}: {}", goexec::errno_text(&e))),
         }
     };
     let _ = chmod(&tmp, 0o600);
@@ -1230,6 +1235,12 @@ pub fn atomic_write(path: &str, body: &[u8]) -> Result<(), String> {
         return fail(format!("atomic: sync {tmp}: sync {tmp}: {}", goexec::errno_text(&e)));
     }
     drop(f);
+    // Go's os.Rename on Unix refuses a directory as the new name with
+    // EEXIST before calling rename(2) (which would say ENOTDIR or EISDIR).
+    #[cfg(unix)]
+    if fs::symlink_metadata(bstr::os(path)).is_ok_and(|m| m.is_dir()) {
+        return fail(format!("atomic: rename {tmp} -> {path}: rename {tmp} {path}: file exists"));
+    }
     if let Err(e) = crate::fsx::rename(&bstr::os(&tmp), &bstr::os(path)) {
         return fail(format!("atomic: rename {tmp} -> {path}: rename {tmp} {path}: {}", goexec::errno_text(&e)));
     }

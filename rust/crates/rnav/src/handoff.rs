@@ -32,7 +32,22 @@ pub const NATIVE_ENV: &str = "RNAV_RS_NATIVE";
 /// The commands this build has a native implementation of (whether or not
 /// they are switched on).
 pub fn implemented() -> &'static [&'static str] {
-    &["files", "orient", "focus", "plan", "commit", "verify", "changed", "__build-index", "__ensure-index", "__symdump"]
+    &[
+        "files",
+        "orient",
+        "focus",
+        "plan",
+        "commit",
+        "verify",
+        "changed",
+        "help",
+        "version",
+        "install",
+        "__build-index",
+        "__ensure-index",
+        "__symdump",
+        "__buildvcs",
+    ]
 }
 
 /// Whether `cmd` (argv[1], raw bytes) runs natively in this process.

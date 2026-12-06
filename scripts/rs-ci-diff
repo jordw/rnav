@@ -6,7 +6,7 @@
 #   scripts/rs-ci-diff [--native] [scratch dir]
 #
 # --native: only what depends on the OS (the macOS and Windows CI jobs):
-# steps 1, 2, 5, 6 and 7 with the rnav crate alone, and step 3's annotations
+# steps 1, 2, 5, 6, 7 and 8 with the rnav crate alone, and step 3's annotations
 # on this repo. The parsers diff and editcore (3, 4) are pure computation on
 # bytes, checked on Linux.
 #
@@ -41,6 +41,11 @@
 #      on rust/rsdiff/mkcorpus-changed.sh's history with work-tree mutations)
 #      and `verify` (rust/rsdiff/verify_diff.py: fixtures compared with their
 #      resulting trees, plus kill -9 and Go/Rust races on --save)
+#   8. the front (rust/SPIKE-step5-front.md): rust/rsdiff/front_diff.py (the
+#      usage text, `help` for every topic, alias and command, `<cmd> --help`,
+#      unknown commands, `version`, and `install` with the files it leaves),
+#      then scripts/rs-version-check (`rnav version` against `go build`'s VCS
+#      stamping on scratch clones)
 # Env: RSDIFF_SEED (default 1) seeds 3, 4, 6 and 7; RS_CI_CASES scales 4, 6 and 7.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -53,8 +58,13 @@ bad() { echo "FAILED: $*"; fails=$((fails+1)); }
 
 cd "$here" || exit 2
 exe=$(go env GOEXE)
+# build.rs bakes `rnav version`'s dev string (git state) in; touching it
+# makes that the tree's state now, as the Go build below sees it.
+touch rust/crates/rnav/build.rs
 if [ $native = 1 ]; then (cd rust && cargo build --release -q -p rnav && cargo build --release -q -p parsers --bin symdump) || exit 1; else (cd rust && cargo build --release -q) || exit 1; fi
 go build -o "$T/rnav-go$exe" . || exit 1
+# The dev version string as the tree is now, next to the Go build (step 8).
+(RNAV_RS_NATIVE=__buildvcs rust/target/release/rnav$exe __buildvcs . | tr -d '\r') > "$T/vcs-at-build"
 export RNAV_GO=$T/rnav-go$exe RNAV_RS=$here/rust/target/release/rnav$exe
 
 step "1. rsdiff on this repo, separate homes"
@@ -158,6 +168,9 @@ rust/rsdiff/mkcorpus-changed.sh "$T/chg" >/dev/null && RSDIFF_TMP=$T/rsdiff-chg 
 step "7. verify: fixtures (stdout, stderr, exit, work tree, RNAV_HOME); --save under kill -9 and races"
 python3 rust/rsdiff/verify_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scratch "$T/verify" \
   --crash-rounds $((40 * cases)) --seed "$seed" || bad "verify_diff"
+step "8. the front: usage, help for every topic and command, unknown commands, version, install (files compared)"
+python3 rust/rsdiff/front_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scratch "$T/front" || bad "front_diff"
+RS_VCS_AT_BUILD=$T/vcs-at-build scripts/rs-version-check "$T/rnav-go$exe" "$RNAV_RS" "$T/version" || bad "rs-version-check"
 
 echo
 if [ $fails = 0 ]; then echo "rs-ci-diff: all differential checks passed"; rm -rf "$T"; else echo "rs-ci-diff: $fails failed (scratch: $T)"; fi

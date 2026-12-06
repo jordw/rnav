@@ -5,12 +5,18 @@
 //! `rnav-go` unchanged. Natively implemented so far, and switched off by
 //! default: `files` (rust/SPIKE-files.md), `orient` and `focus`
 //! (readcmd.rs, rust/SPIKE-step2-orient-focus.md), `plan`/`commit` edits
-//! (edit/), `verify` and `changed` (verify.rs, changed.rs).
+//! (edit/), `verify` and `changed` (verify.rs, changed.rs), and the front
+//! (front.rs, install.rs): `help`, `--help`, the usage text, `version`,
+//! `install`.
 mod bstr;
+#[allow(dead_code)] // build.rs's; the crate uses version_string (`__buildvcs`, tests)
+mod buildvcs;
 mod changed;
+mod cmdspec;
 mod edit;
 mod extract;
 mod files;
+mod front;
 mod fsx;
 mod gitignore;
 mod gocompat;
@@ -21,6 +27,7 @@ mod gopath;
 mod goregex;
 mod handoff;
 mod index;
+mod install;
 mod isprint_table;
 mod loops;
 mod readcmd;
@@ -34,9 +41,8 @@ mod walk;
 mod walkcache;
 
 /// `rnav-rs-version:<tag>;` (build.rs): kept in the binary for the release
-/// check (scripts/release-check), never printed. `rnav version` is handed to
-/// rnav-go like every command not on the allow-list, so it prints exactly
-/// what Go prints. `#[used]` keeps it in the object file only: the MSVC
+/// check (scripts/release-check), never printed (`rnav version` prints
+/// front::VERSION). `#[used]` keeps it in the object file only: the MSVC
 /// linker (/OPT:REF) still drops a section nothing references, so main()
 /// references it too (black_box: the address is taken, never read).
 #[used]
@@ -56,13 +62,17 @@ fn main() {
     // Raw argv: Go's os.Args are bytes, std::env::args() would panic on
     // non-UTF-8, and the hand-off must pass them through unchanged.
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    let native = args.first().is_some_and(|c| handoff::is_native(c, std::env::var_os(handoff::NATIVE_ENV).as_deref()));
-    // `rnav <command> --help` is Go's help printer whatever the command.
-    let help = args.len() == 2 && (args[1] == "--help" || args[1] == "-h");
-    if !native || help {
+    let raw: Vec<Vec<u8>> = args.iter().cloned().map(go_arg).collect();
+    // Which allow-list name this invocation falls under (front.rs): `help`
+    // covers the usage text, `help`, `<x> --help` and unknown commands.
+    let env_list = std::env::var_os(handoff::NATIVE_ENV);
+    let on = |c: &str| handoff::is_native(std::ffi::OsStr::new(c), env_list.as_deref());
+    let from_rs = std::env::var_os("RNAV_FROM_RS").is_some_and(|v| v == "1");
+    let key = front::native_key(&raw, from_rs, &on);
+    if !on(&key) {
         handoff::hand_off(&args);
     }
-    native_main(args);
+    native_main(args, raw, &key);
 }
 
 /// argv as Go's os.Args: the raw bytes on Unix; on Windows the UTF-16
@@ -92,15 +102,29 @@ fn os_path(b: &[u8]) -> std::path::PathBuf {
     }
 }
 
-fn native_main(args: Vec<std::ffi::OsString>) -> ! {
+fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> ! {
+    let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
+    // The front (front.rs, install.rs): no index, no parsers.
+    let front = match key {
+        "help" => Some(front::run_help_key(&raw, &mut o)),
+        "version" => Some(front::run_version(&mut o)),
+        "install" => Some(match install::run_install(raw[1..].to_vec(), &mut o) {
+            Ok(()) => 0,
+            Err(files::Exit(c)) => c,
+        }),
+        _ => None,
+    };
+    if let Some(code) = front {
+        write_out(std::io::stdout(), &o.stdout);
+        write_out(std::io::stderr(), &o.stderr);
+        std::process::exit(code);
+    }
     // plan/commit: the edit commands (edit/cmd.rs) hand what they do not
     // port to Go themselves.
     if args[0] == "plan" || args[0] == "commit" {
         edit::run(args);
     }
-    let raw: Vec<Vec<u8>> = args.iter().cloned().map(go_arg).collect();
     extract::install_panic_hook();
-    let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
     let code = match raw[0].as_slice() {
         b"files" => {
             // On a big stack: hit files are parsed for their symbols, and
@@ -175,6 +199,13 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
         // Exit 3 when the write had to go to Go (scripts check the Rust
         // writer ran).
         b"__ensure-index" if raw.len() == 1 => files::ensure_index_here(),
+        // Test hook for scripts/rs-version-check: what `rnav version` would
+        // say for a dev build of the checkout at <dir> (buildvcs.rs).
+        b"__buildvcs" if raw.len() == 2 => {
+            o.stdout.extend_from_slice(buildvcs::version_string("", &os_path(&raw[1])).as_bytes());
+            o.stdout.push(b'\n');
+            0
+        }
         other => {
             eprintln!("rnav: no native {:?}", String::from_utf8_lossy(other));
             2
