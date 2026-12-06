@@ -193,6 +193,11 @@ exe=""; [ "$golden_os" = windows ] && exe=.exe
 # go-only-end
 touch rust/crates/rnav/build.rs
 if [ $native = 1 ]; then (cd rust && cargo build --release -q -p rnav && cargo build --release -q -p parsers --bin symdump) || exit 1; else (cd rust && cargo build --release -q) || exit 1; fi
+# The hidden `__` hooks the harnesses call (__symdump, __setdump,
+# __build-index, __ensure-index, __buildvcs): on only with RNAV_HOOKS=1 once
+# the hand-off is gone (front.rs); to everyone else each is an unknown
+# command, as it was to Go. front_diff strips RNAV_* from its children.
+export RNAV_HOOKS=1
 # go-only-begin
 if [ $gmode = check ] || [ "${RS_GOLDEN_FROM:-go}" = rust ]; then
   : # No Go: RNAV_GO names a file that does not exist, so a hand-off fails loudly (exit 2).
@@ -211,11 +216,6 @@ export RNAV_GO=$T/rnav-go$exe RNAV_RS=$here/rust/target/release/rnav$exe
 # go-only-end
 # No background gc/maintenance in any repo the checks make: it races the
 # harnesses' copies of them (macOS: a vanished .git/objects/maintenance.lock).
-# The hidden `__` hooks the harnesses call (__symdump, __setdump,
-# __build-index, __ensure-index, __buildvcs): on only with RNAV_HOOKS=1 once
-# the hand-off is gone (front.rs); to everyone else each is an unknown
-# command, as it was to Go. front_diff strips RNAV_* from its children.
-export RNAV_HOOKS=1
 export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0 GIT_CONFIG_KEY_1=maintenance.auto \
   GIT_CONFIG_VALUE_1=false GIT_CONFIG_KEY_2=gc.autoDetach GIT_CONFIG_VALUE_2=false
 
