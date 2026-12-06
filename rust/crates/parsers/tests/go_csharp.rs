@@ -104,8 +104,5 @@ partial class Widget { }
         ],
     );
     assert_none_named(&r.symbols, &["Fake"]);
-    assert_eq!(
-        paths(r.imports.iter().map(|i| &i.path)),
-        ["System", "System.Collections.Generic", "System.Math"]
-    );
+    assert_eq!(paths(r.imports.iter().map(|i| &i.path)), ["System", "System.Collections.Generic", "System.Math"]);
 }

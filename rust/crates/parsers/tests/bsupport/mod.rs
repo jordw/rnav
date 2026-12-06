@@ -11,14 +11,7 @@ pub fn s(b: &[u8]) -> String {
 pub fn dump(syms: &[RawSym]) -> String {
     let mut out = String::new();
     for (i, x) in syms.iter().enumerate() {
-        out += &format!(
-            "[{i}] {:<9} {:<20} L{}-{} parent={}\n",
-            x.typ,
-            s(&x.name),
-            x.start_line,
-            x.end_line,
-            x.parent
-        );
+        out += &format!("[{i}] {:<9} {:<20} L{}-{} parent={}\n", x.typ, s(&x.name), x.start_line, x.end_line, x.parent);
     }
     out
 }
@@ -32,14 +25,10 @@ pub fn assert_types_names(syms: &[RawSym], want: &[(&str, &str)]) {
 
 /// (type, name, start line, parent) per symbol.
 pub fn assert_tnlp(syms: &[RawSym], want: &[(&str, &str, i64, i64)]) {
-    let got: Vec<(String, String, i64, i64)> = syms
-        .iter()
-        .map(|x| (x.typ.to_string(), s(&x.name), x.start_line, x.parent))
-        .collect();
-    let want: Vec<(String, String, i64, i64)> = want
-        .iter()
-        .map(|(t, n, l, p)| (t.to_string(), n.to_string(), *l, *p))
-        .collect();
+    let got: Vec<(String, String, i64, i64)> =
+        syms.iter().map(|x| (x.typ.to_string(), s(&x.name), x.start_line, x.parent)).collect();
+    let want: Vec<(String, String, i64, i64)> =
+        want.iter().map(|(t, n, l, p)| (t.to_string(), n.to_string(), *l, *p)).collect();
     assert_eq!(got, want, "symbols:\n{}", dump(syms));
 }
 

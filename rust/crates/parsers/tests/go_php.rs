@@ -120,8 +120,5 @@ class Lib {
 "#;
     let r = parse_php(src.as_bytes());
     let got: Vec<String> = r.symbols.iter().filter(|x| x.typ == "field").map(|x| s(&x.name)).collect();
-    assert_eq!(
-        got,
-        ["counter", "bare", "maybeName", "staticOnly", "legacy", "immutable", "unionTyped", "namespaced"]
-    );
+    assert_eq!(got, ["counter", "bare", "maybeName", "staticOnly", "legacy", "immutable", "unionTyped", "namespaced"]);
 }
