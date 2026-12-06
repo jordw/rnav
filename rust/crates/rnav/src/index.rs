@@ -1391,11 +1391,24 @@ fn patch_dirty_files(root: &Path, rnav_dir: &Path, dirty: &[String], extract: Op
     Ok(())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests' override of (DEFER_PATCH_MIN_BYTES, DEFER_PATCH_MAX_FILES) on
+    /// this thread (Go's tests assign the package variables).
+    pub static DEFER_LIMITS: std::cell::Cell<Option<(u64, usize)>> = const { std::cell::Cell::new(None) };
+}
+
 fn defer_patch(rnav_dir: &Path, n: usize) -> bool {
-    if n > DEFER_PATCH_MAX_FILES {
+    #[allow(unused_mut)]
+    let (mut min_bytes, mut max_files) = (DEFER_PATCH_MIN_BYTES, DEFER_PATCH_MAX_FILES);
+    #[cfg(test)]
+    if let Some(l) = DEFER_LIMITS.with(|c| c.get()) {
+        (min_bytes, max_files) = l;
+    }
+    if n > max_files {
         return false;
     }
-    fs::metadata(rnav_dir.join(TRIGRAM_FILE)).map(|m| m.len() >= DEFER_PATCH_MIN_BYTES).unwrap_or(false)
+    fs::metadata(rnav_dir.join(TRIGRAM_FILE)).map(|m| m.len() >= min_bytes).unwrap_or(false)
 }
 
 /// IncrementalTick. Err(NeedGo) only before anything was written.
@@ -1492,6 +1505,12 @@ pub fn ensure_fresh_go() {
 /// extractor. Err only before anything was written: the caller then hands
 /// the whole decision to Go.
 pub fn ensure_fresh_native(root: &Path, rnav_dir: &Path) -> Result<(), NeedGo> {
+    ensure_fresh_with(root, rnav_dir, crate::extract::index_extract)
+}
+
+/// ensure_fresh_native with another extractor (Go's EnsureFreshTrigram takes
+/// one; tests inject theirs).
+pub fn ensure_fresh_with(root: &Path, rnav_dir: &Path, extract: Extract) -> Result<(), NeedGo> {
     let stamp = rnav_dir.join(STAMP_FILE);
     if !trusted(rnav_dir) {
         // A full build still reuses entries whose mtime is unchanged, so an
@@ -1499,7 +1518,7 @@ pub fn ensure_fresh_native(root: &Path, rnav_dir: &Path) -> Result<(), NeedGo> {
         if has_complete_symbols(rnav_dir) {
             let _ = fs::remove_file(rnav_dir.join(TRIGRAM_FILE));
         }
-        if build_full_from_walk(root, rnav_dir, Some(crate::extract::index_extract))? {
+        if build_full_from_walk(root, rnav_dir, Some(extract))? {
             // os.WriteFile(stamp, ..., 0o644)
             if let Ok(mut f) = crate::fsx::create_mode(&stamp, 0o644, true) {
                 let _ = f.write_all(index_stamp().as_bytes());
@@ -1507,8 +1526,12 @@ pub fn ensure_fresh_native(root: &Path, rnav_dir: &Path) -> Result<(), NeedGo> {
         }
         return Ok(());
     }
-    incremental_tick(root, rnav_dir, Some(crate::extract::index_extract))
+    incremental_tick(root, rnav_dir, Some(extract))
 }
+
+#[cfg(test)]
+#[path = "index/gotests_store.rs"]
+pub(crate) mod gotests_store;
 
 #[cfg(test)]
 mod tests {
