@@ -1,0 +1,28 @@
+# `rnav changed` on this repo's own history (read-only; scripts/rs-ci-diff
+# runs it after the other lists, on whatever the work tree holds). On a
+# shallow clone the history lines fail alike on both sides.
+changed
+changed --json
+changed HEAD
+changed HEAD --json
+changed HEAD~1
+changed HEAD~3..HEAD
+changed HEAD~10..HEAD --json
+changed HEAD~10...HEAD
+changed HEAD...HEAD~10
+changed --since HEAD~5
+changed --since HEAD~20 --in rust
+changed --since HEAD~20 --in rust --json
+changed --since HEAD~20 --in internal/dispatch
+changed "$(git rev-list --max-parents=0 HEAD | tail -1)"
+changed "$(git rev-list --max-parents=0 HEAD | tail -1)" --json
+changed "$(git rev-list --merges -1 HEAD)"
+changed "$(git rev-list --merges -1 HEAD)" --json
+changed "$(git rev-list --merges -1 HEAD)^2"
+@rust changed --since HEAD~3 --in .
+@rust/crates/rnav/src changed HEAD~30..HEAD --in ../../..
+@internal/dispatch changed HEAD~30..HEAD --in .
+@internal/dispatch changed HEAD~30..HEAD --in "$corpus/scripts"
+changed nope
+changed HEAD~100000
+changed --since
