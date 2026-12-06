@@ -1,0 +1,770 @@
+//! `rnav refs`, natively: Go's `dispatch.runRefs` (internal/dispatch/refs.go)
+//! over `refs.Find` (internal/refs/refs.go), with the classifier from the
+//! `refs` crate (rust/crates/refs, classify.go's port), loop tags from
+//! `loops.rs`, and symbols from the parsers crate. rust/SPIKE-step3-refs.md.
+//!
+//! Byte-identical to Go on stdout, stderr and exit code. Paths go through
+//! gopath.rs (Go's filepath rules for the host OS), so this runs natively on
+//! Linux, macOS and Windows.
+//!
+//! Hand-offs instead of a lossy answer: an argument, the working directory or
+//! a walked path that is not UTF-8, a symbol starting at line 0 (Go indexes
+//! line -1 and panics), or no big-stack thread: `run` returns None and
+//! main.rs hands the same argv to Go before anything is printed.
+//!
+//! Paths, `--in` and rebasing use files.rs's shared helpers (Go's dispatch
+//! and plan helpers on gopath.rs, as files and orient/focus do). The file
+//! set is files.rs's: the walk cache's admitted files (index-driven, as
+//! `files`), or a walk, narrowed by the index's ContentFilter.
+use crate::files::{self, home_rnav_dir, Out};
+use crate::gocompat::{quote, to_lower, trim_space};
+use crate::gopath::{self, OS};
+use crate::loops::{self, Loop};
+use crate::tabwriter::TabWriter;
+use crate::{index, walk};
+use refs::{Class, Occurrence};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// Exit code of an early stop (Go's os.Exit after printing).
+struct Exit(i32);
+
+/// Why the run went to Go.
+struct HandOff;
+
+enum Stop {
+    Exit(Exit),
+    HandOff(HandOff),
+}
+
+impl From<Exit> for Stop {
+    fn from(e: Exit) -> Stop {
+        Stop::Exit(e)
+    }
+}
+
+type R<T> = Result<T, Stop>;
+
+fn die(o: &mut Out, msg: impl AsRef<[u8]>, code: i32) -> Stop {
+    o.stderr.extend_from_slice(msg.as_ref());
+    Stop::Exit(Exit(code))
+}
+
+/// The command: Some((output, exit code)), or None to hand off to Go.
+pub fn run(args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
+    // Every argument is UTF-8 or Go answers (names are matched as bytes,
+    // and the rebasing works on strings).
+    let mut sargs = Vec::with_capacity(args.len());
+    for a in args {
+        sargs.push(String::from_utf8(a).ok()?);
+    }
+    // The classifier and the parsers recurse per nesting level: Go's stacks
+    // grow to 1 GiB, so the command runs on a thread with that much.
+    let t = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
+        let mut o = Out { stdout: Vec::new(), stderr: Vec::new() };
+        match run_refs(&sargs, &mut o) {
+            Ok(()) => Some((o, 0)),
+            Err(Stop::Exit(Exit(c))) => Some((o, c)),
+            Err(Stop::HandOff(HandOff)) => None,
+        }
+    });
+    t.ok()?.join().ok()?
+}
+
+const VALUE_FLAGS: &[&str] = &["--in"];
+const BOOL_FLAGS: &[&str] = &["--ballot", "--json", "--in-loop"];
+
+/// checkCmdFlags("refs", args).
+fn check_flags(args: &[String], o: &mut Out) -> R<()> {
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--" {
+            return Ok(());
+        } else if VALUE_FLAGS.contains(&a) {
+            i += 1;
+        } else if BOOL_FLAGS.contains(&a) {
+        } else if a.len() > 1 && a.as_bytes()[0] == b'-' {
+            let known: Vec<&str> = VALUE_FLAGS.iter().chain(BOOL_FLAGS).copied().collect();
+            return Err(die(
+                o,
+                format!("rnav refs: unknown flag {} (accepts {})\n", quote(a.as_bytes()), known.join(", ")),
+                2,
+            ));
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+fn take_flag(args: Vec<String>, flag: &str) -> (Vec<String>, bool) {
+    let mut present = false;
+    let rest = args
+        .into_iter()
+        .filter(|a| {
+            if a == flag {
+                present = true;
+                false
+            } else {
+                true
+            }
+        })
+        .collect();
+    (rest, present)
+}
+
+fn take_flag_values(args: Vec<String>, flag: &str) -> (Vec<String>, Vec<String>) {
+    let mut rest = Vec::new();
+    let mut vals = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == flag && i + 1 < args.len() {
+            vals.push(args[i + 1].clone());
+            i += 2;
+            continue;
+        }
+        rest.push(args[i].clone());
+        i += 1;
+    }
+    (rest, vals)
+}
+
+/// One code occurrence with its file.
+struct Hit {
+    /// filepath.Join(root, rel): the path Go's walk yields.
+    abs: String,
+    /// The repo-relative slash path (relPath of abs).
+    rel: String,
+    data: Arc<Vec<u8>>,
+    occ: Occurrence,
+}
+
+/// A parsed file's symbols (ondemand.parseFile's result, the fields refs
+/// reads).
+struct Sym {
+    typ: &'static str,
+    name: Vec<u8>,
+    start_line: u32,
+    end_line: u32,
+    start_byte: u32,
+    end_byte: u32,
+}
+
+/// GetSymbolsByFile on an absolute path: stat, then (Parseable only) read
+/// and parse; any error is "no symbols" (nil), as refs ignores it.
+fn parse_file(abs: &str) -> Option<Vec<Sym>> {
+    std::fs::metadata(abs).ok()?;
+    if parsers::types::lang_for_path(&OS.to_slash(abs)).is_none() {
+        return Some(Vec::new());
+    }
+    let data = crate::fsx::read(abs).ok()?;
+    Some(
+        crate::extract::parse_symbols(abs, &data)
+            .into_iter()
+            .map(|s| Sym {
+                typ: s.typ,
+                name: s.name,
+                start_line: s.start_line,
+                end_line: s.end_line,
+                start_byte: s.start_byte,
+                end_byte: s.end_byte,
+            })
+            .collect(),
+    )
+}
+
+/// The per-file caches runRefs builds up (roler, loopTagger, the
+/// OnDemand parse cache), keyed by the absolute path.
+#[derive(Default)]
+struct Files {
+    syms: HashMap<String, Option<Arc<Vec<Sym>>>>,
+    loops: HashMap<String, Option<Arc<Vec<Loop>>>>,
+    lines: HashMap<String, Arc<Vec<Vec<u8>>>>,
+    defs: HashMap<String, Arc<HashMap<usize, &'static str>>>,
+}
+
+impl Files {
+    fn symbols(&mut self, abs: &str) -> Option<Arc<Vec<Sym>>> {
+        self.syms.entry(abs.to_string()).or_insert_with(|| parse_file(abs).map(Arc::new)).clone()
+    }
+
+    /// roler.fileLines: the file split on "\n" (Go re-reads it; the bytes
+    /// the scan read are the same file).
+    fn file_lines(&mut self, abs: &str, data: &[u8]) -> Arc<Vec<Vec<u8>>> {
+        self.lines
+            .entry(abs.to_string())
+            .or_insert_with(|| Arc::new(data.split(|&c| c == b'\n').map(|l| l.to_vec()).collect()))
+            .clone()
+    }
+
+    /// roler.defLines. Err: a symbol starts at line 0 (Go panics).
+    fn def_lines(&mut self, abs: &str, data: &[u8], name: &[u8]) -> Result<Arc<HashMap<usize, &'static str>>, HandOff> {
+        if let Some(d) = self.defs.get(abs) {
+            return Ok(d.clone());
+        }
+        let mut d: HashMap<usize, &'static str> = HashMap::new();
+        let syms = self.symbols(abs);
+        let ls = self.file_lines(abs, data);
+        for s in syms.iter().flat_map(|v| v.iter()) {
+            if s.name != name {
+                continue;
+            }
+            let mut ln = s.start_line as usize;
+            while ln <= s.end_line as usize && ln <= ls.len() {
+                if ln == 0 {
+                    return Err(HandOff);
+                }
+                if contains(&ls[ln - 1], name) {
+                    if s.typ != "declared" {
+                        d.insert(ln, "def");
+                    } else {
+                        d.entry(ln).or_insert("decl");
+                    }
+                    break;
+                }
+                ln += 1;
+            }
+        }
+        let d = Arc::new(d);
+        self.defs.insert(abs.to_string(), d.clone());
+        Ok(d)
+    }
+
+    /// Parse and loop-analyse every hit file up front, in parallel (pure
+    /// per-file work; the row loop then only looks results up).
+    fn prefetch(&mut self, code: &[&Hit]) {
+        let mut seen = std::collections::HashSet::new();
+        let todo: Vec<&Hit> = code.iter().copied().filter(|h| seen.insert(h.abs.as_str())).collect();
+        type Pre = (Option<Arc<Vec<Sym>>>, Option<Arc<Vec<Loop>>>);
+        let pre: Vec<Pre> = par_big(&todo, |h| {
+            let syms = parse_file(&h.abs).map(Arc::new);
+            let lp = loops::lang(slash_base(&h.rel).as_bytes()).map(|l| Arc::new(loops::analyze(l, &h.data)));
+            (syms, lp)
+        });
+        for (h, (syms, lp)) in todo.into_iter().zip(pre) {
+            self.syms.insert(h.abs.clone(), syms);
+            self.loops.insert(h.abs.clone(), lp);
+        }
+    }
+
+    /// loops.Cache.Get.
+    fn loops(&mut self, abs: &str, rel: &str, data: &[u8]) -> Option<Arc<Vec<Loop>>> {
+        self.loops
+            .entry(abs.to_string())
+            .or_insert_with(|| loops::lang(slash_base(rel).as_bytes()).map(|l| Arc::new(loops::analyze(l, data))))
+            .clone()
+    }
+}
+
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    needle.is_empty() || hay.windows(needle.len()).any(|w| w == needle)
+}
+
+fn slash_base(rel: &str) -> &str {
+    match rel.rfind('/') {
+        Some(i) => &rel[i + 1..],
+        None => rel,
+    }
+}
+
+/// The loop context of one hit (dispatch.loopHit).
+struct LoopHit {
+    kind: String,
+    line: i64,
+    depth: i64,
+}
+
+impl LoopHit {
+    /// loopHit.tag.
+    fn tag(&self) -> String {
+        let mut s = format!("in loop: {} L{}", self.kind, self.line);
+        if self.depth > 1 {
+            s += &format!(", {} deep", self.depth);
+        }
+        format!(" [{}]", s)
+    }
+}
+
+/// dispatch.where on the absolute path Go passes (ToSlash'd): "test",
+/// "view" or "". An ancestor of the repo named test/ or spec/ counts, as
+/// in Go.
+fn where_(abs: &str) -> &'static str {
+    let f = OS.to_slash(abs);
+    if is_test_file(&f)
+        || f.starts_with("test/")
+        || f.starts_with("spec/")
+        || f.contains("/test/")
+        || f.contains("/spec/")
+        || f.contains("__tests__/")
+    {
+        return "test";
+    }
+    match slash_ext(&f) {
+        ".erb" | ".haml" | ".slim" | ".html" | ".vue" | ".svelte" | ".hbs" | ".mustache" | ".jinja" | ".j2" => "view",
+        _ => "",
+    }
+}
+
+/// filepath.Ext on a slash path (on Windows `\` is a separator too; the
+/// path is ToSlash'd, so it has none).
+fn slash_ext(f: &str) -> &str {
+    let b = f.as_bytes();
+    let mut i = b.len();
+    while i > 0 && b[i - 1] != b'/' {
+        i -= 1;
+        if b[i] == b'.' {
+            return &f[i..];
+        }
+    }
+    ""
+}
+
+/// dispatch.isTestFile.
+fn is_test_file(f: &str) -> bool {
+    let base = OS.base(f);
+    for s in ["_test.rb", "_spec.rb", "_test.go", "_test.py"] {
+        if base.ends_with(s) {
+            return true;
+        }
+    }
+    if base.starts_with("test_") && base.ends_with(".py") {
+        return true;
+    }
+    base.contains(".test.") || base.contains(".spec.")
+}
+
+/// RNAV_RS_REFS_TIMING=1: phase times on stderr (benchmarks only; never
+/// set by a test that compares output).
+fn mark(what: &str) {
+    use std::sync::OnceLock;
+    static T0: OnceLock<Option<std::time::Instant>> = OnceLock::new();
+    let t0 = T0.get_or_init(|| {
+        std::env::var_os("RNAV_RS_REFS_TIMING").is_some_and(|v| v == "1").then(std::time::Instant::now)
+    });
+    if let Some(t0) = t0 {
+        eprintln!("refs timing: {:8.2} ms  {}", t0.elapsed().as_secs_f64() * 1000.0, what);
+    }
+}
+
+fn run_refs(args: &[String], o: &mut Out) -> R<()> {
+    check_flags(args, o)?;
+    let cwd = match files::getwd() {
+        Ok(c) => c,
+        Err(e) => return Err(die(o, format!("rnav refs: getwd: {}\n", gopath::errno_text(&e)), 1)),
+    };
+    let cwd = cwd.to_str().ok_or(Stop::HandOff(HandOff))?.to_string();
+    let root = files::repo_root_str(&cwd);
+    let (args, scope) = take_scope(&root, &cwd, args.to_vec());
+    let (args, ballot) = take_flag(args, "--ballot");
+    let (args, as_json) = take_flag(args, "--json");
+    let (args, in_loop) = take_flag(args, "--in-loop");
+    let mut target = String::new();
+    for a in &args {
+        if target.is_empty() && !a.starts_with('-') {
+            target = a.clone();
+        }
+    }
+    if target.is_empty() {
+        return Err(die(o, "rnav refs: needs a target (file:symbol | symbol)\n", 2));
+    }
+    let target = files::rebase_arg_from(&root, &cwd, &target);
+    let mut name = target.clone();
+    let mut file_note = String::new();
+    let norm_root = gopath::path_string(&files::normalize_root(Path::new(&root)));
+    let rnav_dir = home_rnav_dir(Path::new(&norm_root));
+    mark("start");
+    index::ensure_fresh(Path::new(&root), &rnav_dir);
+    mark("index fresh");
+    if let Some(i) = target.rfind(':') {
+        name = target[i + 1..].to_string();
+        let file = &target[..i];
+        if is_file(&OS.join(&[&root, file])) {
+            let abs = if OS.is_abs(file) { file.to_string() } else { OS.join(&[&norm_root, file]) };
+            let found = parse_file(&abs).is_some_and(|syms| {
+                syms.iter()
+                    .any(|s| s.name == name.as_bytes() && s.end_line >= s.start_line && s.end_byte > s.start_byte)
+            });
+            if !found {
+                return Err(die(
+                    o,
+                    format!("rnav refs: no {name} defined in {file} (`rnav focus {file}` outlines it)\n"),
+                    1,
+                ));
+            }
+            file_note = format!("  note: these are every lexical {name} in scope, not only uses of {file}'s — refs can't bind a use to its definition; --in narrows, the vote decides\n");
+        }
+    }
+    let name_b = name.as_bytes();
+
+    // RepoFiles' one error: the root itself cannot be listed (os.ReadDir).
+    if let Err(e) = std::fs::read_dir(&root) {
+        return Err(die(o, format!("rnav refs: open {}: {}\n", root, gopath::errno_text(&e)), 1));
+    }
+    let norms = files::scope_norms(&root, &scope);
+    let keep = |rel: &str| files::in_scope(rel, &scope, &norms);
+    let occ = find(&root, &rnav_dir, name_b, &keep);
+    mark("found (walk, filter, read, classify)");
+    if walk::non_utf8_seen() {
+        return Err(Stop::HandOff(HandOff));
+    }
+
+    let mut code: Vec<&Hit> = Vec::new();
+    let (mut n_comment, mut n_string) = (0usize, 0usize);
+    for h in &occ {
+        if !keep(&h.rel) {
+            continue;
+        }
+        match h.occ.class {
+            Class::Code => code.push(h),
+            Class::Comment => n_comment += 1,
+            Class::String => n_string += 1,
+        }
+    }
+
+    struct Row<'a> {
+        h: &'a Hit,
+        sym: Vec<u8>,
+        role: &'static str,
+        where_: &'static str,
+        lp: Option<LoopHit>,
+    }
+    let mut files = Files::default();
+    files.prefetch(&code);
+    let mut rows: Vec<Row> = Vec::with_capacity(code.len());
+    let mut counts: HashMap<&'static str, usize> = HashMap::new();
+    let (mut non_def, mut non_def_test, mut n_loop) = (0usize, 0usize, 0usize);
+    for h in code.iter().copied() {
+        let role = role(&mut files, h, name_b).map_err(Stop::HandOff)?;
+        let mut r = Row { h, sym: Vec::new(), role, where_: where_(&h.abs), lp: None };
+        let decl = r.role == "def" || r.role == "decl";
+        if !decl {
+            if let Some(ls) = files.loops(&h.abs, &h.rel, &h.data) {
+                if let Some((l, d)) = loops::at(&ls, h.occ.line as i64, &[h.occ.col as i64]) {
+                    r.lp = Some(LoopHit { kind: l.kind.clone(), line: l.line, depth: d });
+                }
+            }
+        }
+        if r.lp.as_ref().is_some_and(|l| l.depth > 0) {
+            n_loop += 1;
+        } else if in_loop {
+            continue;
+        }
+        if let Some(syms) = files.symbols(&h.abs) {
+            if let Some(s) = enclosing(&syms, h.occ.line) {
+                r.sym = s.name.clone();
+            }
+        }
+        *counts.entry(r.role).or_default() += 1;
+        if !r.where_.is_empty() {
+            *counts.entry(r.where_).or_default() += 1;
+        }
+        if !decl {
+            non_def += 1;
+            if r.where_ == "test" {
+                non_def_test += 1;
+            }
+        }
+        rows.push(r);
+    }
+
+    mark("roles, loops, symbols");
+    if as_json {
+        let j = &mut o.stdout;
+        j.extend_from_slice(b"{\"candidates\":[");
+        for (i, r) in rows.iter().enumerate() {
+            if i > 0 {
+                j.push(b',');
+            }
+            j.extend_from_slice(b"{\"file\":");
+            crate::gocompat::json_string(j, r.h.rel.as_bytes());
+            j.extend_from_slice(format!(",\"line\":{},\"col\":{}", r.h.occ.line, r.h.occ.col).as_bytes());
+            if !r.sym.is_empty() {
+                j.extend_from_slice(b",\"symbol\":");
+                crate::gocompat::json_string(j, &r.sym);
+            }
+            j.extend_from_slice(b",\"role\":");
+            crate::gocompat::json_string(j, r.role.as_bytes());
+            if !r.where_.is_empty() {
+                j.extend_from_slice(b",\"where\":");
+                crate::gocompat::json_string(j, r.where_.as_bytes());
+            }
+            if let Some(l) = &r.lp {
+                j.extend_from_slice(b",\"loop\":{");
+                let mut parts: Vec<Vec<u8>> = Vec::new();
+                if !l.kind.is_empty() {
+                    let mut p = b"\"kind\":".to_vec();
+                    crate::gocompat::json_string(&mut p, l.kind.as_bytes());
+                    parts.push(p);
+                }
+                if l.line != 0 {
+                    parts.push(format!("\"line\":{}", l.line).into_bytes());
+                }
+                if l.depth != 0 {
+                    parts.push(format!("\"depth\":{}", l.depth).into_bytes());
+                }
+                j.extend_from_slice(&parts.join(&b","[..]));
+                j.push(b'}');
+            }
+            j.extend_from_slice(b",\"text\":");
+            crate::gocompat::json_string(j, &r.h.occ.text);
+            j.push(b'}');
+        }
+        j.extend_from_slice(
+            format!("],\"filtered\":{{\"comment\":{},\"string\":{}}},\"name\":", n_comment, n_string).as_bytes(),
+        );
+        crate::gocompat::json_string(j, name_b);
+        j.extend_from_slice(b",\"schema\":1}\n");
+        return Ok(());
+    }
+
+    let mut tw = TabWriter::new();
+    for (i, r) in rows.iter().enumerate() {
+        let mut addr = format!("{}:{}", r.h.rel, r.h.occ.line).into_bytes();
+        if !r.sym.is_empty() {
+            addr.extend_from_slice(b" [");
+            addr.extend_from_slice(&r.sym);
+            addr.push(b']');
+        }
+        if let Some(l) = &r.lp {
+            if l.depth > 0 {
+                addr.extend_from_slice(l.tag().as_bytes());
+            }
+        }
+        let mut tag = r.role.to_string();
+        if !r.where_.is_empty() {
+            tag.push(',');
+            tag.push_str(r.where_);
+        }
+        let mut line = Vec::new();
+        if ballot {
+            line.extend_from_slice(format!("[{}] ", i).as_bytes());
+            line.extend_from_slice(&addr);
+            line.extend_from_slice(format!("\tkind=code role={}\n", tag).as_bytes());
+            tw.write(&line);
+            let mut l2 = b"  ".to_vec();
+            l2.extend_from_slice(&r.h.occ.text);
+            l2.push(b'\n');
+            tw.write(&l2);
+        } else {
+            line.extend_from_slice(&addr);
+            line.push(b'\t');
+            line.extend_from_slice(tag.as_bytes());
+            line.push(b'\t');
+            line.extend_from_slice(&r.h.occ.text);
+            line.push(b'\n');
+            tw.write(&line);
+        }
+    }
+    o.stdout.extend_from_slice(&tw.finish());
+    mark("formatted");
+    let c = |k: &str| counts.get(k).copied().unwrap_or(0);
+    let decls = if c("decl") > 0 { format!(", {} decl", c("decl")) } else { String::new() };
+    o.stderr.extend_from_slice(
+        format!(
+            "\n{}: {} code candidates — {} def{}, {} call, {} ref ({} in tests, {} in views); filtered {} comment + {} string by classification\n",
+            name,
+            rows.len(),
+            c("def"),
+            decls,
+            c("call"),
+            c("ref"),
+            c("test"),
+            c("view"),
+            n_comment,
+            n_string
+        )
+        .as_bytes(),
+    );
+    o.stderr.extend_from_slice(file_note.as_bytes());
+    if in_loop {
+        o.stderr.extend_from_slice(
+            format!("  --in-loop: only candidates inside a loop; {} others hidden\n", code.len() - n_loop).as_bytes(),
+        );
+    } else if n_loop > 0 {
+        o.stderr.extend_from_slice(format!("  {} inside a loop (--in-loop shows only those)\n", n_loop).as_bytes());
+    }
+    if non_def > 0 && non_def == non_def_test && !in_loop {
+        o.stderr.extend_from_slice(format!("  every non-definition use of {} is in test code\n", name).as_bytes());
+    }
+    Ok(())
+}
+
+/// roler.role: def/decl from the file's symbols, else call when the name is
+/// followed by '(' (after blanks), else ref.
+fn role(files: &mut Files, h: &Hit, name: &[u8]) -> Result<&'static str, HandOff> {
+    if let Some(r) = files.def_lines(&h.abs, &h.data, name)?.get(&h.occ.line) {
+        return Ok(r);
+    }
+    let ls = files.file_lines(&h.abs, &h.data);
+    let ln = h.occ.line;
+    if ln >= 1 && ln <= ls.len() {
+        let line = &ls[ln - 1];
+        let at = h.occ.col - 1 + name.len();
+        if at <= line.len() {
+            let rest = &line[at..];
+            let k = rest.iter().take_while(|&&c| c == b' ' || c == b'\t').count();
+            if rest[k..].starts_with(b"(") {
+                return Ok("call");
+            }
+        }
+    }
+    Ok("ref")
+}
+
+/// dispatch.enclosingSymbol: the smallest span holding line (uint32 span
+/// arithmetic, as Go's); the first wins ties.
+fn enclosing(syms: &[Sym], line: usize) -> Option<&Sym> {
+    let mut best: Option<&Sym> = None;
+    for s in syms {
+        if s.start_line as usize <= line && line <= s.end_line as usize {
+            match best {
+                Some(b) if s.end_line.wrapping_sub(s.start_line) >= b.end_line.wrapping_sub(b.start_line) => {}
+                _ => best = Some(s),
+            }
+        }
+    }
+    best
+}
+
+/// refs.Find: every word-bounded occurrence of name in the files the walk
+/// admits (RepoFiles) and the index cannot rule out (ContentFilter), read
+/// unless binary, classified; ordered class, then path, then line (Go's
+/// stable sort over the walk; within one file, byte order). Files are
+/// scanned on a few threads, each with a stack big enough for the
+/// classifier's recursion on a walked (≤ 1 MiB) file.
+fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool + Sync)) -> Vec<Hit> {
+    let root_p = PathBuf::from(root);
+    // `--in` filters Go's hits after Find; filtering the files first gives
+    // the same output and reads less.
+    let set = files::file_set(&root_p, Some(rnav_dir), keep);
+    let tris = index::query_trigrams(&to_lower(name));
+    let rels: Vec<String> = index::with_content_filter(rnav_dir, &tris, |pred| {
+        // None: read it whatever its stat; Some: compare the index's stat.
+        let lookup = |rel: &str| -> Option<(i64, i64)> {
+            match pred?.get(rel.as_bytes()) {
+                Some(&(mt, sz, false)) => Some((mt, sz)),
+                _ => None,
+            }
+        };
+        match &set {
+            Some(set) => set
+                .iter()
+                .filter(|a| keep(&a.rel) && lookup(&a.rel).is_none_or(|(mt, sz)| mt != a.mtime || sz != a.size as i64))
+                .map(|a| a.rel.clone())
+                .collect(),
+            None => walk::Walker::new(&root_p)
+                .collect()
+                .into_iter()
+                .filter(|rel| {
+                    keep(rel)
+                        && match lookup(rel) {
+                            None => true,
+                            Some((mt, sz)) => std::fs::metadata(root_p.join(OS.from_slash(rel)))
+                                .map_or(true, |md| index::mtime_nanos(&md) != mt || md.len() as i64 != sz),
+                        }
+                })
+                .collect(),
+        }
+    });
+    mark(&format!("walked and filtered: {} files to read", rels.len()));
+    let mut out: Vec<Hit> = par_big(&rels, |rel| {
+        let mut v = Vec::new();
+        scan_one(root, rel, name, &mut v);
+        v
+    })
+    .into_iter()
+    .flatten()
+    .collect();
+    out.sort_by(|a, b| {
+        a.occ
+            .class
+            .cmp(&b.occ.class)
+            .then_with(|| a.abs.as_bytes().cmp(b.abs.as_bytes()))
+            .then(a.occ.line.cmp(&b.occ.line))
+            .then(a.occ.byte.cmp(&b.occ.byte))
+    });
+    out
+}
+
+/// `f` over `items` on up to 8 threads with `PARSE_STACK` stacks (the
+/// classifier and the parsers recurse per nesting level; walked files are
+/// at most 1 MiB), results in item order. Workers share one counter; if none
+/// can start, the calling thread (1 GiB stack) does the work.
+fn par_big<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let nthreads = walk::num_cpu().clamp(1, 8).min(items.len().max(1));
+    let f = &f;
+    let mut parts: Vec<(usize, R)> = std::thread::scope(|s| {
+        let hs: Vec<_> = (0..nthreads)
+            .map(|_| {
+                let next = &next;
+                std::thread::Builder::new().stack_size(crate::extract::PARSE_STACK).spawn_scoped(s, move || {
+                    let mut v = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if i >= items.len() {
+                            break;
+                        }
+                        v.push((i, f(&items[i])));
+                    }
+                    v
+                })
+            })
+            .collect();
+        let mut all = Vec::new();
+        let mut started = false;
+        for j in hs.into_iter().flatten() {
+            started = true;
+            all.extend(j.join().unwrap_or_default());
+        }
+        if !started {
+            all.extend(items.iter().enumerate().map(|(i, t)| (i, f(t))));
+        }
+        all
+    });
+    parts.sort_by_key(|p| p.0);
+    parts.into_iter().map(|p| p.1).collect()
+}
+
+fn scan_one(root: &str, rel: &str, name: &[u8], v: &mut Vec<Hit>) {
+    let abs = OS.join(&[root, &OS.from_slash(rel)]);
+    let Ok(data) = crate::fsx::read(&abs) else { return };
+    if walk::is_binary(&data) {
+        return;
+    }
+    let hits = refs::name_occurrences(&data, name);
+    if hits.is_empty() {
+        return;
+    }
+    let lg = refs::lang_for_base(slash_base(rel).as_bytes());
+    let occ = refs::classify_hits(lg, &data, &hits);
+    let data = Arc::new(data);
+    for o in occ {
+        v.push(Hit { abs: abs.clone(), rel: rel.to_string(), data: data.clone(), occ: o });
+    }
+}
+
+/// isFile: os.Stat succeeds and is not a directory.
+fn is_file(p: &str) -> bool {
+    std::fs::metadata(p).is_ok_and(|m| !m.is_dir())
+}
+
+// ------------------------------------------------- Go's dispatch helpers
+// The shared ones (files.rs, on gopath.rs) serve files, orient/focus and refs.
+
+/// takeScope: every --in value, comma-split, trimmed, rebased, joined.
+fn take_scope(root: &str, cwd: &str, args: Vec<String>) -> (Vec<String>, String) {
+    let (rest, vals) = take_flag_values(args, "--in");
+    let mut scopes: Vec<String> = Vec::new();
+    for v in vals {
+        for s in v.split(',') {
+            let s = trim_space(s.as_bytes());
+            if !s.is_empty() {
+                let s = std::str::from_utf8(s).expect("trimmed UTF-8 stays UTF-8");
+                scopes.push(files::rebase_arg_from(root, cwd, s));
+            }
+        }
+    }
+    (rest, scopes.join(","))
+}

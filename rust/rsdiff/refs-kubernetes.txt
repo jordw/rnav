@@ -1,0 +1,40 @@
+# refs on kubernetes (a 55 MB index: edits go to the dirty tracker and the
+# content filter's mtime check). Ends with the tree as it started.
+refs syncLoop
+refs syncLoop --json
+refs NewForConfigOrDie --in pkg/controller
+refs NewForConfigOrDie --in cmd,test --ballot
+refs Kubelet --in pkg/kubelet
+refs Kubelet --in-loop --in pkg/kubelet
+refs pkg/kubelet/kubelet.go:Run
+refs pkg/kubelet/kubelet.go:syncLoop --json
+refs pkg/kubelet/kubelet.go:NoSuchThing
+refs PodSpec --in staging/src/k8s.io/api
+refs Pod --in pkg/apis/core --in-loop
+refs HandlePodAdditions
+refs GetPods --in-loop --json
+refs klog --in pkg/kubelet/kubelet.go
+refs ctx --in pkg/kubelet/kubelet.go
+refs err --in pkg/kubelet/kubelet_pods.go --ballot
+refs apiVersion --in test/e2e/testing-manifests
+refs replicas --in cluster
+refs name --in hack --in-loop
+refs it --in test/e2e/common
+refs kubeletConfiguration
+@pkg/kubelet refs kubelet.go:syncLoop
+@pkg/kubelet refs syncLoop --in .
+@pkg/kubelet refs Run --in ../../cmd/kubelet
+!printf '\nfunc (kl *Kubelet) RsDirtyOne() { kl.syncLoop(nil, nil) } // syncLoop\n\nfunc RsOnlyDirty() { for range []int{} { RsDirtyOne() } }\n' >> pkg/kubelet/kubelet.go
+!printf 'package kubelet\n\nfunc RsFresh() { RsOnlyDirty(); _ = "syncLoop" }\n' > pkg/kubelet/rs_fresh.go
+refs syncLoop
+refs RsOnlyDirty --json
+!sleep 3.2
+refs syncLoop
+refs RsOnlyDirty --in-loop
+refs RsDirtyOne
+refs pkg/kubelet/kubelet.go:RsDirtyOne
+refs pkg/kubelet/rs_fresh.go:RsFresh --json
+!git checkout -q -- pkg/kubelet/kubelet.go && rm -f pkg/kubelet/rs_fresh.go
+!sleep 3.2
+refs syncLoop
+refs RsOnlyDirty

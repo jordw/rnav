@@ -40,6 +40,7 @@ pub fn implemented() -> &'static [&'static str] {
         "commit",
         "verify",
         "changed",
+        "refs",
         "help",
         "version",
         "install",

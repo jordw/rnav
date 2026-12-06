@@ -29,6 +29,8 @@ front runs natively too (`RNAV_RS_NATIVE=help,version,install`;
 `SPIKE-step5-front.md`): the usage text, `help`, `<command> --help`,
 unknown commands, `version` and `install`, from the same AGENTS.md and
 help/*.md Go embeds.
+`refs` runs natively too (`RNAV_RS_NATIVE=refs`, every OS;
+`SPIKE-step3-refs.md`), on the comment/string classifier crate `crates/refs`.
 
 The spikes that came before this are logged in `SPIKE-files.md` (`files`, the
 index and the harness), `SPIKE-parsers.md` (all 16 parsers),
@@ -209,6 +211,8 @@ starts a symbol table), so format 4 records that evidence as a header flag.
 | `rnav version` vs `go build`'s VCS stamping (tags, dirty, shallow, unborn, no repo) | `scripts/rs-version-check <rnav-go> <rnav> [DIR]` | git, go |
 | `set` core (structedit), Go vs Rust | `go build -o setdump ./tools/setdump && go run rust/rsdiff/set_seeds.go internal/structedit > seeds.bin && python3 rust/rsdiff/set_diff.py --go-dump setdump --rust <rnav> --seeds seeds.bin --corpus <dirs>`; uncovered Go blocks: build setdump with `-cover -coverpkg=./internal/structedit,./tools/setdump`, then `rust/rsdiff/set_cov_gaps.py <profile> internal/structedit`; seeded bugs: `rust/rsdiff/set_mutants.py` | go |
 | `plan`/`commit set` CLI | `python3 rust/rsdiff/set_oracle.py --go <rnav-go> --rust <rnav> --go-dump setdump --corpus <dirs> -n N --scratch DIR`; list: `scripts/rsdiff-edit <mkcorpus-edit.sh dir> rust/rsdiff/set-synthetic.txt` | go, git |
+| `refs` output | `scripts/rsdiff <corpus> rust/rsdiff/refs.txt rust/rsdiff/refs-<corpus>.txt`; random: `python3 rust/rsdiff/gen_refs.py <corpus> <commands> <seed>`; edges and edits: `rust/rsdiff/mkcorpus-refs.sh DIR` with `refs-synthetic.txt` | `symdump` built |
+| comment/string classifier | `rust/crates/refs/diff.sh <dir>…` (Go `internal/refs/cmd/classifydump` vs Rust `classifydump`: ranges and occurrences per file); corpus: `fixturecorpus -exts <the classifier's> …` (rs-ci-diff step 3) | |
 | `orient`/`focus` speed (warm) | `python3 rust/bench_readcmd.py <corpus> <rounds> <rnav-go> <rust rnav> -- <args> ;; …` | |
 
 `rsdiff` runs each command line twice. The Go run is plain. The Rust run sets
@@ -287,6 +291,7 @@ things:
 |---|---|
 | `crates/rnav` | the `rnav` binary: hand-off, allow-list, native `files` (spike A; index-driven search `walkcache.rs`, annotations `symbols.rs` + `loops.rs`), native `orient`/`focus` (`readcmd.rs` on `symstore.rs`, the ondemand symbol layer, and `signature.rs`), the index reader and writer (`index.rs`, `extract.rs`), Go's path rules (`gopath.rs`, golden tests in `testdata/`) and per-OS fs calls (`fsx.rs`) |
 | `crates/parsers` | the 16 parsers + `symdump`; `simd` (memchr) on by default |
+| `crates/refs` | the comment/string classifier (`classify.rs`, Go's classify.go) and occurrence finding (refs.go's per-file half): the library `refs` and the rename/replace ports call; bin `classifydump` (the oracle's Rust side). `rnav`'s `refscmd.rs` is the command |
 | `crates/rnav/src/{front,cmdspec,install,buildvcs}.rs` | the front: usage and help (`front.rs`, on `cmdspec.rs`, Go's registry, tested against cmdspec.go), `install`, and `rnav version`'s dev string (`buildvcs.rs`, also run by build.rs, which embeds AGENTS.md and help/*.md) |
 | `crates/rnav/src/edit` | the edit engine and commands: `txn.rs` (transaction, locks, EOL, atomic write), `plan.rs`, `diff.rs`, `cmd.rs` (SPIKE-step4-edit.md), `cmd/set.rs` (`plan`/`commit set`, SPIKE-step4-set.md) |
 | `crates/rnav/src/structedit.rs` | internal/structedit: JSON/YAML span parsers and the set-by-path splice (SPIKE-step4-set.md) |

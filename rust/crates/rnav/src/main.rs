@@ -31,6 +31,7 @@ mod install;
 mod isprint_table;
 mod loops;
 mod readcmd;
+mod refscmd;
 mod signature;
 mod structedit;
 mod symbols;
@@ -184,6 +185,14 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
                 None => handoff::hand_off(&raw_os(&raw)),
             }
         }
+        // refs (refscmd.rs); None: a case this port hands to Go.
+        b"refs" => match refscmd::run(raw[1..].to_vec()) {
+            Some((out, code)) => {
+                o = out;
+                code
+            }
+            None => handoff::hand_off(&raw_os(&raw)),
+        },
         // Test hook for the symbol/loop differential (`tools/rsoracle`'s
         // format): every walked file's symbols and loops, from Rust.
         b"__symdump" if raw.len() == 3 => symbols::dump(&os_path(&raw[1]), &os_path(&raw[2])),

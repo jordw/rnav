@@ -1,0 +1,53 @@
+# refs on this repo's own tree (names that have stayed put).
+refs Run
+refs Run --json
+refs Run --ballot
+refs Run --in-loop
+refs Run --in-loop --json
+refs Run --in internal/dispatch
+refs Run --in internal/dispatch,rust
+refs Run --in internal/dispatch --in rust --ballot
+refs Run --in dispatch.go
+refs Run --in ./internal/
+refs Run --in /nonexistent
+refs runRefs
+refs runRefs --ballot
+refs internal/dispatch/refs.go:runRefs
+refs internal/dispatch/refs.go:runRefz
+refs internal/dispatch/refs.go:
+refs internal/dispatch:runRefs
+refs Makefile:install
+refs README.md:rnav
+refs rust/crates/refs/src/classify.rs:Classifier
+refs ./internal/dispatch/refs.go:runRefs
+refs internal/../internal/dispatch/refs.go:runRefs
+@internal/dispatch refs refs.go:runRefs
+@internal/dispatch refs runRefs --in .
+@internal/dispatch refs runRefs --in ../plan
+@internal refs Occurrence --in refs
+refs Occurrence
+refs Occurrence --json
+refs Class --in internal/refs
+refs String --in internal/refs --ballot
+refs Find
+refs find --in rust
+refs Comment --json
+refs lang --in internal/refs
+refs langFor
+refs isIdentByte --in-loop
+refs err --in internal/refs
+refs ctx --in internal/dispatch --in-loop
+refs json --in docs
+refs rnav --in .github
+refs each --in rust
+refs fn --in rust/crates/refs
+refs self --in rust/crates/refs/src/lib.rs
+refs t --in internal/refs
+refs if --in scripts
+refs EOF --in scripts
+refs corpus --in scripts
+refs def --in rust/crates/parsers/testdata
+refs main --json
+refs test
+refs Test --in internal/refs
+refs '$' --in scripts

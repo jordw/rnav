@@ -1,0 +1,17 @@
+[package]
+name = "refs"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Port of rnav's internal/refs: the comment/string classifier (classify.go) and lexical occurrence finding (refs.go)"
+
+[dependencies]
+parsers = { path = "../parsers" }
+memchr = "2"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "classifydump"
+path = "src/bin/classifydump.rs"

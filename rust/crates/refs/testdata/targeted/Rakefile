@@ -1,0 +1,4 @@
+# Rakefile
+task :a do
+  sh "make #{x}"
+end

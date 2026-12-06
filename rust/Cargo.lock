@@ -135,6 +135,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "refs"
+version = "0.0.0"
+dependencies = [
+ "memchr",
+ "parsers",
+]
+
+[[package]]
 name = "regex"
 version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -171,6 +179,7 @@ dependencies = [
  "memchr",
  "memmap2",
  "parsers",
+ "refs",
  "regex",
  "rnav_core",
  "sha2",

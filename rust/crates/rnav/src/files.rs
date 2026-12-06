@@ -454,12 +454,12 @@ fn memchr_find(hay: &[u8], needle: &[u8]) -> Option<usize> {
 
 /// The files a query searches: what the walk would admit now, from the
 /// walk cache (walkcache.rs; index-driven search), or None to walk.
-type FileSet = Option<Vec<walkcache::Admitted>>;
+pub(crate) type FileSet = Option<Vec<walkcache::Admitted>>;
 
 /// The walk cache's answer, filtered by path (`keep`) before any file is
 /// stat'd. No cache without an index dir, or with RNAV_RS_WALK=1 (tests,
 /// benchmarks: the walk-based search).
-fn file_set(root: &Path, rnav_dir: Option<&Path>, keep: &(dyn Fn(&str) -> bool + Sync)) -> FileSet {
+pub(crate) fn file_set(root: &Path, rnav_dir: Option<&Path>, keep: &(dyn Fn(&str) -> bool + Sync)) -> FileSet {
     if std::env::var_os("RNAV_RS_WALK").is_some_and(|v| v == "1") {
         return None;
     }

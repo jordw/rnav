@@ -1,0 +1,53 @@
+# refs command lists for scripts/rsdiff, for any corpus: argument handling,
+# flags, errors, names that exist nowhere. Corpus lists: refs-<corpus>.txt;
+# random ones: gen_refs.py.
+refs
+refs --bogus
+refs -x
+refs -
+refs --
+refs -- foo
+refs --in
+refs --ballot
+refs --json
+refs --in-loop
+refs --json --ballot --in-loop
+refs --help
+refs -h
+refs foo --help
+refs --help foo
+refs --verify
+refs --in=foo bar
+refs zzNoSuchNameAnywhere
+refs zzNoSuchNameAnywhere --json
+refs zzNoSuchNameAnywhere --ballot
+refs zzNoSuchNameAnywhere --in-loop
+refs zzNoSuchNameAnywhere --in nowhere
+refs ''
+refs '' zz
+refs ':'
+refs '::'
+refs 'a:'
+refs ':a'
+refs zz:
+refs a b c
+refs -a b
+refs a --in '' --in ' , ,'
+refs x
+refs i
+refs _
+refs ab
+refs ab --json
+refs 'a b'
+refs 'a.b'
+refs '#'
+refs '@'
+refs 'é'
+refs 'K'
+refs 'C:\x\y.go:Sym'
+refs 'C:/x/y.go:Sym'
+refs /nonexistent/file.go:Sym
+refs ../x:Sym
+refs .:Sym
+refs ..:Sym
+refs /:Sym
