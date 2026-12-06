@@ -277,7 +277,14 @@ randlist() { # golden-name out-file generator args...
 # go-only-begin
 repo=.
 if [ $gmode != diff ]; then repo=$T/rnav; rm -rf "$repo"; python3 rust/golden/corpus/materialize.py --fresh "$repo" >/dev/null || bad "materialize"; fi
+# refs in diff mode runs on the pinned corpus too: on the live tree, which
+# holds rust/golden's transcripts, Go's `refs '$' --in scripts` reads and
+# keeps every candidate line in the repo before applying --in, and needs
+# over 11 GB (Go-side memory, SPIKE-step3-refs.md's O(hits x line length)).
+refsrepo=$T/rnav
+[ -d "$refsrepo" ] || { python3 rust/golden/corpus/materialize.py --fresh "$refsrepo" >/dev/null || bad "materialize"; }
 # go-only-else
+# refsrepo=$repo
 # repo=$T/rnav; rm -rf "$repo"; python3 rust/golden/corpus/materialize.py --fresh "$repo" >/dev/null || bad "materialize"
 # go-only-end
 
@@ -310,10 +317,10 @@ done
 
 # refs runs natively on every OS (refscmd.rs is on gopath.rs).
 step "1. rsdiff refs on this repo (fixed lists and $((100 * cases)) random commands), separate and shared homes"
-randlist refs-random.txt "$T/refs-random.txt" python3 rust/rsdiff/gen_refs.py "$repo" $((100 * cases)) "$seed" || bad "gen_refs"
-RSDIFF_GOLDEN=$gd/refs-rnav.txt RSDIFF_TMP=$T/rsdiff-refs scripts/rsdiff "$repo" rust/rsdiff/refs.txt rust/rsdiff/refs-rnav.txt "$T/refs-random.txt" ||
+randlist refs-random.txt "$T/refs-random.txt" python3 rust/rsdiff/gen_refs.py "$refsrepo" $((100 * cases)) "$seed" || bad "gen_refs"
+RSDIFF_GOLDEN=$gd/refs-rnav.txt RSDIFF_TMP=$T/rsdiff-refs scripts/rsdiff "$refsrepo" rust/rsdiff/refs.txt rust/rsdiff/refs-rnav.txt "$T/refs-random.txt" ||
   bad "rsdiff refs (this repo)"
-RSDIFF_GOLDEN=$gd/refs-rnav-shared.txt RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-refs-shared scripts/rsdiff "$repo" rust/rsdiff/refs-rnav.txt || bad "rsdiff refs (shared home)"
+RSDIFF_GOLDEN=$gd/refs-rnav-shared.txt RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-refs-shared scripts/rsdiff "$refsrepo" rust/rsdiff/refs-rnav.txt || bad "rsdiff refs (shared home)"
 step "1. rsdiff refs on the refs corpus (every classifier language, edits, an unreadable root)"
 gitpin rust/rsdiff/mkcorpus-refs.sh "$T/refsyn" >/dev/null && RSDIFF_GOLDEN=$gd/refs-synth.txt RSDIFF_TMP=$T/rsdiff-refsyn scripts/rsdiff "$T/refsyn" \
   rust/rsdiff/refs.txt rust/rsdiff/refs-synthetic.txt rust/rsdiff/bytepaths.txt || bad "rsdiff refs (refs corpus)"

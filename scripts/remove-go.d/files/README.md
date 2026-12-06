@@ -14,17 +14,18 @@ Renaming is a good example. Say 80 places call a function. rnav lists all 80, nu
 
 ## Install
 
-Download the archive for your platform, Linux, macOS or Windows (amd64 or arm64), from the [releases page](https://github.com/jordw/rnav/releases), check it against `SHA256SUMS`, unpack it, and put the `rnav` binary in it (`rnav.exe` on Windows) in a directory on your `PATH`. The Linux binaries need glibc 2.17 or later (any mainstream distribution; on Alpine, build from source).
+rnav is one self-contained binary. Download the archive for your platform, Linux, macOS or Windows (amd64 or arm64), from the [releases page](https://github.com/jordw/rnav/releases), check it against `SHA256SUMS`, unpack it, and put the `rnav` binary in it (`rnav.exe` on Windows) in a directory on your `PATH`. The Linux binaries need glibc 2.17 or later (any mainstream distribution; on Alpine, build from source).
 
 ```sh
 tar -xzf rnav_vX.Y.Z_linux_amd64.tar.gz
 install -m 0755 rnav_vX.Y.Z_linux_amd64/rnav ~/.local/bin/
 ```
 
-Or build it from a checkout, with a stable Rust toolchain:
+Or build and install it with cargo, from a stable Rust toolchain ([rustup.rs](https://rustup.rs)):
 
 ```sh
-cargo install --locked --path crates/rnav
+cargo install --locked --git https://github.com/jordw/rnav rnav             # the latest commit
+cargo install --locked --git https://github.com/jordw/rnav --tag vX.Y.Z rnav  # a release
 ```
 
 This puts `rnav` in `~/.cargo/bin` (make sure it's on your `PATH`).
@@ -44,9 +45,17 @@ rnav install --uninstall                   # remove them
 rnav version                               # which rnav this is
 ```
 
-From a checkout, `make install` builds rnav with cargo into `~/.local/bin` (override with `BIN=...`) and runs `rnav install`, also for `~/.codex/AGENTS.md` when `~/.codex` exists; `make uninstall` undoes both.
-
 **Windows.** rnav runs natively; paths may be typed with `\` or `/` and always print with `/`. `--verify` runs a `.rnav/verify` script with the `sh` from [Git for Windows](https://gitforwindows.org/); without it, set `RNAV_VERIFY_CMD` to a `cmd.exe` command line instead (`rnav help verify`).
+
+### Building from source
+
+```sh
+git clone https://github.com/jordw/rnav && cd rnav
+cargo build --release                       # target/release/rnav
+cargo install --locked --path crates/rnav   # or install it into ~/.cargo/bin
+```
+
+`make install` builds rnav with cargo into `~/.local/bin` (override with `BIN=...`) and runs `rnav install`, also for `~/.codex/AGENTS.md` when `~/.codex` exists; `make uninstall` undoes both. [CONTRIBUTING.md](CONTRIBUTING.md) covers the tests.
 
 ## Quick start
 
