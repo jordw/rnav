@@ -73,6 +73,10 @@ go build -o "$T/rnav-go$exe" . || exit 1
 # The dev version string as the tree is now, next to the Go build (step 8).
 (RNAV_RS_NATIVE=__buildvcs rust/target/release/rnav$exe __buildvcs . | tr -d '\r') > "$T/vcs-at-build"
 export RNAV_GO=$T/rnav-go$exe RNAV_RS=$here/rust/target/release/rnav$exe
+# No background gc/maintenance in any repo the checks make: it races the
+# harnesses' copies of them (macOS: a vanished .git/objects/maintenance.lock).
+export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0 GIT_CONFIG_KEY_1=maintenance.auto \
+  GIT_CONFIG_VALUE_1=false GIT_CONFIG_KEY_2=gc.autoDetach GIT_CONFIG_VALUE_2=false
 
 step "1. rsdiff on this repo, separate homes"
 RSDIFF_TMP=$T/rsdiff-sep scripts/rsdiff . rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (separate homes)"

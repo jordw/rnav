@@ -67,7 +67,8 @@ pub fn path_err(op: &str, path: &str, e: &std::io::Error) -> String {
 /// os.ReadFile with Go's error text: "open …" when the open fails, "read …"
 /// when the read does (a directory).
 pub fn read_file(path: &str) -> Result<Vec<u8>, (String, bool)> {
-    let mut f = File::open(path).map_err(|e| (path_err("open", path, &e), e.kind() == std::io::ErrorKind::NotFound))?;
+    let mut f =
+        crate::fsx::open(path).map_err(|e| (path_err("open", path, &e), e.kind() == std::io::ErrorKind::NotFound))?;
     let mut v = Vec::new();
     f.read_to_end(&mut v).map_err(|e| (path_err("read", path, &e), false))?;
     Ok(v)
@@ -507,7 +508,7 @@ impl Transaction {
 fn mkdir_all(path: &str) -> Result<(), String> {
     match fs::metadata(path) {
         Ok(md) if md.is_dir() => return Ok(()),
-        Ok(_) => return Err(format!("mkdir {path}: not a directory")),
+        Ok(_) => return Err(format!("mkdir {path}: {}", crate::gopath::enotdir_text())),
         Err(_) => {}
     }
     let b = path.as_bytes();
@@ -600,11 +601,11 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         let f = OS.join(&[&d, "sub", "f.txt"]);
         write_file(&f, b"one\r\ntwo\r\nthree\r\n").unwrap();
-        let data = fs::read(&f).unwrap();
+        let data = crate::fsx::read(&f).unwrap();
         let mut tx = Transaction::new();
         tx.add(&f, 5, 8, b"TWO\nMORE", &hash_bytes(&data));
         tx.commit().unwrap();
-        assert_eq!(fs::read(&f).unwrap(), b"one\r\nTWO\r\nMORE\r\nthree\r\n");
+        assert_eq!(crate::fsx::read(&f).unwrap(), b"one\r\nTWO\r\nMORE\r\nthree\r\n");
         let mut tx = Transaction::new();
         tx.add(&f, 0, 1, b"x", "0000000000000000");
         assert!(tx.commit().unwrap_err().starts_with("transaction: hash mismatch"));

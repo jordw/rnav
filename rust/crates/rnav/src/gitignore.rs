@@ -42,7 +42,7 @@ fn has_meta(s: &str) -> bool {
 }
 
 fn read_ignore_file(path: &Path) -> Option<Vec<Pattern>> {
-    let data = std::fs::read(path).ok()?;
+    let data = crate::fsx::read(path).ok()?;
     let text = String::from_utf8_lossy(&data);
     let mut out = Vec::new();
     // bufio.Scanner splits on \n and drops a trailing \r; TrimSpace removes the rest.

@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "crates", "editcore", "difftest"))
 sys.path.insert(0, HERE)
 import oracle  # noqa: E402
 import set_diff  # noqa: E402
+import harnessfs  # noqa: E402
 
 FIXTURES = {
     "cfg/app.json": b'{\n  "name": "app",\n  "version": "1.0.0",\n  "scripts": {"build": "tsc", "test": "jest"},\n'
@@ -196,7 +197,7 @@ def main():
     os.makedirs(scratch, exist_ok=True)
     for d in os.listdir(scratch):
         if d.startswith("fail-"):
-            shutil.rmtree(os.path.join(scratch, d))
+            harnessfs.rmtree(os.path.join(scratch, d))
     golog = os.path.join(scratch, "go-calls.log")
     wrapper = oracle.counting_wrapper(scratch)
     go_env = {k: v for k, v in os.environ.items() if k != "RNAV_RS_NATIVE"}
@@ -247,7 +248,7 @@ def main():
                                       "go": [gs[0], gs[1].decode("utf-8", "replace")[-2000:], gs[2].decode("utf-8", "replace")[-2000:]],
                                       "rust": [rs[0], rs[1].decode("utf-8", "replace")[-2000:], rs[2].decode("utf-8", "replace")[-2000:]],
                                       "filediff": sorted(x for x in set(gs[3]) | set(rs[3]) if gs[3].get(x) != rs[3].get(x))[:10]})
-                    shutil.copytree(base, os.path.join(scratch, "fail-%d" % i), symlinks=True, dirs_exist_ok=True)
+                    harnessfs.copytree(base, os.path.join(scratch, "fail-%d" % i), symlinks=True, dirs_exist_ok=True)
                 break
     print(json.dumps({"cases": args.n, "steps": steps_total, "native_steps": native, "handed_to_go": handed, "handed_why": dict(handed_why),
                       "diffs": sum(fails.values()), "go_exit_codes": {str(k): v for k, v in codes.items()},

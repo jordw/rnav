@@ -784,7 +784,7 @@ fn print_symbol(s: &SymbolInfo, root: &str, pad: i64, o: &mut Out) -> R<()> {
 
 /// readLineRange: lines lo..hi joined, "" on any failure.
 fn read_line_range(file: &str, lo: i64, hi: i64) -> Vec<u8> {
-    let Ok(data) = std::fs::read(file) else { return Vec::new() };
+    let Ok(data) = crate::fsx::read(file) else { return Vec::new() };
     let lines: Vec<&[u8]> = data.split(|&c| c == b'\n').collect();
     let lo = lo.max(1);
     let hi = hi.min(lines.len() as i64);
@@ -829,7 +829,7 @@ fn focus_range_hint(od: &Store, root: &str, file: &str, lo: i64, o: &mut Out) {
 /// lineCount: real lines (a trailing newline adds none); None if unreadable
 /// or empty.
 fn line_count(file: &str) -> Option<i64> {
-    let data = std::fs::read(file).ok()?;
+    let data = crate::fsx::read(file).ok()?;
     if data.is_empty() {
         return None;
     }
@@ -870,7 +870,7 @@ fn focus_outline(od: &Store, file: &str, o: &mut Out) -> R<()> {
     }
     let scoped = symstore::file_scoped(file);
     // ExtractSignatureCtx reads the file per symbol; one read serves all.
-    let src = if scoped { None } else { syms.first().map(|s| std::fs::read(&s.file)) };
+    let src = if scoped { None } else { syms.first().map(|s| crate::fsx::read(&s.file)) };
     let mut tw = TabWriter::new();
     for s in syms.iter() {
         let mut l = format!("{}\t{}\t", s.start_line, s.typ).into_bytes();

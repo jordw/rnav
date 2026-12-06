@@ -2038,7 +2038,7 @@ impl Editor<'_> {
 /// `rnav __setdump <cases> <out>`: the Rust side of tools/setdump (same
 /// framing, see there): every case through `set`, one framed result each.
 pub fn dump(input: &std::path::Path, output: &std::path::Path) -> i32 {
-    let data = match std::fs::read(input) {
+    let data = match crate::fsx::read(input) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("{e}");

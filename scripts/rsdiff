@@ -13,9 +13,10 @@
 # rest use (and tick) it; RSDIFF_SHARED=1 gives both one RNAV_HOME instead, so
 # each reads and ticks the index the other wrote.
 #
-# A list line is eval'd, so it may use $corpus (the corpus's absolute path)
-# and $corpus_uc (its base name upper-cased); an `@` dir that does not exist
-# (a case variant on a case-sensitive FS) skips the line.
+# A list line is eval'd, so it may use $corpus (the corpus's absolute path),
+# $corpus_uc (its base name upper-cased) and $symlinks (1 if `ln -s` makes
+# real symlinks); an `@` dir that does not exist (a case variant on a
+# case-sensitive FS) skips the line.
 # With separate homes, the index dirs each side made are compared too.
 # Two kinds of extra lines: `!<shell>` runs <shell> once in the corpus (a
 # mutation both binaries then see, e.g. `!sleep 3.2` to pass the index's walk
@@ -49,6 +50,9 @@ mkdir -p "$gohome" "$rshome"
 total=0; same=0; differ=0; skipped=0
 # For lines that name the corpus dir in another case (platform.txt).
 corpus_uc=$(basename "$corpus" | tr '[:lower:]' '[:upper:]')
+# For `!` lines that need real symlinks: 1 where `ln -s` makes one (Git Bash
+# by default copies the target, or fails on a dangling one).
+symlinks=0; rm -f "$tmp/.lnprobe"; ln -s nowhere "$tmp/.lnprobe" 2>/dev/null && [ -L "$tmp/.lnprobe" ] && symlinks=1; rm -f "$tmp/.lnprobe"
 declare -a bad
 for list in "$@"; do
   while IFS= read -r line || [ -n "$line" ]; do

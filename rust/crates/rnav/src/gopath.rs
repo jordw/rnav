@@ -872,6 +872,17 @@ pub mod win {
     }
 }
 
+/// syscall.ENOTDIR's text, as os.MkdirAll returns it for a path that is a
+/// file: "not a directory" on Unix; on Windows Go defines ENOTDIR as
+/// ERROR_PATH_NOT_FOUND, so it is that error's system text ("The system
+/// cannot find the path specified.").
+pub fn enotdir_text() -> String {
+    #[cfg(windows)]
+    return win::errno_text(3);
+    #[cfg(not(windows))]
+    return "not a directory".into();
+}
+
 /// An io::Error as Go's syscall error text: Windows' own message text
 /// there (FormatMessage); on Unix the C library's strerror with its first
 /// letter lowered, which is Go's table ("no such file or directory",

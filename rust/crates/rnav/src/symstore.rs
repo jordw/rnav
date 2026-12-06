@@ -110,7 +110,7 @@ pub fn path_error(op: &str, path: &str, e: &std::io::Error) -> String {
 /// when the read does, e.g. a directory).
 pub fn read_file(path: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
-    let mut f = fs::File::open(path).map_err(|e| path_error("open", path, &e))?;
+    let mut f = crate::fsx::open(path).map_err(|e| path_error("open", path, &e))?;
     let mut v = Vec::new();
     f.read_to_end(&mut v).map_err(|e| path_error("read", path, &e))?;
     Ok(v)
@@ -421,7 +421,7 @@ pub fn join(root: &str, rel: &str) -> String {
 
 /// staleness.Tracker.Dirty: the dirty list, trimmed, deduplicated, sorted.
 fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
-    let Ok(data) = fs::read(rnav_dir.join("trigram.dirty")) else { return Vec::new() };
+    let Ok(data) = crate::fsx::read(rnav_dir.join("trigram.dirty")) else { return Vec::new() };
     let mut set = Vec::new();
     for line in data.split(|&c| c == b'\n') {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
@@ -750,7 +750,7 @@ impl Store {
         if tris.is_empty() {
             return self.parse_all();
         }
-        let has_text = |p: &str| fs::read(p).is_ok_and(|d| contains(&to_lower(&d), &lower));
+        let has_text = |p: &str| crate::fsx::read(p).is_ok_and(|d| contains(&to_lower(&d), &lower));
         let mut out = BTreeMap::new();
         let handled: HashSet<String> = cand.iter().filter_map(|p| crate::files::rel(&self.root, p)).collect();
         for p in &cand {

@@ -154,17 +154,19 @@ files zzneedle
 #!rm -f "$(printf 'zzmut/caf\351.txt')"
 #files zzneedle
 # A .git symlink, dangling then resolving, and a .gitignore symlink: the
-# walk cache steps aside (the query walks), and comes back after.
-!ln -s ../nowhere zzmut/a/b/.git
+# walk cache steps aside (the query walks), and comes back after. Only where
+# `ln -s` makes real symlinks ($symlinks, set by rsdiff; Git Bash copies or
+# fails): elsewhere the queries still run, on the tree without them.
+![ "$symlinks" != 1 ] || ln -s ../nowhere zzmut/a/b/.git
 files zzneedle
-!mkdir -p zzmut/there && rm zzmut/a/b/.git && ln -s ../../there zzmut/a/b/.git
+!mkdir -p zzmut/there && { [ "$symlinks" != 1 ] || { rm zzmut/a/b/.git && ln -s ../../there zzmut/a/b/.git; }; }
 files zzneedle
-!rm zzmut/a/b/.git && printf 'uno.txt\n' > zzmut/ign && ln -s ../ign zzmut/a/.gitignore
+!printf 'uno.txt\n' > zzmut/ign && { [ "$symlinks" != 1 ] || { rm zzmut/a/b/.git && ln -s ../ign zzmut/a/.gitignore; }; }
 files zzneedle
-!rm zzmut/a/.gitignore
+!rm -f zzmut/a/.gitignore
 files zzneedle
 # A dir with a future mtime (racy until it is past).
-!touch -d '+1 hour' zzmut/a && printf 'zzneedle future\n' > zzmut/a/future.txt
+!python3 -c "import os, time; t = time.time() + 3600; os.utime('zzmut/a', (t, t))" && printf 'zzneedle future\n' > zzmut/a/future.txt
 files zzneedle
 !sleep 3.2
 !printf 'zzneedle after future\n' > zzmut/a/after.txt

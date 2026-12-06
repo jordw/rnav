@@ -17,6 +17,8 @@
    after a random delay; the same invariants hold for both (Unix only).
 """
 import argparse, os, random, shutil, signal, stat, subprocess, sys, tempfile, time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rust", "rsdiff"))
+import harnessfs  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEFTOVER = (".rnav-backup-", ".rnav-edit-")
@@ -129,7 +131,7 @@ def main():
     env.pop("RNAV_RS_NATIVE", None)
     rs_env = dict(env, RNAV_GO=go, RNAV_RS_NATIVE="plan,commit")
     if os.path.exists(base):
-        shutil.rmtree(base)
+        harnessfs.rmtree(base)
     make_tree(base)
     old = snap(base)
     failures, steps_total, kills = [], 0, 0
@@ -137,8 +139,8 @@ def main():
 
     def fresh(src=base):
         if os.path.exists(work):
-            shutil.rmtree(work)
-        shutil.copytree(src, work, symlinks=True)
+            harnessfs.rmtree(work)
+        harnessfs.copytree(src, work, symlinks=True)
 
     for argv, stdin, targets in COMMITS:
         fresh()
@@ -165,8 +167,8 @@ def main():
             failures += check(st, old, new, targets, f"{argv} crash at step {n}")
             crashed = os.path.join(tmp, "crashed")
             if os.path.exists(crashed):
-                shutil.rmtree(crashed)
-            shutil.copytree(work, crashed, symlinks=True)
+                harnessfs.rmtree(crashed)
+            harnessfs.copytree(work, crashed, symlinks=True)
             outs = []
             for b, e2 in ((go, env), (rs, rs_env)):
                 fresh(crashed)

@@ -374,7 +374,7 @@ fn detect_verify(root: &str) -> Option<Detected> {
 }
 
 fn read(p: &str) -> Option<Vec<u8>> {
-    fs::read(bstr::os(p)).ok()
+    crate::fsx::read(bstr::os(p)).ok()
 }
 
 /// composeService.
@@ -577,7 +577,7 @@ fn git_top_level(root: &str) -> String {
 
 fn file_hash(p: &str) -> String {
     use sha2::Digest;
-    match fs::read(bstr::os(p)) {
+    match crate::fsx::read(bstr::os(p)) {
         Ok(b) => sha2::Sha256::digest(&b)[..8].iter().map(|b| format!("{b:02x}")).collect(),
         Err(_) => String::new(),
     }
@@ -680,7 +680,7 @@ pub fn generated_why(path: &str) -> String {
             return format!("generated code ({suf})");
         }
     }
-    let Ok(mut f) = fs::File::open(bstr::os(path)) else { return String::new() };
+    let Ok(mut f) = crate::fsx::open(bstr::os(path)) else { return String::new() };
     // f.Read once into a 1024-byte buffer, as Go does.
     let mut head = [0u8; 1024];
     let n = f.read(&mut head).unwrap_or(0);
@@ -920,7 +920,7 @@ fn enclosing_symbol(abs: &str, line: i64) -> Option<Vec<u8>> {
     // parseFile: Stat, Parseable, ReadFile, Parse + resolveReceivers.
     fs::metadata(bstr::os(abs)).ok()?;
     parsers::types::lang_for_path(abs)?;
-    let src = fs::read(bstr::os(abs)).ok()?;
+    let src = crate::fsx::read(bstr::os(abs)).ok()?;
     let abs_s = abs.to_string();
     // Parsers recurse: run on a big stack, as Go's goroutines grow theirs.
     let syms = std::thread::Builder::new()
@@ -943,7 +943,7 @@ fn enclosing_symbol(abs: &str, line: i64) -> Option<Vec<u8>> {
 
 /// readLineRange(file, n, n) through strings.TrimSpace.
 fn read_line(abs: &str, n: i64) -> Vec<u8> {
-    let Ok(data) = fs::read(bstr::os(abs)) else { return Vec::new() };
+    let Ok(data) = crate::fsx::read(bstr::os(abs)) else { return Vec::new() };
     let lines: Vec<&[u8]> = data.split(|&c| c == b'\n').collect();
     let lo = n.max(1);
     let hi = n.min(lines.len() as i64);
@@ -1167,7 +1167,7 @@ fn chmod(p: &str, mode: u32) -> Result<(), String> {
 fn mkdir_all(dir: &str) -> Result<(), String> {
     match fs::metadata(bstr::os(dir)) {
         Ok(m) if m.is_dir() => return Ok(()),
-        Ok(_) => return Err(format!("mkdir {dir}: not a directory")),
+        Ok(_) => return Err(format!("mkdir {dir}: {}", crate::gopath::enotdir_text())),
         Err(_) => {}
     }
     let parent = OS.dir(dir);

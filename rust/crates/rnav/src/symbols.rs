@@ -45,7 +45,7 @@ pub fn parse_symbols(abs: &Path) -> Vec<Symbol> {
     }
     let p = abs.to_string_lossy();
     let Some(lang) = lang_for_path(&p) else { return Vec::new() };
-    let Ok(data) = std::fs::read(abs) else { return Vec::new() };
+    let Ok(data) = crate::fsx::read(abs) else { return Vec::new() };
     crate::extract::parsing(&p, || parse_lang(lang, &data))
         .into_iter()
         .map(|s| Symbol { name: s.name, start: s.start_line, end: s.end_line })
@@ -61,7 +61,7 @@ pub fn analyze_loops(abs: &Path) -> Vec<Loop> {
     #[cfg(not(unix))]
     let p = p.as_bytes();
     let Some(l) = loops::lang(p) else { return Vec::new() };
-    match std::fs::read(abs) {
+    match crate::fsx::read(abs) {
         Ok(src) => loops::analyze(l, &src),
         Err(_) => Vec::new(),
     }

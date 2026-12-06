@@ -520,7 +520,7 @@ fn tracker_clear(rnav_dir: &Path) {
 }
 
 fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
-    let Ok(data) = fs::read(tracker_path(rnav_dir)) else { return Vec::new() };
+    let Ok(data) = crate::fsx::read(tracker_path(rnav_dir)) else { return Vec::new() };
     if std::str::from_utf8(&data).is_err() {
         walk::note_non_utf8();
     }
@@ -669,7 +669,7 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
                 break;
             }
             let n = &need[i];
-            let Ok(data) = fs::read(root.join(&n.rel)) else { continue };
+            let Ok(data) = crate::fsx::read(root.join(&n.rel)) else { continue };
             let (tris, syms) = if walk::is_binary(&data) {
                 (Vec::new(), Vec::new())
             } else {
@@ -739,7 +739,7 @@ pub enum NeedGo {
 /// (`UnmarshalTrigrams`): the same checks, the same errors (None), in the
 /// same order. Err when a path is not UTF-8.
 fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, NeedGo> {
-    let Ok(data) = fs::read(rnav_dir.join(TRIGRAM_FILE)) else { return Ok(None) };
+    let Ok(data) = crate::fsx::read(rnav_dir.join(TRIGRAM_FILE)) else { return Ok(None) };
     let Some(h) = read_header_bytes(&data) else { return Ok(None) };
     let len = data.len() as u64;
     let mut files = Vec::with_capacity((h.num_files as usize).min(data.len() / 18));
@@ -1296,7 +1296,7 @@ fn collect_patches(root: &Path, dirty: &[String], extract: Option<Extract>) -> (
             deleted.insert(rel.clone());
             continue;
         };
-        let Ok(data) = fs::read(&abs) else { continue };
+        let Ok(data) = crate::fsx::read(&abs) else { continue };
         let (tris, syms) = if walk::is_binary(&data) {
             (Vec::new(), Vec::new())
         } else {
@@ -1489,7 +1489,7 @@ pub fn has_complete_symbols(rnav_dir: &Path) -> bool {
 /// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
 /// tick it) rather than rebuild it.
 pub fn trusted(rnav_dir: &Path) -> bool {
-    fs::read(rnav_dir.join(STAMP_FILE)).is_ok_and(|got| got == index_stamp().as_bytes())
+    crate::fsx::read(rnav_dir.join(STAMP_FILE)).is_ok_and(|got| got == index_stamp().as_bytes())
         && has_complete_symbols(rnav_dir)
 }
 

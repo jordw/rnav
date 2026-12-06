@@ -469,7 +469,7 @@ fn file_set(root: &Path, rnav_dir: Option<&Path>, keep: &(dyn Fn(&str) -> bool +
 /// Grep `rels` (in no order) on a few threads; `hits` returns a file's
 /// matching lines.
 fn grep_files(root: &Path, rels: &[&str], hits: &(dyn Fn(&str, &[u8]) -> Vec<LineMatch> + Sync)) -> Vec<LineMatch> {
-    walkcache::par_map(rels, |rel| match std::fs::read(root.join(rel)) {
+    walkcache::par_map(rels, |rel| match crate::fsx::read(root.join(rel)) {
         Ok(data) => hits(rel, &data),
         Err(_) => Vec::new(),
     })
@@ -545,7 +545,7 @@ fn fulltext(
                     }
                 }
             }
-            let Ok(data) = std::fs::read(root.join(&rel)) else { return };
+            let Ok(data) = crate::fsx::read(root.join(&rel)) else { return };
             out.extend(fulltext_hits(&rel, &data, &has));
         });
         out
@@ -591,7 +591,7 @@ fn regex_search(
         if !keep(&rel) {
             return;
         }
-        let Ok(data) = std::fs::read(root.join(&rel)) else { return };
+        let Ok(data) = crate::fsx::read(root.join(&rel)) else { return };
         out.extend(regex_hits(&rel, &data, re, whole.as_ref()));
     });
     out
@@ -1082,7 +1082,7 @@ fn files_context(
     for path in &order {
         let mut hits = by_file[path].clone();
         hits.sort();
-        let data = std::fs::read(root.join(path));
+        let data = crate::fsx::read(root.join(path));
         let nl = match &data {
             Ok(d) => split_lines_go(d).len() as i64,
             Err(_) => 0,

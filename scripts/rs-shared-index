@@ -224,6 +224,7 @@ class Repo:
 
 FAILS = []
 MIXED = []  # writer-race outputs that mixed the two versions (accepted)
+UNOPENABLE = []  # Windows: writer-race outputs that missed the flipping file (accepted)
 
 
 def fail(msg):
@@ -392,9 +393,11 @@ def race_round(repo, rng, kind, nproc=8):
             if r not in allowed:
                 fail("race %s: %s %s: %s\n  want %s" % (kind, who, q, show(r), show(allowed[0])))
         elif r not in allowed:
-            why = racy_mix_problem(r, allowed)
+            why = racy_mix_problem(r, allowed, target if os.name == "nt" else None)
             if why:
                 fail("race writer: %s %s: %s: %s" % (who, q, why, show(r)))
+            elif racy_mix_problem(r, allowed):
+                UNOPENABLE.append((who, q))
             else:
                 MIXED.append((who, q))
     if kind != "cold" and repo.stamp_id() != stamp_before:
@@ -424,7 +427,7 @@ def line_parts(line):
     return strip_ann(line), {(path, m) for m in ANN.findall(line)}
 
 
-def racy_mix_problem(r, allowed):
+def racy_mix_problem(r, allowed, unopenable=None):
     """Why r is not an output a query may give while one file flips between
     the states that gave `allowed`, or None.
 
@@ -438,7 +441,13 @@ def racy_mix_problem(r, allowed):
     no version; an annotation no quiet run gives that path, i.e. a symbol from
     no version; or a line every quiet run prints missing, i.e. a lost hit
     (what a torn index read would do). An inconsistency that outlives the
-    writer is caught after the race, against a fresh index."""
+    writer is caught after the race, against a fresh index.
+
+    On Windows a file being replaced (MoveFileEx over it) is for a moment
+    delete-pending: an open of it then fails (ERROR_ACCESS_DENIED), Go's
+    and Rust's alike, and the query skips the file as unreadable. So there
+    (`unopenable`: the flipping file's path) lines of that one file may be
+    missing; every other file's lines must still all be there."""
     if r[0] not in (0, 1):
         return "exit %d" % r[0]
     for k, stream in ((1, "out"), (2, "err")):
@@ -460,6 +469,9 @@ def racy_mix_problem(r, allowed):
             if not la <= anns:
                 return "%s annotation from no version of the tree: %r" % (stream, l)
         missing = (common or set()) - seen
+        if unopenable:
+            u = unopenable.replace("\\", "/").encode()
+            missing = {m for m in missing if m.split(b":", 1)[0].replace(b"\\", b"/") != u}
         if missing:
             return "%s lost line(s) every version prints: %r" % (stream, sorted(missing)[:3])
     return None
@@ -494,8 +506,9 @@ def main():
             race_round(repo, rng, kind)
             if not GO_WRITER and repo.ensure_calls() != calls0:
                 fail("race %d %s: Rust ran Go's __ensure-index %d time(s); its writer is native" % (r + 1, kind, repo.ensure_calls() - calls0))
-    print("rs-shared-index: %s in %.1fs (%d failures; %d writer-race outputs mixed the file's two versions, accepted)"
-          % ("OK" if not FAILS else "FAILED", time.time() - t0, len(FAILS), len(MIXED)))
+    print("rs-shared-index: %s in %.1fs (%d failures; %d writer-race outputs mixed the file's two versions, accepted%s)"
+          % ("OK" if not FAILS else "FAILED", time.time() - t0, len(FAILS), len(MIXED),
+             "; %d missed the file while Windows had it delete-pending, accepted" % len(UNOPENABLE) if os.name == "nt" else ""))
     if not FAILS:
         shutil.rmtree(tmp, ignore_errors=True)
     else:

@@ -33,6 +33,35 @@ pub fn mkdir_all(dir: &Path, mode: u32) -> io::Result<()> {
     b.create(dir)
 }
 
+/// os.Open(path): read-only. On Windows Go's syscall.Open adds
+/// FILE_FLAG_BACKUP_SEMANTICS to every read-only open, so a directory opens
+/// and the read that follows fails (ERROR_INVALID_FUNCTION, "Incorrect
+/// function."), where std's open fails first ("Access is denied."). Every
+/// read-only open of a path that may name a directory goes through here.
+pub fn open(path: impl AsRef<Path>) -> io::Result<fs::File> {
+    let mut o = fs::OpenOptions::new();
+    o.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        o.custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    }
+    o.open(path)
+}
+
+/// os.ReadFile(path): `open` and a read to the end. A directory fails in the
+/// read on every OS, as in Go (Unix: EISDIR; Windows: see `open`).
+pub fn read(path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut f = open(path)?;
+    // Sized from the file's length, as std::fs::read does (the walk reads
+    // every file through here).
+    let mut v = Vec::with_capacity(f.metadata().map_or(0, |m| m.len() as usize));
+    f.read_to_end(&mut v)?;
+    Ok(v)
+}
+
 /// os.MkdirAll(dir, 0o700).
 pub fn mkdir_all_private(dir: &Path) -> io::Result<()> {
     mkdir_all(dir, 0o700)

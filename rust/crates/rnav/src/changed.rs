@@ -347,7 +347,7 @@ fn count_lines(b: &[u8]) -> i64 {
 /// os.ReadFile with Go's error text.
 fn read_file(p: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
-    let mut f = std::fs::File::open(bstr::os(p)).map_err(|e| format!("open {p}: {}", goexec::errno_text(&e)))?;
+    let mut f = crate::fsx::open(bstr::os(p)).map_err(|e| format!("open {p}: {}", goexec::errno_text(&e)))?;
     let mut v = Vec::new();
     f.read_to_end(&mut v).map_err(|e| format!("read {p}: {}", goexec::errno_text(&e)))?;
     Ok(v)
@@ -386,7 +386,7 @@ fn collect_changes(top: &str, spec: &Spec) -> Result<Vec<FileChange>, String> {
         let out = git(top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
         for p in split_z(&out) {
             let mut f = FileChange { status: "A".into(), path: p.clone(), untracked: true, ..Default::default() };
-            if let Ok(src) = std::fs::read(bstr::os(&OS.join(&[top, &p]))) {
+            if let Ok(src) = crate::fsx::read(bstr::os(&OS.join(&[top, &p]))) {
                 if memchr::memchr(0, &src).is_some() {
                     f.binary = true;
                 } else {

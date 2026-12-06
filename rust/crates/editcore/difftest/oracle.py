@@ -31,6 +31,8 @@ FuzzTransactionSplice (internal/edit/transaction_fuzz_test.go), and the
 escape cases of UnescapeCandidates.
 """
 import argparse, collections, os, random, re, shutil, stat, subprocess, sys, json, hashlib
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "rsdiff"))
+import harnessfs  # noqa: E402
 
 PIECES = ["", "x", "YY", "\n", "z\n", "\r\n", "q\r\nr", "é", "\t", "​", "«»"]
 PARSE_SEEDS = [
@@ -142,7 +144,7 @@ def load_corpus(dirs, limit=4000):
 
 def build_tree(rng, corpus, dest):
     if os.path.exists(dest):
-        shutil.rmtree(dest)
+        harnessfs.rmtree(dest)
     os.makedirs(os.path.join(dest, ".git"))
     files = {}
     dirs = ["", "", "sub", "sub/deeper", "pkg", "pkg/a", "docs"]
@@ -259,9 +261,10 @@ def setup_verify(rng, dest):
             f.write("module example.com/m\n\ngo 1.21\n")
         env.update(GOFLAGS="-p=1", GOPROXY="off", GOTOOLCHAIN="local", GOWORK="off")
     if rng.random() < 0.5:  # a real repo: the check's side effects are reported
-        shutil.rmtree(os.path.join(dest, ".git"))
+        harnessfs.rmtree(os.path.join(dest, ".git"))
         g = ["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "core.autocrlf=false"]
         subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
+        harnessfs.quiet_git(dest)
         subprocess.run(g + ["add", "-A"], cwd=dest, check=True, capture_output=True)
         subprocess.run(g + ["commit", "-qm", "init"], cwd=dest, check=True, capture_output=True)
     return kind, env
@@ -663,7 +666,7 @@ def snapshot(root):
 
 def fresh(d):
     if os.path.exists(d):
-        shutil.rmtree(d)
+        harnessfs.rmtree(d)
     os.makedirs(d)
 
 
@@ -729,8 +732,8 @@ def run_seq(binary, base, work, steps, scratch, env, venv):
     """Runs the steps on one fresh copy; returns per step (code, out, err,
     tree + side dirs snapshot)."""
     if os.path.exists(work):
-        shutil.rmtree(work)
-    shutil.copytree(base, work, symlinks=True)
+        harnessfs.rmtree(work)
+    harnessfs.copytree(base, work, symlinks=True)
     fresh(os.path.join(scratch, "home"))
     fresh(os.path.join(scratch, "tmp"))
     res = []
@@ -790,7 +793,7 @@ def main():
     os.makedirs(scratch, exist_ok=True)
     for d in os.listdir(scratch):
         if d.startswith("fail-"):
-            shutil.rmtree(os.path.join(scratch, d))
+            harnessfs.rmtree(os.path.join(scratch, d))
     golog = os.path.join(scratch, "go-calls.log")
     wrapper = counting_wrapper(scratch)
     go_env = dict(os.environ)
@@ -851,7 +854,7 @@ def main():
                                       "go": [gs[0], gs[1].decode("utf-8", "replace")[-2000:], gs[2].decode("utf-8", "replace")[-2000:]],
                                       "rust": [rs[0], rs[1].decode("utf-8", "replace")[-2000:], rs[2].decode("utf-8", "replace")[-2000:]],
                                       "filediff": sorted(set(x for x in set(gs[3]) | set(rs[3]) if gs[3].get(x) != rs[3].get(x)))[:10]})
-                    shutil.copytree(base, os.path.join(scratch, "fail-%d" % i), symlinks=True, dirs_exist_ok=True)
+                    harnessfs.copytree(base, os.path.join(scratch, "fail-%d" % i), symlinks=True, dirs_exist_ok=True)
                     kept[key][-1]["tree"] = os.path.join(scratch, "fail-%d" % i)
                 break  # later steps of a diverged sequence would only echo it
     print(json.dumps({"cases": args.n, "steps": steps_total, "native_steps": native, "handed_to_go": handed, "handed_why": dict(handed_why),

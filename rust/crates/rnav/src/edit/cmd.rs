@@ -565,7 +565,7 @@ fn load_arg(cmd: &str, flag: &str, v: &[u8]) -> Vec<u8> {
     }
     if let Some(p) = v.strip_prefix(b"@") {
         let path = os_path(p);
-        let r = fs::File::open(&path).map_err(|e| ("open", e)).and_then(|mut f| {
+        let r = crate::fsx::open(&path).map_err(|e| ("open", e)).and_then(|mut f| {
             let mut d = Vec::new();
             f.read_to_end(&mut d).map(|_| d).map_err(|e| ("read", e))
         });
@@ -861,7 +861,7 @@ fn snapshot(pl: &Plan) -> Snapshot {
         if m.contains_key(&h.file) {
             continue;
         }
-        if let Ok(d) = fs::read(&h.file) {
+        if let Ok(d) = crate::fsx::read(&h.file) {
             m.insert(h.file.clone(), d);
         }
     }
@@ -870,7 +870,7 @@ fn snapshot(pl: &Plan) -> Snapshot {
 
 /// changedFiles: snapshotted files whose content differs now, sorted.
 fn changed_files(before: &Snapshot) -> Vec<String> {
-    before.iter().filter(|(f, old)| fs::read(f).is_ok_and(|now| &now != *old)).map(|(f, _)| f.clone()).collect()
+    before.iter().filter(|(f, old)| crate::fsx::read(f).is_ok_and(|now| &now != *old)).map(|(f, _)| f.clone()).collect()
 }
 
 /// reportTouched: the fresh address of each symbol an edit landed in.
@@ -879,7 +879,7 @@ fn report_touched(root: &str, before: &Snapshot, changed: &[String]) {
     const TOTAL: usize = 12;
     let (mut shown, mut omitted) = (0usize, 0usize);
     for f in changed {
-        let Ok(after) = fs::read(f) else { continue };
+        let Ok(after) = crate::fsx::read(f) else { continue };
         let rel = rel_path(f, root);
         let syms = parse(f, &after);
         let spans = diff::changed_line_spans(&before[f], &after);
@@ -945,7 +945,7 @@ fn show_changes(root: &str, before: &Snapshot, changed: &[String]) {
         printed += 1;
     };
     for f in changed {
-        let Ok(after) = fs::read(f) else { continue };
+        let Ok(after) = crate::fsx::read(f) else { continue };
         let rel = rel_path(f, root);
         let Some(runs) = diff::changed_runs(&before[f], &after) else {
             emit(format!("  {rel}: large change (git diff {rel})").into_bytes());

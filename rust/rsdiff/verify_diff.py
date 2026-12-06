@@ -25,6 +25,8 @@ import stat
 import subprocess
 import sys
 import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harnessfs  # noqa: E402
 
 WINDOWS = os.name == "nt"
 
@@ -270,7 +272,7 @@ def git_env():
 
 def build_fixture(case, dest):
     if os.path.exists(dest):
-        shutil.rmtree(dest)
+        harnessfs.rmtree(dest)
     os.makedirs(dest)
     write_files(dest, case["files"])
     if case["sh"]:
@@ -279,6 +281,7 @@ def build_fixture(case, dest):
         e = git_env()
         subprocess.run(["git", "init", "-q", "."], cwd=dest, check=True, env=e)
         subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=dest, check=True, env=e)
+        harnessfs.quiet_git(dest, env=e)
         subprocess.run(["git", "add", "-A"], cwd=dest, check=True, env=e)
         subprocess.run(["git", "commit", "-q", "-m", "init", "--allow-empty"], cwd=dest, check=True, env=e)
     write_files(dest, case["post"])
@@ -311,11 +314,11 @@ def snapshot(root, norm=None):
 
 def run_side(binary, is_rust, case, work, home, verbose):
     if os.path.exists(work):
-        shutil.rmtree(work)
+        harnessfs.rmtree(work)
     if os.path.exists(home):
-        shutil.rmtree(home)
+        harnessfs.rmtree(home)
     os.makedirs(home)
-    shutil.copytree(case["tpl"], work, symlinks=True)
+    harnessfs.copytree(case["tpl"], work, symlinks=True)
     results = []
     for argv, env, cwd in case["cmds"]:
         e = {k: v for k, v in os.environ.items() if not k.startswith("RNAV_")}
@@ -345,7 +348,7 @@ def crash_and_race(go, rs, scratch, rounds, seed):
     rnd = random.Random(seed)
     repo = os.path.join(scratch, "crash")
     if os.path.exists(repo):
-        shutil.rmtree(repo)
+        harnessfs.rmtree(repo)
     os.makedirs(os.path.join(repo, ".git"))
     hook = os.path.join(repo, ".rnav", "verify")
     big = "x" * 100000  # a large script widens the write window (one argv string: < 128 KiB)

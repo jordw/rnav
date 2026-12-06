@@ -491,7 +491,7 @@ pub fn admitted(root: &Path, rnav_dir: &Path, keep: &(dyn Fn(&str) -> bool + Syn
         return None;
     }
     let uid = euid();
-    let old = fs::read(rnav_dir.join(SNAP_FILE)).ok().and_then(|b| decode(root, uid, &b));
+    let old = crate::fsx::read(rnav_dir.join(SNAP_FILE)).ok().and_then(|b| decode(root, uid, &b));
     mark("walk cache: snapshot read");
     let out = match old.as_deref().and_then(|o| unchanged(root, o, keep)) {
         Some(out) => {

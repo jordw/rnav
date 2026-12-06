@@ -51,7 +51,7 @@ pub fn run_install(args: Vec<Vec<u8>>, o: &mut Out) -> Result<(), Exit> {
         return Ok(());
     }
     let t = bstr::dec(&target).into_owned();
-    let cur = match std::fs::read(bstr::os(&target)) {
+    let cur = match crate::fsx::read(bstr::os(&target)) {
         Ok(b) => b,
         Err(e) if not_exist(&e) => Vec::new(),
         Err(e) => {
@@ -64,7 +64,7 @@ pub fn run_install(args: Vec<Vec<u8>>, o: &mut Out) -> Result<(), Exit> {
                     format!(": {op} ").as_bytes(),
                     &t,
                     b": ",
-                    errno(&target, &e).as_bytes(),
+                    crate::goexec::errno_text(&e).as_bytes(),
                     b"\n",
                 ],
             );
@@ -158,15 +158,6 @@ fn read_failed(target: &str, e: &std::io::Error) -> bool {
         return std::fs::metadata(bstr::os(target)).is_ok_and(|m| m.is_dir());
     }
     e.raw_os_error() == Some(21) // EISDIR
-}
-
-/// The error text Go prints: Windows' ReadFile on a directory handle fails
-/// with ERROR_INVALID_FUNCTION, where Rust's open fails earlier.
-fn errno(target: &str, e: &std::io::Error) -> String {
-    if cfg!(windows) && read_failed(target, e) {
-        return crate::goexec::errno_text(&std::io::Error::from_raw_os_error(1));
-    }
-    crate::goexec::errno_text(e)
 }
 
 /// spliceBlockEOL: a pure-CRLF file is spliced as LF and written back as

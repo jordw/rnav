@@ -20,6 +20,8 @@ import shutil
 import stat
 import subprocess
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harnessfs  # noqa: E402
 
 WINDOWS = os.name == "nt"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -181,7 +183,7 @@ def setup(case, work):
                     os.chmod(os.path.join(dp, d), 0o755)
                 except OSError:
                     pass
-        shutil.rmtree(work)
+        harnessfs.rmtree(work)
     os.makedirs(work)
     for rel, body in case["files"].items():
         p = os.path.join(work, rel)
