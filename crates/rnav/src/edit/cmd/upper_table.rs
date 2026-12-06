@@ -1,7 +1,7 @@
 //! @generated from Go's Unicode tables (Unicode 15.0.0): every rune
 //! Go's unicode.ToUpper changes, with its image, sorted. Do not edit.
 
-pub const GO_UPPER: &[(u32, u32)] = &[
+pub const UPPER_15: &[(u32, u32)] = &[
     (0x61, 0x41),
     (0x62, 0x42),
     (0x63, 0x43),

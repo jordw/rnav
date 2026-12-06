@@ -102,14 +102,14 @@ pub fn to_lower(s: &[u8]) -> Vec<u8> {
     out
 }
 
-/// unicode.ToLower on Go's Unicode tables (golower_table.rs), not Rust's:
+/// unicode.ToLower on Go's Unicode tables (lower_table.rs), not Rust's:
 /// they differ in version, and Rust's mapping may expand (İ -> i̇) where
 /// Go's is one rune.
 pub fn go_lower_rune(c: char) -> char {
     if c.is_ascii() {
         return c.to_ascii_lowercase();
     }
-    let t = crate::golower_table::GO_LOWER;
+    let t = crate::lower_table::LOWER_15;
     match t.binary_search_by_key(&(c as u32), |&(r, _)| r) {
         Ok(i) => char::from_u32(t[i].1).unwrap_or(c),
         Err(_) => c,

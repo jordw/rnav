@@ -12,7 +12,7 @@ impl Dir {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         // filepath.EvalSymlinks's form (not fs::canonicalize's \\?\ form).
-        Dir(crate::gopath::eval_symlinks(&bstr::from_os(d.as_os_str())).unwrap())
+        Dir(crate::pathrules::eval_symlinks(&bstr::from_os(d.as_os_str())).unwrap())
     }
     fn write(&self, rel: &str, body: &[u8]) {
         let p = OS.join(&[&self.0, &OS.from_slash(rel)]);

@@ -9,7 +9,7 @@
 
 use super::bytes_util::{count, replace_all};
 use crate::fsx;
-use crate::gopath::{self, OS};
+use crate::pathrules::{self, OS};
 use rnav_core::rnav_core::splice as gsplice;
 use rnav_core::rt::{List, Nat};
 use sha2::{Digest, Sha256};
@@ -70,12 +70,12 @@ pub fn hash_bytes(data: &[u8]) -> String {
 // ---------------------------------------------------------------- errors
 
 /// A syscall error as Go's `Errno.Error()` prints it: Windows' own message
-/// text there (gopath), elsewhere strerror lower-cased at the first letter
+/// text there (pathrules), elsewhere strerror lower-cased at the first letter
 /// without Rust's " (os error N)" tail (Go's tables are strerror's texts).
 pub fn errno(e: &std::io::Error) -> String {
     #[cfg(windows)]
     if e.raw_os_error().is_some() {
-        return gopath::errno_text(e);
+        return pathrules::errno_text(e);
     }
     let s = e.to_string();
     let s = match s.find(" (os error") {
@@ -154,10 +154,10 @@ fn uid() -> i64 {
 /// temp_dir is that call).
 fn temp_dir() -> String {
     if cfg!(windows) {
-        return gopath::path_string(&std::env::temp_dir());
+        return pathrules::path_string(&std::env::temp_dir());
     }
     match std::env::var_os("TMPDIR").filter(|v| !v.is_empty()) {
-        Some(v) => gopath::path_string(std::path::Path::new(&v)),
+        Some(v) => pathrules::path_string(std::path::Path::new(&v)),
         None => "/tmp".into(),
     }
 }
@@ -166,9 +166,9 @@ fn temp_dir() -> String {
 /// $TMPDIR/rnav-locks-<uid>/<sha256(abs)[:12]>.lock, the path lower-cased on
 /// macOS and Windows (case-insensitive file systems by default).
 fn lock_key(f: &str) -> String {
-    let mut k = gopath::abs(f).unwrap_or_else(|| f.to_string());
+    let mut k = pathrules::abs(f).unwrap_or_else(|| f.to_string());
     if cfg!(any(windows, target_os = "macos")) {
-        k = crate::bstr::enc(&crate::gocompat::to_lower(&crate::bstr::dec(&k)));
+        k = crate::bstr::enc(&crate::textcompat::to_lower(&crate::bstr::dec(&k)));
     }
     k
 }
@@ -202,7 +202,7 @@ pub fn lock_files(files: &[String]) -> Locks {
 
 /// `read(path)` under the commit lock of path's real file.
 pub fn read_locked<T>(path: &str, read: impl FnOnce(&str) -> T) -> T {
-    let real = gopath::eval_symlinks(path).unwrap_or_else(|| path.to_string());
+    let real = pathrules::eval_symlinks(path).unwrap_or_else(|| path.to_string());
     let _l = lock_files(&[real]);
     read(path)
 }
@@ -442,7 +442,7 @@ impl Transaction {
         let mut order: Vec<String> = Vec::new();
         for e in &self.edits {
             let mut e = e.clone();
-            if let Some(real) = gopath::eval_symlinks(&e.file) {
+            if let Some(real) = pathrules::eval_symlinks(&e.file) {
                 e.file = real;
             }
             if !grouped.contains_key(&e.file) {
@@ -558,7 +558,7 @@ impl Transaction {
 fn mkdir_all(path: &str) -> Result<(), String> {
     match fs::metadata(path) {
         Ok(md) if md.is_dir() => return Ok(()),
-        Ok(_) => return Err(format!("mkdir {path}: {}", crate::gopath::enotdir_text())),
+        Ok(_) => return Err(format!("mkdir {path}: {}", crate::pathrules::enotdir_text())),
         Err(_) => {}
     }
     let b = path.as_bytes();

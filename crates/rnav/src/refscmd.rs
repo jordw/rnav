@@ -4,7 +4,7 @@
 //! docs/design/commands.md.
 //!
 //! Byte-identical to the goldens on stdout, stderr and exit code. Paths go
-//! through gopath.rs (Go's filepath rules for the host OS), so this runs
+//! through pathrules.rs (Go's filepath rules for the host OS), so this runs
 //! natively on Linux, macOS and Windows.
 //!
 //! Arguments and paths are `bstr`-encoded Strings (the raw bytes, losslessly),
@@ -13,15 +13,15 @@
 //! message on stderr, exit 2. No big-stack thread: `run` returns None.
 //! (No parser produces such a symbol; the case is kept anyway.)
 //!
-//! Paths, `--in` and rebasing use files.rs's shared helpers (on gopath.rs,
+//! Paths, `--in` and rebasing use files.rs's shared helpers (on pathrules.rs,
 //! as files and orient/focus do). The file
 //! set is files.rs's: the walk cache's admitted files (index-driven, as
 //! `files`), or a walk, narrowed by the index's ContentFilter.
 use crate::files::{self, home_rnav_dir, Out};
-use crate::gocompat::{quote, to_lower, trim_space};
-use crate::gopath::{self, OS};
 use crate::loops::{self, Loop};
+use crate::pathrules::{self, OS};
 use crate::tabwriter::TabWriter;
+use crate::textcompat::{quote, to_lower, trim_space};
 use crate::{index, walk};
 use refs::{Class, Occurrence};
 use std::collections::HashMap;
@@ -359,9 +359,9 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     check_flags(args, o)?;
     let cwd = match files::getwd() {
         Ok(c) => c,
-        Err(e) => return Err(die(o, format!("rnav refs: getwd: {}\n", gopath::errno_text(&e)), 1)),
+        Err(e) => return Err(die(o, format!("rnav refs: getwd: {}\n", pathrules::errno_text(&e)), 1)),
     };
-    let cwd = gopath::path_string(&cwd);
+    let cwd = pathrules::path_string(&cwd);
     let root = files::repo_root_str(&cwd);
     let (args, scope) = take_scope(&root, &cwd, args.to_vec());
     let (args, ballot) = take_flag(args, "--ballot");
@@ -379,7 +379,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     let target = files::rebase_arg_from(&root, &cwd, &target);
     let mut name = target.clone();
     let mut file_note = String::new();
-    let norm_root = gopath::path_string(&files::normalize_root(&crate::bstr::os(&root)));
+    let norm_root = pathrules::path_string(&files::normalize_root(&crate::bstr::os(&root)));
     let rnav_dir = home_rnav_dir(&crate::bstr::os(&norm_root));
     mark("start");
     index::ensure_fresh(&crate::bstr::os(&root), &rnav_dir);
@@ -408,7 +408,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
 
     // The walk's one error: the root itself cannot be listed (os.ReadDir).
     if let Err(e) = std::fs::read_dir(crate::bstr::os(&root)) {
-        return Err(die(o, format!("rnav refs: open {}: {}\n", root, gopath::errno_text(&e)), 1));
+        return Err(die(o, format!("rnav refs: open {}: {}\n", root, pathrules::errno_text(&e)), 1));
     }
     let norms = files::scope_norms(&root, &scope);
     let keep = |rel: &str| files::in_scope(rel, &scope, &norms);
@@ -483,24 +483,24 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
                 j.push(b',');
             }
             j.extend_from_slice(b"{\"file\":");
-            crate::gocompat::json_string(j, &crate::bstr::dec(&r.h.rel));
+            crate::textcompat::json_string(j, &crate::bstr::dec(&r.h.rel));
             j.extend_from_slice(format!(",\"line\":{},\"col\":{}", r.h.occ.line, r.h.occ.col).as_bytes());
             if !r.sym.is_empty() {
                 j.extend_from_slice(b",\"symbol\":");
-                crate::gocompat::json_string(j, &r.sym);
+                crate::textcompat::json_string(j, &r.sym);
             }
             j.extend_from_slice(b",\"role\":");
-            crate::gocompat::json_string(j, r.role.as_bytes());
+            crate::textcompat::json_string(j, r.role.as_bytes());
             if !r.where_.is_empty() {
                 j.extend_from_slice(b",\"where\":");
-                crate::gocompat::json_string(j, r.where_.as_bytes());
+                crate::textcompat::json_string(j, r.where_.as_bytes());
             }
             if let Some(l) = &r.lp {
                 j.extend_from_slice(b",\"loop\":{");
                 let mut parts: Vec<Vec<u8>> = Vec::new();
                 if !l.kind.is_empty() {
                     let mut p = b"\"kind\":".to_vec();
-                    crate::gocompat::json_string(&mut p, l.kind.as_bytes());
+                    crate::textcompat::json_string(&mut p, l.kind.as_bytes());
                     parts.push(p);
                 }
                 if l.line != 0 {
@@ -513,13 +513,13 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
                 j.push(b'}');
             }
             j.extend_from_slice(b",\"text\":");
-            crate::gocompat::json_string(j, &r.h.occ.text);
+            crate::textcompat::json_string(j, &r.h.occ.text);
             j.push(b'}');
         }
         j.extend_from_slice(
             format!("],\"filtered\":{{\"comment\":{},\"string\":{}}},\"name\":", n_comment, n_string).as_bytes(),
         );
-        crate::gocompat::json_string(j, name_b);
+        crate::textcompat::json_string(j, name_b);
         j.extend_from_slice(b",\"schema\":1}\n");
         return Ok(());
     }
@@ -757,7 +757,7 @@ fn is_file(p: &str) -> bool {
 }
 
 // --------------------------------------------------------- arg helpers
-// The shared ones (files.rs, on gopath.rs) serve files, orient/focus and refs.
+// The shared ones (files.rs, on pathrules.rs) serve files, orient/focus and refs.
 
 /// Every --in value, comma-split, trimmed, rebased, joined.
 fn take_scope(root: &str, cwd: &str, args: Vec<String>) -> (Vec<String>, String) {

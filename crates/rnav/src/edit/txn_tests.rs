@@ -277,7 +277,7 @@ fn read_locked_holds_commit_lock() {
     let target = s.file("t.go", b"package t\n");
     let link = OS.join(&[&s.0, "l.go"]);
     std::os::unix::fs::symlink("t.go", &link).unwrap();
-    let real = gopath::eval_symlinks(&target).unwrap();
+    let real = pathrules::eval_symlinks(&target).unwrap();
     let mut key = real;
     if cfg!(target_os = "macos") {
         key = key.to_lowercase();

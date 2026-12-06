@@ -1,16 +1,16 @@
 //! `rnav changed`: symbols added, removed and modified between two
 //! revisions, or a revision and the working tree, from git subprocesses (run
-//! as Go's os/exec runs them: goexec.rs) and the parsers crate.
+//! as Go's os/exec runs them: subproc.rs) and the parsers crate.
 //!
 //! Strings are `bstr` strings: git's paths (`core.quotepath=off`, raw
 //! bytes), symbol names and source lines stay byte for byte.
 
 use crate::bstr;
 use crate::files::{Exit, Out};
-use crate::gocompat::{json_string, quote, trim_space};
-use crate::goexec;
-use crate::gopath::{self, OS};
+use crate::pathrules::{self, OS};
+use crate::subproc;
 use crate::tabwriter::TabWriter;
+use crate::textcompat::{json_string, quote, trim_space};
 use crate::verify::{check_flags, shell_addr, take_flag};
 use std::collections::HashMap;
 
@@ -40,7 +40,7 @@ fn take_flag_value(args: Vec<String>, flag: &str) -> (Vec<String>, String) {
 fn git(dir: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     let mut argv = vec!["git".to_string(), "-c".to_string(), "core.quotepath=off".to_string()];
     argv.extend(args.iter().map(|s| s.to_string()));
-    let d = goexec::output(&goexec::Spec { argv: &argv, dir, env: None, raw_tail: None, stdin: Some(b"") });
+    let d = subproc::output(&subproc::Spec { argv: &argv, dir, env: None, raw_tail: None, stdin: Some(b"") });
     match d.err {
         None => Ok(d.stdout),
         Some(e) => {
@@ -345,9 +345,9 @@ fn count_lines(b: &[u8]) -> i64 {
 /// Reads a file; errors carry Go's os.ReadFile error text.
 fn read_file(p: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
-    let mut f = crate::fsx::open(bstr::os(p)).map_err(|e| format!("open {p}: {}", goexec::errno_text(&e)))?;
+    let mut f = crate::fsx::open(bstr::os(p)).map_err(|e| format!("open {p}: {}", subproc::errno_text(&e)))?;
     let mut v = Vec::new();
-    f.read_to_end(&mut v).map_err(|e| format!("read {p}: {}", goexec::errno_text(&e)))?;
+    f.read_to_end(&mut v).map_err(|e| format!("read {p}: {}", subproc::errno_text(&e)))?;
     Ok(v)
 }
 
@@ -713,10 +713,10 @@ pub fn run_changed(args: Vec<Vec<u8>>, o: &mut Out) -> Result<(), Exit> {
     let (args, since) = take_flag_value(args, "--since");
     let (args, scope) = take_flag_value(args, "--in");
 
-    let cwd = match gopath::getwd() {
+    let cwd = match pathrules::getwd() {
         Ok(p) => bstr::from_os(p.as_os_str()),
         Err(e) => {
-            emit(&mut o.stderr, &format!("rnav changed: getwd: {}\n", goexec::errno_text(&e)));
+            emit(&mut o.stderr, &format!("rnav changed: getwd: {}\n", subproc::errno_text(&e)));
             return Err(Exit(1));
         }
     };
@@ -743,7 +743,7 @@ pub fn run_changed(args: Vec<Vec<u8>>, o: &mut Out) -> Result<(), Exit> {
     };
 
     if !scope.is_empty() {
-        let base = gopath::eval_symlinks(&cwd).unwrap_or_else(|| cwd.clone());
+        let base = pathrules::eval_symlinks(&cwd).unwrap_or_else(|| cwd.clone());
         let abs = if OS.is_abs(&scope) { OS.clean(&scope) } else { OS.clean(&OS.join(&[&base, &scope])) };
         let inside = |p: &str| {
             if p.is_empty() {

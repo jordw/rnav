@@ -2,12 +2,12 @@
 //! scopes, the index's content filter and loop tags, plus the path helpers
 //! it shares with orient/focus.
 
-use crate::gocompat::{atoi, json_string, quote, shell_quote, to_lower, trim_space};
-use crate::gopath::{self, OS};
-use crate::goregex;
 use crate::index;
+use crate::pathrules::{self, OS};
+use crate::regexcompat;
 use crate::symbols::{self, Cache};
 use crate::tabwriter::TabWriter;
+use crate::textcompat::{atoi, json_string, quote, shell_quote, to_lower, trim_space};
 use crate::walk::{self, Walker};
 use crate::walkcache;
 use std::collections::{HashMap, HashSet};
@@ -109,19 +109,19 @@ fn check_flags(args: &[Arg], o: &mut Out) -> Result<(), Exit> {
 
 // ------------------------------------------------------- path helpers
 //
-// Shared by files and orient/focus (readcmd.rs), on gopath.rs, so both
+// Shared by files and orient/focus (readcmd.rs), on pathrules.rs, so both
 // commands treat paths as Go's path/filepath does on the build target
 // (Windows: backslashes, drive letters, case-insensitive Rel).
 
-/// os.Getwd (gopath::getwd).
+/// os.Getwd (pathrules::getwd).
 pub(crate) fn getwd() -> std::io::Result<PathBuf> {
-    gopath::getwd()
+    pathrules::getwd()
 }
 
 /// The repo root: the nearest ancestor holding a .git entry (filepath.Dir
 /// steps, so `C:\` and `\\host\share` end the walk), else dir.
 pub(crate) fn repo_root(dir: &Path) -> PathBuf {
-    crate::bstr::os(&repo_root_str(&gopath::path_string(dir)))
+    crate::bstr::os(&repo_root_str(&pathrules::path_string(dir)))
 }
 
 /// repo_root on a path string.
@@ -205,7 +205,7 @@ pub(crate) fn rebase_arg_from(root: &str, cwd: &str, arg: &str) -> String {
 
 fn take_scope(root: &str, args: Vec<Arg>) -> (Vec<Arg>, Arg) {
     let (rest, vals) = take_flag_values(args, "--in");
-    let cwd = getwd().map(|p| gopath::path_string(&p));
+    let cwd = getwd().map(|p| pathrules::path_string(&p));
     let mut scopes: Vec<Arg> = Vec::new();
     for v in vals {
         for s in v.split(|&b| b == b',') {
@@ -236,9 +236,9 @@ pub(crate) fn norm_scope(root: &str, scope: &str) -> String {
         }
         abs
     };
-    if gopath::lstat_kind(&abs).is_ok_and(|k| k == gopath::LKind::Symlink) {
-        if let Some(target) = gopath::eval_symlinks(&abs) {
-            let real_root = gopath::eval_symlinks(root).unwrap_or(root.to_string());
+    if pathrules::lstat_kind(&abs).is_ok_and(|k| k == pathrules::LKind::Symlink) {
+        if let Some(target) = pathrules::eval_symlinks(&abs) {
+            let real_root = pathrules::eval_symlinks(root).unwrap_or(root.to_string());
             if let Some(r) = rel(&real_root, &target) {
                 if !r.starts_with("..") {
                     s = r;
@@ -279,10 +279,10 @@ pub(crate) fn scope_norms(root: &str, scope: &str) -> HashMap<String, String> {
 /// The normalized repo root: Abs, then EvalSymlinks (Go's, not realpath:
 /// macOS keeps the spelling, Windows gets no `\\?\` prefix), else Clean(abs).
 pub(crate) fn normalize_root(root: &Path) -> PathBuf {
-    let r = gopath::path_string(root);
+    let r = pathrules::path_string(root);
     let r = if r.is_empty() { ".".to_string() } else { r };
-    let abs = gopath::abs(&r).unwrap_or(r);
-    crate::bstr::os(&gopath::eval_symlinks(&abs).map(|p| OS.clean(&p)).unwrap_or_else(|| OS.clean(&abs)))
+    let abs = pathrules::abs(&r).unwrap_or(r);
+    crate::bstr::os(&pathrules::eval_symlinks(&abs).map(|p| OS.clean(&p)).unwrap_or_else(|| OS.clean(&abs)))
 }
 
 /// The repo's index dir: `$RNAV_HOME/repos/<key>` (or `~/.rnav/repos/<key>`),
@@ -307,9 +307,9 @@ pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
 
 /// home_rnav_dir's root: Abs, then EvalSymlinks when it resolves.
 fn home_abs(repo_root: &Path) -> String {
-    let r = gopath::path_string(repo_root);
-    let abs = gopath::abs(&r).unwrap_or(r);
-    gopath::eval_symlinks(&abs).unwrap_or(abs)
+    let r = pathrules::path_string(repo_root);
+    let abs = pathrules::abs(&r).unwrap_or(r);
+    pathrules::eval_symlinks(&abs).unwrap_or(abs)
 }
 
 /// home_rnav_dir's `$RNAV_HOME/repos/<key>` (or `<home>/.rnav/repos/<key>`)
@@ -317,8 +317,8 @@ fn home_abs(repo_root: &Path) -> String {
 fn home_key_dir(abs: &str) -> Option<PathBuf> {
     use sha2::Digest;
     let base = match std::env::var_os("RNAV_HOME").filter(|v| !v.is_empty()) {
-        Some(b) => gopath::path_string(Path::new(&b)),
-        None => OS.join(&[&gopath::user_home_dir()?, ".rnav"]),
+        Some(b) => pathrules::path_string(Path::new(&b)),
+        None => OS.join(&[&pathrules::user_home_dir()?, ".rnav"]),
     };
     let h = sha2::Sha256::digest(crate::bstr::dec(abs));
     let hexs: String = h.iter().map(|b| format!("{:02x}", b)).collect();
@@ -367,7 +367,7 @@ fn is_glob(p: &[u8]) -> bool {
 pub(crate) fn match_glob(pattern: &[u8], rel: &str) -> bool {
     let base = &*crate::bstr::dec(path_base(rel));
     let rel = &*crate::bstr::dec(rel);
-    let g = |p: &[u8], n: &[u8]| crate::gomatch::match_bytes(p, n).unwrap_or(false);
+    let g = |p: &[u8], n: &[u8]| crate::globmatch::match_bytes(p, n).unwrap_or(false);
     if let Some(i) = pattern.windows(3).rposition(|w| w == b"**/") {
         let tail = &pattern[i + 3..];
         return g(tail, base) || g(tail, rel);
@@ -516,7 +516,7 @@ fn fulltext(
 fn regex_hits(rel: &str, data: &[u8], re: &regex::bytes::Regex, whole: Option<&regex::bytes::Regex>) -> Vec<LineMatch> {
     let mut out = Vec::new();
     if let Some(w) = whole {
-        if !w.is_match(&goregex::go_lossy(data)) {
+        if !w.is_match(&regexcompat::go_lossy(data)) {
             return out;
         }
     }
@@ -525,7 +525,7 @@ fn regex_hits(rel: &str, data: &[u8], re: &regex::bytes::Regex, whole: Option<&r
     }
     for (n, line) in lines_of(data) {
         let line = trim_right_cr(line);
-        if re.is_match(&goregex::go_lossy(line)) {
+        if re.is_match(&regexcompat::go_lossy(line)) {
             out.push(LineMatch { path: rel.to_string(), line: n, text: line.to_vec() });
         }
     }
@@ -541,7 +541,7 @@ fn regex_search(
     set: &FileSet,
     keep: &(dyn Fn(&str) -> bool + Sync),
 ) -> Vec<LineMatch> {
-    let whole = goregex::compile(&format!("(?m){}", go_src)).ok();
+    let whole = regexcompat::compile(&format!("(?m){}", go_src)).ok();
     if let Some(set) = set {
         let rels: Vec<&str> = set.iter().filter(|a| keep(&a.rel)).map(|a| a.rel.as_str()).collect();
         return grep_files(root, &rels, &|rel, data| regex_hits(rel, data, re, whole.as_ref()));
@@ -608,7 +608,7 @@ fn search_lines(
         mode = "regex".into();
         for p in patterns {
             let p = if word { [&b"\\b(?:"[..], p, b")\\b"].concat() } else { p.clone() };
-            let re = match goregex::compile_bytes(&p) {
+            let re = match regexcompat::compile_bytes(&p) {
                 Ok(r) => r,
                 Err(e) => {
                     o.stderr.extend_from_slice(b"rnav files: --regex: ");
@@ -637,7 +637,7 @@ fn search_lines(
     }
     // Hits sort by their absolute OS paths: on Windows `\\` orders after digits,
     // `:`…`@` and capitals, where `/` orders before them.
-    all.sort_by(|a, b| gopath::os_path_cmp(&a.path, &b.path).then(a.line.cmp(&b.line)));
+    all.sort_by(|a, b| pathrules::os_path_cmp(&a.path, &b.path).then(a.line.cmp(&b.line)));
     all.dedup_by(|b, a| a.path == b.path && a.line == b.line);
     Ok((all, mode))
 }
@@ -670,11 +670,11 @@ fn match_columns(patterns: &[Arg], regex: bool, word: bool) -> Vec<regex::bytes:
     for p in patterns {
         // Go's regexp.Compile rejects invalid UTF-8, so such a pattern has no columns.
         let Ok(p) = std::str::from_utf8(p) else { continue };
-        let mut e = if regex { p.to_string() } else { goregex::quote_meta(p) };
+        let mut e = if regex { p.to_string() } else { regexcompat::quote_meta(p) };
         if word {
             e = format!("\\b(?:{})\\b", e);
         }
-        if let Ok(r) = goregex::compile(&e) {
+        if let Ok(r) = regexcompat::compile(&e) {
             res.push(r);
         }
     }
@@ -687,11 +687,11 @@ fn loop_at(cache: &Cache, rel: &str, line: i64, text: &[u8], cols: &[regex::byte
         return None;
     }
     let mut cs = Vec::new();
-    let hay = goregex::go_lossy(text);
+    let hay = regexcompat::go_lossy(text);
     for re in cols {
         for m in re.find_iter(&hay) {
             let start =
-                if hay.len() == text.len() { m.start() } else { goregex::lossy_offset_to_orig(text, m.start()) };
+                if hay.len() == text.len() { m.start() } else { regexcompat::lossy_offset_to_orig(text, m.start()) };
             cs.push(start as i64 + 1);
         }
     }
@@ -706,11 +706,11 @@ fn regex_hint(root: &Path, patterns: &[Arg], set: &FileSet) -> Vec<u8> {
     let rs = regex::bytes::Regex::new(REGEX_SYNTAX).unwrap();
     let mut b = Vec::new();
     for p in patterns {
-        if !rs.is_match(&goregex::go_lossy(p)) {
+        if !rs.is_match(&regexcompat::go_lossy(p)) {
             continue;
         }
         let re = go_replacer(p);
-        let n: i64 = match goregex::compile_bytes(&re) {
+        let n: i64 = match regexcompat::compile_bytes(&re) {
             Ok(rx) => regex_search(root, &rx, std::str::from_utf8(&re).unwrap(), set, &|_| true).len() as i64,
             Err(_) => -1,
         };
@@ -777,7 +777,7 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         Err(e) => return Err(die(o, &format!("rnav files: {}\n", e), 1)),
     };
     let root = repo_root(&cwd);
-    let root_s = gopath::path_string(&root);
+    let root_s = pathrules::path_string(&root);
     let (args, scope) = take_scope(&root_s, args);
     let (args, ballot) = take_flag(args, "--ballot");
     let (args, word) = take_flag(args, "--word");
@@ -819,7 +819,7 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
             Some(set) => set.into_iter().map(|a| a.rel).collect(),
             None => Walker::new(&root).collect().into_iter().filter(|r| glob_keep(r)).collect(),
         };
-        matches.sort_by(|a, b| gopath::os_path_cmp(a, b));
+        matches.sort_by(|a, b| pathrules::os_path_cmp(a, b));
         if as_json {
             let mut j = Vec::new();
             j.extend_from_slice(b"{\"files\":[");
@@ -1104,7 +1104,7 @@ fn files_context(
                 Err(e) => {
                     let msg = format!(
                         "rnav focus: open {}: {}\n",
-                        OS.rpath_abs(&gopath::path_string(root), path),
+                        OS.rpath_abs(&pathrules::path_string(root), path),
                         go_errno(e)
                     );
                     return Err(die(o, &msg, 1));
@@ -1140,7 +1140,7 @@ fn files_context(
 }
 
 fn go_errno(e: &std::io::Error) -> String {
-    gopath::errno_text(e)
+    pathrules::errno_text(e)
 }
 
 /// `__refresh-index`: build or refresh the index
@@ -1228,7 +1228,7 @@ mod cases {
         std::fs::write(d.join("README.md"), b"").unwrap();
         // filepath.EvalSymlinks (fs::canonicalize gives
         // \\?\ paths on Windows, which no rnav code path ever sees).
-        let root = crate::gopath::eval_symlinks(d.to_str().unwrap()).unwrap();
+        let root = crate::pathrules::eval_symlinks(d.to_str().unwrap()).unwrap();
         let sub = OS.join(&[&root, "internal"]);
         let abs = OS.join(&[&root, "internal", "plan", "plan.go"]);
         let abs_sym = format!("{abs}:Sym");

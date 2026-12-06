@@ -1,7 +1,7 @@
 //! @generated from Go's unicode.ToLower (Unicode 15.0.0): every rune it
 //! changes, with its image, sorted. Do not edit.
 
-pub const GO_LOWER: &[(u32, u32)] = &[
+pub const LOWER_15: &[(u32, u32)] = &[
     (0x41, 0x61),
     (0x42, 0x62),
     (0x43, 0x63),

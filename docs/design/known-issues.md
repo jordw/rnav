@@ -47,7 +47,7 @@ The generator lives upstream; generated code is never edited by hand
 
 ## Platforms
 
-- `gopath`'s `rel` never returns for a UNC share root against itself with a
+- `pathrules`'s `rel` never returns for a UNC share root against itself with a
   trailing separator or `..`; reachable only with a repo at the root of a
   UNC share ([paths.md](paths.md)).
 - A repo at a file system or drive root (`/`, `C:\`) is not exercised.

@@ -5,7 +5,7 @@
 //! Everything works on bytes: a file that is not UTF-8 slices and trims the
 //! same way.
 
-use crate::gocompat::{decode_rune, is_space, trim_space};
+use crate::textcompat::{decode_rune, is_space, trim_space};
 use parsers::lexkit::Scanner;
 
 /// Skips C-family "…" and '…' literals, `…` raw strings, // and
@@ -62,7 +62,7 @@ pub fn first_top_level_brace(body: &[u8]) -> Option<usize> {
 pub fn path_ext(p: &str) -> &str {
     let b = p.as_bytes();
     let mut i = b.len();
-    while i > 0 && !crate::gopath::OS.is_sep(b[i - 1]) {
+    while i > 0 && !crate::pathrules::OS.is_sep(b[i - 1]) {
         i -= 1;
         if b[i] == b'.' {
             return &p[i..];

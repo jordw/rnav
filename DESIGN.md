@@ -138,7 +138,7 @@ A Cargo workspace; `crates/rnav` is the binary.
 | `crates/rnav/src/walk.rs`, `walkcache.rs`, `gitignore.rs` | the repo walk, its snapshot, ignore rules |
 | `crates/rnav/src/edit/` | the edit planners (`plan.rs`), the transactional splice and atomic replacement (`txn.rs`), diffs, the `plan`/`commit` commands |
 | `crates/rnav/src/structedit.rs` | JSON/YAML `set` edits |
-| `crates/rnav/src/gopath.rs`, `bstr.rs`, `fsx.rs` | slash-form repo-relative paths on every OS, paths as bytes, the per-OS file system calls |
+| `crates/rnav/src/pathrules.rs`, `bstr.rs`, `fsx.rs` | slash-form repo-relative paths on every OS, paths as bytes, the per-OS file system calls |
 | `crates/parsers` | the hand-written per-language symbol extractors |
 | `crates/refs` | lexing and comment/string classification |
 | `crates/editcore` | the edit core generated from `spec/` (`leanto/`, never edited by hand) |

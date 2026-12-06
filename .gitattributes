@@ -8,7 +8,7 @@ crates/editcore/leanto/** linguist-generated
 # conversion on checkout, whatever core.autocrlf says.
 crates/rnav/testdata/winpath.in -text
 crates/rnav/testdata/*.golden -text
-crates/rnav/src/golower_table.rs -text
+crates/rnav/src/lower_table.rs -text
 # Goldens and frozen corpora (golden/README.md): length-prefixed raw
 # bytes, never converted.
 golden/** -text

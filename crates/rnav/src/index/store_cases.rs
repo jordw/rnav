@@ -98,7 +98,7 @@ fn func_extract(_path: &str, data: &[u8]) -> Vec<Sym> {
         rest = &rest[i + 5..];
         let part = &rest[..memchr::memmem::find(rest, b"func ").unwrap_or(rest.len())];
         let Some(end) = part.iter().position(|&b| b == b'(') else { continue };
-        let name = crate::gocompat::trim_space(&part[..end]);
+        let name = crate::textcompat::trim_space(&part[..end]);
         if name.is_empty() {
             continue;
         }

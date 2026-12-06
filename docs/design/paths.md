@@ -1,6 +1,6 @@
 # Paths and platforms
 
-Code: `crates/rnav/src/bstr.rs` (paths as bytes), `gopath.rs` (path
+Code: `crates/rnav/src/bstr.rs` (paths as bytes), `pathrules.rs` (path
 algebra for both flavours, repo-relative paths), `fsx.rs` (file system
 calls that differ by OS), `main.rs` (argv and output), `walk.rs`.
 
@@ -57,10 +57,10 @@ What these choices imply, pinned by the goldens:
   tracker, hunks, lock keys, outputs); on Windows, results sort as absolute
   OS paths (below).
 
-## Slash-form repo-relative paths: `gopath.rs`
+## Slash-form repo-relative paths: `pathrules.rs`
 
 Printed paths are repo-relative and slash-form on every OS
-([DESIGN.md](../../DESIGN.md), "Addressing"). `gopath.rs` implements the
+([DESIGN.md](../../DESIGN.md), "Addressing"). `pathrules.rs` implements the
 path algebra for both flavours, with the semantics of Go's `path/filepath`
 (Clean, Join, Rel with Windows' case-insensitive compare, Dir, Base, IsAbs,
 VolumeName, EvalSymlinks with Windows' on-disk case normalisation), plus
@@ -77,7 +77,7 @@ macOS, and on Windows it returns `\\?\` paths.
 Two edge cases are pinned rather than fixed: `rel` never returns for a UNC
 share root against itself with a trailing separator or `..`
 (`Rel(\\host\share, \\host\share\)`), which rnav reaches only with a repo
-at the root of a UNC share (`gopath::tests::rel_unc_hang_matches_go`); and
+at the root of a UNC share (`pathrules::tests::rel_unc_hang_matches_go`); and
 `equal_fold` uses one-to-one Unicode case mappings, which agree with full
 simple-fold orbits for every letter with a single-rune case mapping (Kelvin
 sign and long s included).
@@ -104,7 +104,7 @@ sign and long s included).
 ## Windows specifics
 
 - **Sort order**: results sort as absolute OS paths do, where `\` orders
-  after digits and capitals and `/` before them (`gopath::os_path_cmp`), so
+  after digits and capitals and `/` before them (`pathrules::os_path_cmp`), so
   output order can differ from Unix for names around those characters
   (`harness/platform.txt`).
 - **Junctions**: only `IO_REPARSE_TAG_SYMLINK` is a symlink. A junction is

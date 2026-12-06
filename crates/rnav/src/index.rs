@@ -332,7 +332,7 @@ pub struct SymEntry {
 /// FNV-1a 64 of strings.ToLower(name) (Go's lowering).
 pub fn name_hash(name: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
-    for b in crate::gocompat::to_lower(name) {
+    for b in crate::textcompat::to_lower(name) {
         h ^= b as u64;
         h = h.wrapping_mul(0x100000001b3);
     }
@@ -489,7 +489,7 @@ fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
     let Ok(data) = crate::fsx::read(tracker_path(rnav_dir)) else { return Vec::new() };
     let mut set: Vec<String> = data
         .split(|&b| b == b'\n')
-        .map(crate::gocompat::trim_space)
+        .map(crate::textcompat::trim_space)
         .filter(|l| !l.is_empty() && *l != b"1")
         .map(crate::bstr::enc)
         .collect();
@@ -502,7 +502,7 @@ fn tracker_mark(rnav_dir: &Path, paths: &[String]) {
     let mut s = Vec::new();
     for p in paths {
         let p = crate::bstr::dec(p);
-        let p = crate::gocompat::trim_space(&p);
+        let p = crate::textcompat::trim_space(&p);
         if p.is_empty() {
             continue;
         }
@@ -531,7 +531,7 @@ type FileData = (FileEntry, Vec<u32>, Vec<Sym>);
 /// path; the extractor reads only its extension, but a parser panic prints
 /// it under RNAV_DEBUG, so it is spelled with the OS's separators).
 fn abs_str(root: &Path, rel: &str) -> String {
-    crate::gopath::OS.join(&[&crate::gopath::path_string(root), rel])
+    crate::pathrules::OS.join(&[&crate::pathrules::path_string(root), rel])
 }
 
 /// Runs `f` on `n` scoped threads with the parser stack (`PARSE_STACK`) when

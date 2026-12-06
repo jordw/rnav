@@ -6,7 +6,7 @@
 //! they skip the generic matcher.
 //! The result is identical by construction (see `Kind`).
 
-use crate::gomatch;
+use crate::globmatch;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, RwLock};
@@ -48,7 +48,7 @@ fn read_ignore_file(path: &Path) -> Option<Vec<Pattern>> {
     let mut out = Vec::new();
     // bufio.Scanner splits on \n and drops a trailing \r; TrimSpace removes the rest.
     for line in data.split(|&b| b == b'\n') {
-        let mut line = crate::gocompat::trim_space(line);
+        let mut line = crate::textcompat::trim_space(line);
         if line.is_empty() || line[0] == b'#' {
             continue;
         }
@@ -94,7 +94,7 @@ fn base(path: &[u8]) -> &[u8] {
 }
 
 fn gmatch(p: &[u8], n: &[u8]) -> bool {
-    gomatch::match_bytes(p, n).unwrap_or(false)
+    globmatch::match_bytes(p, n).unwrap_or(false)
 }
 
 /// One pattern against a slash path: `**` spans directories; an anchored

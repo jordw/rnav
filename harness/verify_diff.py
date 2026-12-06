@@ -51,7 +51,7 @@ WINDOWS = os.name == "nt"
 # (argv, env, cwd-subdir)), unix (skip on Windows).
 
 
-def C(name, files=None, cmds=None, post=None, sh=None, git=True, unix=False, env=None, norm=None, gopath="nogo"):
+def C(name, files=None, cmds=None, post=None, sh=None, git=True, unix=False, env=None, norm=None, pathrules="nogo"):
     norm_re = norm
     cmds = cmds or [["verify"]]
     norm = []
@@ -61,7 +61,7 @@ def C(name, files=None, cmds=None, post=None, sh=None, git=True, unix=False, env
         else:
             norm.append((c, env or {}, ""))
     return dict(name=name, files=files or {}, post=post or {}, sh=sh, git=git, cmds=norm, unix=unix, norm=norm_re,
-                gopath=gopath)
+                pathrules=pathrules)
 
 
 def V(cmd, *args, cwd="", env=None):
@@ -265,11 +265,11 @@ def cases():
         vet_bad = dict(VET_BAD, **{"a.go": VET_BAD["a.go"] + "// goshim-fail: fmt.Printf format %d has arg \"x\" of wrong type string\n"})
         test_bad = dict(TEST_BAD, **{"sub/b_test.go": TEST_BAD["sub/b_test.go"] + "// goshim-fail: --- FAIL: TestB: want 2\n"})
     cs.append(C("govet-ok", GO_SRC, [["verify"], ["verify", "--related", "a.go", "sub/b.go", "README.md"], ["verify", "--detect"]],
-                gopath="shim"))
-    cs.append(C("govet-bad", vet_bad, [["verify"], ["verify", "--related", "a.go"]], gopath="shim"))
+                pathrules="shim"))
+    cs.append(C("govet-bad", vet_bad, [["verify"], ["verify", "--related", "a.go"]], pathrules="shim"))
     # go test prints its run time: compared as "<t>s"
     cs.append(C("gotest-bad", test_bad, [["verify", "--related", "sub/b.go"], ["verify", "--related", "sub/b_test.go", "a.go"]],
-                norm=rb"\t[0-9.]+s\n", gopath="shim"))
+                norm=rb"\t[0-9.]+s\n", pathrules="shim"))
     if golden.mode():  # the go.mod default with no go on PATH
         cs.append(C("govet-missing", GO_SRC, [["verify"], ["verify", "--related", "a.go"], ["verify", "--detect"]]))
     return cs
@@ -488,7 +488,7 @@ def golden_main(a, rs, scratch):
         tpl = os.path.join(scratch, "tpl", case["name"])
         build_fixture(case, tpl)
         case["tpl"] = tpl
-        case["PATH"] = paths[case["gopath"]]
+        case["PATH"] = paths[case["pathrules"]]
         work = os.path.join(scratch, "work", "repo")
         home = os.path.join(scratch, "work", "home")
         res, _, _ = run_side(binary, case, work, home, a.v)

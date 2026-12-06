@@ -5,8 +5,8 @@
 
 use crate::bstr;
 use crate::files::{Exit, Out};
-use crate::gocompat::trim_space;
-use crate::gopath::OS;
+use crate::pathrules::OS;
+use crate::textcompat::trim_space;
 use crate::verify::{atomic_write, check_flags, take_flag};
 
 const OPEN_PREFIX: &[u8] = b"<!-- rnav-instructions";
@@ -63,7 +63,7 @@ pub fn run_install(args: Vec<Vec<u8>>, o: &mut Out) -> Result<(), Exit> {
                     format!(": {op} ").as_bytes(),
                     &t,
                     b": ",
-                    crate::goexec::errno_text(&e).as_bytes(),
+                    crate::subproc::errno_text(&e).as_bytes(),
                     b"\n",
                 ],
             );

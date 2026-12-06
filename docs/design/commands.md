@@ -44,7 +44,7 @@ its freshness argument are in [walk-cache.md](walk-cache.md). A literal
 pattern holding invalid UTF-8 is lower-cased for the trigram lookup with
 each invalid byte as U+FFFD, so files containing the raw bytes are pruned
 and missed (regex search does not prune and finds them). `--regex` takes
-Go's RE2 syntax (`goregex.rs` translates it to the `regex` crate: ASCII
+Go's RE2 syntax (`regexcompat.rs` translates it to the `regex` crate: ASCII
 Perl classes, `\Q…\E`, the RE2 error texts for common syntax errors).
 
 ## `refs`
@@ -107,7 +107,7 @@ transaction. Pinned behaviour:
 
 ## `verify`, `--verify` and `changed`
 
-Code: `verify.rs`, `changed.rs`, `goexec.rs`.
+Code: `verify.rs`, `changed.rs`, `subproc.rs`.
 
 **Order of checks**: `.rnav/verify`, else `$RNAV_VERIFY_CMD`, else a
 detected default (`go vet ./...` in a Go module, others by project file),
@@ -122,7 +122,7 @@ an edit that already landed.
 the check changed are reported (in a repo; a concurrent commit's writes
 count too).
 
-**Subprocesses** (`goexec.rs`) are run so that output is stable across
+**Subprocesses** (`subproc.rs`) are run so that output is stable across
 platforms:
 
 - Lookup in rnav's own process: the first executable in `$PATH` (an empty

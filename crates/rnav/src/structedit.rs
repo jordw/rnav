@@ -8,7 +8,7 @@
 //! pieces of Go's encoding/json the rules rely on (json.Valid, json.Unmarshal
 //! into a string, the string encoder) are reproduced below exactly.
 
-use crate::gocompat::{decode_rune, json_string as gojson_string, quote, to_lower, trim_space};
+use crate::textcompat::{decode_rune, json_string as gojson_string, quote, to_lower, trim_space};
 
 // ------------------------------------------------------------------ errors
 
@@ -83,7 +83,7 @@ struct Seg {
 
 /// strconv.Atoi over bytes.
 fn atoi(b: &[u8]) -> Option<i64> {
-    std::str::from_utf8(b).ok().and_then(crate::gocompat::atoi)
+    std::str::from_utf8(b).ok().and_then(crate::textcompat::atoi)
 }
 
 fn index_byte(s: &[u8], c: u8) -> Option<usize> {
@@ -244,7 +244,7 @@ fn ext(name: &str) -> &str {
     let mut i = b.len();
     while i > 0 {
         let c = b[i - 1];
-        if crate::gopath::OS.is_sep(c) {
+        if crate::pathrules::OS.is_sep(c) {
             break;
         }
         if c == b'.' {

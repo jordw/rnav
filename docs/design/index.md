@@ -10,7 +10,7 @@ parsing, never a wrong answer ([DESIGN.md](../../DESIGN.md), "The index").
 The index dir is `$RNAV_HOME/repos/<key>/` (default `~/.rnav`), or
 `<repo>/.rnav/` when there is no home or it is not writable. The key is
 the first 12 hex digits of the SHA-256 of the repo root, then `_` and the
-root's base name. The root is hashed as `gopath::eval_symlinks` resolves
+root's base name. The root is hashed as `pathrules::eval_symlinks` resolves
 it, as raw bytes ([paths.md](paths.md)), never through `fs::canonicalize`.
 
 | file | what |
@@ -91,7 +91,7 @@ SipHash, hashing the `trigram → file ids` map was about half of a cold
 build.
 
 Symbol name postings hash names with FNV-1a 64 over the lowercased name,
-lowered with Unicode 15 case tables (`golower_table.rs`), not Rust's newer
+lowered with Unicode 15 case tables (`lower_table.rs`), not Rust's newer
 tables: some mappings differ or expand there, which would change the stored
 hashes.
 

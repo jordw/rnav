@@ -12,7 +12,7 @@
 //! Windows gets Go's encodeWTF16: the WTF-8 surrogates become their code
 //! units again, any other invalid byte U+FFFD.
 //!
-//! Why a String encoding and not `Vec<u8>`/`OsString` paths: gopath (Clean,
+//! Why a String encoding and not `Vec<u8>`/`OsString` paths: pathrules (Clean,
 //! Join, Rel), the gitignore matcher, scopes, symbol addresses, the edit
 //! engine and `verify`/`changed` all work on `&str`, and the path code only
 //! ever looks at ASCII (`/`, `.`, `\`, `:`). The encoding commutes with
@@ -151,7 +151,7 @@ pub fn go_chars(s: &str) -> impl Iterator<Item = char> + '_ {
         if i >= b.len() {
             return None;
         }
-        let (r, n) = crate::gocompat::decode_rune(&b[i..]);
+        let (r, n) = crate::textcompat::decode_rune(&b[i..]);
         i += n;
         Some(r.unwrap_or('\u{FFFD}'))
     })
@@ -230,7 +230,7 @@ pub fn encode_wtf16(b: &[u8]) -> Vec<u16> {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        let (r, n) = crate::gocompat::decode_rune(&b[i..]);
+        let (r, n) = crate::textcompat::decode_rune(&b[i..]);
         match r {
             Some(c) => {
                 let mut u = [0u16; 2];

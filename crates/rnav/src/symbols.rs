@@ -76,7 +76,7 @@ impl<'a> Cache<'a> {
     /// filepath.Join(root, rel): the hit's path (OS separators; it is what
     /// a parser panic names under RNAV_DEBUG).
     fn abs(&self, rel: &str) -> std::path::PathBuf {
-        crate::bstr::os(&crate::gopath::OS.join(&[&crate::gopath::path_string(self.root), rel]))
+        crate::bstr::os(&crate::pathrules::OS.join(&[&crate::pathrules::path_string(self.root), rel]))
     }
 
     pub fn symbols(&self, rel: &str) -> Rc<Vec<Symbol>> {

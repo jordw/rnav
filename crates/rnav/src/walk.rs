@@ -199,7 +199,7 @@ impl<'a> Walker<'a> {
 fn is_go_symlink(ft: std::fs::FileType, abs: &Path) -> bool {
     #[cfg(windows)]
     if ft.is_symlink() {
-        return crate::gopath::win::go_symlink(abs);
+        return crate::pathrules::win::go_symlink(abs);
     }
     let _ = abs;
     ft.is_symlink()
@@ -210,7 +210,7 @@ fn is_go_symlink(ft: std::fs::FileType, abs: &Path) -> bool {
 fn is_go_regular(abs: &Path, md: &std::fs::Metadata) -> bool {
     #[cfg(windows)]
     {
-        return crate::gopath::win::go_regular(abs, md);
+        return crate::pathrules::win::go_regular(abs, md);
     }
     #[allow(unreachable_code)]
     {

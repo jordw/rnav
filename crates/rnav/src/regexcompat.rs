@@ -249,7 +249,7 @@ pub fn go_lossy(b: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     let mut out = Vec::with_capacity(b.len() + 16);
     let mut i = 0;
     while i < b.len() {
-        let (r, w) = crate::gocompat::decode_rune(&b[i..]);
+        let (r, w) = crate::textcompat::decode_rune(&b[i..]);
         match r {
             Some(_) => out.extend_from_slice(&b[i..i + w]),
             None => out.extend_from_slice("\u{FFFD}".as_bytes()),
@@ -263,7 +263,7 @@ pub fn go_lossy(b: &[u8]) -> std::borrow::Cow<'_, [u8]> {
 pub fn lossy_offset_to_orig(b: &[u8], lossy_off: usize) -> usize {
     let (mut i, mut j) = (0usize, 0usize);
     while i < b.len() && j < lossy_off {
-        let (r, w) = crate::gocompat::decode_rune(&b[i..]);
+        let (r, w) = crate::textcompat::decode_rune(&b[i..]);
         j += if r.is_some() { w } else { 3 };
         i += w;
     }

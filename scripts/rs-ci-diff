@@ -175,7 +175,7 @@ for mode in sep shared; do
   RSDIFF_GOLDEN=$gd/mutations-$mode.txt RSDIFF_SHARED=$sh RNAV_RS_WALKCHECK=1 RSDIFF_TMP=$T/rsdiff-mut-$mode scripts/rsdiff "$m" harness/mutations.txt || bad "rsdiff (mutations, $mode)"
 done
 
-# refs runs natively on every OS (refscmd.rs is on gopath.rs).
+# refs runs natively on every OS (refscmd.rs is on pathrules.rs).
 step "1. rsdiff refs on this repo (fixed lists and $((100 * cases)) random commands), separate and shared homes"
 randlist refs-random.txt "$T/refs-random.txt" python3 harness/gen_refs.py "$refsrepo" $((100 * cases)) "$seed" || bad "gen_refs"
 RSDIFF_GOLDEN=$gd/refs-rnav.txt RSDIFF_TMP=$T/rsdiff-refs scripts/rsdiff "$refsrepo" harness/refs.txt harness/refs-rnav.txt "$T/refs-random.txt" ||
@@ -186,8 +186,8 @@ gitpin harness/mkcorpus-refs.sh "$T/refsyn" >/dev/null && RSDIFF_GOLDEN=$gd/refs
   harness/refs.txt harness/refs-synthetic.txt harness/bytepaths.txt || bad "rsdiff refs (refs corpus)"
 chmod 755 "$T/refsyn" 2>/dev/null
 
-# The generated tables are frozen: golower_table.rs is compiled in, and
-# crates/rnav/testdata/{winpath,unixpath}.golden are the gopath.rs cargo tests' goldens.
+# The generated tables are frozen: lower_table.rs is compiled in, and
+# crates/rnav/testdata/{winpath,unixpath}.golden are the pathrules.rs cargo tests' goldens.
 step "2. index writer: rsdiff-index (full and trigram half), rs-writer-ticks"
 # Fresh corpora with fixed mtimes (the index stores them).
 rm -rf "$T/idx"; mkdir -p "$T/idx"

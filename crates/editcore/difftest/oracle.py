@@ -1107,8 +1107,8 @@ def golden_main(args, rel, new_tree, new_steps, summary_name="oracle"):
                 if os.path.exists(gen):
                     harnessfs.rmtree(gen)
                 os.makedirs(gen)
-                state, venv, git, gopath = new_tree(rng, t, gen)
-                tree_meta = {"id": t, "venv": venv, "git": git, "path": gopath}
+                state, venv, git, pathrules = new_tree(rng, t, gen)
+                tree_meta = {"id": t, "venv": venv, "git": git, "path": pathrules}
                 blob = gh.freeze_tree(gen, skip_top=(".git",) if git else ())
                 g.put("tree %d" % t, [("meta", gh.jdump(tree_meta)), ("files", blob)])
                 thaw(blob, tree_meta)
@@ -1139,13 +1139,13 @@ def oracle_tree(corpus):
         files = build_tree(rng, corpus, gen)
         kind, venv = setup_verify(rng, gen)
         git = os.path.isdir(os.path.join(gen, ".git", "objects"))
-        gopath = "nogo"
+        pathrules = "nogo"
         if kind == "gomod":
-            gopath = ("nogo", "shim", "shim")[t % 3]
+            pathrules = ("nogo", "shim", "shim")[t % 3]
             if t % 3 == 2:  # the shim's vet fails here (not in `files`: the case rng is untouched)
                 with open(os.path.join(gen, "vet.go"), "wb") as f:
                     f.write(b"package p\n\n// goshim-fail: undefined: thing\nvar v = thing\n")
-        return files, venv, git, gopath
+        return files, venv, git, pathrules
     return new_tree
 
 

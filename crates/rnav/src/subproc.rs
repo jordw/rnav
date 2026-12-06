@@ -22,17 +22,17 @@
 //!   file not found in $PATH`, `fork/exec <path>: <errno>`.
 
 use crate::bstr;
-use crate::gopath::{self, OS};
+use crate::pathrules::{self, OS};
 use std::io::Read;
 use std::process::{Command, Stdio};
 
 /// An io::Error as Go's syscall.Errno text: on Unix the C library's message
 /// with its first letter lowered, which is how Go's errno tables read
 /// ("is a directory", "no such file or directory", "text file busy"); on
-/// Windows the system's own message (gopath::errno_text).
+/// Windows the system's own message (pathrules::errno_text).
 pub fn errno_text(e: &std::io::Error) -> String {
     if cfg!(windows) || e.raw_os_error().is_none() {
-        return gopath::errno_text(e);
+        return pathrules::errno_text(e);
     }
     let s = e.to_string();
     let mut t = match s.find(" (os error") {
@@ -122,7 +122,7 @@ fn run(spec: &Spec, combined: bool) -> Done {
         }
         None => {
             if cfg!(unix) {
-                let pwd = gopath::abs(spec.dir).unwrap_or_else(|| spec.dir.to_string());
+                let pwd = pathrules::abs(spec.dir).unwrap_or_else(|| spec.dir.to_string());
                 cmd.env("PWD", bstr::to_os(&pwd));
             }
         }
@@ -215,7 +215,7 @@ fn signal_name(sig: i32) -> String {
 
 /// exec.LookPath, with exec.Error's text on failure.
 pub fn look_path(file: &str) -> Result<String, String> {
-    let err = |what: &str| format!("exec: {}: {}", crate::gocompat::quote(&bstr::dec(file)), what);
+    let err = |what: &str| format!("exec: {}: {}", crate::textcompat::quote(&bstr::dec(file)), what);
     #[cfg(unix)]
     {
         if file.contains('/') {

@@ -122,7 +122,7 @@ fn lookup_and_load_all_from_disk() {
     assert_eq!(query_ids(&idx, "Foo").len(), 2);
     assert_eq!(query_ids(&idx, "Bar").len(), 1);
     assert!(query_ids(&idx, "missing").is_empty());
-    let st = Store::new(crate::gopath::path_string(root.path()), d.path().to_path_buf());
+    let st = Store::new(crate::pathrules::path_string(root.path()), d.path().to_path_buf());
     let all = st.all_symbols();
     assert_eq!(names(&all), ["Bar", "Foo", "Foo"]);
     assert!(all.iter().all(|s| s.file.ends_with("a.go") || s.file.ends_with("b.go")));
@@ -132,7 +132,7 @@ fn lookup_and_load_all_from_disk() {
     // No index: nothing loads.
     let none = TempDir::new();
     assert!(SymIndex::load(none.path()).is_none());
-    assert!(Store::new(crate::gopath::path_string(root.path()), none.path().to_path_buf()).all_symbols().is_empty());
+    assert!(Store::new(crate::pathrules::path_string(root.path()), none.path().to_path_buf()).all_symbols().is_empty());
 }
 
 /// The ghost filter: a symbol ending past its file's
@@ -152,7 +152,7 @@ fn ghost_filter() {
 #[test]
 fn store_cache_and_reload() {
     let (root, d) = (TempDir::new(), TempDir::new());
-    let root_s = crate::gopath::path_string(root.path());
+    let root_s = crate::pathrules::path_string(root.path());
     seed(d.path(), &[fe("a.go", 0, 100)], &[entry(0, "First", 10)]);
     let st = Store::new(root_s.clone(), d.path().to_path_buf());
     assert_eq!(names(&st.all_symbols()), ["First"]);

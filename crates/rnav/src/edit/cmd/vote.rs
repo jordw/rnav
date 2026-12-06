@@ -168,14 +168,14 @@ pub(super) fn rename(
 fn root_listable(root: &str) -> Result<(), String> {
     match std::fs::read_dir(crate::bstr::os(root)) {
         Ok(_) => Ok(()),
-        Err(e) => Err(format!("open {root}: {}", gopath::errno_text(&e))),
+        Err(e) => Err(format!("open {root}: {}", pathrules::errno_text(&e))),
     }
 }
 
 /// path.Dir on a slash path.
 fn slash_dir(p: &str) -> String {
     let i = p.rfind('/').map_or(0, |i| i + 1);
-    gopath::UNIX.clean(&p[..i])
+    pathrules::UNIX.clean(&p[..i])
 }
 
 fn dir_of(file: &str, root: &str) -> String {
@@ -211,12 +211,12 @@ fn filter_round(hunks: Vec<VHunk>, root: &str, round: &str) -> Vec<VHunk> {
         .collect()
 }
 
-/// unicode.ToUpper on Go's Unicode tables (goupper_table.rs).
+/// unicode.ToUpper on Go's Unicode tables (upper_table.rs).
 fn go_upper_rune(c: char) -> char {
     if c.is_ascii() {
         return c.to_ascii_uppercase();
     }
-    let t = super::goupper_table::GO_UPPER;
+    let t = super::upper_table::UPPER_15;
     match t.binary_search_by_key(&(c as u32), |&(r, _)| r) {
         Ok(i) => char::from_u32(t[i].1).unwrap_or(c),
         Err(_) => c,
@@ -243,8 +243,8 @@ fn to_upper(s: &[u8]) -> Vec<u8> {
 /// The case variants: lower, Title (the first *byte* upper-cased, the rest
 /// kept) and UPPER, deduplicated by old.
 fn case_variants(old: &[u8], new: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
-    let lo = crate::gocompat::to_lower(old);
-    let ln = crate::gocompat::to_lower(new);
+    let lo = crate::textcompat::to_lower(old);
+    let ln = crate::textcompat::to_lower(new);
     let title = |s: &[u8]| -> Vec<u8> {
         if s.is_empty() {
             return Vec::new();
@@ -726,7 +726,7 @@ pub(super) fn key(kind: &str, old: &[u8], new: &[u8], scope: &str, round: &str, 
 
 /// The per-repo rnav dir as a path string (it makes the dir).
 pub(super) fn rnav_dir(root: &str) -> String {
-    gopath::path_string(&crate::files::home_rnav_dir(&crate::bstr::os(root)))
+    pathrules::path_string(&crate::files::home_rnav_dir(&crate::bstr::os(root)))
 }
 
 fn plans_dir(dir: &str) -> String {

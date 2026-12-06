@@ -18,7 +18,7 @@ fn sym(name: &str, file: &str) -> SymbolInfo {
 }
 
 fn store(root: &TempDir, rnav_dir: &std::path::Path) -> Store {
-    Store::new(crate::gopath::path_string(root.path()), rnav_dir.to_path_buf())
+    Store::new(crate::pathrules::path_string(root.path()), rnav_dir.to_path_buf())
 }
 
 #[test]

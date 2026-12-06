@@ -15,8 +15,8 @@
 //! path order, which decides the order of an ambiguity among names found in
 //! more than one file (docs/design/commands.md).
 
-use crate::gocompat::{decode_rune, go_lower_rune, quote, to_lower, trim_space};
 use crate::index;
+use crate::textcompat::{decode_rune, go_lower_rune, quote, to_lower, trim_space};
 use crate::walk;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -91,9 +91,9 @@ impl Error {
     }
 }
 
-/// Go's syscall.Errno text (gopath::errno_text).
+/// Go's syscall.Errno text (pathrules::errno_text).
 pub fn errno_text(e: &std::io::Error) -> String {
-    crate::gopath::errno_text(e)
+    crate::pathrules::errno_text(e)
 }
 
 /// *PathError text: "<op> <path>: <errno>".
@@ -406,7 +406,7 @@ impl SymIndex {
 
 /// filepath.Join(root, rel) for an absolute root.
 pub fn join(root: &str, rel: &str) -> String {
-    crate::gopath::OS.join(&[root, rel])
+    crate::pathrules::OS.join(&[root, rel])
 }
 
 /// The dirty tracker's list, trimmed, deduplicated, sorted.
@@ -461,7 +461,7 @@ impl Store {
 
     /// `p` made absolute against the root.
     pub fn abs_path(&self, p: &str) -> String {
-        if crate::gopath::OS.is_abs(p) {
+        if crate::pathrules::OS.is_abs(p) {
             p.to_string()
         } else {
             join(&self.root, p)

@@ -287,7 +287,7 @@ pub fn base(path: &[u8], windows: bool) -> &[u8] {
 }
 
 /// Length of a Windows volume name for Base: a drive letter or a UNC/device
-/// prefix. The rnav binary uses gopath.rs; this covers the dump tool.
+/// prefix. The rnav binary uses pathrules.rs; this covers the dump tool.
 fn windows_volume_len(p: &[u8]) -> usize {
     if p.len() >= 2 && p[1] == b':' && p[0].is_ascii_alphabetic() {
         return 2;

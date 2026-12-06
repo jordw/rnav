@@ -22,9 +22,9 @@ use super::plan::{self, BatchErr, Edit, Plan};
 use super::txn;
 use super::txn::fs;
 use crate::files::{Exit, Out};
-use crate::gocompat::{atoi, decode_rune, quote, trim_space};
-use crate::gopath::{self, OS};
+use crate::pathrules::{self, OS};
 use crate::tabwriter::TabWriter;
+use crate::textcompat::{atoi, decode_rune, quote, trim_space};
 use crate::verify;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -52,8 +52,8 @@ macro_rules! eout { ($($t:tt)*) => { err(&crate::bstr::dec(&format!($($t)*))) } 
 mod set; // plan/commit set (after eout!, which it uses)
          // plan/commit rename and drop --match: the ballot and the vote.
 mod dropmatch;
-mod goupper_table;
 mod rename;
+mod upper_table;
 mod vote;
 
 /// Exits after writing the buffered output.
@@ -241,8 +241,8 @@ fn take_verify(args: &[Arg]) -> Vec<Arg> {
 
 /// The repo root around the working directory.
 fn must_wd(cmd: &str) -> String {
-    match gopath::getwd() {
-        Ok(p) => repo_root(&gopath::path_string(&p)),
+    match pathrules::getwd() {
+        Ok(p) => repo_root(&pathrules::path_string(&p)),
         Err(e) => {
             eout!("rnav {cmd}: getwd: {}\n", txn::errno(&e));
             exit(1)
@@ -251,8 +251,8 @@ fn must_wd(cmd: &str) -> String {
 }
 
 fn getwd(cmd: &str) -> String {
-    match gopath::getwd() {
-        Ok(p) => gopath::path_string(&p),
+    match pathrules::getwd() {
+        Ok(p) => pathrules::path_string(&p),
         Err(e) => {
             eout!("rnav {cmd}: getwd: {}\n", txn::errno(&e));
             exit(1)
@@ -294,8 +294,8 @@ fn rebase_arg(root: &str, arg: &str) -> String {
     if arg.is_empty() {
         return String::new();
     }
-    let Ok(cwd) = gopath::getwd() else { return arg.to_string() };
-    let cwd = gopath::path_string(&cwd);
+    let Ok(cwd) = pathrules::getwd() else { return arg.to_string() };
+    let cwd = pathrules::path_string(&cwd);
     let rebase = |p: &str| -> Option<String> {
         let p = OS.from_user(p);
         let abs = if OS.is_abs(&p) { p.clone() } else { OS.join(&[&cwd, &p]) };
@@ -644,7 +644,7 @@ fn parse(file: &str, src: &[u8]) -> Vec<Sym> {
 fn parseable(path: &str) -> bool {
     let base = OS.base(path);
     let Some(i) = base.rfind('.') else { return false };
-    let ext = crate::gocompat::to_lower(&base.as_bytes()[i..]);
+    let ext = crate::textcompat::to_lower(&base.as_bytes()[i..]);
     const EXTS: &[&[u8]] = &[
         b".go", b".py", b".pyi", b".js", b".jsx", b".mjs", b".cjs", b".ts", b".tsx", b".mts", b".cts", b".rs",
         b".java", b".rb", b".c", b".h", b".cpp", b".cc", b".hpp", b".cxx", b".hxx", b".hh", b".cs", b".kt", b".kts",

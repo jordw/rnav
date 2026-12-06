@@ -3,7 +3,7 @@
 //! The same algorithm (cells, column blocks, recursive format, Escape
 //! '\xff' handling, '\f' flush, width in runes).
 
-use crate::gocompat::rune_count;
+use crate::textcompat::rune_count;
 
 #[derive(Clone, Copy, Default)]
 struct Cell {

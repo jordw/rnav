@@ -78,7 +78,7 @@ pub enum Lang {
 /// A file's language: by base name (filepath.Base: `\` separates too on
 /// Windows), then by filepath.Ext (case-sensitive).
 pub fn lang(path: &[u8]) -> Option<Lang> {
-    let base = match path.iter().rposition(|&b| crate::gopath::OS.is_sep(b)) {
+    let base = match path.iter().rposition(|&b| crate::pathrules::OS.is_sep(b)) {
         Some(i) => &path[i + 1..],
         None => path,
     };
@@ -1487,7 +1487,7 @@ impl<'a> Rb<'a> {
             while !self.s.eof() && self.s.peek() != b'\n' {
                 self.s.pos += 1;
             }
-            let line = crate::gocompat::trim_space(&self.s.src[start..self.s.pos]);
+            let line = crate::textcompat::trim_space(&self.s.src[start..self.s.pos]);
             let done = line == tag;
             self.s.next();
             if done {

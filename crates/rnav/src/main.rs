@@ -16,25 +16,25 @@ mod files;
 mod front;
 mod fsx;
 mod gitignore;
-mod gocompat;
-mod goexec;
-mod golower_table;
-mod gomatch;
-mod gopath;
-mod goregex;
+mod globmatch;
 mod index;
 mod install;
 mod isprint_table;
 mod loops;
+mod lower_table;
+mod pathrules;
 mod readcmd;
 mod refscmd;
+mod regexcompat;
 mod signature;
 #[cfg(test)]
 mod signatures_cases;
 mod structedit;
+mod subproc;
 mod symbols;
 mod symstore;
 mod tabwriter;
+mod textcompat;
 mod trigram;
 mod verify;
 mod walk;
@@ -225,7 +225,7 @@ fn write_out<W: std::io::Write + std::io::IsTerminal>(w: W, data: &[u8]) {
         let mut s = String::with_capacity(data.len());
         let mut b = data;
         while !b.is_empty() {
-            let (c, n) = gocompat::decode_rune(b);
+            let (c, n) = textcompat::decode_rune(b);
             s.push(c.unwrap_or('\u{FFFD}'));
             b = &b[n..];
         }

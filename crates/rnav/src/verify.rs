@@ -31,9 +31,9 @@
 
 use crate::bstr;
 use crate::files::{Exit, Out};
-use crate::gocompat::{quote, shell_quote, trim_space};
-use crate::goexec;
-use crate::gopath::{self, OS, UNIX};
+use crate::pathrules::{self, OS, UNIX};
+use crate::subproc;
+use crate::textcompat::{quote, shell_quote, trim_space};
 use std::fs;
 use std::io::Read;
 
@@ -126,12 +126,12 @@ struct ShellProbe {
 fn system_shell_probe() -> ShellProbe {
     ShellProbe {
         windows: cfg!(windows),
-        look_path: Box::new(|n| goexec::look_path(n).ok()),
+        look_path: Box::new(|n| subproc::look_path(n).ok()),
         git_exec_path: Box::new(|| {
-            let wd = gopath::getwd().map(|p| bstr::from_os(p.as_os_str())).unwrap_or_else(|_| ".".into());
+            let wd = pathrules::getwd().map(|p| bstr::from_os(p.as_os_str())).unwrap_or_else(|_| ".".into());
             let argv = vec!["git".to_string(), "--exec-path".to_string()];
             let d =
-                goexec::output(&goexec::Spec { argv: &argv, dir: &wd, env: Some(&[]), raw_tail: None, stdin: None });
+                subproc::output(&subproc::Spec { argv: &argv, dir: &wd, env: Some(&[]), raw_tail: None, stdin: None });
             if d.err.is_some() {
                 return String::new();
             }
@@ -150,7 +150,7 @@ fn find_shell(p: &ShellProbe) -> String {
     if !p.windows {
         return String::new();
     }
-    let fl = gopath::WINDOWS;
+    let fl = pathrules::WINDOWS;
     let mut roots = Vec::new();
     let ep = (p.git_exec_path)();
     if !ep.is_empty() {
@@ -212,7 +212,7 @@ fn run_steps(dir: &str, env: &[(String, String)], steps: &[Step]) -> (Vec<u8>, b
                 if cfg!(windows) && argv.len() == 3 && argv[0] == "cmd" && argv[1] == "/c" {
                     run_cmd_exe(dir, env, &argv[2])
                 } else {
-                    goexec::combined_output(&goexec::Spec { argv, dir, env: Some(env), raw_tail: None, stdin: None })
+                    subproc::combined_output(&subproc::Spec { argv, dir, env: Some(env), raw_tail: None, stdin: None })
                 }
             }
             Step::CmdExe(line) => run_cmd_exe(dir, env, line),
@@ -229,7 +229,7 @@ fn run_cmd_exe(dir: &str, env: &[(String, String)], line: &str) -> (Vec<u8>, Opt
     if !cfg!(windows) {
         // Off Windows: the line through sh (never reached).
         let argv = vec!["sh".to_string(), "-c".to_string(), line.to_string()];
-        return goexec::combined_output(&goexec::Spec {
+        return subproc::combined_output(&subproc::Spec {
             argv: &argv,
             dir,
             env: Some(env),
@@ -239,7 +239,7 @@ fn run_cmd_exe(dir: &str, env: &[(String, String)], line: &str) -> (Vec<u8>, Opt
     }
     let argv = vec!["cmd.exe".to_string()];
     let tail = cmd_exe_tail(line);
-    goexec::combined_output(&goexec::Spec { argv: &argv, dir, env: Some(env), raw_tail: Some(&tail), stdin: None })
+    subproc::combined_output(&subproc::Spec { argv: &argv, dir, env: Some(env), raw_tail: Some(&tail), stdin: None })
 }
 
 // ------------------------------------------------------------ run_verify
@@ -540,7 +540,7 @@ struct TreeState {
 fn git_plain(root: &str, args: &[&str]) -> Option<Vec<u8>> {
     let mut argv = vec!["git".to_string()];
     argv.extend(args.iter().map(|s| s.to_string()));
-    let d = goexec::output(&goexec::Spec { argv: &argv, dir: root, env: None, raw_tail: None, stdin: None });
+    let d = subproc::output(&subproc::Spec { argv: &argv, dir: root, env: None, raw_tail: None, stdin: None });
     if d.err.is_some() {
         return None;
     }
@@ -1055,10 +1055,10 @@ fn repo_root(dir: &str) -> String {
 
 /// The repo root around the working directory.
 pub fn must_wd(cmd: &str, o: &mut Out) -> Result<String, Exit> {
-    match gopath::getwd() {
+    match pathrules::getwd() {
         Ok(p) => Ok(repo_root(&bstr::from_os(p.as_os_str()))),
         Err(e) => {
-            emit(o, &format!("rnav {cmd}: getwd: {}\n", goexec::errno_text(&e)));
+            emit(o, &format!("rnav {cmd}: getwd: {}\n", subproc::errno_text(&e)));
             Err(Exit(1))
         }
     }
@@ -1157,17 +1157,17 @@ fn chmod(p: &str, mode: u32) -> Result<(), String> {
     {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(bstr::os(p), fs::Permissions::from_mode(mode))
-            .map_err(|e| format!("chmod {p}: {}", goexec::errno_text(&e)))
+            .map_err(|e| format!("chmod {p}: {}", subproc::errno_text(&e)))
     }
     #[cfg(not(unix))]
     {
         // os.Chmod on Windows: only the read-only bit (0200 set: writable).
         let path = bstr::os(p);
-        let md = fs::metadata(&path).map_err(|e| format!("chmod {p}: {}", goexec::errno_text(&e)))?;
+        let md = fs::metadata(&path).map_err(|e| format!("chmod {p}: {}", subproc::errno_text(&e)))?;
         let mut perm = md.permissions();
         #[allow(clippy::permissions_set_readonly_false)]
         perm.set_readonly(mode & 0o200 == 0);
-        fs::set_permissions(&path, perm).map_err(|e| format!("chmod {p}: {}", goexec::errno_text(&e)))
+        fs::set_permissions(&path, perm).map_err(|e| format!("chmod {p}: {}", subproc::errno_text(&e)))
     }
 }
 
@@ -1175,7 +1175,7 @@ fn chmod(p: &str, mode: u32) -> Result<(), String> {
 fn mkdir_all(dir: &str) -> Result<(), String> {
     match fs::metadata(bstr::os(dir)) {
         Ok(m) if m.is_dir() => return Ok(()),
-        Ok(_) => return Err(format!("mkdir {dir}: {}", crate::gopath::enotdir_text())),
+        Ok(_) => return Err(format!("mkdir {dir}: {}", crate::pathrules::enotdir_text())),
         Err(_) => {}
     }
     let parent = OS.dir(dir);
@@ -1192,7 +1192,7 @@ fn mkdir_all(dir: &str) -> Result<(), String> {
         if fs::symlink_metadata(bstr::os(dir)).is_ok_and(|m| m.is_dir()) {
             return Ok(());
         }
-        return Err(format!("mkdir {dir}: {}", goexec::errno_text(&e)));
+        return Err(format!("mkdir {dir}: {}", subproc::errno_text(&e)));
     }
     Ok(())
 }
@@ -1222,7 +1222,7 @@ pub fn atomic_write(path: &str, body: &[u8]) -> Result<(), String> {
                 return Err(format!("atomic: create temp in {dir}: createtemp {prefix}*.tmp: file exists"));
             }
             // os.CreateTemp returns OpenFile's own error, the name included.
-            Err(e) => return Err(format!("atomic: create temp in {dir}: open {name}: {}", goexec::errno_text(&e))),
+            Err(e) => return Err(format!("atomic: create temp in {dir}: open {name}: {}", subproc::errno_text(&e))),
         }
     };
     let _ = chmod(&tmp, 0o600);
@@ -1232,11 +1232,11 @@ pub fn atomic_write(path: &str, body: &[u8]) -> Result<(), String> {
     };
     if let Err(e) = std::io::Write::write_all(&mut f, body) {
         drop(f);
-        return fail(format!("write {tmp}: {}", goexec::errno_text(&e)));
+        return fail(format!("write {tmp}: {}", subproc::errno_text(&e)));
     }
     if let Err(e) = f.sync_all() {
         drop(f);
-        return fail(format!("atomic: sync {tmp}: sync {tmp}: {}", goexec::errno_text(&e)));
+        return fail(format!("atomic: sync {tmp}: sync {tmp}: {}", subproc::errno_text(&e)));
     }
     drop(f);
     // os.Rename on Unix refuses a directory as the new name with
@@ -1246,7 +1246,7 @@ pub fn atomic_write(path: &str, body: &[u8]) -> Result<(), String> {
         return fail(format!("atomic: rename {tmp} -> {path}: rename {tmp} {path}: file exists"));
     }
     if let Err(e) = crate::fsx::rename(&bstr::os(&tmp), &bstr::os(path)) {
-        return fail(format!("atomic: rename {tmp} -> {path}: rename {tmp} {path}: {}", goexec::errno_text(&e)));
+        return fail(format!("atomic: rename {tmp} -> {path}: rename {tmp} {path}: {}", subproc::errno_text(&e)));
     }
     Ok(())
 }
@@ -1463,7 +1463,7 @@ mod gojson {
                         }
                     }
                     0x80.. => {
-                        let (r, w) = crate::gocompat::decode_rune(&self.b[self.i..]);
+                        let (r, w) = crate::textcompat::decode_rune(&self.b[self.i..]);
                         match r {
                             Some(_) => out.extend_from_slice(&self.b[self.i..self.i + w]),
                             None => out.extend_from_slice("\u{FFFD}".as_bytes()),
@@ -1558,13 +1558,16 @@ mod tests {
 
     fn probe(windows: bool, on_path: &[(&str, &str)], exec_path: &str, files: &[&str]) -> ShellProbe {
         let on: Vec<(String, String)> = on_path.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
-        let files: Vec<String> = files.iter().map(|f| gopath::WINDOWS.clean(&gopath::WINDOWS.from_slash(f))).collect();
+        let files: Vec<String> =
+            files.iter().map(|f| pathrules::WINDOWS.clean(&pathrules::WINDOWS.from_slash(f))).collect();
         let ep = exec_path.to_string();
         ShellProbe {
             windows,
-            look_path: Box::new(move |n| on.iter().find(|(a, _)| a == n).map(|(_, b)| gopath::WINDOWS.from_slash(b))),
+            look_path: Box::new(move |n| {
+                on.iter().find(|(a, _)| a == n).map(|(_, b)| pathrules::WINDOWS.from_slash(b))
+            }),
             git_exec_path: Box::new(move || ep.clone()),
-            exists: Box::new(move |p| files.contains(&gopath::WINDOWS.clean(p))),
+            exists: Box::new(move |p| files.contains(&pathrules::WINDOWS.clean(p))),
         }
     }
 
@@ -1573,7 +1576,7 @@ mod tests {
     #[test]
     fn find_shell_and_platform_argv() {
         let g = "/c/Program Files/Git";
-        let w = |p: &str| gopath::WINDOWS.clean(&gopath::WINDOWS.from_slash(p));
+        let w = |p: &str| pathrules::WINDOWS.clean(&pathrules::WINDOWS.from_slash(p));
         assert_eq!(find_shell(&probe(true, &[("sh", "/x/sh.exe")], "", &[])), w("/x/sh.exe"));
         let ep = format!("{g}/mingw64/libexec/git-core");
         let both = [format!("{g}/bin/sh.exe"), format!("{g}/usr/bin/sh.exe")];

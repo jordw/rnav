@@ -8,11 +8,11 @@
 //! start gets an error (exit 2).
 
 use crate::files::{self, home_rnav_dir, rel_path, Exit, Out};
-use crate::gocompat::{atoi, quote, to_lower};
-use crate::gopath::{self, OS};
+use crate::pathrules::{self, OS};
 use crate::signature;
 use crate::symstore::{self, Error, Store, SymbolInfo};
 use crate::tabwriter::TabWriter;
+use crate::textcompat::{atoi, quote, to_lower};
 use std::io::Write as _;
 
 type R<T> = Result<T, Exit>;
@@ -99,17 +99,17 @@ fn take_flag_values(args: &[String], flag: &str) -> (Vec<String>, Vec<String>) {
     (rest, vals)
 }
 
-/// The working directory as os.Getwd reports it (gopath::getwd),
+/// The working directory as os.Getwd reports it (pathrules::getwd),
 /// `bstr`-encoded.
 fn getwd() -> std::io::Result<String> {
-    Ok(gopath::path_string(&files::getwd()?))
+    Ok(pathrules::path_string(&files::getwd()?))
 }
 
 /// (repo root, working directory), or exit 1 when the cwd is unreadable.
 fn must_wd(cmd: &str, o: &mut Out) -> R<(String, String)> {
     match getwd() {
         Ok(c) => Ok((files::repo_root_str(&c), c)),
-        Err(e) => Err(die(o, format!("rnav {cmd}: getwd: {}\n", gopath::errno_text(&e)), 1)),
+        Err(e) => Err(die(o, format!("rnav {cmd}: getwd: {}\n", pathrules::errno_text(&e)), 1)),
     }
 }
 
@@ -180,7 +180,7 @@ fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
 
 /// files::normalize_root, as a String.
 fn normalize_root(root: &str) -> String {
-    gopath::path_string(&files::normalize_root(&crate::bstr::os(root)))
+    pathrules::path_string(&files::normalize_root(&crate::bstr::os(root)))
 }
 
 /// The symbol store for `root`, its index brought up to date first.
@@ -262,7 +262,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
     let name_re = if grep.is_empty() {
         None
     } else {
-        match crate::goregex::compile_bytes(&b(&grep)) {
+        match crate::regexcompat::compile_bytes(&b(&grep)) {
             Ok(r) => Some(r),
             Err(e) => {
                 o.stderr.extend_from_slice(b"rnav orient: --grep: ");
@@ -282,7 +282,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
     let mut scopes = Vec::new();
     for v in vals {
         for s in v.split(',') {
-            let s = std::str::from_utf8(crate::gocompat::trim_space(s.as_bytes())).unwrap_or(s);
+            let s = std::str::from_utf8(crate::textcompat::trim_space(s.as_bytes())).unwrap_or(s);
             if !s.is_empty() {
                 scopes.push(rebase_arg(&root, s));
             }
@@ -314,7 +314,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
         syms.retain(|s| {
             let r = rel_path(&s.file, &root);
             if let Some(re) = &name_re {
-                if !re.is_match(&crate::goregex::go_lossy(&s.name)) {
+                if !re.is_match(&crate::regexcompat::go_lossy(&s.name)) {
                     return false;
                 }
             }

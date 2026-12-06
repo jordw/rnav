@@ -8,8 +8,8 @@
 
 use crate::cmdspec::{self, Category, Command};
 use crate::files::Out;
-use crate::gocompat::{quote, to_lower};
 use crate::tabwriter::TabWriter;
+use crate::textcompat::{quote, to_lower};
 
 mod embedded {
     include!(concat!(env!("OUT_DIR"), "/embedded.rs"));

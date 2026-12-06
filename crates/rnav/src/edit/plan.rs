@@ -7,8 +7,8 @@
 
 use super::bytes_util::{contains, index, replace_all};
 use super::txn::{self, Transaction};
-use crate::gocompat::{quote, trim_space};
-use crate::gopath::{self, OS};
+use crate::pathrules::{self, OS};
+use crate::textcompat::{quote, trim_space};
 use crate::walk;
 use std::collections::HashMap;
 
@@ -228,9 +228,9 @@ fn norm_scope(root: &str, scope: &str) -> String {
         }
         a
     };
-    if gopath::lstat_kind(&abs).is_ok_and(|k| k == gopath::LKind::Symlink) {
-        if let Some(target) = gopath::eval_symlinks(&abs) {
-            let real_root = gopath::eval_symlinks(root).unwrap_or_else(|| root.to_string());
+    if pathrules::lstat_kind(&abs).is_ok_and(|k| k == pathrules::LKind::Symlink) {
+        if let Some(target) = pathrules::eval_symlinks(&abs) {
+            let real_root = pathrules::eval_symlinks(root).unwrap_or_else(|| root.to_string());
             if let Some(r) = OS.rpath_rel(&real_root, &target) {
                 if !r.starts_with("..") {
                     s = r;
