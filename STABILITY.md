@@ -25,7 +25,7 @@ the `@file` / `@-` (stdin) / `@@literal` forms of a value.
 | 3 | `--verify` (or `rnav verify`) found no check to run; the edit was applied, unchecked |
 
 **Addresses.** Every search hit starts with `path:line`, optionally followed by
-` [Symbol]` naming its enclosing symbol (`internal/plan/plan.go:42 [Rename]`);
+` [Symbol]` naming its enclosing symbol (`src/plan.rs:42 [rename]`);
 what follows that on the line is human-readable. Paths are repo-relative with
 `/` separators on every OS. The address forms rnav accepts stay accepted:
 `file`, `file:Symbol`, `Container:member`, a bare

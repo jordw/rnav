@@ -1,32 +1,12 @@
 #!/usr/bin/env python3
-"""Crash safety of the Rust edit commands (rust/SPIKE-step4-edit.md).
-# go-only-begin
+"""Crash safety of the Rust edit commands (docs/port/SPIKE-step4-edit.md).
 
-  scripts/rs-edit-crash <rnav-go> <rust rnav> [--kills N] [--scratch DIR]
+  scripts/rs-edit-crash <rnav> [--kills N] [--scratch DIR]
 
-1. Every step: each commit below is run by the Rust rnav with
-   RNAV_RS_CRASH_AT=1, 2, … (the process aborts at that step of the commit,
-   no cleanup, as kill -9) until it completes. After each abort every target
-   file must hold exactly its old or its new bytes (new = what Go writes),
-   keep its mode, a symlink must still be that symlink, and nothing else may
-   appear in the tree but what Go's commit leaves when killed at the same
-   point (`.rnav-backup-*`, `.rnav-edit-*`, `<base>.*.tmp`).
-2. Recovery: after each abort the same commit is run again by Go and by Rust
-   on copies of the crashed tree; the two must agree (output, exit code,
-   files).
-3. Random kills: --kills times per commit, Go and Rust are each SIGKILLed
-   after a random delay; the same invariants hold for both (Unix only).
-
-RS_GOLDEN=record|check: golden mode (golden_main; check needs no Go).
-# go-only-else
-#
-#   scripts/rs-edit-crash <rnav> [--kills N] [--scratch DIR]
-#
-# RS_GOLDEN=check (the default) or record: see golden_main.
-# go-only-end
+RS_GOLDEN=check (the default) or record: see golden_main.
 """
 import argparse, os, random, re, shutil, signal, stat, subprocess, sys, tempfile, time
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rust", "rsdiff"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "harness"))
 import harnessfs  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -52,13 +32,13 @@ COMMITS = [
     (["commit", "replace", "--old", "two", "--new", "2", "--all"], None, ["a.txt", "run.sh", "c.md"]),
     (["commit", "create", "new/dir/x.txt", "--content", "hello\n"], None, ["new/dir/x.txt"]),
     (["commit", "create", "c.md", "--content", "replaced\n"], None, ["c.md"]),
-    # set (rust/SPIKE-step4-set.md): replace, delete in a CRLF file, insert
+    # set (docs/port/SPIKE-step4-set.md): replace, delete in a CRLF file, insert
     # through a symlink, a 0755 file.
     (["commit", "set", "cfg.json", "a.b", "[1, 2]"], None, ["cfg.json"]),
     (["commit", "set", "k.yaml", "spec.items[1]", "--delete"], None, ["k.yaml"]),
     (["commit", "set", "link.json", "new.deep", "v", "--create"], None, ["cfg.json"]),
     (["commit", "set", "exec.yaml", "mode", "@-"], b"multi\nline\n", ["exec.yaml"]),
-    # the voted edits (rust/SPIKE-step4c-rename.md): an accept-all rename
+    # the voted edits (docs/port/SPIKE-step4c-rename.md): an accept-all rename
     # over three files (CRLF, a 0755 one), --code, and a drop --match sweep
     # of 120 lines in one file (the piecewise splice) plus one in another.
     (["commit", "rename", "two", "--to", "TWO"], None, ["a.txt", "run.sh", "c.md"]),
@@ -107,13 +87,8 @@ def run(binary, root, argv, stdin, env, crash=0):
 
 
 def leftover_ok(rel, targets):
-    # go-only-begin
-    """A file Go's commit leaves when killed mid-way: a backup or edit temp
-    (transaction.go), or atomic.WriteFile's `<base>.<random>.tmp`."""
-    # go-only-else
-    # """A file a commit leaves when killed mid-way: a backup or edit temp,
-    # or an atomic write's `<base>.<random>.tmp`."""
-    # go-only-end
+    """A file a commit leaves when killed mid-way: a backup or edit temp,
+    or an atomic write's `<base>.<random>.tmp`."""
     base = os.path.basename(rel)
     if base.startswith(LEFTOVER):
         return True
@@ -165,35 +140,20 @@ def canon_leftovers(root):
 
 
 def golden_main(args):
-    """RS_GOLDEN=record|check (rust/golden/README.md).
+    """RS_GOLDEN=record|check (golden/README.md).
 
-    # go-only-begin
-    record (RS_GOLDEN_FROM=go, or rust): per commit, what the recording side
-    writes (the "new" tree); then, per crash point, the Rust binary aborted
-    there (RNAV_RS_CRASH_AT, the only way to stop a commit at a given step),
-    that crashed tree frozen (temp names canonicalised), and the recording
-    side's run of the same commit on it (the recovery: exit, stdout, stderr,
-    tree). Golden: rust/golden/edit-crash/<os>/crash.txt.
-    check (Rust only, no Go): 1. Rust aborted at every step: each crashed
-    # go-only-else
-    # record: per commit, what rnav writes (the "new" tree); then, per crash
-    # point, rnav aborted there (RNAV_RS_CRASH_AT), that crashed tree frozen
-    # (temp names canonicalised), and rnav's run of the same commit on it (the
-    # recovery: exit, stdout, stderr, tree). Golden:
-    # rust/golden/edit-crash/<os>/crash.txt.
-    # check (the default): 1. rnav aborted at every step: each crashed
-    # go-only-end
+    record: per commit, what rnav writes (the "new" tree); then, per crash
+    point, rnav aborted there (RNAV_RS_CRASH_AT), that crashed tree frozen
+    (temp names canonicalised), and rnav's run of the same commit on it (the
+    recovery: exit, stdout, stderr, tree). Golden:
+    golden/edit-crash/<os>/crash.txt.
+    check (the default): 1. rnav aborted at every step: each crashed
     tree holds only old or new bytes per target (new = the recorded tree),
     modes and symlinks kept, nothing but temp leftovers; the completed run
     equals the recorded tree. 2. Recovery: the Rust commit on each frozen
     crashed tree equals the recorded recovery. 3. Random SIGKILLs of Rust
-    # go-only-begin
-    (Unix), the same invariants. The Go side of 3 (Go killed at random) and
-    Go-vs-Rust recovery on live crash states are gone with Go."""
-    # go-only-else
-    # (Unix), the same invariants."""
-    # go-only-end
-    sys.path.insert(0, os.path.join(HERE, "rust", "golden"))
+    (Unix), the same invariants."""
+    sys.path.insert(0, os.path.join(HERE, "golden"))
     import golden, gharness as gh
     side = gh.side()
     rs = os.path.abspath(args.rs)
@@ -201,16 +161,10 @@ def golden_main(args):
     if os.path.exists(tmp):
         harnessfs.rmtree(tmp)
     os.makedirs(tmp)
-    nogo = os.path.join(tmp, gh.NOGO)  # go-only
     env = dict(os.environ, RNAV_HOME=os.path.join(tmp, "home"), TMPDIR=tmp, RNAV_VERIFY_CMD="")
     env["PATH"] = gh.child_path(tmp, False)
-    # go-only-begin
-    rs_env = gh.side_env(env, "rust", "plan,commit", nogo)
-    oracle_bin, oracle_env = (os.path.abspath(args.go), gh.side_env(env, "go", "", nogo)) if side == "go" else (rs, rs_env)
-    # go-only-else
-    # rs_env = env
-    # oracle_bin, oracle_env = rs, rs_env
-    # go-only-end
+    rs_env = env
+    oracle_bin, oracle_env = rs, rs_env
     base, work, crashed = (os.path.join(tmp, n) for n in ("base", "work", "crashed"))
     make_tree(base)
     old = snap(base)
@@ -333,102 +287,11 @@ def golden_main(args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("go")  # go-only
     ap.add_argument("rs")
     ap.add_argument("--kills", type=int, default=40)
     ap.add_argument("--scratch")
     args = ap.parse_args()
-    # go-only-begin
-    sys.path.insert(0, os.path.join(HERE, "rust", "golden"))
-    import gharness
-    if gharness.side():
-        sys.exit(golden_main(args))
-    go, rs = os.path.abspath(args.go), os.path.abspath(args.rs)
-    tmp = args.scratch or tempfile.mkdtemp(prefix="rs-edit-crash-")
-    os.makedirs(tmp, exist_ok=True)
-    base = os.path.join(tmp, "base")
-    work = os.path.join(tmp, "work")
-    userhome = os.path.join(tmp, "userhome")  # never the real HOME
-    os.makedirs(userhome, exist_ok=True)
-    env = dict(os.environ, RNAV_HOME=os.path.join(tmp, "home"), TMPDIR=tmp, RNAV_VERIFY_CMD="",
-               HOME=userhome, USERPROFILE=userhome)
-    env.pop("RNAV_RS_NATIVE", None)
-    rs_env = dict(env, RNAV_GO=go, RNAV_RS_NATIVE="plan,commit")
-    if os.path.exists(base):
-        harnessfs.rmtree(base)
-    make_tree(base)
-    old = snap(base)
-    failures, steps_total, kills = [], 0, 0
-    rng = random.Random(1)
-
-    def fresh(src=base):
-        if os.path.exists(work):
-            harnessfs.rmtree(work)
-        harnessfs.copytree(src, work, symlinks=True)
-
-    for argv, stdin, targets in COMMITS:
-        fresh()
-        gc, _, ge = run(go, work, argv, stdin, env)
-        if gc != 0:
-            failures.append(f"{argv}: Go failed: {ge.decode(errors='replace')}")
-            continue
-        new = snap(work)
-        # 1 + 2: abort at every step.
-        n = 0
-        while True:
-            n += 1
-            fresh()
-            c, _, e = run(rs, work, argv, stdin, rs_env, crash=n)
-            if c == 0:
-                if snap(work) != new:
-                    failures.append(f"{argv}: completed run differs from Go's result")
-                break
-            if c not in (-signal.SIGABRT, 134, 3) and not (os.name == "nt"):
-                failures.append(f"{argv} crash {n}: exit {c}: {e.decode(errors='replace')}")
-                break
-            steps_total += 1
-            st = snap(work)
-            failures += check(st, old, new, targets, f"{argv} crash at step {n}")
-            crashed = os.path.join(tmp, "crashed")
-            if os.path.exists(crashed):
-                harnessfs.rmtree(crashed)
-            harnessfs.copytree(work, crashed, symlinks=True)
-            outs = []
-            for b, e2 in ((go, env), (rs, rs_env)):
-                fresh(crashed)
-                r = run(b, work, argv, stdin, e2)
-                outs.append((r, snap(work)))
-            if outs[0] != outs[1]:
-                failures.append(f"{argv} recovery after crash {n}: Go and Rust differ: "
-                                f"{outs[0][0][2][-300:]!r} / {outs[1][0][2][-300:]!r}")
-            if n > 200:
-                failures.append(f"{argv}: never completed")
-                break
-        print(f"{' '.join(argv).replace(chr(10), '|')[:60]:<60} {n - 1} crash points", flush=True)
-        # 3: random SIGKILL, both binaries.
-        if os.name == "nt":
-            continue
-        for k in range(args.kills):
-            for b, e2 in ((go, env), (rs, rs_env)):
-                fresh()
-                e3 = dict(e2, PWD=work)
-                p = subprocess.Popen([b] + argv, cwd=work, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                                     stderr=subprocess.DEVNULL, env=e3)
-                if stdin:
-                    p.stdin.write(stdin)
-                p.stdin.close()
-                time.sleep(rng.random() * 0.012)
-                p.send_signal(signal.SIGKILL)
-                p.wait()
-                kills += 1
-                failures += check(snap(work), old, new, targets, f"{argv} SIGKILL {b == rs and 'rust' or 'go'}")
-    print(f"crash points checked: {steps_total}; random kills: {kills}; failures: {len(failures)}")
-    for f in failures[:30]:
-        print("  " + f)
-    sys.exit(1 if failures else 0)
-    # go-only-else
-    # sys.exit(golden_main(args))
-    # go-only-end
+    sys.exit(golden_main(args))
 
 
 if __name__ == "__main__":

@@ -3,7 +3,6 @@ name: Release
 # Pushing a v* tag builds rnav for every supported platform and publishes a
 # GitHub release with the archives and their SHA256SUMS. Each archive holds
 # the `rnav` binary, stamped with the tag.
-# (Until Go is deleted, also the Go `rnav-go` beside it: rust/README.md.)  go-only
 # RELEASING.md has the checklist to run before
 # tagging.
 #
@@ -40,22 +39,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # go-only-begin
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.24.x'
-          cache: false
-      - name: Vet and test (Go)
-        run: |
-          go vet ./...
-          go test -count=1 ./...
-      # go-only-end
       - name: Install Rust
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
-      - name: Test the Rust front (rust/crates/rnav)
-        working-directory: rust
+      - name: Test the Rust front (crates/rnav)
         run: cargo test -p rnav --locked
 
   build:
@@ -85,12 +73,6 @@ jobs:
           git config --global user.name "rnav CI"
           git config --global user.email "ci@rnav.invalid"
       - uses: actions/checkout@v4
-      # go-only-begin
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.24.x'
-          cache: false
-      # go-only-end
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

@@ -14,20 +14,21 @@ Renaming is a good example. Say 80 places call a function. rnav lists all 80, nu
 
 ## Install
 
-Download the archive for your platform, Linux, macOS or Windows (amd64 or arm64), from the [releases page](https://github.com/jordw/rnav/releases), check it against `SHA256SUMS`, unpack it, and put **both** binaries in it, `rnav` and `rnav-go` (`rnav.exe` and `rnav-go.exe` on Windows), in the same directory on your `PATH`. `rnav` is the front end you call; it runs the commands that have moved to Rust and hands every other one to `rnav-go`, the Go rnav, which it finds next to itself ([rust/README.md](rust/README.md) explains the migration). The Linux binaries need glibc 2.17 or later (any mainstream distribution; on Alpine use `go install`).
+rnav is one self-contained binary. Download the archive for your platform, Linux, macOS or Windows (amd64 or arm64), from the [releases page](https://github.com/jordw/rnav/releases), check it against `SHA256SUMS`, unpack it, and put the `rnav` binary in it (`rnav.exe` on Windows) in a directory on your `PATH`. The Linux binaries need glibc 2.17 or later (any mainstream distribution; on Alpine, build from source).
 
 ```sh
 tar -xzf rnav_vX.Y.Z_linux_amd64.tar.gz
-install -m 0755 rnav_vX.Y.Z_linux_amd64/rnav rnav_vX.Y.Z_linux_amd64/rnav-go ~/.local/bin/
+install -m 0755 rnav_vX.Y.Z_linux_amd64/rnav ~/.local/bin/
 ```
 
-Or, with Go 1.24 or later:
+Or build and install it with cargo, from a stable Rust toolchain ([rustup.rs](https://rustup.rs)):
 
 ```sh
-go install github.com/jordw/rnav@latest
+cargo install --locked --git https://github.com/jordw/rnav rnav             # the latest commit
+cargo install --locked --git https://github.com/jordw/rnav --tag vX.Y.Z rnav  # a release
 ```
 
-This builds the Go rnav alone, as one `rnav` binary in `$(go env GOPATH)/bin` (usually `~/go/bin`; make sure it's on your `PATH`). It behaves the same: every command the Rust front runs natively gives byte-identical output in Go, so nothing but speed differs.
+This puts `rnav` in `~/.cargo/bin` (make sure it's on your `PATH`).
 
 Then teach your agent to use it:
 
@@ -44,20 +45,28 @@ rnav install --uninstall                   # remove them
 rnav version                               # which rnav this is
 ```
 
-From a checkout, `make install` builds rnav into `~/.local/bin` (override with `BIN=...`) and runs `rnav install`, also for `~/.codex/AGENTS.md` when `~/.codex` exists; `make uninstall` undoes both (`make install` too builds the Go rnav alone).
-
 **Windows.** rnav runs natively; paths may be typed with `\` or `/` and always print with `/`. `--verify` runs a `.rnav/verify` script with the `sh` from [Git for Windows](https://gitforwindows.org/); without it, set `RNAV_VERIFY_CMD` to a `cmd.exe` command line instead (`rnav help verify`).
+
+### Building from source
+
+```sh
+git clone https://github.com/jordw/rnav && cd rnav
+cargo build --release                       # target/release/rnav
+cargo install --locked --path crates/rnav   # or install it into ~/.cargo/bin
+```
+
+`make install` builds rnav with cargo into `~/.local/bin` (override with `BIN=...`) and runs `rnav install`, also for `~/.codex/AGENTS.md` when `~/.codex` exists; `make uninstall` undoes both. [CONTRIBUTING.md](CONTRIBUTING.md) covers the tests.
 
 ## Quick start
 
 ```sh
-rnav orient                              # list every symbol in the repo
-rnav orient Parse                        # find symbols named like "Parse"
-rnav focus internal/plan/plan.go         # outline a file
-rnav focus internal/plan/plan.go:Rename  # read one function
-rnav focus Rename                        # find a symbol by name and read it
-rnav files "TODO"                        # search file contents
-rnav refs Rename                         # find a symbol's uses
+rnav orient                                             # list every symbol in the repo
+rnav orient parse                                       # find symbols named like "parse"
+rnav focus crates/rnav/src/edit/plan.rs                 # outline a file
+rnav focus crates/rnav/src/edit/plan.rs:replace_batch   # read one function
+rnav focus replace_batch                                # find a symbol by name and read it
+rnav files "TODO"                                       # search file contents
+rnav refs replace_batch                                 # find a symbol's uses
 ```
 
 The first time you run rnav in a repo it builds a small index under `~/.rnav/`. It's quick after that.
@@ -218,7 +227,7 @@ rnav knows about languages, not frameworks. It does pick up general language con
 
 ## Status
 
-rnav 1.0 is stable: [STABILITY.md](STABILITY.md) says what every 1.x release keeps working (commands, flags, exit codes, addresses, the vote mask and the `--json` schemas), and [CHANGELOG.md](CHANGELOG.md) records what changed. Scripts that parse rnav's output should use `--json` ([docs/json.md](docs/json.md)); the human-readable output may change in any release. Development on rnav itself uses rnav, and it has tests for every language.
+rnav 1.0 is stable: [STABILITY.md](STABILITY.md) says what every 1.x release keeps working (commands, flags, exit codes, addresses, the vote mask and the `--json` schemas), and [CHANGELOG.md](CHANGELOG.md) records what changed. Scripts that parse rnav's output should use `--json` ([docs/json.md](docs/json.md)); the human-readable output may change in any release. Development on rnav itself uses rnav, and it has tests for every language; [CONTRIBUTING.md](CONTRIBUTING.md) covers building and testing it.
 
 It isn't a language server or a type checker, and it isn't meant to run refactors unattended in CI. It finds code and edits it, and it relies on the agent to understand it. Names that only appear through reflection or macros are found as text, not as symbols, and an edit across several files is not crash-safe as a whole (see above).
 
@@ -227,7 +236,8 @@ It isn't a language server or a type checker, and it isn't meant to run refactor
 - [DESIGN.md](DESIGN.md) explains the design; [docs/history.md](docs/history.md) is the pre-1.0 spec and the reasoning behind it.
 - [STABILITY.md](STABILITY.md) is the 1.x compatibility promise; [CHANGELOG.md](CHANGELOG.md) lists releases.
 - [AGENTS.md](AGENTS.md) is the cheat sheet rnav gives to agents.
-- [experiments/vote/](experiments/vote/) has the measurements behind the design.
+- [experiments/agent/](experiments/agent/) measures what rnav saves an agent; the vote measurements behind the design are in docs/history.md (§10, §12).
+- [CONTRIBUTING.md](CONTRIBUTING.md) is how to build and test rnav; [docs/port/](docs/port/README.md) is how it was ported from Go to Rust.
 - `rnav help <topic>` has details on focus, search, replace, rename, drop, set, changed and verify.
 
 ## License

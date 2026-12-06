@@ -22,6 +22,50 @@ covered and may change in any release.
 
 ## [Unreleased]
 
+### Changed
+
+- **rnav is now written in Rust, and ships as one binary.** It was ported
+  from Go command by command; each command switched over only when its
+  stdout, stderr, exit code, the files it wrote and the index matched the Go
+  rnav's byte for byte on the test corpora, on Linux, macOS and Windows. That
+  behaviour is now frozen in goldens the Rust binary is tested against.
+  Commands, flags, exit codes, addresses, the vote mask, ballots and `--json`
+  are unchanged; so is the on-disk index (format 4), which the Rust rnav
+  reuses as it finds it.
+- **Faster**, measured against the Go rnav on the same machine (warm index
+  unless noted; kubernetes is 32k files, vscode similar):
+  - building the index from cold: about 2.2× (kubernetes 4.75 s → 2.14 s);
+  - `files`: 3–8× on literal searches (kubernetes `files NewForConfigOrDie`
+    411 ms → 57 ms), 10–14× on path globs (`files '**/*_test.go'` 392 ms →
+    28 ms), 3–4× on `--regex`; the walk is replaced by a cached file list
+    where the file system allows it;
+  - `refs`: 5–9× on selective names (kubernetes `refs syncLoop` 724 ms →
+    89 ms), 14–100× with `--in` (the scope is applied before reading),
+    about 3× on names with thousands of hits;
+  - `orient`/`focus`: 2.5–6× where the whole symbol table is read (name
+    lookups, `Container:member`, full listings; bare `orient` on this repo
+    75 ms → 17 ms), a millisecond or two on file outlines;
+  - `plan rename`: 2–7× (kubernetes `plan rename GetPodQOS` 398 ms → 58 ms);
+  - `drop --match` over many lines of one file: linear instead of quadratic
+    (50,000 deletions: 36.7 s → 0.4 s);
+  - `plan replace` across a repo: 1.1–2.7×; commits are bound by writing and
+    syncing files and take about as long as before.
+- Release archives hold `rnav` alone (`rnav.exe` on Windows), with LICENSE,
+  README and CHANGELOG.
+- From source: `cargo install --locked --git https://github.com/jordw/rnav
+  rnav`, `cargo install --locked --path crates/rnav` from a checkout, or
+  `make install` (now built with cargo).
+- The proved edit core (vote-mask rules, splice, plan fingerprint) is
+  generated from the same Lean model in `spec/`, now as Rust (1.0.0 below
+  says "generated Go": that was the Go rnav).
+
+### Removed
+
+- `rnav-go` and the hand-off to it: archives no longer ship the Go binary,
+  and `RNAV_GO` and `RNAV_RS_NATIVE` are no longer read.
+- `go install github.com/jordw/rnav` no longer builds rnav: the repository
+  has no Go code.
+
 ### Fixed
 
 - Two rnav processes committing to one file at once could mis-apply an edit:

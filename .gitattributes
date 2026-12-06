@@ -3,19 +3,12 @@
 # and its hash do not depend on where rnav was built.
 AGENTS.md text eol=lf
 help/*.md text eol=lf
-# go-only-begin
-internal/editcore/** linguist-generated
-# go-only-end
-rust/crates/editcore/leanto/** linguist-generated
+crates/editcore/leanto/** linguist-generated
 # Compared byte for byte with generated output (scripts/rs-ci-diff): no CRLF
 # conversion on checkout, whatever core.autocrlf says.
-rust/crates/rnav/testdata/winpath.in -text
-rust/crates/rnav/testdata/*.golden -text
-# go-only-begin
-tools/winpathdump/winpath.go -text
-tools/winpathdump/unixpath/unixpath.go -text
-# go-only-end
-rust/crates/rnav/src/golower_table.rs -text
-# Goldens and frozen corpora (rust/golden/README.md): length-prefixed raw
+crates/rnav/testdata/winpath.in -text
+crates/rnav/testdata/*.golden -text
+crates/rnav/src/golower_table.rs -text
+# Goldens and frozen corpora (golden/README.md): length-prefixed raw
 # bytes, never converted.
-rust/golden/** -text
+golden/** -text

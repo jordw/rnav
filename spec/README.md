@@ -2,16 +2,16 @@
 
 rnav promises that a commit is all-or-nothing and changes exactly what was
 voted. The pure logic behind that promise is written here in Lean, with
-proofs, and [leanto](https://github.com/jordw/leanto) generates the Go that
-rnav runs (`internal/editcore/`, committed). The proofs therefore cover the
-code rnav actually runs. File I/O, hashing, fsync, rollback and error
-messages stay hand-written Go, around the generated calls.
+proofs, and [leanto](https://github.com/jordw/leanto) generates the Rust that
+rnav runs (`crates/editcore/leanto/`, committed). The proofs therefore cover
+the code rnav actually runs. File I/O, hashing, fsync, rollback and error
+messages stay hand-written Rust, around the generated calls.
 
-| Lean (`RnavCore/`) | Generated Go | Called from |
+| Lean (`RnavCore/`) | Generated Rust (`crates/editcore/leanto/src/rnav_core/`) | Called from |
 |---|---|---|
-| `Mask.checkMask`, `Mask.accepted` | `editcore/rnavcore/mask` | `dispatch.checkMask`, `plan.accepted` |
-| `Splice.splice` | `editcore/rnavcore/splice` | `edit.spliceFile` (in `Transaction.Commit`) |
-| `Fingerprint.preimage` | `editcore/rnavcore/fingerprint` | `plan.Plan.Fingerprint` (sha256 stays in Go) |
+| `Mask.checkMask`, `Mask.accepted` | `mask.rs` | the vote check of `commit rename` and `commit drop --match` (`crates/rnav/src/edit/`) |
+| `Splice.splice` | `splice.rs` | `edit::txn::splice_file` (in `Transaction::commit`) |
+| `Fingerprint.preimage` | `fingerprint.rs` | the plan fingerprint (`crates/rnav/src/edit/`; sha256 stays hand-written) |
 
 `Specs/` states the properties in plain terms: one `Spec.*` definition
 each, with a docstring. `Proofs/` proves them. `lake exe leanto check Specs
@@ -24,8 +24,8 @@ non-standard axiom (19 of 19).
   than the ballot and cover its code candidates. A refused byte is reported at
   its first position. On a code-first ballot, an accepted mask votes every code
   candidate explicitly.
-- **Splice** (`Specs/Splice.lean`): `splice` equals rnav's Go loop
-  (`spliceRef`: reverse the edits, stable-sort by descending start,
+- **Splice** (`Specs/Splice.lean`): `splice` equals the splice loop rnav
+  ran before it (modelled as `spliceRef`: reverse the edits, stable-sort by descending start,
   validate, splice from the end; a closing whole-line deletion also takes
   the blank lines after it, each `"\n"` or `"\r\n"`, up to the start of the
   next edit) on every input. It applies a file's edits exactly when all
@@ -45,13 +45,11 @@ non-standard axiom (19 of 19).
   in order) when no file name or replacement holds a NUL byte. A proved
   counterexample shows two ballots colliding without that condition.
 
-The generated splice also replaces a quadratic loop (it copied the rest of
-the file for every hunk) with one forward pass: `go test ./internal/edit
--bench Splice` compares the two, and `TestSplice_MatchesLegacyLoop` checks
-them against each other on 200,000 random cases, LF and CRLF (with enough
-gaps cut short by a following edit, and insertions at one offset, to
-count). `FuzzTransactionSplice` checks whole commits against a model. Replacements
-are converted to the file's line ending in Go before the splice.
+The generated splice is one forward pass, linear in the file: the loop it
+replaced copied the rest of the file for every hunk. Replacements are
+converted to the file's line ending before the splice, in hand-written code.
+The goldens (`golden/`, [CONTRIBUTING.md](../CONTRIBUTING.md)) check whole
+commits, splice included, byte for byte.
 
 ## Working on it
 
@@ -60,31 +58,39 @@ Lean v4.36.0 (`lean-toolchain`; the only version leanto supports) through
 `lakefile.toml`. Building rnav needs none of this.
 
 ```sh
-make spec-check        # build, then check every spec is proved
-make editcore          # regenerate internal/editcore (scripts/gen-editcore.sh)
-make editcore-check    # regenerate and fail if the committed Go differs
+make spec-check          # build, then check every spec is proved
+make editcore-rs         # regenerate crates/editcore/leanto (crates/editcore/gen.sh)
+make editcore-rs-check   # regenerate and fail if anything under leanto/ differs
 ```
 
-After changing anything under `RnavCore/`, run `make editcore` and commit
-the Lean and the Go together. Never edit `internal/editcore/` by hand
-(`.gitattributes` marks it generated). The script deletes the `go.mod` that
-leanto writes, so the generated packages are part of rnav's module and
-`go.mod` gains no dependency. The runtime (`editcore/rt`) uses the standard
-library only.
+After changing anything under `RnavCore/`, run `make editcore-rs` and commit
+the Lean and the Rust together. Never edit `crates/editcore/leanto/` by hand.
+It is a path dependency of the workspace, not a member, so clippy's `-D
+warnings` does not apply to it, and its `rustfmt.toml` (written by `gen.sh`)
+keeps `cargo fmt` off it, so the committed code stays byte for byte what
+leanto wrote. The check fails on any file added, changed or deleted under
+`leanto/`.
+
+Known issues of the generated code, fixed upstream or not at all (never by
+hand here): its `Cargo.toml` makes the `bigint` feature mandatory
+(`--no-default-features` does not compile); the splice is quadratic in
+close-gap deletions per file (`skip` on a shared `Arc` list copies it); and
+it trips `clippy::needless_late_init`. Details: docs/port/SPIKE-editcore.md.
 
 ## CI
 
-rnav's Go CI (`.github/workflows/ci.yml`) does not need Lean. The Lean
-side is its own workflow, `.github/workflows/spec.yml`: on a push to `main`
-or `ci/**` that touches `spec/`, `internal/editcore/` or the generator, and
-on demand. It installs elan, caches the toolchain and `spec/.lake` (keyed on
-`spec/lean-toolchain` and `spec/lake-manifest.json`), and runs:
+Building and testing rnav (`.github/workflows/ci.yml`) does not need Lean.
+The Lean side is its own workflow, `.github/workflows/spec.yml`: on a push to
+`main` or `ci/**` that touches `spec/`, `crates/editcore/leanto/`, the
+generator or the Makefile, and on demand. It installs elan, caches the
+toolchain and `spec/.lake` (keyed on `spec/lean-toolchain` and
+`spec/lake-manifest.json`), and runs:
 
 ```sh
 make spec-check
-make editcore-check    # regenerate; `git diff --exit-code` on internal/editcore
+make editcore-rs-check
 ```
 
-It fails when a proof breaks or when the committed Go no longer matches
-what the Lean generates. A cold build takes about two minutes: one for
-leanto's library and one for its `leanto` command.
+It fails when a proof breaks or when the committed Rust no longer matches
+what the Lean generates. A cold build takes a few minutes, a cached one
+seconds.

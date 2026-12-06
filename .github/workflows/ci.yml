@@ -1,13 +1,25 @@
 name: CI
 
+# Build, test and lint the Cargo workspace on every OS, then check the Rust
+# binary against the goldens (golden/README.md: Go's outputs, frozen at the
+# cutover; re-recorded from Rust after an intentional change). No Go.
+
 on:
   push:
     branches: [main, 'ci/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      record:
+        description: 'Re-record the goldens from Rust on every OS and upload them as artifacts (nothing is committed)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+env:
+  CARGO_TERM_COLOR: never
 
 jobs:
   test:
@@ -35,49 +47,85 @@ jobs:
           git config --global user.email "ci@rnav.invalid"
           git config --global init.defaultBranch main
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustc --version
+      - uses: actions/cache@v4
         with:
-          go-version: '1.24.x'
-          cache: false
-      - name: Line endings of the checkout
-        run: git ls-files --eol | sed -n 1,5p  # sed reads to EOF: no SIGPIPE under pipefail
-      - name: go vet
-        run: go vet ./...
-      - name: go test
-        run: go test -count=1 ./...
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: cargo build
+        run: cargo build --workspace --all-targets --locked
+      - name: cargo test
+        run: cargo test --workspace --locked
+      - name: cargo fmt --check
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo fmt --all --check
+      - name: cargo clippy (warnings are errors)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-  cross-build:
-    runs-on: ubuntu-latest
+  # Every golden check (scripts/rs-ci-diff --check). Linux runs all of them;
+  # macOS and Windows the OS-dependent subset (--native): paths, the walk,
+  # the index, the platform corpus. Windows runs under Git Bash.
+  golden:
+    name: golden (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, flags: '' }
+          - { os: macos-latest, flags: '--native' }
+          - { os: windows-latest, flags: '--native' }
+    defaults:
+      run:
+        shell: bash
     steps:
+      # Before checkout: LF scripts and corpora on Windows too.
+      - name: Configure git
+        run: |
+          git config --global core.autocrlf false
+          git config --global user.name "rnav CI"
+          git config --global user.email "ci@rnav.invalid"
+          git config --global init.defaultBranch main
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-python@v5
         with:
-          go-version: '1.24.x'
-          cache: false
-      # Here, not in the test matrix: an autocrlf=true checkout has CRLF files,
-      # which gofmt would flag.
-      - name: gofmt
+          python-version: '3.12'
+      - name: python3 on PATH (Windows has only python)
         run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "gofmt needed on:"; echo "$unformatted"
-            exit 1
+          if ! command -v python3 >/dev/null; then
+            mkdir -p "$HOME/shim"
+            printf '#!/bin/sh\nexec python "$@"\n' > "$HOME/shim/python3"
+            chmod +x "$HOME/shim/python3"
+            echo "$HOME/shim" >> "$GITHUB_PATH"
           fi
-      # experiments/ is its own module (it measures rnav, it isn't rnav).
-      - name: experiments module
-        working-directory: experiments
-        run: go vet ./... && go test -count=1 ./...
-      - name: Build and vet every target
+      - name: Install Rust
         run: |
-          set -e
-          for os in linux darwin windows; do
-            for arch in amd64 arm64; do
-              echo "== $os/$arch"
-              GOOS=$os GOARCH=$arch go build -o /dev/null .
-              GOOS=$os GOARCH=$arch go vet ./...
-              # Compile every package's tests too: catches platform-only test code.
-              for pkg in $(go list ./...); do
-                GOOS=$os GOARCH=$arch go test -c -o /dev/null "$pkg"
-              done
-            done
-          done
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: golden-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Golden checks
+        if: ${{ !inputs.record }}
+        run: scripts/rs-ci-diff ${{ matrix.flags }} --check "$RUNNER_TEMP/rs-ci-diff"
+      - name: Re-record the goldens from Rust
+        if: ${{ inputs.record }}
+        run: |
+          scripts/rs-ci-diff ${{ matrix.flags }} --record "$RUNNER_TEMP/rs-ci-diff"
+          git status --short golden
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.record }}
+        with:
+          name: golden-${{ matrix.os }}
+          path: golden

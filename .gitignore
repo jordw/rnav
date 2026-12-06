@@ -1,13 +1,5 @@
 # build output
 /rnav
-# go-only-begin
-# experiment harness binaries (docs/history.md §12 gates)
-/vote
-
-# go test binaries / coverage
-*.test
-*.out
-# go-only-end
 
 # editor / OS cruft
 .DS_Store
@@ -19,5 +11,5 @@
 
 # the Lean model's build output (spec/README.md)
 /spec/.lake
-/rust/target
+/target
 __pycache__/

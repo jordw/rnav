@@ -5,10 +5,7 @@
 #   scripts/release-build <tag> <goos> <goarch> <outdir>
 #
 # Builds, for <goos>/<goarch> (linux|darwin|windows × amd64|arm64):
-#   rnav-go  the Go rnav: CGO_ENABLED=0 go build -trimpath, -s -w,  go-only
-#            -X main.version=<tag> (exactly the binary releases shipped as  go-only
-#            `rnav` before the Rust front);  go-only
-#   rnav     the Rust front (rust/crates/rnav), cargo build --release --locked
+#   rnav     the Rust front (crates/rnav), cargo build --release --locked
 #            with RNAV_VERSION=<tag> (its embedded stamp, build.rs); Linux
 #            through cargo-zigbuild against glibc 2.17, so it runs on any
 #            glibc distro; Windows with a static CRT (no vcruntime DLL);
@@ -43,10 +40,6 @@ rm -rf "$stage"; mkdir -p "$stage"
 cd "$here"
 
 echo "release-build: $name (rust target $target)" >&2
-# go-only-begin
-CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath \
-  -ldflags "-s -w -X main.version=${tag}" -o "$stage/rnav-go$exe" .
-# go-only-end
 
 builder=${RNAV_RS_BUILDER:-}
 [ -n "$builder" ] || { [ "$goos" = linux ] && builder=zigbuild || builder=cargo; }
@@ -55,11 +48,11 @@ case $target in *-windows-msvc) rsflags="$rsflags -C target-feature=+crt-static"
 export RNAV_VERSION=$tag RUSTFLAGS="${RUSTFLAGS:-} $rsflags" CARGO_PROFILE_RELEASE_STRIP=symbols
 export MACOSX_DEPLOYMENT_TARGET=11.0
 case $builder in
-  zigbuild) (cd rust && cargo zigbuild -p rnav --release --locked --target "$target.2.17") >&2 ;;
-  cargo) (cd rust && cargo build -p rnav --release --locked --target "$target") >&2 ;;
+  zigbuild) (cargo zigbuild -p rnav --release --locked --target "$target.2.17") >&2 ;;
+  cargo) (cargo build -p rnav --release --locked --target "$target") >&2 ;;
   *) echo "release-build: RNAV_RS_BUILDER=$builder (zigbuild or cargo)" >&2; exit 2 ;;
 esac
-cp "rust/target/$target/release/rnav$exe" "$stage/rnav$exe"
+cp "target/$target/release/rnav$exe" "$stage/rnav$exe"
 cp LICENSE README.md CHANGELOG.md "$stage/"
 
 epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}

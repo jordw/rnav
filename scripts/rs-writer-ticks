@@ -1,66 +1,28 @@
 #!/usr/bin/env python3
-"""rs-writer-ticks: the index writer's ticks against rust/golden, byte for byte.
-# go-only-begin
+"""rs-writer-ticks: the index writer's ticks against golden, byte for byte.
 
-    scripts/rs-writer-ticks [--rounds N] [--seed S] [--go RNAV_GO] [--rs RNAV_RS] <worktree>
+    scripts/rs-writer-ticks [--rounds N] [--seed S] [--deep] [--rs RNAV_RS] <worktree>
 
-<worktree> is a git work tree this script EDITS (pass a scratch copy). Two
-index homes, one per writer, start from the same full build. Each round
-applies the same edits to the tree (modify, append, truncate, add in an
+<worktree> is a git work tree this script EDITS (pass a scratch copy, a
+deterministic one: materialize.py --fresh). One index home starts from a
+full build. Each round edits the tree (modify, append, truncate, add in an
 existing and in a new directory, delete, rename, binary, mtime-only touch,
 a deep-nesting file past the walk's 1 MiB cap, and every few rounds a git
-commit), ages both walk stamps past the 3 s TTL, then runs Go's
-`__ensure-index` on one home and the Rust writer's native `__ensure-index` on
-the other (it must not hand the write to Go). After each round these must be
-byte-identical: trigram.idx, extractor-version, the dirty tracker
-(trigram.dirty, the deferred-patch path of indexes >= 32 MiB) and the walk
-stamp's watch list. Extra rounds check the rebuild paths: a stale extractor
-stamp, a trigram-only index (no FlagSymbolsComplete), an index Go ticked
-then Rust ticks (and the reverse), and an injected parser panic
-(RNAV_RS_TEST_PANIC, which Go has no hook for: the Rust index must equal
-Go's with that file's symbols dropped, checked through the symbol table).
-
-Golden modes (rust/golden/README.md, RS_GOLDEN=record|check): one writer
-runs, on one home (record: Go, or Rust with RS_GOLDEN_FROM=rust; check: Rust,
-no Go anywhere), and after each round its index digests (trigram.idx sha256,
-size and header; extractor-version; trigram.dirty; the walk stamp's watch
-list) are recorded to / checked against rust/golden/rs-writer-ticks/<os>/
-ticks.txt. Pass a deterministic tree (materialize.py --fresh). The index
-stores mtimes, so after every edit each path this run touched gets the next
-value of a fixed clock (2026-01-01 plus k hours, k counting edits), commits
-get a fixed author and date, and the mtime-only touch adds its 1 s to that.
-Every pinned mtime is far older than the walk stamp, so a changed directory
-is rescanned through its mtime passing the newest indexed file's in it (the
-"since stamp" path of the walk is exercised only in diff mode). The
-injected panic record is what Go's index gives minus the victim's symbols
-(its file table and symbol list, as sha256 and counts, and the debug
-message); the cross-writer round becomes a plain tick of the writer's own
-index (no Go/Rust mix without Go). Nothing else is masked.
-# go-only-else
-#
-#     scripts/rs-writer-ticks [--rounds N] [--seed S] [--deep] [--rs RNAV_RS] <worktree>
-#
-# <worktree> is a git work tree this script EDITS (pass a scratch copy, a
-# deterministic one: materialize.py --fresh). One index home starts from a
-# full build. Each round edits the tree (modify, append, truncate, add in an
-# existing and in a new directory, delete, rename, binary, mtime-only touch,
-# a deep-nesting file past the walk's 1 MiB cap, and every few rounds a git
-# commit), ages the walk stamp past the 3 s TTL, then runs rnav's
-# `__refresh-index`. After each round the index digests (trigram.idx sha256,
-# size and header; extractor-version; the dirty tracker trigram.dirty, the
-# deferred-patch path of indexes >= 32 MiB; the walk stamp's watch list) are
-# checked against (RS_GOLDEN=check, the default) or recorded to
-# (RS_GOLDEN=record) rust/golden/rs-writer-ticks/<os>/ticks.txt. Extra rounds
-# check the rebuild paths (a stale extractor stamp, a trigram-only index with
-# no FlagSymbolsComplete) and an injected parser panic (RNAV_RS_TEST_PANIC:
-# the file table, symbol list and debug message as sha256 and counts).
-# The index stores mtimes, so after every edit each path this run touched
-# gets the next value of a fixed clock (2026-01-01 plus k hours, k counting
-# edits), commits get a fixed author and date, and the mtime-only touch adds
-# its 1 s to that. Every pinned mtime is far older than the walk stamp, so a
-# changed directory is rescanned through its mtime passing the newest indexed
-# file's in it. Nothing else is masked.
-# go-only-end
+commit), ages the walk stamp past the 3 s TTL, then runs rnav's
+`__refresh-index`. After each round the index digests (trigram.idx sha256,
+size and header; extractor-version; the dirty tracker trigram.dirty, the
+deferred-patch path of indexes >= 32 MiB; the walk stamp's watch list) are
+checked against (RS_GOLDEN=check, the default) or recorded to
+(RS_GOLDEN=record) golden/rs-writer-ticks/<os>/ticks.txt. Extra rounds
+check the rebuild paths (a stale extractor stamp, a trigram-only index with
+no FlagSymbolsComplete) and an injected parser panic (RNAV_RS_TEST_PANIC:
+the file table, symbol list and debug message as sha256 and counts).
+The index stores mtimes, so after every edit each path this run touched
+gets the next value of a fixed clock (2026-01-01 plus k hours, k counting
+edits), commits get a fixed author and date, and the mtime-only touch adds
+its 1 s to that. Every pinned mtime is far older than the walk stamp, so a
+changed directory is rescanned through its mtime passing the newest indexed
+file's in it. Nothing else is masked.
 """
 import argparse, hashlib, os, random, shutil, struct, subprocess, sys, tempfile, time
 
@@ -70,30 +32,17 @@ ap.add_argument("--rounds", type=int, default=8)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--deep", action="store_true", help="first add 1 MiB adversarial-nesting files (committed)")
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ap.add_argument("--go", default=os.environ.get("RNAV_GO"))  # go-only
 EXE = ".exe" if os.name == "nt" else ""
-ap.add_argument("--rs", default=os.environ.get("RNAV_RS", os.path.join(here, "rust/target/release/rnav" + EXE)))
+ap.add_argument("--rs", default=os.environ.get("RNAV_RS", os.path.join(here, "target/release/rnav" + EXE)))
 a = ap.parse_args()
 tree = os.path.abspath(a.tree)
 rnd = random.Random(a.seed)
 tmp = tempfile.mkdtemp(prefix="rs-writer-ticks.")
-sys.path.insert(0, os.path.join(here, "rust", "golden"))
+sys.path.insert(0, os.path.join(here, "golden"))
 import golden  # noqa: E402
 GMODE = golden.mode()
-# go-only-begin
-FROM = os.environ.get("RS_GOLDEN_FROM", "go") or "go"
-if FROM not in ("go", "rust"):
-    sys.exit(f"RS_GOLDEN_FROM={FROM!r}: want go or rust")
-SIDES = ["go", "rs"] if GMODE is None else (["go"] if GMODE == "record" and FROM == "go" else ["rs"])
-# go-only-else
-# SIDES = ["rs"]
-# go-only-end
+SIDES = ["rs"]
 GT = golden.Transcript(f"rs-writer-ticks/{golden.osname()}/ticks.txt") if GMODE else None
-# go-only-begin
-if "go" in SIDES and not a.go:
-    a.go = os.path.join(tmp, "rnav-go" + EXE)
-    subprocess.run(["go", "build", "-o", a.go, "."], cwd=here, check=True)
-# go-only-end
 homes = {s: os.path.join(tmp, s + "-home") for s in SIDES}
 fails = 0
 START = time.time() - 5
@@ -131,25 +80,11 @@ def gold(title, fields):
 
 def run(side, home, extra_env=None, want_rc=0):
     env = dict(os.environ, RNAV_HOME=home)
-    # go-only-begin
-    env.pop("RNAV_RS_NATIVE", None)
-    if side == "go":
-        env["RNAV_FROM_RS"] = "1"
-        cmd = [a.go, "__ensure-index"]
-    else:
-        env.update(RNAV_RS_NATIVE="__ensure-index", RNAV_GO="/nonexistent")
-        cmd = [a.rs, "__ensure-index"]
-    # go-only-else
-    # cmd = [a.rs, "__refresh-index"]
-    # go-only-end
+    cmd = [a.rs, "__refresh-index"]
     env.update(extra_env or {})
     r = subprocess.run(cmd, cwd=tree, env=env, capture_output=True)
     if r.returncode != want_rc:
-        # go-only-begin
-        sys.exit(f"{side} __ensure-index exit {r.returncode} (3: Rust handed the write to Go): {r.stderr[-2000:]!r}")
-        # go-only-else
-        # sys.exit(f"{side} __refresh-index exit {r.returncode}: {r.stderr[-2000:]!r}")
-        # go-only-end
+        sys.exit(f"{side} __refresh-index exit {r.returncode}: {r.stderr[-2000:]!r}")
     return r
 
 
@@ -198,26 +133,6 @@ def compare(label):
         if not ok:
             shutil.copytree(d, os.path.join(tmp, f"diff-{label}-{SIDES[0]}"))
         return
-    # go-only-begin
-    g, r = idx_dir(homes["go"]), idx_dir(homes["rs"])
-    bad = []
-    for name in ("trigram.idx", "extractor-version", "trigram.dirty"):
-        if read(os.path.join(g, name)) != read(os.path.join(r, name)):
-            bad.append(name)
-    ws = [read(os.path.join(d, ".walk.stamp")) for d in (g, r)]
-    watch = [w.split(b"\n", 1)[1] if w and b"\n" in w else w for w in ws]
-    if watch[0] != watch[1]:
-        bad.append(".walk.stamp watch list")
-    gi = read(os.path.join(g, "trigram.idx"))
-    dirty = read(os.path.join(g, "trigram.dirty"))
-    nd = len([l for l in (dirty or b"").split(b"\n") if l.strip()])
-    print(f"{label}: {'IDENTICAL' if not bad else 'DIFFER: ' + ', '.join(bad)} ({header(gi)}, {len(gi or b'')} bytes, tracker {nd})")
-    if bad:
-        fails += 1
-        keep = os.path.join(tmp, f"diff-{label}")
-        shutil.copytree(g, keep + "-go")
-        shutil.copytree(r, keep + "-rs")
-    # go-only-end
 
 
 def age_stamps():
@@ -357,25 +272,12 @@ for h in homes.values():  # clear FlagSymbolsComplete: a trigram-only index
     open(p, "wb").write(b)
 both("flag cleared (rebuild)")
 
-# go-only-begin
-# Cross-writer: each side ticks the other's index (golden modes: one writer,
-# so a plain tick of its own index).
-# go-only-else
-# # One more round, a plain tick (the golden title keeps the cross-writer
-# # round's name: it was Go and Rust ticking each other's index).
-# go-only-end
+# One more round, a plain tick (the golden title keeps the cross-writer
+# round's name: it was Go and Rust ticking each other's index).
 edit_round(100)
 pin_mtimes()
 if GMODE:
     both("round 100, own index (the cross-writer round without Go)")
-else:  # go-only-begin
-    g, r = idx_dir(homes["go"]), idx_dir(homes["rs"])
-    for name in ("trigram.idx", ".walk.stamp", "extractor-version"):
-        shutil.copy2(os.path.join(g, name), os.path.join(r, name + ".go"))
-        shutil.copy2(os.path.join(r, name), os.path.join(g, name))
-        os.replace(os.path.join(r, name + ".go"), os.path.join(r, name))
-    both("cross-writer tick (Go ticks Rust's index, Rust ticks Go's)")
-# go-only-end
 
 # Injected parser panic: the Rust index drops that file's symbols, nothing else.
 def syms(b):  # files, and (path, name, rest) per symbol
@@ -396,66 +298,16 @@ def syms(b):  # files, and (path, name, rest) per symbol
     return files, out
 
 
-# go-only-begin
-def go_root():  # the repo root Go resolved (EvalSymlinks, on-disk case on Windows)
-    with open(os.path.join(idx_dir(homes["go"]), "root.txt"), "rb") as f:
-        return f.read().decode().rstrip("\n")
-
-
-def panic_check(label, victim, debug):
-    global fails
-    rr = run("rs", homes["rs"], {"RNAV_RS_TEST_PANIC": victim, "RNAV_DEBUG": "1" if debug else ""})
-    msg = rr.stderr.decode(errors="replace")
-    gi, ri = (read(os.path.join(idx_dir(h), "trigram.idx")) for h in homes.values())
-    gf, gs = syms(gi)
-    rf, rs_ = syms(ri)
-    want = [s for s in gs if s[0] != victim]
-    # Go prints pi.abs: its repo root (root.txt, as Go resolved it) joined
-    # with the slash path in OS separators.
-    want_path = go_root() + os.sep + victim.replace("/", os.sep)
-    want_msg = f"rnav: parser panic on {want_path}: injected parser panic (RNAV_RS_TEST_PANIC)\n" if debug else ""
-    ok = gf == rf and want == rs_ and len(want) < len(gs) and msg == want_msg
-    ok = ok and struct.unpack_from("<I", ri, 68)[0] == 1
-    print(f"injected panic, {label}, on {victim}: {'OK' if ok else 'FAILED'} (Go {len(gs)} symbols, Rust {len(rs_)}, "
-          f"{len(gs) - len(want)} dropped; stderr {msg.strip()[:100]!r})")
-    if not ok:
-        fails += 1
-# go-only-end
 
 
 def panic_golden(label, victim, debug):
-    # go-only-begin
-    """Golden modes: Go's index minus the victim's symbols (record from Go),
-    or what the Rust writer made with the injected panic (check, or record
-    from Rust)."""
-    # go-only-else
-    # """What the writer made with the injected panic (record, check)."""
-    # go-only-end
+    """What the writer made with the injected panic (record, check)."""
     d = idx_dir(homes[SIDES[0]])
-    # go-only-begin
-    root = read(os.path.join(d, "root.txt")).decode().rstrip("\n")
-    if SIDES[0] == "go":
-        gf, gs = syms(read(os.path.join(d, "trigram.idx")))
-        got = [s for s in gs if s[0] != victim]
-        flags = 1
-        if not len(got) < len(gs):
-            print(f"injected panic, {label}: the victim {victim} has no symbols")
-            fails_add()
-        msg = f"rnav: parser panic on {root + os.sep + victim.replace('/', os.sep)}: injected parser panic (RNAV_RS_TEST_PANIC)\n" if debug else ""
-        files = gf
-    else:
-        rr = run("rs", homes["rs"], {"RNAV_RS_TEST_PANIC": victim, "RNAV_DEBUG": "1" if debug else ""})
-        msg = rr.stderr.decode(errors="replace")
-        ri = read(os.path.join(d, "trigram.idx"))
-        files, got = syms(ri)
-        flags = struct.unpack_from("<I", ri, 68)[0]
-    # go-only-else
-    # rr = run("rs", homes["rs"], {"RNAV_RS_TEST_PANIC": victim, "RNAV_DEBUG": "1" if debug else ""})
-    # msg = rr.stderr.decode(errors="replace")
-    # ri = read(os.path.join(d, "trigram.idx"))
-    # files, got = syms(ri)
-    # flags = struct.unpack_from("<I", ri, 68)[0]
-    # go-only-end
+    rr = run("rs", homes["rs"], {"RNAV_RS_TEST_PANIC": victim, "RNAV_DEBUG": "1" if debug else ""})
+    msg = rr.stderr.decode(errors="replace")
+    ri = read(os.path.join(d, "trigram.idx"))
+    files, got = syms(ri)
+    flags = struct.unpack_from("<I", ri, 68)[0]
     subs = [(tree, "$CORPUS"), (os.path.realpath(tree), "$CORPUS")]
     ok = gold(f"injected panic, {label}", [
         ("victim", victim), ("file table sha256", golden.sha256(repr(files).encode())), ("files", len(files)),
@@ -491,42 +343,13 @@ if GMODE:
             f.write(snippet(victim))
         pin_mtimes()
         age_stamps()
-        if side == "go":  # go-only
-            run("go", h)  # go-only
         panic_golden("tick patch, RNAV_DEBUG", victim, True)
     os.remove(os.path.join(idx_dir(h), "trigram.idx"))
     both("rebuild after the panic")
-else:  # go-only-begin
-    for h in homes.values():  # full build
-        os.remove(os.path.join(idx_dir(h), "trigram.idx"))
-    run("go", homes["go"])
-    _, gs = syms(read(os.path.join(idx_dir(homes["go"]), "trigram.idx")))
-    victim = sorted({s[0] for s in gs})[len({s[0] for s in gs}) // 2]
-    panic_check("full build, silent", victim, False)
-    if os.path.getsize(os.path.join(idx_dir(homes["go"]), "trigram.idx")) < 32 << 20:  # else a tick defers, no patch
-        for h in homes.values():
-            os.remove(os.path.join(idx_dir(h), "trigram.idx"))
-        run("go", homes["go"])
-        run("rs", homes["rs"])
-        with open(os.path.join(tree, victim), "a", encoding="utf-8", newline="") as f:
-            f.write(snippet(victim))
-        age_stamps()
-        run("go", homes["go"])
-        panic_check("tick patch, RNAV_DEBUG", victim, True)
-    for h in homes.values():
-        os.remove(os.path.join(idx_dir(h), "trigram.idx"))
-    both("rebuild after the panic")
-# go-only-end
 
-# go-only-begin
-# Paths that are not UTF-8 (Windows: an unpaired surrogate, which Go reads as
-# WTF-8) and a name in U+10FF00..U+10FFFF: the Rust writer stores their
-# bytes natively (exit 0, with no Go binary to hand anything to), through
-# go-only-else
-# # Paths that are not UTF-8 (Windows: an unpaired surrogate, read as WTF-8)
-# # and a name in U+10FF00..U+10FFFF: the writer stores their bytes, through
-# go-only-end
-# ticks and a full build (rust/SPIKE-step6-bytepaths.md). macOS (APFS)
+# Paths that are not UTF-8 (Windows: an unpaired surrogate, read as WTF-8)
+# and a name in U+10FF00..U+10FFFF: the writer stores their bytes, through
+# ticks and a full build (docs/port/SPIKE-step6-bytepaths.md). macOS (APFS)
 # refuses names that are not UTF-8: those are skipped, the U+10FFxx one runs.
 bad = "\udcff" if os.name == "nt" else os.fsdecode(b"\xff")
 odd = [("zz_" + bad + "_latin1.go", "non-UTF-8 file"),

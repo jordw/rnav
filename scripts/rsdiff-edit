@@ -1,47 +1,25 @@
 #!/usr/bin/env python3
-"""rsdiff for mutating command lists (rust/SPIKE-step4-edit.md).
+"""rsdiff for mutating command lists (docs/port/SPIKE-step4-edit.md).
 
   scripts/rsdiff-edit <corpus-dir> <list> [more lists...]
 
-# go-only-begin
-Each list is one sequence: its lines run in order on a fresh copy of the
-corpus (a git repo; copied to one fixed path, so absolute paths in messages
-match), once with the Go rnav and once with the Rust rnav (RNAV_RS_NATIVE=
-plan,commit,orient,focus: edits and the reads that check them run natively;
-everything else is handed to Go). After every line, stdout, stderr, the exit
-code and the whole tree (bytes, modes, symlink targets) must be the same.
-# go-only-else
-# Each list is one sequence: its lines run in order with rnav on a fresh copy
-# of the corpus (a git repo; copied to one fixed path, so absolute paths in
-# messages match). After every line, stdout, stderr, the exit code and the
-# whole tree (bytes, modes, symlink targets) must equal the golden.
-# go-only-end
+Each list is one sequence: its lines run in order with rnav on a fresh copy
+of the corpus (a git repo; copied to one fixed path, so absolute paths in
+messages match). After every line, stdout, stderr, the exit code and the
+whole tree (bytes, modes, symlink targets) must equal the golden.
 
 A line is rnav's arguments, eval'd by bash (quotes, $'…', and `<<< $'…'` or
 `< file` for stdin work; $corpus is the copy's path). `!<shell>` runs a
 mutation in the copy (both sides), `@<subdir> <args>` runs from a subdir,
 `&<shell>` is a bash line run as is, with "$B" for rnav (env assignments:
-`&RNAV_VERIFY_CMD='false' "$B" commit … --verify`), `#` starts a comment. Each side gets its own RNAV_HOME and TMPDIR.  go-only
-# go-only-begin
+`&RNAV_VERIFY_CMD='false' "$B" commit … --verify`), `#` starts a comment.
+A list gets its own RNAV_HOME and TMPDIR.
 
-The Rust side finds Go through tools/handofflog, which logs every hand-off:
-an index write handed to Go (`__ensure-index`) is a diff, and so is a whole
-command handed to Go, unless it is handed over by design: `--help`/`-h`
-(the front's `help`, off in this harness's RNAV_RS_NATIVE).
-
-Env: RNAV_GO (Go binary; default: built from this repo), RNAV_RS (default:
-rust/target/release/rnav), RSDIFF_TMP (scratch). RS_GOLDEN=record|check:
-golden mode (golden_main below; no Go at all in check mode).
-# go-only-else
-# `&RNAV_VERIFY_CMD='false' "$B" commit … --verify`), `#` starts a comment.
-# A list gets its own RNAV_HOME and TMPDIR.
-#
-# Env: RNAV_RS (default: rust/target/release/rnav), RSDIFF_TMP (scratch),
-# RS_GOLDEN=check|record (default check; golden_main below).
-# go-only-end
+Env: RNAV_RS (default: target/release/rnav), RSDIFF_TMP (scratch),
+RS_GOLDEN=check|record (default check; golden_main below).
 """
 import hashlib, os, re, shutil, stat, subprocess, sys, tempfile
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rust", "rsdiff"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "harness"))
 import harnessfs  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,16 +44,6 @@ def snap(root):
     return out
 
 
-# go-only-begin
-def allowed_handoff(line, log):
-    """Whether the hand-offs in `log` are ones edit/cmd.rs makes by design."""
-    if any(l.startswith("__ensure-index") for l in log):
-        return False
-    help_key = all(re.search(r"(^| )(-h|--help)( |$)", l) for l in log)  # front.rs's `help`
-    return not log or help_key
-
-
-# go-only-end
 def run_list(binary, env, corpus, work, lines, tmp, side):
     if os.path.exists(work):
         harnessfs.rmtree(work)
@@ -96,69 +64,31 @@ def run_list(binary, env, corpus, work, lines, tmp, side):
             sub, line = line[1:].split(" ", 1)
             cwd = os.path.join(work, sub)
         e = dict(env, PWD=cwd, RNAV_HOME=home, TMPDIR=tdir, RNAV_VERIFY_CMD="", corpus=work, B=binary)
-        # go-only-begin
-        hlog = os.path.join(tmp, "handoff.log")
-        if os.path.exists(hlog):
-            os.remove(hlog)
-        e["RNAV_HANDOFF_LOG"] = hlog
-        # go-only-end
         cmd = line[1:] if line.startswith("&") else '"$B" ' + line
         p = subprocess.run([harnessfs.bash(), "-c", cmd], cwd=cwd, env=e, capture_output=True,
                            stdin=subprocess.DEVNULL, timeout=120)
-        # go-only-begin
-        log = open(hlog, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(hlog) else []
-        res.append((p.returncode, TEMPNAME.sub(rb"\1N", p.stdout), TEMPNAME.sub(rb"\1N", p.stderr), snap(work), allowed_handoff(line, log) or log))
-        # go-only-else
-        # res.append((p.returncode, TEMPNAME.sub(rb"\1N", p.stdout), TEMPNAME.sub(rb"\1N", p.stderr), snap(work)))
-        # go-only-end
+        res.append((p.returncode, TEMPNAME.sub(rb"\1N", p.stdout), TEMPNAME.sub(rb"\1N", p.stderr), snap(work)))
     return res
 
 
 def golden_main(corpus, tmp, lists):
-    """RS_GOLDEN=record|check (rust/golden/README.md): rnav runs each
-# go-only-begin
-    list (record: Go, or Rust with RS_GOLDEN_FROM=rust; check: Rust, with
-    RNAV_GO naming a file that does not exist) and every line's exit,
-# go-only-else
-    # list and every line's exit,
-# go-only-end
+    """RS_GOLDEN=record|check (golden/README.md): rnav runs each
+    list and every line's exit,
     stdout, stderr and tree are written to / compared with
-    rust/golden/rsdiff-edit/<os>/<list>.txt, normalised (the copy's path,
+    golden/rsdiff-edit/<os>/<list>.txt, normalised (the copy's path,
     the scratch dir). Every line gets a PATH without go, the go shim first
-    (rust/golden/gharness.py): edit-rnav's --verify lines run rnav's
+    (golden/gharness.py): edit-rnav's --verify lines run rnav's
     `go vet ./...` / `go test` default against the shim, not a toolchain.
-# go-only-begin
-    A line Rust hands off to Go fails (every edit is native).
-# go-only-end
     """
-    sys.path.insert(0, os.path.join(HERE, "rust", "golden"))
+    sys.path.insert(0, os.path.join(HERE, "golden"))
     import golden, gharness as gh
     side = gh.side()
-    # go-only-begin
-    nogo = os.path.join(tmp, gh.NOGO)
-    if side == "go":
-        binary = os.environ.get("RNAV_GO") or ""
-        if not binary or not os.path.exists(binary):
-            binary = os.path.join(tmp, "rnav-go" + EXE)
-            subprocess.run(["go", "build", "-o", binary, "."], cwd=HERE, check=True)
-    else:
-        binary = os.environ.get("RNAV_RS") or os.path.join(HERE, "rust", "target", "release", "rnav" + EXE)
-    # go-only-else
-    # binary = os.environ.get("RNAV_RS") or os.path.join(HERE, "rust", "target", "release", "rnav" + EXE)
-    # go-only-end
+    binary = os.environ.get("RNAV_RS") or os.path.join(HERE, "target", "release", "rnav" + EXE)
     binary = os.path.abspath(binary)
-    # go-only-begin
-    env = gh.side_env(os.environ, side, "plan,commit,orient,focus", nogo)
-    # go-only-else
-    # env = dict(os.environ)
-    # go-only-end
+    env = dict(os.environ)
     env["PATH"] = gh.child_path(tmp, True)
     work = os.path.join(tmp, "work")
-    # go-only-begin
-    bad = handed = total = 0
-    # go-only-else
-    # bad = total = 0
-    # go-only-end
+    bad = total = 0
     for lst in lists:
         lines = [raw.rstrip("\n") for raw in open(lst, encoding="utf-8")]
         lines = [l for l in lines if l.strip() and not l.lstrip().startswith("#")]
@@ -174,22 +104,12 @@ def golden_main(corpus, tmp, lists):
             fields = [("exit", str(code)), ("stdout", golden.norm(out, subs)), ("stderr", golden.norm(err, subs)),
                       ("files", golden.norm(gh.snap_bytes(snap), subs))]
             title = "%d %s" % (i + 1, line)
-            # go-only-begin
-            if g.mode == "check" and gh.handed_off(err, nogo):
-                handed += 1
-                print("HANDOFF [%s] %s" % (name, line[:120]))
-            # go-only-end
             g.record_or_check(title, fields)
         bad += g.save()
     if golden.mode() == "record":
         print("rsdiff-edit: %d lines recorded from %s (%s)" % (total, side, " ".join(os.path.basename(l) for l in lists)))
         return 0
-    # go-only-begin
-    print("rsdiff-edit check: %d lines, %d differ from the golden, %d handed off to Go"
-          % (total, bad, handed))
-    # go-only-else
-    # print("rsdiff-edit check: %d lines, %d differ from the golden" % (total, bad))
-    # go-only-end
+    print("rsdiff-edit check: %d lines, %d differ from the golden" % (total, bad))
     return 1 if bad else 0
 
 
@@ -200,64 +120,8 @@ def main():
     corpus = os.path.abspath(sys.argv[1])
     tmp = os.environ.get("RSDIFF_TMP") or tempfile.mkdtemp(prefix="rsdiff-edit-")
     os.makedirs(tmp, exist_ok=True)
-    sys.path.insert(0, os.path.join(HERE, "rust", "golden"))
-    # go-only-begin
-    import gharness
-    if gharness.side():
-        sys.exit(golden_main(corpus, os.path.abspath(tmp), sys.argv[2:]))
-    go = os.environ.get("RNAV_GO")
-    if not go:
-        go = os.path.join(tmp, "rnav-go" + EXE)
-        subprocess.run(["go", "build", "-o", go, "."], cwd=HERE, check=True)
-    go = os.path.abspath(go)
-    rs = os.path.abspath(os.environ.get("RNAV_RS") or os.path.join(HERE, "rust", "target", "release", "rnav" + EXE))
-    # Never the real HOME (~/.rnav, ~/.claude): a scratch HOME/USERPROFILE,
-    # and a scratch Go cache for `go vet` checks (warmed by the first).
-    userhome = os.path.join(tmp, "userhome")
-    os.makedirs(userhome, exist_ok=True)
-    base = dict(os.environ, HOME=userhome, USERPROFILE=userhome,
-                GOCACHE=os.environ.get("GOCACHE") or os.path.join(tmp, "gocache"),
-                GOPATH=os.environ.get("GOPATH") or os.path.join(tmp, "gopath"))
-    base.pop("RNAV_RS_NATIVE", None)
-    wrap = os.path.join(tmp, "rnav-go-handofflog" + EXE)
-    if not os.path.exists(wrap):
-        subprocess.run(["go", "build", "-o", wrap, "./tools/handofflog"], cwd=HERE, check=True)
-    rs_env = dict(base, RNAV_GO=wrap, RNAV_HANDOFF_REAL=go, RNAV_RS_NATIVE="plan,commit,orient,focus")
-    work = os.path.join(tmp, "work")
-    total = same = 0
-    codes = {}
-    for lst in sys.argv[2:]:
-        lines = []
-        for raw in open(lst, encoding="utf-8"):
-            raw = raw.rstrip("\n")
-            if raw.strip() and not raw.lstrip().startswith("#"):
-                lines.append(raw)
-        g = run_list(go, base, corpus, work, lines, tmp, "go")
-        r = run_list(rs, rs_env, corpus, work, lines, tmp, "rs")
-        for line, a, b in zip(lines, g, r):
-            if a is None:
-                continue
-            total += 1
-            codes[a[0]] = codes.get(a[0], 0) + 1
-            if a == b:
-                same += 1
-                continue
-            print(f"DIFF [{os.path.basename(lst)}] {line[:100]}")
-            if a[0] != b[0]:
-                print(f"  exit go={a[0]} rs={b[0]}")
-            for name, x, y in (("stdout", a[1], b[1]), ("stderr", a[2], b[2])):
-                if x != y:
-                    print(f"  {name} go: {x[-400:]!r}\n  {name} rs: {y[-400:]!r}")
-            if a[3] != b[3]:
-                d = sorted(k for k in set(a[3]) | set(b[3]) if a[3].get(k) != b[3].get(k))
-                print(f"  files differ: {d[:8]}")
-            if b[4] is not True:
-                print(f"  handed off to Go: {b[4][:3]}")
-    print(f"rsdiff-edit: {same}/{total} lines identical (Go exit codes: {dict(sorted(codes.items()))})")
-    sys.exit(0 if same == total else 1)
-    # go-only-else
-    # sys.exit(golden_main(corpus, os.path.abspath(tmp), sys.argv[2:]))
-    # go-only-end
+    sys.path.insert(0, os.path.join(HERE, "golden"))
+    sys.exit(golden_main(corpus, os.path.abspath(tmp), sys.argv[2:]))
 
 
 if __name__ == "__main__":

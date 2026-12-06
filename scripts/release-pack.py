@@ -11,11 +11,7 @@ import gzip, io, os, sys, tarfile, time, zipfile
 
 src, arc, epoch = sys.argv[1], sys.argv[2], int(sys.argv[3])
 top = os.path.basename(os.path.normpath(src))
-EXEC = {"rnav", "rnav-go", "rnav.exe", "rnav-go.exe"}  # go-only
-# go-only-begin
-# go-only-else
-# EXEC = {"rnav", "rnav.exe"}
-# go-only-end
+EXEC = {"rnav", "rnav.exe"}
 names = sorted(os.listdir(src))
 for n in names:
     if not os.path.isfile(os.path.join(src, n)):

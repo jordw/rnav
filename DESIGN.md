@@ -85,15 +85,19 @@ repo-relative paths are accepted from anywhere.
   only if the re-derived ballot has the fingerprint `plan` recorded, so a mask
   can never land on a ballot it wasn't voted on; otherwise commit refuses
   ("stale plan") and asks for a re-plan.
-- **The splice is all-or-nothing across files.** `internal/edit.Transaction`
-  reads every file, checks every hunk's expected content hash, computes every
-  new file, and only then writes, each file by temp-file and rename, with a
-  backup of each original. A file that changed between the check and its write,
-  or any failed write, rolls back every file already written. Overlapping
-  hunks are refused. The one gap: a crash (not an error) in the middle of the
-  writes can leave some files written and others not, with backups beside
-  them; there is no journal. Inserted text takes the file's line ending (CRLF files
-  stay CRLF).
+- **The splice is all-or-nothing across files.** The transaction
+  (`crates/rnav/src/edit/txn.rs`) reads every file, checks every hunk's
+  expected content hash, computes every new file, and only then writes, each
+  file by temp-file and rename, with a backup of each original. A file that
+  changed between the check and its write, or any failed write, rolls back
+  every file already written. Overlapping hunks are refused. The one gap: a
+  crash (not an error) in the middle of the writes can leave some files written
+  and others not, with backups beside them; there is no journal. Inserted text
+  takes the file's line ending (CRLF files stay CRLF).
+- **The pure core is proved.** The vote-mask rules, the in-memory splice and
+  the plan fingerprint's preimage are generated from a Lean model with
+  machine-checked proofs ([spec/README.md](spec/README.md)); file I/O,
+  hashing, locks and rollback are hand-written around the generated calls.
 - **`--verify` runs the project's check** after the splice: `.rnav/verify`,
   else `$RNAV_VERIFY_CMD`, else `go vet ./...` in a Go module. Its failures are
   printed as addresses. It checks consistency, not intent, and never undoes the
@@ -104,10 +108,12 @@ repo-relative paths are accepted from anywhere.
 The index is derived data; the files are the only source of truth. It lives
 outside the repo, under `~/.rnav/repos/<hash>_<name>/` (or `$RNAV_HOME`, or
 `<repo>/.rnav/` when the home directory isn't writable), and holds a trigram
-index for fulltext search and a symbol table for name lookup. The first command
-in a repo builds it; later commands patch it for files whose size or mtime
-changed. Everything works without it: a missing or unreadable index means live
-parsing, never a wrong answer.
+index for fulltext search and a symbol table for name lookup, plus, on file
+systems whose directory timestamps can be trusted, a snapshot of the repo walk
+so a search need not walk the tree. The first command in a repo builds it;
+later commands patch it for files whose size or mtime changed. Everything works
+without it: a missing or unreadable index means live parsing, never a wrong
+answer.
 
 The on-disk format is internal. Every reader accepts exactly one format
 version, and the index directory is stamped with that version and the symbol
@@ -116,20 +122,27 @@ misread.
 
 ## Code map
 
-| Package | Does |
+A Cargo workspace; `crates/rnav` is the binary.
+
+| Path | Does |
 |---|---|
-| `main.go` | entry point, help, version |
-| `internal/cmdspec` | the command registry: names, summaries, advertised flags |
-| `internal/dispatch` | the command handlers and their flag tables |
-| `internal/codeindex/ondemand` | per-language symbol extraction, symbol lookup |
-| `internal/codeindex/store`, `walk`, `staleness` | the on-disk index, the repo walk, change detection |
-| `internal/lexkit`, `internal/refs`, `internal/loops` | lexing, comment/string classification, loop context |
-| `internal/search` | fulltext and glob search |
-| `internal/plan`, `internal/plancache` | the pure edit planner and the plan fingerprint cache |
-| `internal/edit`, `internal/atomic` | the transactional splice, atomic file replacement |
-| `internal/structedit` | JSON/YAML `set` edits |
-| `internal/rpath` | slash-form repo-relative paths on every OS |
-| `experiments/` | measurement harnesses (their own module) |
+| `crates/rnav/src/main.rs`, `front.rs`, `cmdspec.rs` | entry point, dispatch, the command registry (names, summaries, advertised flags), help, version |
+| `crates/rnav/src/install.rs` | `rnav install`: the cheatsheet (`AGENTS.md` and `help/*.md`, embedded by `build.rs`) as a managed block |
+| `crates/rnav/src/readcmd.rs`, `symstore.rs`, `signature.rs` | `orient` and `focus`: symbol lookup, address resolution, outlines |
+| `crates/rnav/src/files.rs`, `symbols.rs`, `loops.rs` | `files`: fulltext and glob search, `[Symbol]` and loop annotations |
+| `crates/rnav/src/refscmd.rs` | `refs` |
+| `crates/rnav/src/changed.rs`, `verify.rs` | `changed`; `--verify` and `rnav verify` |
+| `crates/rnav/src/index.rs`, `extract.rs`, `trigram.rs` | the on-disk index: reader, writer, staleness, the symbol extractor |
+| `crates/rnav/src/walk.rs`, `walkcache.rs`, `gitignore.rs` | the repo walk, its snapshot, ignore rules |
+| `crates/rnav/src/edit/` | the edit planners (`plan.rs`), the transactional splice and atomic replacement (`txn.rs`), diffs, the `plan`/`commit` commands |
+| `crates/rnav/src/structedit.rs` | JSON/YAML `set` edits |
+| `crates/rnav/src/gopath.rs`, `bstr.rs`, `fsx.rs` | slash-form repo-relative paths on every OS, paths as bytes, the per-OS file system calls |
+| `crates/parsers` | the hand-written per-language symbol extractors |
+| `crates/refs` | lexing and comment/string classification |
+| `crates/editcore` | the edit core generated from `spec/` (`leanto/`, never edited by hand) |
+| `golden/`, `harness/` | the golden transcripts and the harnesses that check against them ([CONTRIBUTING.md](CONTRIBUTING.md)) |
+| `spec/` | the Lean model and proofs of the edit core |
+| `experiments/` | measurement harnesses |
 
 ## Non-goals
 
