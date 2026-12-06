@@ -8,7 +8,7 @@
 //! - `plan`: the planners (Replace, ReplaceBatch, ranges, Insert).
 //! - `diff`: UnifiedDiff, ChangedLineSpans, ChangedRuns.
 //! - `cmd`: the commands, and what is handed to Go.
-mod bytes_util;
+pub(crate) mod bytes_util;
 pub mod cmd;
 pub mod diff;
 pub mod plan;

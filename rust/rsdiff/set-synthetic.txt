@@ -1,0 +1,83 @@
+# One sequence on mkcorpus-edit.sh's corpus (scripts/rsdiff-edit) for
+# plan/commit set (rust/SPIKE-step4-set.md): JSON and YAML, every argument
+# form, each edit followed by reads (focus on YAML addresses) or more edits
+# of what it changed. The JSON/YAML files beyond deploy.yml are made by the
+# `!` lines below.
+!printf '{\n  "name": "app",\n  "version": "1.0.0",\n  "scripts": {"build": "tsc"},\n  "list": [1, 2, 3],\n  "people": [{"name": "ann", "age": 3}, {"id": "bob"}]\n}\n' > package.json
+!printf '{\r\n\t// comment\r\n\t"compilerOptions": {\r\n\t\t"strict": true,\r\n\t},\r\n}\r\n' > tsconfig.json
+!printf '\xef\xbb\xbf{"a":1,"b":{}}' > min.json
+!printf 'base: &b\n  x: 1\nuse:\n  <<: *b\n  t: !!str 2\nempty:\nflow: {k: v, l: [1, 2]}\nblock: |\n  text\n\n  more\n' > anchors.yaml
+!printf 'a: 1\r\nb:\r\n  c: "q"\r\n' > crlf.yaml && printf '' > empty.yaml && printf 'first: 1\n---\nsecond: 2\n' > multi.yaml
+!printf '{"ro": 1}\n' > ro.json && chmod 0444 ro.json && printf 'mode: x\n' > exec.yaml && chmod 0755 exec.yaml && ln -s package.json pkglink.json
+plan set package.json version 1.1.0
+commit set package.json version 1.1.0
+commit set package.json version 1.1.0
+commit set package.json scripts.test jest
+commit set package.json scripts.lint --value 'eslint .'
+commit set package.json list[1] '{"k": [true, null]}'
+commit set package.json list[9] 1
+commit set package.json 'people[ann].age' 4
+commit set package.json 'people[bob]' --delete
+commit set package.json people[0] --delete
+commit set package.json new.deep.key x
+commit set package.json new.deep.key x --create
+commit set package.json new.deep.key 42 --string
+commit set package.json '"name"' --delete
+commit set package.json name --delete
+commit set package.json version @-  <<< '2.0.0'
+commit set package.json version @@literal
+plan set package.json list[0] $'multi\nline'
+commit set package.json list --delete
+commit set pkglink.json via link
+commit set tsconfig.json compilerOptions.strict false
+commit set tsconfig.json compilerOptions.paths.x '["a"]' --create
+commit set tsconfig.json include '[src, test]'
+commit set min.json b.c 1
+commit set min.json a.b 1
+commit set min.json c "it's \"quoted\""
+commit set ro.json ro 2
+commit set exec.yaml mode $'line one\nline two'
+focus exec.yaml
+commit set deploy.yml 'jobs.build.steps[Test it].run' 'make check'
+focus deploy.yml:jobs.build
+commit set deploy.yml 'jobs.build.steps[0].name' 'Test: all'
+commit set deploy.yml jobs.deploy.run --delete
+commit set deploy.yml jobs.deploy.env.CI true --create
+focus deploy.yml
+commit set anchors.yaml base.x 2
+commit set anchors.yaml base $'y: 1\nz: 2'
+commit set anchors.yaml use.t 3
+commit set anchors.yaml empty.k v
+commit set anchors.yaml empty $'- a\n- b'
+commit set anchors.yaml flow.l[1] 'x, y'
+commit set anchors.yaml flow.m new
+commit set anchors.yaml block 'one line'
+commit set anchors.yaml flow.k $'two\nlines'
+focus anchors.yaml
+commit set crlf.yaml b.c r
+commit set crlf.yaml b.d new
+commit set crlf.yaml a --delete
+commit set empty.yaml top.k v
+commit set empty.yaml top.k v --create
+commit set empty.yaml top.k w
+commit set multi.yaml second 3
+commit set multi.yaml first 0
+commit set multi.yaml third 3
+@sub commit set package.json version 9
+@sub commit set ../package.json version 9
+commit set missing.json a 1
+commit set sub a 1
+commit set package.json
+commit set package.json a b c
+commit set package.json a b --value c
+commit set package.json a --delete b
+commit set package.json a -5
+commit set package.json a 1 --bogus
+plan set package.json a 1 --verify
+commit set package.json a 1 --verify=bogus
+commit set package.json 'a[' 1
+commit set package.json '' 1
+commit set crlf.go a 1
+plan set deploy.yml 'jobs.build.steps[Test it].run' --delete
+!printf 'k: [1, 2\n' > bad.yaml
+commit set bad.yaml k 1

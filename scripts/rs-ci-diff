@@ -6,7 +6,7 @@
 #   scripts/rs-ci-diff [--native] [scratch dir]
 #
 # --native: only what depends on the OS (the macOS and Windows CI jobs):
-# steps 1, 2, 5, 6 and 7 with the rnav crate alone, and step 3's annotations
+# steps 1, 2, 5, 6, 7 and 8 with the rnav crate alone, and step 3's annotations
 # on this repo. The parsers diff and editcore (3, 4) are pure computation on
 # bytes, checked on Linux.
 #
@@ -41,6 +41,12 @@
 #      on rust/rsdiff/mkcorpus-changed.sh's history with work-tree mutations)
 #      and `verify` (rust/rsdiff/verify_diff.py: fixtures compared with their
 #      resulting trees, plus kill -9 and Go/Rust races on --save)
+#   8. `plan`/`commit set` (rust/SPIKE-step4-set.md): structedit's core,
+#      tools/setdump (Go) vs `rnav __setdump`, on Go's own test cases, this
+#      repo's JSON/YAML (mutated too) and synthetic documents, with paths
+#      probed from Go; the CLI oracle (set_oracle.py: argument forms,
+#      sequences, files, modes, homes, locks); rsdiff-edit's set list. The
+#      crash and concurrency checks of step 6 include set commits.
 # Env: RSDIFF_SEED (default 1) seeds 3, 4, 6 and 7; RS_CI_CASES scales 4, 6 and 7.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -158,6 +164,15 @@ rust/rsdiff/mkcorpus-changed.sh "$T/chg" >/dev/null && RSDIFF_TMP=$T/rsdiff-chg 
 step "7. verify: fixtures (stdout, stderr, exit, work tree, RNAV_HOME); --save under kill -9 and races"
 python3 rust/rsdiff/verify_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scratch "$T/verify" \
   --crash-rounds $((40 * cases)) --seed "$seed" || bad "verify_diff"
+
+step "8. set: structedit core ($((3000 * cases)) documents), CLI oracle ($((150 * cases)) cases), mutation list"
+go build -o "$T/setdump$exe" ./tools/setdump && go run rust/rsdiff/set_seeds.go internal/structedit > "$T/set-seeds.bin" || bad "build setdump / seeds"
+python3 rust/rsdiff/set_diff.py --go-dump "$T/setdump$exe" --rust "$RNAV_RS" --seeds "$T/set-seeds.bin" --corpus . \
+  -n $((500 * cases)) --synth $((2500 * cases)) --seed "$seed" --scratch "$T/setdiff" || bad "set_diff (structedit core)"
+python3 rust/rsdiff/set_oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --go-dump "$T/setdump$exe" \
+  --corpus . -n $((150 * cases)) --seed "$seed" --scratch "$T/setoracle" || bad "set_oracle (plan/commit set)"
+rust/rsdiff/mkcorpus-edit.sh "$T/setsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-set python3 scripts/rsdiff-edit "$T/setsyn" \
+  rust/rsdiff/set-synthetic.txt || bad "rsdiff-edit (set list)"
 
 echo
 if [ $fails = 0 ]; then echo "rs-ci-diff: all differential checks passed"; rm -rf "$T"; else echo "rs-ci-diff: $fails failed (scratch: $T)"; fi

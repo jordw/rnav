@@ -26,6 +26,9 @@ FILES = {
     "pkg/b.go": b"package pkg\r\n\r\n// F doc.\r\nfunc F() int {\r\n\treturn 1\r\n}\r\n",
     "run.sh": b"#!/bin/sh\necho two\n",
     "c.md": b"# title\n\ntwo words\n",
+    "cfg.json": b'{\n  "a": {"b": 1},\n  "list": [1, 2, 3]\n}\n',
+    "k.yaml": b"spec:\r\n  name: web\r\n  items:\r\n    - one\r\n    - second\r\n",
+    "exec.yaml": b"#!/usr/bin/env tool\nmode: x\n",
 }
 COMMITS = [
     # (argv, stdin, files it may change)
@@ -37,6 +40,12 @@ COMMITS = [
     (["commit", "replace", "--old", "two", "--new", "2", "--all"], None, ["a.txt", "run.sh", "c.md"]),
     (["commit", "create", "new/dir/x.txt", "--content", "hello\n"], None, ["new/dir/x.txt"]),
     (["commit", "create", "c.md", "--content", "replaced\n"], None, ["c.md"]),
+    # set (rust/SPIKE-step4-set.md): replace, delete in a CRLF file, insert
+    # through a symlink, a 0755 file.
+    (["commit", "set", "cfg.json", "a.b", "[1, 2]"], None, ["cfg.json"]),
+    (["commit", "set", "k.yaml", "spec.items[1]", "--delete"], None, ["k.yaml"]),
+    (["commit", "set", "link.json", "new.deep", "v", "--create"], None, ["cfg.json"]),
+    (["commit", "set", "exec.yaml", "mode", "@-"], b"multi\nline\n", ["exec.yaml"]),
 ]
 
 
@@ -48,10 +57,12 @@ def make_tree(root):
         with open(p, "wb") as f:
             f.write(data)
     os.chmod(os.path.join(root, "run.sh"), 0o755)
-    try:
-        os.symlink("c.md", os.path.join(root, "link.md"))
-    except OSError:
-        shutil.copy(os.path.join(root, "c.md"), os.path.join(root, "link.md"))
+    os.chmod(os.path.join(root, "exec.yaml"), 0o755)
+    for link, target in (("link.md", "c.md"), ("link.json", "cfg.json")):
+        try:
+            os.symlink(target, os.path.join(root, link))
+        except OSError:
+            shutil.copy(os.path.join(root, target), os.path.join(root, link))
 
 
 def snap(root):
