@@ -116,10 +116,17 @@ pub fn index_extract(path: &str, data: &[u8]) -> Vec<Sym> {
 /// (`PATCH_STACK`). `path` is the absolute path, as Go passes it.
 #[cfg_attr(not(unix), allow(dead_code))] // orient/focus are Unix-only for now
 pub fn parse_symbols(path: &str, data: &[u8]) -> Vec<parsers::SymbolInfo> {
+    parsing(path, || std::panic::catch_unwind(|| parsers::parse_bytes(path, data)).unwrap_or_default())
+}
+
+/// Runs `f` (a parse of `path`, which catches its own panics) marked as
+/// parsing `path`, so the panic hook treats a parser panic as Go's
+/// `safeParse` does (ondemand.Parse, as `files` reaches it).
+pub fn parsing<T>(path: &str, f: impl FnOnce() -> T) -> T {
     PARSING.with(|p| *p.borrow_mut() = Some(path.to_string()));
-    let r = std::panic::catch_unwind(|| parsers::parse_bytes(path, data));
+    let r = f();
     PARSING.with(|p| *p.borrow_mut() = None);
-    r.unwrap_or_default()
+    r
 }
 
 /// A panic while a parser runs is caught per file (above): print nothing,

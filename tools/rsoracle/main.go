@@ -1,8 +1,9 @@
-// Command rsoracle dumps what the Rust spike's `files` port cannot compute yet
-// because the parsers are not ported: per-file symbols (ondemand
-// GetSymbolsByFile, in its order) and loop spans (loops.Analyze). The Rust
-// binary reads them from RNAV_RS_ORACLE=<dir> to produce byte-identical
-// `[Symbol]` / `[in loop: …]` annotations. Test tooling only (rust/SPIKE-files.md).
+// Command rsoracle dumps, per file, what `rnav files` annotates its hits with:
+// symbols (ondemand GetSymbolsByFile, in its order) and loop spans
+// (loops.Analyze). It is the Go side of the annotation differential: `rnav
+// __symdump <repo-root> <out-dir>` writes the same format from the Rust code
+// (rust/crates/rnav/src/symbols.rs, loops.rs), and the two trees must be
+// identical (scripts/rs-ci-diff). Test tooling only (rust/SPIKE-step2-files.md).
 //
 //	go run ./tools/rsoracle <repo-root> <out-dir>
 //	go run ./tools/rsoracle -index <repo-root> <rnav-dir>   # trigram-only Go index

@@ -6,14 +6,18 @@
 #   scripts/rs-ci-diff [--native] [scratch dir]
 #
 # --native: only what depends on the OS (the macOS and Windows CI jobs):
-# steps 1, 2 and 5 with the rnav crate alone. Steps 3 and 4 (parsers,
-# editcore) are pure computation on bytes, checked on Linux.
+# steps 1, 2 and 5 with the rnav crate alone, and step 3's annotations on
+# this repo. The parsers diff and editcore (3, 4) are pure computation on
+# bytes, checked on Linux.
 #
 #   1. rsdiff: `files` natively in Rust vs Go on this repo's own tree
 #      (common + rnav lists), with separate and with one shared RNAV_HOME,
-#      and on the synthetic adversarial corpus (rust/rsdiff/mkcorpus.sh);
-#      `orient` and `focus` on this repo (readcmd lists plus gen_readcmd.py)
-#      and on rust/rsdiff/mkcorpus-readcmd.sh's corpus, dirty tracker included
+#      on the synthetic adversarial corpus (rust/rsdiff/mkcorpus.sh), and the
+#      mutation list (rust/rsdiff/mutations.txt: edits between commands, on a
+#      scratch copy of HEAD) with RNAV_RS_WALKCHECK=1 (every Rust query's file
+#      set also checked against a real walk); `orient` and `focus` on this
+#      repo (readcmd lists plus gen_readcmd.py) and on
+#      rust/rsdiff/mkcorpus-readcmd.sh's corpus, dirty tracker included
 #   2. the index writer: rsdiff-index (the full index, symbols included, and
 #      the trigram half) on this repo and the synthetic corpus, then
 #      rs-writer-ticks (Go- vs Rust-ticked indexes over rounds of edits, the
@@ -21,7 +25,9 @@
 #      on a copy of this repo's HEAD
 #   3. parsers: Go cmd/symdump vs Rust symdump on the fixtures corpus (every
 #      string literal of the parser tests, plus mutants), the targeted
-#      inputs and this repo's own sources
+#      inputs and this repo's own sources; then `files`'s annotations
+#      (symbols and loops per file): tools/rsoracle vs `rnav __symdump` on
+#      this repo, the loops test literals and the fixtures corpus
 #   4. editcore: the generated core (core_diff.py) and `plan/commit replace`
 #      (oracle.py) at a CI-sized case count
 #   5. rs-shared-index: Go and Rust alternating and racing on one index
@@ -61,6 +67,14 @@ else
   rust/rsdiff/mkcorpus-readcmd.sh "$T/rsyn" --big >/dev/null && RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" \
     rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-synthetic.txt rust/rsdiff/readcmd-dirty.txt || bad "rsdiff orient/focus (readcmd corpus)"
 fi
+
+step "1. rsdiff mutations (index-driven search vs the walk), separate and shared homes"
+for mode in sep shared; do
+  m=$T/mut-$mode; mkdir -p "$m" && git archive HEAD | tar -x -C "$(cd "$m" && pwd)" && (cd "$m" && git init -q && git add -A &&
+    git -c user.name=t -c user.email=t@t commit -qm init) || { bad "mutations setup"; continue; }
+  sh=""; [ $mode = shared ] && sh=1
+  RSDIFF_SHARED=$sh RNAV_RS_WALKCHECK=1 RSDIFF_TMP=$T/rsdiff-mut-$mode scripts/rsdiff "$m" rust/rsdiff/mutations.txt || bad "rsdiff (mutations, $mode)"
+done
 
 step "2. index writer: generated Go tables are current"
 go run ./tools/golowerdump | cmp - rust/crates/rnav/src/golower_table.rs || bad "golower_table.rs is stale (go run ./tools/golowerdump)"
@@ -105,6 +119,21 @@ python3 rust/crates/editcore/difftest/oracle.py --go "$T/rnav-go$exe" --rust rus
   --corpus internal docs -n $((300 * cases)) --seed "$seed" --scratch "$T/oracle" || bad "editcore oracle"
 
 fi
+
+step "3b. files annotations: symbols and loops, tools/rsoracle (Go) vs rnav __symdump (Rust)"
+go build -o "$T/rsoracle$exe" ./tools/rsoracle || bad "build rsoracle"
+symdirs=.
+if [ $native = 0 ]; then
+  go run ./internal/codeindex/ondemand/cmd/fixturecorpus -out "$fx/loops" -mutants 10 internal/loops/*_test.go >/dev/null || bad "fixturecorpus (loops)"
+  symdirs=". $fx/loops $fx/lits"
+fi
+for c in $symdirs; do
+  rm -rf "$T/sym-go" "$T/sym-rs"
+  "$T/rsoracle$exe" "$c" "$T/sym-go" 2>/dev/null && RNAV_RS_NATIVE=__symdump "$RNAV_RS" __symdump "$c" "$T/sym-rs" 2>/dev/null || { bad "symdump run ($c)"; continue; }
+  n=$(diff -rq "$T/sym-go" "$T/sym-rs" | wc -l)
+  echo "symdump $c: $(find "$T/sym-go" -name '*.o' | wc -l) annotated files, $n differ"
+  [ "$n" = 0 ] || bad "symdump differs on $c"
+done
 
 step "5. one shared index: Go and Rust alternating and racing"
 python3 scripts/rs-shared-index --go "$T/rnav-go$exe" --races 2 --seed "$seed" || bad "rs-shared-index"

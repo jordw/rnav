@@ -36,11 +36,11 @@ pub fn implemented() -> &'static [&'static str] {
     // onto gopath.rs; on Windows they are handed to Go.
     #[cfg(unix)]
     {
-        &["files", "orient", "focus", "__build-index", "__ensure-index"]
+        &["files", "orient", "focus", "__build-index", "__ensure-index", "__symdump"]
     }
     #[cfg(not(unix))]
     {
-        &["files", "__build-index", "__ensure-index"]
+        &["files", "__build-index", "__ensure-index", "__symdump"]
     }
 }
 

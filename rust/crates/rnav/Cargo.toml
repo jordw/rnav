@@ -15,6 +15,8 @@ sha2 = "0.10"
 parsers = { path = "../parsers" }
 memchr = "2"
 
-# The index is mapped on Unix and read on Windows (src/fsx.rs).
+# The index is mapped on Unix and read on Windows (src/fsx.rs). libc: the
+# walk cache's per-directory fstatat and statfs (src/walkcache/snap.rs).
 [target.'cfg(unix)'.dependencies]
 memmap2 = "0.9"
+libc = "0.2"
