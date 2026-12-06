@@ -1,18 +1,41 @@
 name: Release
 
 # Pushing a v* tag builds rnav for every supported platform and publishes a
-# GitHub release with the archives and their SHA256SUMS. RELEASING.md has the
-# checklist to run before tagging.
+# GitHub release with the archives and their SHA256SUMS. Each archive holds
+# the Rust front `rnav` and the Go `rnav-go` side by side (rust/README.md),
+# both stamped with the tag. RELEASING.md has the checklist to run before
+# tagging.
+#
+# Dry run: run this workflow by hand (Actions → Release → Run workflow, or
+# `gh workflow run release.yml -f tag=v0.0.0-dry --ref <branch>`). It builds
+# and checks all six archives exactly as a tag push does and uploads them as
+# the run's artifacts; it never creates a release. scripts/release-dry-run
+# does the same on one machine, for the targets it has toolchains for.
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version stamped into the dry-run archives (nothing is published)'
+        required: true
+        default: 'v0.0.0-dry'
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  # A tag push releases that tag; a manual run is a dry run with inputs.tag.
+  TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+  # Pinned so a re-run builds the same bytes (scripts/release-build).
+  RUST_VERSION: '1.100.1'
+  ZIG_VERSION: '0.13.0'
+  CARGO_ZIGBUILD_VERSION: '0.24.1'
+  CARGO_TERM_COLOR: never
 
 jobs:
-  release:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,53 +43,124 @@ jobs:
         with:
           go-version: '1.24.x'
           cache: false
-
-      - name: Vet and test
+      - name: Vet and test (Go)
         run: |
           go vet ./...
           go test -count=1 ./...
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - name: Test the Rust front (rust/crates/rnav)
+        working-directory: rust
+        run: cargo test -p rnav --locked
 
-      - name: Build archives
-        env:
-          TAG: ${{ github.ref_name }}
+  build:
+    needs: test
+    name: build (${{ matrix.goos }}/${{ matrix.goarch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # check: full = contents, stamp, `version`, scripts/handoff-test;
+          # version = contents, stamp, `version` (emulated); static = contents
+          # and stamp only (no way to run the binary on that runner).
+          - { goos: linux, goarch: amd64, runner: ubuntu-latest, check: full }
+          - { goos: linux, goarch: arm64, runner: ubuntu-latest, check: version, emulate: qemu }
+          - { goos: darwin, goarch: arm64, runner: macos-latest, check: full }
+          - { goos: darwin, goarch: amd64, runner: macos-latest, check: version, emulate: rosetta }
+          - { goos: windows, goarch: amd64, runner: windows-latest, check: full }
+          - { goos: windows, goarch: arm64, runner: windows-latest, check: static }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Configure git
+        run: |
+          git config --global core.autocrlf false
+          git config --global user.name "rnav CI"
+          git config --global user.email "ci@rnav.invalid"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: python3 on PATH (Windows has only python)
+        run: |
+          if ! command -v python3 >/dev/null; then
+            mkdir -p "$HOME/shim"
+            printf '#!/bin/sh\nexec python "$@"\n' > "$HOME/shim/python3"
+            chmod +x "$HOME/shim/python3"
+            echo "$HOME/shim" >> "$GITHUB_PATH"
+          fi
+      - name: Install Rust
+        run: |
+          case "${{ matrix.goos }}/${{ matrix.goarch }}" in
+            linux/amd64) t=x86_64-unknown-linux-gnu ;;   linux/arm64) t=aarch64-unknown-linux-gnu ;;
+            darwin/amd64) t=x86_64-apple-darwin ;;       darwin/arm64) t=aarch64-apple-darwin ;;
+            windows/amd64) t=x86_64-pc-windows-msvc ;;   windows/arm64) t=aarch64-pc-windows-msvc ;;
+          esac
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target "$t"
+          rustup default "$RUST_VERSION"
+          rustc --version
+      - name: Install zig and cargo-zigbuild (Linux, glibc 2.17 baseline)
+        if: matrix.goos == 'linux'
+        run: |
+          python3 -m pip install "ziglang==$ZIG_VERSION"
+          cargo install cargo-zigbuild --version "$CARGO_ZIGBUILD_VERSION" --locked
+      - name: Emulation (qemu for linux/arm64)
+        if: matrix.emulate == 'qemu'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-user-static binfmt-support libc6-arm64-cross
+          echo "QEMU_LD_PREFIX=/usr/aarch64-linux-gnu" >> "$GITHUB_ENV"
+      - name: Emulation (Rosetta for darwin/amd64)
+        if: matrix.emulate == 'rosetta'
+        run: sudo softwareupdate --install-rosetta --agree-to-license || true
+      - name: Build the archive
+        run: |
+          arc=$(scripts/release-build "$TAG" ${{ matrix.goos }} ${{ matrix.goarch }} dist | tail -1)
+          echo "ARCHIVE=$arc" >> "$GITHUB_ENV"
+      - name: Check the archive (${{ matrix.check }})
+        run: |
+          level=${{ matrix.check }}
+          if [ "${{ matrix.emulate }}" = rosetta ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "::warning::Rosetta is not available: darwin/amd64 checked statically only"
+            level=static
+          fi
+          scripts/release-check "$ARCHIVE" "$TAG" "$level"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rnav_${{ env.TAG }}_${{ matrix.goos }}_${{ matrix.goarch }}
+          path: dist/rnav_*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Six archives, each checked, and SHA256SUMS
         run: |
           set -euo pipefail
-          rm -rf dist && mkdir dist
-          for os in linux darwin windows; do
-            for arch in amd64 arm64; do
-              name="rnav_${TAG}_${os}_${arch}"
-              exe=rnav
-              [ "$os" = windows ] && exe=rnav.exe
-              mkdir "dist/$name"
-              CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
-                -ldflags "-s -w -X main.version=${TAG}" \
-                -o "dist/$name/$exe" .
-              cp LICENSE README.md CHANGELOG.md "dist/$name/"
-              if [ "$os" = windows ]; then
-                (cd dist && zip -qr "$name.zip" "$name")
-              else
-                tar -C dist -czf "dist/$name.tar.gz" "$name"
-              fi
-              rm -rf "dist/$name"
-            done
-          done
+          ls -l dist
+          n=$(ls dist/*.tar.gz dist/*.zip | wc -l)
+          [ "$n" = 6 ] || { echo "expected 6 archives, got $n" >&2; exit 1; }
+          for a in dist/*.tar.gz dist/*.zip; do scripts/release-check "$a" "$TAG" static; done
           (cd dist && sha256sum *.tar.gz *.zip > SHA256SUMS)
           cat dist/SHA256SUMS
 
-      - name: The binary reports the tag
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          name="rnav_${TAG}_$(go env GOOS)_$(go env GOARCH)"
-          tar -xzf "dist/$name.tar.gz" -C "$RUNNER_TEMP"
-          got=$("$RUNNER_TEMP/$name/rnav" version)
-          echo "$got"
-          [ "$got" = "rnav ${TAG}" ]
-
       - name: Release notes from CHANGELOG.md
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           # The section under "## [X.Y.Z]" up to the next "## [" heading (or
@@ -76,14 +170,26 @@ jobs:
             p && /^\[[^]]*\]: / { exit }
             p' CHANGELOG.md > dist/NOTES.md
           if ! grep -q '[^[:space:]]' dist/NOTES.md; then
-            echo "CHANGELOG.md has no section for ${TAG#v}: add one before tagging (RELEASING.md)" >&2
-            exit 1
+            msg="CHANGELOG.md has no section for ${TAG#v}: add one before tagging (RELEASING.md)"
+            if [ "${{ github.event_name }}" = push ]; then echo "$msg" >&2; exit 1; fi
+            echo "::notice::dry run: $msg"
           fi
           cat dist/NOTES.md
 
+      - name: "Dry run: keep the archives as this run's artifact"
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dry-run-${{ env.TAG }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS
+            dist/NOTES.md
+
       - name: Create the GitHub release
+        if: github.event_name == 'push'
         env:
-          TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail

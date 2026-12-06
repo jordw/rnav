@@ -20,6 +20,22 @@ mod tabwriter;
 mod trigram;
 mod walk;
 
+/// `rnav-rs-version:<tag>;` (build.rs): kept in the binary for the release
+/// check (scripts/release-check), never printed. `rnav version` is handed to
+/// rnav-go like every command not on the allow-list, so it prints exactly
+/// what Go prints.
+#[used]
+static RELEASE_STAMP: [u8; env!("RNAV_RELEASE_STAMP").len()] = {
+    let s = env!("RNAV_RELEASE_STAMP").as_bytes();
+    let mut b = [0u8; env!("RNAV_RELEASE_STAMP").len()];
+    let mut i = 0;
+    while i < s.len() {
+        b[i] = s[i];
+        i += 1;
+    }
+    b
+};
+
 fn main() {
     // Raw argv: Go's os.Args are bytes, std::env::args() would panic on
     // non-UTF-8, and the hand-off must pass them through unchanged.

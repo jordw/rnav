@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# release-dry-run: the release build without publishing (RELEASING.md,
+# "Dry run"). What the Release workflow does per platform, on this machine:
+#
+#   scripts/release-dry-run [tag (default v0.0.0-dry)] [outdir (default dist-dry)]
+#
+# Builds every archive this machine can build (all six with Go; the Rust
+# front for each target whose toolchain is installed: `rustup target add`,
+# plus cargo-zigbuild and zig for Linux, the macOS SDK for darwin, MSVC for
+# windows), writes SHA256SUMS, and checks each archive: `full` for this
+# host's own platform, `static` for the rest. A target it cannot build is
+# listed as skipped, never silently dropped; the exit code is 0 only when
+# every archive it built passed. The workflow's `workflow_dispatch` run
+# (dry_run: true) builds all six on GitHub's runners without publishing.
+#
+# Env: RNAV_RS_BUILDER=cargo builds the Linux host target without zig (not
+# release-grade: it links this host's glibc); passed to release-build.
+set -uo pipefail
+tag=${1:-v0.0.0-dry}; out=${2:-dist-dry}
+here=$(cd "$(dirname "$0")/.." && pwd)
+cd "$here" || exit 2
+rm -rf "$out"; mkdir -p "$out"
+hostos=$(go env GOHOSTOS); hostarch=$(go env GOHOSTARCH)
+built=(); skipped=(); failed=()
+for goos in linux darwin windows; do
+  for goarch in amd64 arm64; do
+    log=$out/build-${goos}-${goarch}.log
+    if arc=$(scripts/release-build "$tag" "$goos" "$goarch" "$out" 2>"$log" | tail -1) && [ -f "$arc" ]; then
+      built+=("$arc")
+    else
+      skipped+=("$goos/$goarch (see $log)")
+    fi
+  done
+done
+if [ ${#built[@]} -gt 0 ]; then
+  (cd "$out" && for f in *.tar.gz *.zip; do [ -f "$f" ] && echo "$f"; done | xargs python3 -c '
+import hashlib, sys
+for n in sys.argv[1:]:
+    print(hashlib.sha256(open(n, "rb").read()).hexdigest() + "  " + n)' > SHA256SUMS)
+fi
+for arc in "${built[@]}"; do
+  level=static
+  case $(basename "$arc") in *_"${hostos}_${hostarch}".*) level=full ;; esac
+  echo "== check $(basename "$arc") ($level)"
+  scripts/release-check "$arc" "$tag" "$level" || failed+=("$arc")
+done
+echo
+echo "release-dry-run $tag: ${#built[@]} built, ${#skipped[@]} skipped, ${#failed[@]} failed checks ($out)"
+for s in "${skipped[@]}"; do echo "  skipped: $s"; done
+for f in "${failed[@]}"; do echo "  FAILED: $f"; done
+[ -f "$out/SHA256SUMS" ] && cat "$out/SHA256SUMS"
+[ ${#failed[@]} = 0 ] && [ ${#built[@]} -gt 0 ]

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# release-build: one release archive, as .github/workflows/release.yml builds
+# it (RELEASING.md). Also the local dry run (scripts/release-dry-run).
+#
+#   scripts/release-build <tag> <goos> <goarch> <outdir>
+#
+# Builds, for <goos>/<goarch> (linux|darwin|windows × amd64|arm64):
+#   rnav-go  the Go rnav: CGO_ENABLED=0 go build -trimpath, -s -w,
+#            -X main.version=<tag> (exactly the binary releases shipped as
+#            `rnav` before the Rust front);
+#   rnav     the Rust front (rust/crates/rnav), cargo build --release --locked
+#            with RNAV_VERSION=<tag> (its embedded stamp, build.rs); Linux
+#            through cargo-zigbuild against glibc 2.17, so it runs on any
+#            glibc distro; Windows with a static CRT (no vcruntime DLL);
+#            macOS for 11.0 and later (Go 1.24's floor).
+# and packs <outdir>/rnav_<tag>_<goos>_<goarch>.tar.gz (.zip on Windows) with
+# both binaries, LICENSE, README.md and CHANGELOG.md under one directory,
+# deterministically (scripts/release-pack.py: sorted, fixed mtimes and
+# owners). Prints the archive's path.
+#
+# Env: RNAV_RS_BUILDER  zigbuild (Linux default) | cargo (other OSes'
+#                       default; on Linux only for the host target and
+#                       not release-grade: links the build host's glibc)
+#      SOURCE_DATE_EPOCH  archive mtimes (default: the HEAD commit's time)
+set -euo pipefail
+[ $# = 4 ] || { sed -n 2,26p "$0"; exit 2; }
+tag=$1; goos=$2; goarch=$3; out=$4
+here=$(cd "$(dirname "$0")/.." && pwd)
+case "$goos/$goarch" in
+  linux/amd64) target=x86_64-unknown-linux-gnu ;;
+  linux/arm64) target=aarch64-unknown-linux-gnu ;;
+  darwin/amd64) target=x86_64-apple-darwin ;;
+  darwin/arm64) target=aarch64-apple-darwin ;;
+  windows/amd64) target=x86_64-pc-windows-msvc ;;
+  windows/arm64) target=aarch64-pc-windows-msvc ;;
+  *) echo "release-build: unsupported $goos/$goarch" >&2; exit 2 ;;
+esac
+exe=""; [ "$goos" = windows ] && exe=.exe
+name="rnav_${tag}_${goos}_${goarch}"
+mkdir -p "$out"; out=$(cd "$out" && pwd)
+stage=$out/$name
+rm -rf "$stage"; mkdir -p "$stage"
+cd "$here"
+
+echo "release-build: $name (rust target $target)" >&2
+CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath \
+  -ldflags "-s -w -X main.version=${tag}" -o "$stage/rnav-go$exe" .
+
+builder=${RNAV_RS_BUILDER:-}
+[ -n "$builder" ] || { [ "$goos" = linux ] && builder=zigbuild || builder=cargo; }
+rsflags="--remap-path-prefix=$here=rnav --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"
+case $target in *-windows-msvc) rsflags="$rsflags -C target-feature=+crt-static" ;; esac
+export RNAV_VERSION=$tag RUSTFLAGS="${RUSTFLAGS:-} $rsflags" CARGO_PROFILE_RELEASE_STRIP=symbols
+export MACOSX_DEPLOYMENT_TARGET=11.0
+case $builder in
+  zigbuild) (cd rust && cargo zigbuild -p rnav --release --locked --target "$target.2.17") >&2 ;;
+  cargo) (cd rust && cargo build -p rnav --release --locked --target "$target") >&2 ;;
+  *) echo "release-build: RNAV_RS_BUILDER=$builder (zigbuild or cargo)" >&2; exit 2 ;;
+esac
+cp "rust/target/$target/release/rnav$exe" "$stage/rnav$exe"
+cp LICENSE README.md CHANGELOG.md "$stage/"
+
+epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}
+if [ "$goos" = windows ]; then arc=$out/$name.zip; else arc=$out/$name.tar.gz; fi
+python3 scripts/release-pack.py "$stage" "$arc" "$epoch"
+rm -rf "$stage"
+echo "$arc"

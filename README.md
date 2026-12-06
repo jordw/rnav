@@ -14,15 +14,20 @@ Renaming is a good example. Say 80 places call a function. rnav lists all 80, nu
 
 ## Install
 
-With Go 1.24 or later:
+Download the archive for your platform, Linux, macOS or Windows (amd64 or arm64), from the [releases page](https://github.com/jordw/rnav/releases), check it against `SHA256SUMS`, unpack it, and put **both** binaries in it, `rnav` and `rnav-go` (`rnav.exe` and `rnav-go.exe` on Windows), in the same directory on your `PATH`. `rnav` is the front end you call; it runs the commands that have moved to Rust and hands every other one to `rnav-go`, the Go rnav, which it finds next to itself ([rust/README.md](rust/README.md) explains the migration). The Linux binaries need glibc 2.17 or later (any mainstream distribution; on Alpine use `go install`).
+
+```sh
+tar -xzf rnav_vX.Y.Z_linux_amd64.tar.gz
+install -m 0755 rnav_vX.Y.Z_linux_amd64/rnav rnav_vX.Y.Z_linux_amd64/rnav-go ~/.local/bin/
+```
+
+Or, with Go 1.24 or later:
 
 ```sh
 go install github.com/jordw/rnav@latest
 ```
 
-This puts `rnav` in `$(go env GOPATH)/bin` (usually `~/go/bin`; make sure it's on your `PATH`).
-
-Or download a prebuilt binary for Linux, macOS or Windows (amd64 or arm64) from the [releases page](https://github.com/jordw/rnav/releases), check it against `SHA256SUMS`, unpack it and put `rnav` (`rnav.exe` on Windows) somewhere on your `PATH`.
+This builds the Go rnav alone, as one `rnav` binary in `$(go env GOPATH)/bin` (usually `~/go/bin`; make sure it's on your `PATH`). It behaves the same: every command the Rust front runs natively gives byte-identical output in Go, so nothing but speed differs.
 
 Then teach your agent to use it:
 
@@ -39,7 +44,7 @@ rnav install --uninstall                   # remove them
 rnav version                               # which rnav this is
 ```
 
-From a checkout, `make install` builds rnav into `~/.local/bin` (override with `BIN=...`) and runs `rnav install`, also for `~/.codex/AGENTS.md` when `~/.codex` exists; `make uninstall` undoes both.
+From a checkout, `make install` builds rnav into `~/.local/bin` (override with `BIN=...`) and runs `rnav install`, also for `~/.codex/AGENTS.md` when `~/.codex` exists; `make uninstall` undoes both (`make install` too builds the Go rnav alone).
 
 **Windows.** rnav runs natively; paths may be typed with `\` or `/` and always print with `/`. `--verify` runs a `.rnav/verify` script with the `sh` from [Git for Windows](https://gitforwindows.org/); without it, set `RNAV_VERIFY_CMD` to a `cmd.exe` command line instead (`rnav help verify`).
 

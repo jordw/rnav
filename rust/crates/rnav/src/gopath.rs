@@ -1234,6 +1234,18 @@ mod tests {
         assert!(bad.is_empty(), "{} of {n} differ:\n{}", bad.len(), bad[..bad.len().min(30)].join("\n"));
     }
 
+    /// Go 1.24's Rel never returns for a UNC share root against a path that
+    /// climbs out of it (winpathdump prints `!hang`); the port loops the same
+    /// way. Matched, not fixed (SPIKE-step2-platforms.md, Go bugs).
+    #[test]
+    fn rel_unc_hang_matches_go() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(WINDOWS.rel("\\\\host\\share", "\\\\host\\share\\.."));
+        });
+        assert!(rx.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "Go's Rel does not return here");
+    }
+
     #[test]
     fn walk_symlinks_fake_fs() {
         use std::collections::HashMap;
