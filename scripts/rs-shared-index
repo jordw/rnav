@@ -369,7 +369,7 @@ def alternate(repo, rng, steps):
         lambda i: os.path.exists(os.path.join(repo.root, "scripts/zz_new_%d.py" % (i - 1))) and os.remove(os.path.join(repo.root, "scripts/zz_new_%d.py" % (i - 1))),
         lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md"), encoding="utf-8", newline="").read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
         lambda i: [repo.write("newdir%d/f%d.ts" % (i, k), "export function zzts_%d_%d() { return 'zzmarker' }\n" % (i, k)) for k in range(30)],
-        lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),
+        lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),  # relayout:keep (a file of the pinned corpus)
     ]
     stamp0 = None
     for i in range(steps):
