@@ -5,11 +5,13 @@ substrings of random lines (punctuation, spaces, unicode included),
 identifiers, random flag combinations, scopes taken from real directories,
 regexes built from escaped samples, and globs from real extensions."""
 import os, random, re, shlex, subprocess, sys
+# The harness dir as the pinned corpus spells it (rnav at PIN), never relaid out.
+HARNESS_IN_CORPUS = "rust/rsdiff/"  # relayout:keep
 
 corpus, n, seed = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 rng = random.Random(seed)
 files = subprocess.run(["git", "ls-files"], cwd=corpus, capture_output=True, text=True).stdout.split("\n")
-files = [f for f in files if f and not f.startswith("rust/rsdiff/")]
+files = [f for f in files if f and not f.startswith(HARNESS_IN_CORPUS)]
 dirs = sorted({os.path.dirname(f) for f in files if os.path.dirname(f)})
 exts = sorted({os.path.splitext(f)[1] for f in files if os.path.splitext(f)[1]})
 

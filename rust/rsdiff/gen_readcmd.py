@@ -15,6 +15,8 @@ from a subdirectory (`@dir`), so the cwd-relative rebasing is exercised.
 
 symdump defaults to rust/target/release/symdump next to this script."""
 import json, os, random, subprocess, sys
+# The harness dir as the pinned corpus spells it (rnav at PIN), never relaid out.
+HARNESS_IN_CORPUS = "rust/rsdiff/"  # relayout:keep
 
 corpus, nfiles, seed = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 here = os.path.dirname(os.path.abspath(__file__))
@@ -36,7 +38,7 @@ ls = subprocess.run(["git", "ls-files", "-z"], cwd=corpus, capture_output=True).
 files = []
 for f in ls:
     f = f.decode("utf-8", "surrogateescape")  # names that are not UTF-8 too (shq.quote)
-    if f and not f.startswith("rust/rsdiff/") and os.path.isfile(os.path.join(corpus, f)) \
+    if f and not f.startswith(HARNESS_IN_CORPUS) and os.path.isfile(os.path.join(corpus, f)) \
             and os.path.getsize(os.path.join(corpus, f)) <= (1 << 20) and "\n" not in f:
         files.append(f)
 parseable = [f for f in files if os.path.splitext(f)[1].lower() in PARSE]

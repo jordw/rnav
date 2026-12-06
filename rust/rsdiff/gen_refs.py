@@ -14,6 +14,8 @@ rebased (./ and ../<repo>/ forms).
 
 symdump defaults to rust/target/release/symdump next to this script."""
 import json, os, random, re, subprocess, sys
+# The harness dir as the pinned corpus spells it (rnav at PIN), never relaid out.
+HARNESS_IN_CORPUS = "rust/rsdiff/"  # relayout:keep
 
 corpus, ncmd, seed = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 here = os.path.dirname(os.path.abspath(__file__))
@@ -25,7 +27,7 @@ files = []
 for f in ls:
     f = f.decode("utf-8", "surrogateescape")  # names that are not UTF-8 too (shq.quote)
     p = os.path.join(corpus, f)
-    if f and not f.startswith("rust/rsdiff/") and "\n" not in f and os.path.isfile(p) \
+    if f and not f.startswith(HARNESS_IN_CORPUS) and "\n" not in f and os.path.isfile(p) \
             and os.path.getsize(p) <= (1 << 20):
         files.append(f)
 by_ext = {}
