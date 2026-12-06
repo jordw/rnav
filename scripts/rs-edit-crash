@@ -47,6 +47,11 @@ COMMITS = [
 ]
 
 
+
+# abort() on Windows ends the process with STATUS_STACK_BUFFER_OVERRUN
+# (fail-fast), not SIGABRT.
+WIN_ABORT = 0xC0000409
+
 def make_tree(root):
     os.makedirs(os.path.join(root, ".git"))
     for rel, data in FILES.items():
@@ -206,7 +211,7 @@ def golden_main(args):
                 c, _, e = run(rs, work, argv, stdin, rs_env, crash=n)
                 if c == 0:
                     break
-                if c not in (-signal.SIGABRT, 134, 3) or n > 200:
+                if c not in (-signal.SIGABRT, 134, 3, WIN_ABORT) or n > 200:
                     failures.append("%s crash %d: exit %s: %s" % (argv, n, c, e.decode(errors="replace")))
                     break
                 canon_leftovers(work)
@@ -237,7 +242,7 @@ def golden_main(args):
                 if snap(work) != new:
                     failures.append("%s: completed run differs from the recorded result" % argv)
                 break
-            if c not in (-signal.SIGABRT, 134, 3) and not (os.name == "nt"):
+            if c not in (-signal.SIGABRT, 134, 3, WIN_ABORT) and not (os.name == "nt"):
                 failures.append("%s crash %d: exit %d: %s" % (argv, n, c, e.decode(errors="replace")))
                 break
             steps_total += 1

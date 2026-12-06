@@ -258,7 +258,14 @@ def setup_verify(rng, dest):
         g = ["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "core.autocrlf=false"]
         subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
         harnessfs.quiet_git(dest)
-        subprocess.run(g + ["add", "-A"], cwd=dest, check=True, capture_output=True)
+        r = subprocess.run(g + ["add", "-A"], cwd=dest, capture_output=True)
+        if r.returncode != 0:
+            if os.name != "nt":
+                raise subprocess.CalledProcessError(r.returncode, g + ["add", "-A"], r.stdout, r.stderr)
+            # Windows refuses to index some names (devices such as nul.*):
+            # add the rest, as rnav's walk still sees every file
+            subprocess.run(g + ["add", "-A", "--ignore-errors"], cwd=dest, capture_output=True)
+            sys.stderr.write("oracle: git add skipped on Windows: %s\n" % r.stderr.decode(errors="replace").strip()[:200])
         subprocess.run(g + ["commit", "-qm", "init"], cwd=dest, check=True, capture_output=True)
     return kind, env
 
