@@ -1,4 +1,4 @@
-# `rnav changed` on rust/rsdiff/mkcorpus-changed.sh's corpus. Every
+# `rnav changed` on harness/mkcorpus-changed.sh's corpus. Every
 # argument form, the git error paths, renames, binaries, symlinks,
 # submodules, a shallow clone, detached HEAD, a non-git dir and an unborn
 # repo; then the work tree mutated (staged, unstaged, untracked, deleted,

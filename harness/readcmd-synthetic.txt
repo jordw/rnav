@@ -1,4 +1,4 @@
-# orient/focus on the corpus rust/rsdiff/mkcorpus-readcmd.sh builds (use
+# orient/focus on the corpus harness/mkcorpus-readcmd.sh builds (use
 # --big for the dirty-tracker section at the end to defer rather than patch).
 # --- orient: names, ranking, filters
 orient Server

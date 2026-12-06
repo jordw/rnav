@@ -17,7 +17,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 gm=${RS_GOLDEN:-check}
 exe=""; [ "$(python3 "$repo/golden/golden.py" os)" = windows ] && exe=.exe
-(cd "$repo/rust" && cargo build -q --release -p refs --bin classifydump)
+(cd "$repo" && cargo build -q --release -p refs --bin classifydump)
 rsdump=$repo/target/release/classifydump$exe
 for d in "$@"; do d=$(cd "$d" && pwd); find "$d" -type f -not -path '*/.git/*'; done | LC_ALL=C sort > "$tmp/list"
 if [ -n "$gm" ]; then

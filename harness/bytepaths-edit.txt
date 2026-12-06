@@ -1,6 +1,6 @@
 # One sequence on mkcorpus-edit.sh's corpus (scripts/rsdiff-edit): the edit
 # commands on paths that are not UTF-8 and in U+10FF00..U+10FFFF
-# (rust/rsdiff/oddnames.py's odd/ tree; macOS skips the non-UTF-8 names, and
+# (harness/oddnames.py's odd/ tree; macOS skips the non-UTF-8 names, and
 # those lines then compare two errors). rust/SPIKE-step6-bytepaths.md.
 # U+10FF41 is $'\xf4\x8f\xbd\x81', U+10FFFF $'\xf4\x8f\xbf\xbf'.
 plan replace --old zzodd --new zzODD

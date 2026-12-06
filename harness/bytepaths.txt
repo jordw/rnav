@@ -1,6 +1,6 @@
 # Paths that are not UTF-8 (Windows: not UTF-16) and paths in
 # U+10FF00..U+10FFFF, for files, orient, focus and refs, on any corpus that
-# holds rust/rsdiff/oddnames.py's odd/ tree (every mkcorpus*.sh; macOS skips
+# holds harness/oddnames.py's odd/ tree (every mkcorpus*.sh; macOS skips
 # the non-UTF-8 names, and these lines then compare two "not found"s).
 # rust/SPIKE-step6-bytepaths.md. rsdiff fails a line that hands off to Go.
 #
