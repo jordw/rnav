@@ -52,7 +52,17 @@ fn scratch(tag: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("rnav-it-{tag}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
-    std::fs::canonicalize(&d).unwrap()
+    user_path(std::fs::canonicalize(&d).unwrap())
+}
+
+/// canonicalize's result as a user types it: on Windows it is `\\?\C:\…`,
+/// a form no shell or agent passes; a plain drive path drops the prefix.
+fn user_path(p: std::path::PathBuf) -> std::path::PathBuf {
+    let s = p.to_string_lossy();
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) if cfg!(windows) && rest.as_bytes().get(1) == Some(&b':') => std::path::PathBuf::from(rest),
+        _ => p,
+    }
 }
 
 impl Repo {
