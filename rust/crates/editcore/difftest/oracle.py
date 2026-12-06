@@ -2,7 +2,15 @@
 """Differential oracle: Go rnav vs the Rust rnav on the edit commands
 (rust/SPIKE-step4-edit.md): `plan`/`commit replace` (every form, symbol and
 range targets included), `commit insert`, `plan`/`commit drop --in a range`
-and `commit create`, plus a few handed-off forms (--verify, drop --match).
+and `commit create`, with `--verify`, `--verify=related` and `--verify=…`
+on every commit form, plus a handed-off form (drop --match).
+
+Each tree gets a check (setup_verify): none (exit 3, with or without a
+detectable one), a `.rnav/verify` hook (passing, failing with addresses,
+echoing its env, slow, editing tracked and untracked files, killing rnav
+mid-check, interleaving stdout and stderr, not executable), RNAV_VERIFY_CMD,
+or the `go vet ./...` default (go.mod); half the trees are real git repos,
+so the check's side effects are reported.
 
 Each case builds (or reuses) a small repo tree from real corpus files (source
 files keep their language, so symbol targets and the "now:" report run the
@@ -49,10 +57,28 @@ PARSED = (".go", ".py", ".ts", ".js", ".rs", ".rb", ".java", ".c", ".h", ".cpp",
 SYMRE = re.compile(rb"(?:func|def|class|fn|struct|interface|type|module|function|const|let|var|enum|trait|impl)\s+"
                    rb"(?:\([^)]*\)\s*)?([A-Za-z_][A-Za-z0-9_]*)")
 EXE = ".exe" if os.name == "nt" else ""
+# .rnav/verify hooks (setup_verify). "kill" checks that the command's output
+# was written before the check started: rnav dies mid-check.
+HOOKS = {
+    "pass": "#!/bin/sh\necho checking >&2\nexit 0\n",
+    "fail-addr": "#!/bin/sh\necho 'sym.go:5:2: undefined: thing'\necho './sub/k.py:3: error here' >&2\n"
+                 "echo 'missing.go:9: nope'\necho '  File \"sub/k.py\", line 2, in m'\n"
+                 "echo 'wide.txt(1,3): error TS1005: x'\necho 'sym.go:12: again'\nexit 1\n",
+    "env": "#!/bin/sh\necho \"changed=[$RNAV_CHANGED_FILES] related=[$RNAV_RELATED_TESTS] pwd=$(pwd)\"\nexit 1\n",
+    "slow": "#!/bin/sh\nsleep 1\necho slow done\nexit 0\n",
+    "edits": "#!/bin/sh\necho touched >> gen.txt\nfor i in 1 2 3 4 5 6 7 8 9 10; do echo $i > made$i.tmp; done\n"
+             "rm -f empty.txt\nexit 0\n",
+    "edits-fail": "#!/bin/sh\necho x >> go.sum\necho new > \"sp ace's.tmp\"\necho 'sym.go:3: broke'\nexit 2\n",
+    "interleave": "#!/bin/sh\necho out1\necho err1 >&2\necho out2\necho 'sym.go:3: bad' >&2\nprintf 'no newline'\nexit 3\n",
+    "kill": "#!/bin/sh\nkill -9 $PPID\nsleep 0.3\n",
+    "noexec": "#!/bin/sh\nexit 0\n",
+}
+ENV_CMDS = ["true", "echo \"$RNAV_CHANGED_FILES\"; exit 2", "   ", "printf 'sym.go:5: no newline'; false",
+            "sleep 1; echo late >&2", "echo $RNAV_RELATED_TESTS; echo x >> uni.txt; exit 1"]
 WRAPPER_GO = r'''package main
 
 // Appends a line to $ORACLE_GO_LOG, then runs $ORACLE_GO_REAL with the same
-// args, stdio and env, and exits with its code.
+// args, stdio and env, and exits with its code (or is killed, as it was).
 import (
 	"os"
 	"os/exec"
@@ -68,6 +94,10 @@ func main() {
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := c.Run(); err != nil {
 		if e, ok := err.(*exec.ExitError); ok {
+			if e.ExitCode() == -1 { // killed (a check's kill -9 $PPID): die the same way
+				p, _ := os.FindProcess(os.Getpid())
+				p.Signal(os.Kill)
+			}
 			os.Exit(e.ExitCode())
 		}
 		os.Exit(2)
@@ -202,6 +232,39 @@ def build_tree(rng, corpus, dest):
         out["link.txt"] = files["gen.txt"]
         out["symlink.go"] = files["sym.go"]
     return out
+
+
+def setup_verify(rng, dest):
+    """Gives the tree a check for --verify; returns the env the runs get."""
+    env = {}
+    kind = rng.choices(["none", "detect", "hook", "env", "gomod"], [20, 8, 45, 17, 10])[0]
+    if kind == "hook" and os.name == "nt":
+        kind = rng.choice(["hook", "env"])
+    if kind == "detect":
+        name, body = rng.choice([("Makefile", "test:\n\ttrue\n"), ("package.json", '{"scripts":{"test":"jest"}}\n'),
+                                 ("Cargo.toml", "[package]\nname='x'\n")])
+        with open(os.path.join(dest, name), "w", encoding="utf-8", newline="") as f:
+            f.write(body)
+    elif kind == "hook":
+        name = rng.choice(sorted(h for h in HOOKS if not (os.name == "nt" and h == "kill")))
+        os.makedirs(os.path.join(dest, ".rnav"), exist_ok=True)
+        p = os.path.join(dest, ".rnav", "verify")
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            f.write(HOOKS[name])
+        os.chmod(p, 0o644 if name == "noexec" else 0o755)
+    elif kind == "env":
+        env["RNAV_VERIFY_CMD"] = rng.choice(ENV_CMDS)
+    elif kind == "gomod":
+        with open(os.path.join(dest, "go.mod"), "w", encoding="utf-8", newline="") as f:
+            f.write("module example.com/m\n\ngo 1.21\n")
+        env.update(GOFLAGS="-p=1", GOPROXY="off", GOTOOLCHAIN="local", GOWORK="off")
+    if rng.random() < 0.5:  # a real repo: the check's side effects are reported
+        shutil.rmtree(os.path.join(dest, ".git"))
+        g = ["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "core.autocrlf=false"]
+        subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
+        subprocess.run(g + ["add", "-A"], cwd=dest, check=True, capture_output=True)
+        subprocess.run(g + ["commit", "-qm", "init"], cwd=dest, check=True, capture_output=True)
+    return kind, env
 
 
 def mutate(rng, s):
@@ -379,8 +442,12 @@ def gen_create(rng, files):
 
 def gen_case(rng, files):
     """Returns (argv after binary, stdin bytes or None, cwd rel, extra files)."""
-    kind = rng.choices(["replace", "insert", "drop", "create", "symbol", "verify"], [55, 14, 10, 7, 12, 2])[0]
+    kind = rng.choices(["replace", "insert", "drop", "create", "symbol", "verify"], [42, 11, 8, 5, 9, 25])[0]
     extra = {}
+    verify_flag = None
+    if kind == "verify":
+        verify_flag = rng.choices(["--verify", "--verify=related", "--verify=all", "--verify=bogus"], [50, 30, 10, 10])[0]
+        kind = rng.choices(["replace", "insert", "drop", "create", "symbol"], [50, 15, 12, 10, 13])[0]
     if kind == "insert":
         argv, stdin, extra = gen_insert(rng, files)
     elif kind == "drop":
@@ -409,12 +476,12 @@ def gen_case(rng, files):
             pass  # no --new, no blocks: refused
         if rng.random() < 0.3:
             argv.append("--all")
-    elif kind == "verify":
-        argv, stdin, extra = gen_replace(rng, files)
-        argv[0] = "commit"
-        argv.append(rng.choice(["--verify", "--verify=related", "--verify=bogus"]))
     else:
         argv, stdin, extra = gen_replace(rng, files)
+    if verify_flag:
+        if argv[0] == "plan":
+            argv[0] = "commit"
+        argv.insert(rng.randint(2, len(argv)), verify_flag)
     cwd = ""
     rels = set(files)
     if rng.random() < 0.15 and "sub/x" not in files:
@@ -580,6 +647,8 @@ def gen_replace(rng, files):
 def snapshot(root):
     out = {}
     for dp, dn, fn in os.walk(root):
+        if dp == root and os.path.isdir(os.path.join(root, ".git", "objects")):
+            dn.remove(".git")  # a real repo: git status rewrites its index (stat data)
         dn.sort()
         for f in sorted(fn + [d for d in dn if os.path.islink(os.path.join(dp, d))]):
             p = os.path.join(dp, f)
@@ -610,7 +679,7 @@ def side_dirs(scratch):
     return out
 
 
-def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env):
+def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env, venv):
     av = []
     for a in argv:
         a = a.replace("/ABS/", work + "/")
@@ -627,8 +696,9 @@ def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env):
     wd = os.path.join(work, cwd)
     env = dict(env, PWD=wd, TMPDIR=os.path.join(scratch, "tmp"), RNAV_HOME=os.path.join(scratch, "home"),
                RNAV_VERIFY_CMD="")
+    env.update(venv)
     if stdin_mode == "pipe":
-        p = subprocess.run([binary] + av, cwd=wd, input=stdin or b"", capture_output=True, env=env, timeout=60)
+        p = subprocess.run([binary] + av, cwd=wd, input=stdin or b"", capture_output=True, env=env, timeout=120)
         return p.returncode, p.stdout, p.stderr
     if stdin_mode == "idle":
         # A pipe nobody writes or closes (an agent harness's stdin): the
@@ -650,12 +720,12 @@ def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env):
         fin = open(stdin_path, "rb")
     else:
         fin = open(os.devnull, "rb")
-    p = subprocess.run([binary] + av, cwd=wd, stdin=fin, capture_output=True, env=env, timeout=60)
+    p = subprocess.run([binary] + av, cwd=wd, stdin=fin, capture_output=True, env=env, timeout=120)
     fin.close()
     return p.returncode, p.stdout, p.stderr
 
 
-def run_seq(binary, base, work, steps, scratch, env):
+def run_seq(binary, base, work, steps, scratch, env, venv):
     """Runs the steps on one fresh copy; returns per step (code, out, err,
     tree + side dirs snapshot)."""
     if os.path.exists(work):
@@ -665,7 +735,7 @@ def run_seq(binary, base, work, steps, scratch, env):
     fresh(os.path.join(scratch, "tmp"))
     res = []
     for (argv, stdin, cwd, extra, mode) in steps:
-        c, o, e = run_one(binary, work, argv, stdin, cwd, extra, scratch, mode, env)
+        c, o, e = run_one(binary, work, argv, stdin, cwd, extra, scratch, mode, env, venv)
         snap = snapshot(work)
         snap.update(side_dirs(scratch))
         res.append((c, o, e, snap))
@@ -674,12 +744,17 @@ def run_seq(binary, base, work, steps, scratch, env):
 
 # os.CreateTemp's random part (a decimal uint32), random in Go as in Rust.
 TEMPNAME = re.compile(rb"(\.rnav-backup-|\.rnav-edit-)[0-9]+|\.[0-9]+\.tmp")
+# go test's run time, or "(cached)" once the other side ran it.
+VERDICTS = [("OK", b"verify: OK"), ("FAILED", b"verify: FAILED"), ("NOT RUN", b"verify: NOT RUN"),
+            ("bad flag", b"unknown --verify=")]
+GOTEST_TIME = re.compile(rb"\t(?:[0-9.]+s|\(cached\))")
 
 
 def classify(g, r):
     gc, go, ge, gs = g
     rc, ro, re_, rs = r
     ge, re_ = TEMPNAME.sub(rb"<tmp>", ge), TEMPNAME.sub(rb"<tmp>", re_)
+    ge, re_ = GOTEST_TIME.sub(rb"\t<t>", ge), GOTEST_TIME.sub(rb"\t<t>", re_)
     cls = []
     if gc != rc:
         cls.append(f"exit {gc}!={rc}")
@@ -705,7 +780,7 @@ def main():
     ap.add_argument("-n", type=int, default=500)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--scratch", required=True)
-    ap.add_argument("--trees", type=int, default=25, help="cases per generated tree")
+    ap.add_argument("--trees", type=int, default=8, help="cases per generated tree")
     ap.add_argument("--keep", type=int, default=3, help="failures kept per class")
     args = ap.parse_args()
     args.go, args.rust = os.path.abspath(args.go), os.path.abspath(args.rust)
@@ -727,31 +802,42 @@ def main():
     fails = collections.Counter()
     kept = collections.defaultdict(list)
     codes = collections.Counter()
-    native = handed = steps_total = 0
+    native = handed = steps_total = verify_steps = 0
     handed_why = collections.Counter()
+    handed_ex = collections.defaultdict(list)
     files = None
+    vkinds = collections.Counter()
+    vout = collections.Counter()
     for i in range(args.n):
         if i % args.trees == 0:
             files = build_tree(rng, corpus, base)
+            vkind, venv = setup_verify(rng, base)
+        vkinds[vkind] += 1
         steps = []
         for _ in range(rng.choices([1, 2, 3, 4], [70, 15, 10, 5])[0]):
             argv, stdin, cwd, extra = gen_case(rng, files)
             mode = rng.choices(["file", "pipe", "idle"], [85, 13, 2])[0]
             steps.append((argv, stdin, cwd, extra, mode))
-        g = run_seq(args.go, base, work, steps, scratch, go_env)
+        g = run_seq(args.go, base, work, steps, scratch, go_env, venv)
         if os.path.exists(golog):
             os.remove(golog)
-        r = run_seq(args.rust, base, work, steps, scratch, rs_env)
+        r = run_seq(args.rust, base, work, steps, scratch, rs_env, venv)
         logged = open(golog, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(golog) else []
         calls = len(logged)
         for line in logged:
-            why = "verify" if "--verify" in line else "drop --match" if "--match" in line else " ".join(line.split()[:2])
+            why = "drop --match" if "--match" in line else "verify" if "--verify" in line else " ".join(line.split()[:2])
             handed_why[why] += 1
+            if len(handed_ex[why]) < 3:
+                handed_ex[why].append(line[:300])
         steps_total += len(steps)
+        verify_steps += sum(1 for st in steps if any(a.startswith("--verify") for a in st[0]))
         handed += calls
         native += len(steps) - min(calls, len(steps))
         for k, (gs, rs) in enumerate(zip(g, r)):
             codes[gs[0]] += 1
+            if any(a.startswith("--verify") for a in steps[k][0]):
+                e = gs[2]
+                vout[next((w for w, m in VERDICTS if m in e), "no check (edit refused)") + f", exit {gs[0]}"] += 1
             if gs[0] == 0 and steps[k][0][0] == "commit":
                 codes["commit_ok"] += 1
             cls = classify(gs, rs)
@@ -769,6 +855,9 @@ def main():
                     kept[key][-1]["tree"] = os.path.join(scratch, "fail-%d" % i)
                 break  # later steps of a diverged sequence would only echo it
     print(json.dumps({"cases": args.n, "steps": steps_total, "native_steps": native, "handed_to_go": handed, "handed_why": dict(handed_why),
+                      "handed_examples": dict(handed_ex),
+                      "verify_setups": dict(vkinds), "verify_steps": verify_steps,
+                      "verify_outcomes": dict(sorted(vout.items())),
                       "diffs": sum(fails.values()), "go_exit_codes": {str(k): v for k, v in codes.items()},
                       "classes": dict(fails)}, indent=1))
     with open(os.path.join(scratch, "failures.json"), "w") as f:

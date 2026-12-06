@@ -32,8 +32,9 @@
 #      (oracle.py) at a CI-sized case count
 #   5. rs-shared-index: Go and Rust alternating and racing on one index
 #   6. the edit commands (rust/SPIKE-step4-edit.md): the CLI oracle
-#      (oracle.py: every replace/insert/drop/create form, sequences, files,
-#      modes, RNAV_HOME and lock files compared), rsdiff-edit's mutation
+#      (oracle.py: every replace/insert/drop/create form, --verify with each
+#      kind of check, sequences, files, modes, RNAV_HOME and lock files
+#      compared), rsdiff-edit's mutation
 #      lists on the edit corpus and on a copy of this repo, rs-edit-crash
 #      (abort at every commit step, random kills, recovery), and the Go
 #      concurrency e2e tests with Go and Rust processes interleaved

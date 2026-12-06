@@ -220,3 +220,138 @@ left are behind cfg: getuid, the rename-over-directory check, dir fsync.
   owners).
 - `--verify` (4b), `drop --match` (4c), `rename`/`set` stay with Go.
 - Non-UTF-8 paths are handed to Go (as everywhere in the port).
+
+# Step 4b, part 2: `--verify` on the native commits
+
+Dates 2026-12-06 (VM clock, UTC), Linux arm64 VM. `handoff::NATIVE`
+untouched.
+
+## What changed
+
+- **No more hand-off for `--verify`.** `verify_seam` is gone; every commit
+  form above runs `--verify`, `--verify=all` and `--verify=related` in Rust,
+  and `--verify=<other>` exits 2 with Go's message.
+- **One output model on top of the other.** `edit/cmd.rs` keeps its
+  `out`/`err` buffers and `exit()`; `with_out` lends them to verify.rs as an
+  `Out` (moved in, what is left moved back). `take_verify` calls
+  `verify::take_verify` (the mode kept in a static for the commit tail, as
+  Go passes `verify` down); `run_verify` (afterCommit's last call, and
+  `commit create`) calls `verify::run_verify`, which writes the command's
+  output so far before the check starts, as Go had printed it, and exits 1
+  (failed, or no sh for a hook on Windows) or 3 (no check configured, the
+  edit applied) through `exit()`. Exit 0 otherwise.
+- **One warnGenerated.** cmd.rs's copies of `GENERATED_NAMES`,
+  `generated_why` and `warn_generated` are gone; the "plan touches" and
+  "edited" warnings come from `verify::warn_generated`.
+- **fsx::rename is Go's os.Rename on every OS** (the flagged item). The
+  index writer, `verify --save` and the edit transaction now share one
+  implementation: Unix, the EEXIST check over a directory (moved from
+  txn.rs); Windows, `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` on
+  `fixLongPath`'d names (moved from txn.rs, plus Go's `addExtendedPrefix`,
+  which txn.rs's version lacked: it fell back to std for names of 248 bytes
+  or more), under atomic.Rename's backoff on errors 5/32/33. So the index
+  writer no longer replaces a target held open without FILE_SHARE_DELETE
+  (or read-only) that Go would refuse and retry: it now retries and fails
+  exactly as Go. Go skips the prefix when its process is long-path aware;
+  a Rust process is not, so it always prefixes, which names the same file.
+  Windows-only unit tests (run by the `native` CI job's `cargo test -p
+  rnav`): Go's TestAddExtendedPrefix cases verbatim, and a rename over a
+  read-only target and over one open without FILE_SHARE_DELETE refused
+  (ERROR_ACCESS_DENIED / sharing violation, after the ~1 s retry), then a
+  rename into a dir past MAX_PATH.
+
+## Harnesses
+
+- **oracle.py**: each generated tree gets a check (`setup_verify`): none
+  (exit 3), none but a detectable one (Makefile, package.json, Cargo.toml),
+  a `.rnav/verify` hook (passing; failing with go/tsc/Python addresses,
+  missing files and `./` paths; echoing RNAV_CHANGED_FILES /
+  RNAV_RELATED_TESTS / pwd; sleeping 1 s; editing tracked and untracked
+  files, passing or failing; interleaving stdout and stderr with no final
+  newline; `kill -9 $PPID`, which checks the output was written before the
+  check ran; not executable), RNAV_VERIFY_CMD (six commands: passing,
+  failing, blank, slow, one that edits a file), or `go vet ./...` via a
+  go.mod (GOFLAGS=-p=1, so its output order is fixed). Half the trees are
+  real git repos, so the side-effect report runs; their `.git` is left out of
+  the tree comparison (git status rewrites its index's stat data).
+  `--verify`, `--verify=related`, `--verify=all`, `--verify=bogus` go on
+  every commit form (insert, drop, create, symbol and range replaces too),
+  a quarter of the cases. go test's run time and `(cached)` are normalised.
+  Trees are now 8 cases each (was 25), so more setups are seen per run. The
+  output adds `verify_setups` and `verify_outcomes`. Harness fix: the
+  counting wrapper (RNAV_GO on the Rust side) now dies by SIGKILL when its
+  Go child did, instead of exiting 255.
+- **rsdiff-edit**: `&<bash line>` runs a line as is, with `"$B"` for rnav,
+  so a line can set RNAV_VERIFY_CMD or GOFLAGS. `edit-synthetic.txt` gains
+  27 lines (from a clean tree): exit 3 with and without a detected check, a
+  bad `--verify=`, `--verify=related` from a subdir, RNAV_VERIFY_CMD passing,
+  failing with addresses, blank, slow, writing a file, a repo-wide `--all`
+  under verify; `.rnav/verify` beating RNAV_VERIFY_CMD, a hook editing
+  tracked (a generated one included) and 9 untracked files, a related hook,
+  a hook that is not executable, a hook killing rnav; then `go vet ./...` via
+  a go.mod, failing with an address, passing with `go test ./other`
+  (related), and on a created file. `edit-rnav.txt` gains `go vet ./...` on
+  this repo failing (a renamed exported func) and `--verify=related`'s
+  `go test ./internal/atomic`, and a hook run from a subdir. That costs
+  about two minutes (two whole-repo vets per side).
+- **Concurrency e2e**: `TestConcurrent_CommitsWithVerify`: two processes
+  (Go and Rust alternating under RNAV_E2E_RUST) commit to one file with
+  `--verify`, a slow hook appending to a log: every landed commit says
+  `verify: OK (.rnav/verify)` and ran exactly one check, a refused one ran
+  none, no edit lost.
+
+## Results
+
+CLI oracle (Go vs `RNAV_RS_NATIVE=plan,commit`; RNAV_GO is the counting
+wrapper, so a hand-off is seen):
+
+| run | cases | steps | with --verify | handed to Go | diffs |
+|---|---:|---:|---:|---:|---:|
+| seed 2 (first wiring) | 400 | 583 | 134 | 5 | 0 |
+| seed 21 | 2,000 | 3,054 | 771 | 13 | 1 → 0 (harness: the wrapper's exit after a SIGKILL) |
+| seed 21, after both fixes | 2,000 | 3,054 | 771 | 11 (all `drop --match`) | **0** |
+| seed 22 | 1,500 | 2,268 | 575 | 14 (all `drop --match`) | **0** |
+
+Seed 21's verify steps: 99 FAILED (exit 1), 57 OK, 56 NOT RUN (exit 3),
+86 bad `--verify=` (exit 2), 21 killed mid-check by the hook (-9), the rest
+edits refused before any check (exit 1/2, as Go). Setups seen: 135 trees
+with a hook, 42 RNAV_VERIFY_CMD, 27 go vet, 46 none/detect.
+
+One real fix found on the way: `paths_utf8` (the hand-off check for
+arguments that are not UTF-8) ran before `--verify` was stripped, so
+`--old --verify <bytes>` took `--verify` as --old's value and the text as a
+path, and handed the commit to Go. Go's takeVerify strips it first; so does
+`paths_utf8` now. (Output was identical either way; the hand-off was not
+needed.)
+
+rsdiff-edit: edit-synthetic.txt 102/102 identical (Go exits 59×0, 25×1,
+13×2, 4×3, 1×-9), edit-rnav.txt 24/24. Concurrency e2e mixed
+(RNAV_E2E_RUST): all `TestConcurrent_*` pass, the new one with retries on
+both sides (e.g. 0 A, 2 B refused and retried).
+
+Gates: go test ./..., go vet, gofmt, cargo fmt --check, cargo clippy
+--workspace --all-targets -D warnings, cargo clippy -p rnav --all-targets
+-D warnings for x86_64-pc-windows-msvc and aarch64-apple-darwin, cargo test:
+clean. Full `scripts/rs-ci-diff`: **all differential checks passed** (every
+step; step 6's oracle 235 steps, 61 with --verify, 0 handed to Go, 0 diffs;
+rs-edit-crash clean; verify_diff 267/267). That run was on the binary before
+the `paths_utf8` fix; after it the oracle (seeds 21, 22), rsdiff-edit and
+the mixed e2e were rerun as above.
+
+## Go behaviours matched, worth knowing
+
+- A check that edits files while another rnav commits reports the other
+  commit's writes as its own side effects (the snapshot is the whole tree's
+  git status); in Go too.
+- `drop --match … --verify` still goes to Go (step 4c) with the rest of the
+  invocation.
+
+## Left
+
+- A path containing U+10FF00..U+10FFFF (valid UTF-8) is read by verify.rs
+  as a bstr escape: the generated-file check and RNAV_CHANGED_FILES would
+  see another name (SPIKE-step4-verify-changed.md, "bstr"). Not in any list.
+- macOS and Windows: clippy here; the `native` job runs the oracle,
+  rsdiff-edit (the `&` lines need bash, which Git Bash has; the `kill`
+  hook is left out of the oracle on Windows) and the Windows-only fsx
+  tests.

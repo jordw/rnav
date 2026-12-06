@@ -20,7 +20,7 @@ run natively when switched on (`RNAV_RS_NATIVE=orient,focus`;
 `SPIKE-step2-orient-focus.md`). All three, on every OS.
 The single-file edits, `plan`/`commit replace`, `commit insert`,
 `plan`/`commit drop --in a range` and `commit create`, also run natively on
-every OS (`RNAV_RS_NATIVE=plan,commit`; `SPIKE-step4-edit.md`: `drop --match`,
+every OS, `--verify` included (`RNAV_RS_NATIVE=plan,commit`; `SPIKE-step4-edit.md`: `drop --match`,
 `rename` and `set` are still handed to Go), and so do `verify` and `changed`
 (`RNAV_RS_NATIVE=verify,changed`; `SPIKE-step4-verify-changed.md`);
 `verify.rs` is the `--verify` library the native commit paths call. The

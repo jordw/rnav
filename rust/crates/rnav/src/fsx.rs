@@ -9,8 +9,11 @@
 //!   would make the writer's rename over the file fail;
 //! - mtimes as Go's ModTime().UnixNano() (Windows: FILETIME, 100 ns);
 //! - positional reads and writes (pread/pwrite; seek_read/seek_write);
-//! - atomic.Rename: on Windows a rename over a file another process has open
-//!   is retried with Go's backoff (rename_windows.go: errors 5, 32, 33).
+//! - atomic.Rename: os.Rename as Go makes it (Unix: EEXIST over a directory;
+//!   Windows: MoveFileExW on long-path-prefixed names, not std's POSIX-
+//!   semantics fallback), and on Windows a rename over a file another process
+//!   has open is retried with Go's backoff (rename_windows.go: errors 5, 32,
+//!   33). The index writer and the edit transaction both use it.
 
 use std::fs;
 use std::io;
@@ -171,21 +174,98 @@ pub fn write_all_at(f: &fs::File, buf: &[u8], off: u64) -> io::Result<()> {
     }
 }
 
-/// atomic.Rename: os.Rename, retried on Windows while another process holds
-/// the target (or source) open without FILE_SHARE_DELETE.
+/// atomic.Rename: os.Rename (`os_rename`), retried on Windows while another
+/// process holds the target (or source) open without FILE_SHARE_DELETE.
 pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
     const BACKOFF_MS: [u64; 7] = [10, 20, 40, 80, 150, 300, 400];
     let retryable = |e: &io::Error| cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33));
-    let mut r = fs::rename(from, to);
+    let mut r = os_rename(from, to);
     for ms in BACKOFF_MS {
         match &r {
             Err(e) if retryable(e) => {}
             _ => return r,
         }
         std::thread::sleep(std::time::Duration::from_millis(ms));
-        r = fs::rename(from, to);
+        r = os_rename(from, to);
     }
     r
+}
+
+/// os.Rename on Unix (os/file_unix.go): a rename over a directory is refused
+/// with EEXIST unless the two names are one file (a case-only rename); an
+/// error reading `from` then wins.
+#[cfg(unix)]
+fn os_rename(from: &Path, to: &Path) -> io::Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    if let Ok(fi) = fs::symlink_metadata(to) {
+        if fi.is_dir() {
+            let ofi = fs::symlink_metadata(from)?;
+            if to.as_os_str() == from.as_os_str() || fi.dev() != ofi.dev() || fi.ino() != ofi.ino() {
+                return Err(io::Error::from_raw_os_error(17)); // EEXIST
+            }
+        }
+    }
+    fs::rename(from, to)
+}
+
+/// os.Rename on Windows (os/file_windows.go): MoveFileExW with
+/// MOVEFILE_REPLACE_EXISTING on the fixLongPath'd names. Not std's
+/// fs::rename: after ACCESS_DENIED it retries with FileRenameInfoEx (POSIX
+/// semantics), which replaces a read-only target, or one open without
+/// FILE_SHARE_DELETE, that Go's rename refuses (and atomic.Rename retries).
+#[cfg(windows)]
+fn os_rename(from: &Path, to: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
+    }
+    let w = |p: &Path| fix_long_path(p).as_os_str().encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+    let (a, b) = (w(from), w(to));
+    if unsafe { MoveFileExW(a.as_ptr(), b.as_ptr(), 1) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// os.fixLongPath (addExtendedPrefix, os/path_windows.go): a name of 248
+/// bytes or more (a relative one counted with the working directory) gets
+/// the `\\?\` prefix (`\\?\UNC\` for `\\host\share`) on its
+/// GetFullPathNameW form; device paths (`\\.\`) are made full but not
+/// prefixed; prefixed names and failures are left as they are. Go skips this
+/// when its process may use long paths (CanUseLongPaths); a Rust process is
+/// not long-path aware, so it always prefixes, which names the same file.
+#[cfg(windows)]
+fn fix_long_path(p: &Path) -> std::path::PathBuf {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    let w: Vec<u16> = p.as_os_str().encode_wide().collect();
+    let sep = |c: u16| c == u16::from(b'\\') || c == u16::from(b'/');
+    let q = u16::from(b'?');
+    if w.len() >= 4
+        && (w[..4] == [u16::from(b'\\'), q, q, u16::from(b'\\')] || (sep(w[0]) && sep(w[1]) && w[2] == q && sep(w[3])))
+    {
+        return p.to_path_buf();
+    }
+    let s = p.to_string_lossy();
+    let mut n = s.len(); // Go's len(path): UTF-8 bytes, U+FFFD for a lone surrogate
+    if !crate::gopath::OS.is_abs(&s) {
+        n += std::env::current_dir().map(|d| d.to_string_lossy().len()).unwrap_or(0) + 1;
+    }
+    if n < 248 {
+        return p.to_path_buf();
+    }
+    let two = w.len() >= 2 && sep(w[0]) && sep(w[1]);
+    let device = two && w.len() >= 4 && w[2] == u16::from(b'.') && sep(w[3]);
+    let Ok(full) = std::path::absolute(p) else { return p.to_path_buf() }; // GetFullPathNameW
+    let fw: Vec<u16> = full.as_os_str().encode_wide().collect();
+    let out: Vec<u16> = if device {
+        fw
+    } else if two {
+        "\\\\?\\UNC".encode_utf16().chain(fw[1..].iter().copied()).collect()
+    } else {
+        "\\\\?\\".encode_utf16().chain(fw.iter().copied()).collect()
+    };
+    std::ffi::OsString::from_wide(&out).into()
 }
 
 #[cfg(test)]
@@ -208,5 +288,108 @@ mod tests {
         rename(&p, &q).unwrap();
         assert!(mtime_nanos(&fs::metadata(&q).unwrap()) > 0);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Go's TestAddExtendedPrefix (os/path_windows_test.go), same cases and
+    /// substitutions.
+    #[cfg(windows)]
+    #[test]
+    fn fix_long_path_matches_go() {
+        let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+        let drive = cwd[..2].to_lowercase();
+        let cwd = cwd[3..].to_lowercase();
+        let very_long = format!("l{}ng", "o".repeat(500));
+        let cases = [
+            (r"C:\long\foo.txt", r"\\?\C:\long\foo.txt"),
+            (r"C:/long/foo.txt", r"\\?\C:\long\foo.txt"),
+            (r"C:\\\long///foo.txt", r"\\?\C:\long\foo.txt"),
+            (r"C:\long\.\foo.txt", r"\\?\C:\long\foo.txt"),
+            (r"C:\long\..\foo.txt", r"\\?\C:\foo.txt"),
+            (r"C:\long\..\..\foo.txt", r"\\?\C:\foo.txt"),
+            (r"C:long\foo.txt", r"\\?\C:\cwd\long\foo.txt"),
+            (r"C:long/foo.txt", r"\\?\C:\cwd\long\foo.txt"),
+            (r"C:long///foo.txt", r"\\?\C:\cwd\long\foo.txt"),
+            (r"C:long\.\foo.txt", r"\\?\C:\cwd\long\foo.txt"),
+            (r"C:long\..\foo.txt", r"\\?\C:\cwd\foo.txt"),
+            (r"\long\foo.txt", r"\\?\C:\long\foo.txt"),
+            (r"/long/foo.txt", r"\\?\C:\long\foo.txt"),
+            (r"\long///foo.txt", r"\\?\C:\long\foo.txt"),
+            (r"\long\.\foo.txt", r"\\?\C:\long\foo.txt"),
+            (r"\long\..\foo.txt", r"\\?\C:\foo.txt"),
+            (r"long\foo.txt", r"\\?\C:\cwd\long\foo.txt"),
+            (r"long/foo.txt", r"\\?\C:\cwd\long\foo.txt"),
+            (r"long///foo.txt", r"\\?\C:\cwd\long\foo.txt"),
+            (r"long\.\foo.txt", r"\\?\C:\cwd\long\foo.txt"),
+            (r"long\..\foo.txt", r"\\?\C:\cwd\foo.txt"),
+            (r".\long\foo.txt", r"\\?\C:\cwd\long\foo.txt"),
+            (r"\\srv\share\long", r"\\?\UNC\srv\share\long"),
+            (r"//srv/share/long", r"\\?\UNC\srv\share\long"),
+            (r"/\srv/share/long", r"\\?\UNC\srv\share\long"),
+            (r"\\srv\share\long\", r"\\?\UNC\srv\share\long\"),
+            (r"\\srv\share\bar\.\long", r"\\?\UNC\srv\share\bar\long"),
+            (r"\\srv\share\bar\..\long", r"\\?\UNC\srv\share\long"),
+            (r"\\srv\share\bar\..\..\long", r"\\?\UNC\srv\share\long"),
+            (r"\\.\C:\long\foo.txt", r"\\.\C:\long\foo.txt"),
+            (r"//./C:/long/foo.txt", r"\\.\C:\long\foo.txt"),
+            (r"/\./C:/long/foo.txt", r"\\.\C:\long\foo.txt"),
+            (r"\\.\C:\long///foo.txt", r"\\.\C:\long\foo.txt"),
+            (r"\\.\C:\long\.\foo.txt", r"\\.\C:\long\foo.txt"),
+            (r"\\.\C:\long\..\foo.txt", r"\\.\C:\foo.txt"),
+            (r"C:\short.txt", r"C:\short.txt"),
+            (r"C:\", r"C:\"),
+            (r"C:", r"C:"),
+            (r"\\srv\path", r"\\srv\path"),
+            (r"long.txt", r"\\?\C:\cwd\long.txt"),
+            (r"C:long.txt", r"\\?\C:\cwd\long.txt"),
+            (r"C:\long\.\bar\baz", r"\\?\C:\long\bar\baz"),
+            (r"C:long\.\bar\baz", r"\\?\C:\cwd\long\bar\baz"),
+            (r"C:\long\..\bar\baz", r"\\?\C:\bar\baz"),
+            (r"C:long\..\bar\baz", r"\\?\C:\cwd\bar\baz"),
+            (r"C:\long\foo\\bar\.\baz\\", r"\\?\C:\long\foo\bar\baz\"),
+            (r"C:\long\..", r"\\?\C:\"),
+            (r"C:\.\long\..\.", r"\\?\C:\"),
+            (r"\\?\C:\long\foo.txt", r"\\?\C:\long\foo.txt"),
+            (r"\\?\C:\long/foo.txt", r"\\?\C:\long/foo.txt"),
+        ];
+        for (inp, want) in cases {
+            let inp = inp.replace("long", &very_long).to_lowercase().replace("c:", &drive);
+            let want = want.replace("long", &very_long).to_lowercase().replace("c:", &drive).replace("cwd", &cwd);
+            let got = fix_long_path(Path::new(&inp)).to_string_lossy().to_lowercase();
+            assert_eq!(got, want, "fix_long_path({})", inp.replace(&very_long, "long"));
+        }
+    }
+
+    /// Go's os.Rename refuses what std's POSIX-semantics fallback would do:
+    /// replacing a read-only target, or one open without FILE_SHARE_DELETE
+    /// (atomic.Rename retries those for ~1 s, then gives up with the error).
+    /// A name past MAX_PATH renames (the `\\?\` prefix).
+    #[cfg(windows)]
+    #[test]
+    fn rename_as_go_on_windows() {
+        let dir = std::env::temp_dir().join(format!("rnav-fsx-win-{}", std::process::id()));
+        mkdir_all_private(&dir).unwrap();
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        fs::write(&a, b"new").unwrap();
+        fs::write(&b, b"old").unwrap();
+        let mut perm = fs::metadata(&b).unwrap().permissions();
+        perm.set_readonly(true);
+        fs::set_permissions(&b, perm.clone()).unwrap();
+        assert_eq!(rename(&a, &b).unwrap_err().raw_os_error(), Some(5));
+        assert_eq!(fs::read(&b).unwrap(), b"old");
+        #[allow(clippy::permissions_set_readonly_false)]
+        perm.set_readonly(false);
+        fs::set_permissions(&b, perm).unwrap();
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let _held = fs::OpenOptions::new().read(true).share_mode(1 | 2).open(&b).unwrap(); // no FILE_SHARE_DELETE
+            assert!(rename(&a, &b).is_err());
+        }
+        rename(&a, &b).unwrap();
+        assert_eq!(fs::read(&b).unwrap(), b"new");
+        let deep = dir.join("d".repeat(200)).join("e".repeat(200));
+        mkdir_all_private(&deep).unwrap_or_else(|_| fs::create_dir_all(fix_long_path(&deep)).unwrap());
+        rename(&b, &deep.join("c")).unwrap();
+        assert_eq!(fs::read(fix_long_path(&deep.join("c"))).unwrap(), b"new");
+        let _ = fs::remove_dir_all(fix_long_path(&dir));
     }
 }

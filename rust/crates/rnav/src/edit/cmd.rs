@@ -5,22 +5,24 @@
 //! What runs natively: `plan replace`, `commit replace` (every form: blocks
 //! on stdin or `--edits`, `<<<<<<< <path>` scopes, `--old/--new` with
 //! @file/@-/@@, `--all`, `--in file:Symbol`, `--in file:lo-hi`), `commit
-//! insert`, `plan/commit drop --in file:lo-hi` and `commit create`.
+//! insert`, `plan/commit drop --in file:lo-hi` and `commit create`, with
+//! `--verify` / `--verify=all` / `--verify=related` (verify.rs's library:
+//! `take_verify`, `warn_generated`, `run_verify`, on this module's buffers).
 //!
 //! What is handed to Go whole, before anything is read or written: any other
 //! plan/commit subcommand (rename, set: other steps), `drop --match` (step
-//! 4c), any commit with `--verify` (step 4b: see `verify_seam`), an argument
-//! that is not UTF-8 where a path is expected, and a host where no big-stack
-//! thread starts. After stdin was read, a walk that met a path that is not
+//! 4c), an argument that is not UTF-8 where a path is expected, and a host
+//! where no big-stack thread starts. After stdin was read, a walk that met a path that is not
 //! UTF-8 still hands off (before any write), with stdin replayed to Go.
 
-use super::bytes_util::contains;
 use super::diff;
 use super::plan::{self, BatchErr, Edit, Plan};
 use super::txn;
+use crate::files::{Exit, Out};
 use crate::gocompat::{atoi, decode_rune, quote, trim_space};
 use crate::gopath::{self, OS};
 use crate::tabwriter::TabWriter;
+use crate::verify;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
@@ -135,9 +137,6 @@ pub fn run(args: Vec<OsString>) -> ! {
     if !native || (sub == b"drop" && rest.iter().any(|a| a == b"--match")) {
         hand_off();
     }
-    if cmd == "commit" && verify_seam(&rest) {
-        hand_off();
-    }
     if !paths_utf8(&rest) {
         hand_off();
     }
@@ -163,29 +162,44 @@ pub fn run(args: Vec<OsString>) -> ! {
     }
 }
 
-/// The seam for `--verify` (step 4b ports Go's runVerify as a library
-/// call). Until then a commit carrying `--verify` or `--verify=…` (takeVerify's
-/// spellings) is handed to Go whole, before anything is read or written.
-/// When 4b lands: return false here, have `take_verify` return the mode, and
-/// replace `run_verify` below with the library call.
-fn verify_seam(args: &[Arg]) -> bool {
-    args.iter().any(|a| a == b"--verify" || a.starts_with(b"--verify="))
+/// The verify mode takeVerify found (`run_verify` reads it at the end).
+static VERIFY: Mutex<verify::Mode> = Mutex::new(verify::Mode::Off);
+
+/// Runs `f` on an `Out` holding this command's buffered output, then puts
+/// what is left back (verify.rs's output model on top of `out`/`err`).
+fn with_out<R>(f: impl FnOnce(&mut Out) -> R) -> R {
+    let mut o =
+        Out { stdout: std::mem::take(&mut *OUT.lock().unwrap()), stderr: std::mem::take(&mut *ERR.lock().unwrap()) };
+    let r = f(&mut o);
+    OUT.lock().unwrap().splice(0..0, o.stdout);
+    ERR.lock().unwrap().splice(0..0, o.stderr);
+    r
 }
 
-/// runVerify with verify off (the only mode that reaches this port, see
-/// `verify_seam`): nothing to run.
-fn run_verify(_root: &str, _changed: &[String]) {}
+/// runVerify: `verify::run_verify` with the mode `take_verify` found. It
+/// writes the command's output so far before the check starts, as Go had
+/// printed it; exits 1 (check failed) or 3 (no check configured, the edit
+/// stays applied) as Go's os.Exit does.
+fn run_verify(root: &str, changed: &[String]) {
+    let mode = *VERIFY.lock().unwrap();
+    if let Err(Exit(code)) = with_out(|o| verify::run_verify(root, mode, changed, o)) {
+        exit(code);
+    }
+}
 
 /// Every argument this port uses as a path must be UTF-8 (paths are Strings
 /// here); text values (--old/--new/--content/--edits) may be any bytes.
+/// `--verify…` is left out first, as takeVerify strips it before the flags
+/// are read (`--old --verify <text>`: the text is --old's).
 fn paths_utf8(args: &[Arg]) -> bool {
+    let args: Vec<&Arg> = args.iter().filter(|a| *a != b"--verify" && !a.starts_with(b"--verify=")).collect();
     let mut i = 0;
     while i < args.len() {
         if matches!(args[i].as_slice(), b"--old" | b"--new" | b"--content" | b"--edits") && i + 1 < args.len() {
             i += 2;
             continue;
         }
-        if std::str::from_utf8(&args[i]).is_err() {
+        if std::str::from_utf8(args[i]).is_err() {
             return false;
         }
         i += 1;
@@ -276,9 +290,16 @@ fn check_cmd_flags(cmd: &str, args: &[Arg]) {
     }
 }
 
-/// takeVerify, verify off (a commit with --verify never gets here).
+/// takeVerify: strips --verify / --verify=all / --verify=related (the mode
+/// is kept for `run_verify`); any other `--verify=…` exits 2.
 fn take_verify(args: &[Arg]) -> Vec<Arg> {
-    args.to_vec()
+    match with_out(|o| verify::take_verify(args, o)) {
+        Ok((rest, mode)) => {
+            *VERIFY.lock().unwrap() = mode;
+            rest
+        }
+        Err(Exit(code)) => exit(code),
+    }
 }
 
 /// mustWd: the repo root around the working directory.
@@ -653,61 +674,9 @@ fn focus_lines(file: &str, lo: i64, hi: i64) {
 
 // ----------------------------------------------------- generated warnings
 
-const GENERATED_NAMES: &[(&str, &str)] = &[
-    ("Gemfile.lock", "lock file — change via bundle"),
-    ("package-lock.json", "lock file — change via npm"),
-    ("npm-shrinkwrap.json", "lock file — change via npm"),
-    ("yarn.lock", "lock file — change via yarn"),
-    ("pnpm-lock.yaml", "lock file — change via pnpm"),
-    ("bun.lockb", "lock file — change via bun"),
-    ("go.sum", "checksum file — change via go mod"),
-    ("Cargo.lock", "lock file — change via cargo"),
-    ("poetry.lock", "lock file — change via poetry"),
-    ("Pipfile.lock", "lock file — change via pipenv"),
-    ("uv.lock", "lock file — change via uv"),
-    ("composer.lock", "lock file — change via composer"),
-    ("Podfile.lock", "lock file — change via pod"),
-    ("Package.resolved", "lock file — change via swift package"),
-    ("flake.lock", "lock file — change via nix flake"),
-];
-
-/// generatedWhy.
-fn generated_why(path: &str) -> String {
-    let base = OS.base(path);
-    if let Some((_, why)) = GENERATED_NAMES.iter().find(|(n, _)| *n == base) {
-        return why.to_string();
-    }
-    for suf in [".pb.go", "_pb2.py", ".min.js", ".min.css", ".g.dart", ".generated.ts"] {
-        if base.ends_with(suf) {
-            return format!("generated code ({suf})");
-        }
-    }
-    let Ok(mut f) = fs::File::open(path) else { return String::new() };
-    let mut head = vec![0u8; 1024];
-    let n = f.read(&mut head).unwrap_or(0); // one read call, as Go's f.Read
-    head.truncate(n);
-    if contains(&head, b"DO NOT EDIT") || contains(&head, b"@generated") {
-        return "marked generated in its header".into();
-    }
-    String::new()
-}
-
-/// warnGenerated.
+/// warnGenerated (verify.rs holds the one implementation).
 fn warn_generated(root: &str, verb: &str, files: &[String]) {
-    let mut seen = std::collections::HashSet::new();
-    for f in files {
-        let abs = if OS.is_abs(f) { f.clone() } else { OS.join(&[root, f]) };
-        if !seen.insert(abs.clone()) {
-            continue;
-        }
-        let why = generated_why(&abs);
-        if !why.is_empty() {
-            eout!(
-                "warning: {verb} {} — a generated file ({why}); regenerate it with its tool rather than editing by hand\n",
-                rel_path(&abs, root)
-            );
-        }
-    }
+    with_out(|o| verify::warn_generated(root, verb, files, o));
 }
 
 fn plan_files(pl: &Plan) -> Vec<String> {
