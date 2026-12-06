@@ -21,26 +21,11 @@ Renames show how this plays out. If a function is called in 80 places, rnav list
 
 ## Install
 
-Download the archive for your platform (Linux, macOS or Windows; amd64 or arm64) from the [releases page](https://github.com/jordw/rnav/releases). Unpack it and put `rnav` on your `PATH`:
-
 ```sh
-tar -xzf rnav_vX.Y.Z_linux_amd64.tar.gz
-install -m 0755 rnav_vX.Y.Z_linux_amd64/rnav ~/.local/bin/
+curl -fsSL https://raw.githubusercontent.com/jordw/rnav/main/install.sh | sh
 ```
 
-Or build it with Rust:
-
-```sh
-cargo install --locked --git https://github.com/jordw/rnav rnav
-```
-
-Then tell your agent about it:
-
-```sh
-rnav install
-```
-
-This adds a short set of instructions to `~/.claude/CLAUDE.md`. Use `--target <file>` for other agents (for example `~/.codex/AGENTS.md`), and `--uninstall` to remove it.
+That's it. The script installs `rnav` to `~/.local/bin` and tells your agent (Claude Code) how to use it. Already have Rust? `cargo install --locked --git https://github.com/jordw/rnav rnav` works too; then run `rnav install`.
 
 ## A quick tour
 
