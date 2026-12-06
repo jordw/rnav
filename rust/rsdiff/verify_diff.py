@@ -572,7 +572,9 @@ def golden_main(a, go, rs, scratch):
         work = os.path.join(scratch, "work", "repo")
         home = os.path.join(scratch, "work", "home")
         res, _, _ = run_side(binary, is_rust, case, work, home, a.v)
-        subs = ([(work, "$WORK"), (home, "$RNAV_HOME"), (scratch, "$SCRATCH")] + gh.uid_subs() +
+        # a relative path from the work tree to / (cmd-env's /abs/z.go) is as deep as the scratch dir
+        up = "../" * len([c for c in work.replace("\\", "/").split("/") if c and not c.endswith(":")])
+        subs = ([(work, "$WORK"), (home, "$RNAV_HOME"), (scratch, "$SCRATCH"), (up, "$UP_TO_ROOT/")] + gh.uid_subs() +
                 gh.hash_subs(gh.tree_paths(work, b"$WORK")))
         for i, (o, e, c) in enumerate(res):
             argv, env, cwd = case["cmds"][i]

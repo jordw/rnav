@@ -49,8 +49,10 @@
 #      kind of check, sequences, files, modes, RNAV_HOME and lock files
 #      compared), rsdiff-edit's mutation
 #      lists on the edit corpus and on a copy of this repo, rs-edit-crash
-#      (abort at every commit step, random kills, recovery), and the Go
-#      concurrency e2e tests with Go and Rust processes interleaved
+#      (abort at every commit step, random kills, recovery), the concurrency
+#      checks with Rust processes racing (rust/rsdiff/concurrency.py), and
+#      (diff mode) the Go e2e tests with Go and Rust processes interleaved.
+#      Golden modes: "this repo" is the pinned corpus; check needs no Go
 #   7. `changed` (rsdiff on this repo's history, fixed and random lists, and
 #      on rust/rsdiff/mkcorpus-changed.sh's history with work-tree mutations)
 #      and `verify` (rust/rsdiff/verify_diff.py: fixtures compared with their
@@ -214,16 +216,33 @@ done
 step "5. one shared index: Go and Rust alternating and racing"
 python3 scripts/rs-shared-index --go "$T/rnav-go$exe" --races 2 --seed "$seed" || bad "rs-shared-index"
 
-step "6. edits: CLI oracle ($((150 * cases)) cases), mutation lists, crash safety, Go+Rust concurrency"
+step "6. edits: CLI oracle ($((150 * cases)) cases), mutation lists, crash safety, concurrency"
+# Golden modes (record/check): "this repo" is the pinned corpus (rust/golden/corpus), for steps 6 and 9.
+if [ $gmode != diff ] && [ ! -d "$T/gpin" ]; then
+  python3 rust/golden/corpus/materialize.py "$T/gpin" --fresh >/dev/null || bad "materialize the pinned corpus (steps 6, 9)"
+fi
+if [ $gmode = diff ]; then ecorpus="internal docs rust/crates/parsers/src"; else ecorpus="$T/gpin/internal $T/gpin/docs $T/gpin/rust/crates/parsers/src"; fi
+# shellcheck disable=SC2086
 python3 rust/crates/editcore/difftest/oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" \
-  --corpus internal docs rust/crates/parsers/src -n $((150 * cases)) --seed "$seed" --scratch "$T/oracle" || bad "edit oracle"
+  --corpus $ecorpus -n $((150 * cases)) --seed "$seed" --scratch "$T/oracle" || bad "edit oracle"
 rust/rsdiff/mkcorpus-edit.sh "$T/editsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editsyn" \
   rust/rsdiff/edit-synthetic.txt rust/rsdiff/bytepaths-edit.txt || bad "rsdiff-edit (edit corpus)"
-mkdir -p "$T/editrepo" && git archive HEAD | tar -x -C "$(cd "$T/editrepo" && pwd)" && (cd "$T/editrepo" && git init -q && git add -A &&
-  git -c user.name=t -c user.email=t@t commit -qm init) || bad "rsdiff-edit setup"
+if [ $gmode = diff ]; then
+  mkdir -p "$T/editrepo" && git archive HEAD | tar -x -C "$(cd "$T/editrepo" && pwd)" && (cd "$T/editrepo" && git init -q && git add -A &&
+    git -c user.name=t -c user.email=t@t commit -qm init) || bad "rsdiff-edit setup"
+else
+  python3 rust/golden/corpus/materialize.py "$T/editrepo" --fresh >/dev/null || bad "rsdiff-edit setup"
+fi
 RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editrepo" rust/rsdiff/edit-rnav.txt || bad "rsdiff-edit (this repo)"
 python3 scripts/rs-edit-crash "$T/rnav-go$exe" "$RNAV_RS" --kills $((10 * cases)) --scratch "$T/crash" || bad "rs-edit-crash"
-RNAV_E2E_RUST=$RNAV_RS go test -count=1 -run 'TestConcurrent' . || bad "concurrency e2e, Go and Rust interleaved"
+# Concurrency: Rust processes racing each other (no Go, no golden); in diff mode also the Go
+# e2e tests with Go and Rust processes interleaved (that mixed part goes with Go).
+if [ $gmode != record ]; then
+  python3 rust/rsdiff/concurrency.py --rust "$RNAV_RS" --scratch "$T/concurrency" || bad "concurrency, Rust processes"
+fi
+if [ $gmode = diff ]; then
+  RNAV_E2E_RUST=$RNAV_RS go test -count=1 -run 'TestConcurrent' . || bad "concurrency e2e, Go and Rust interleaved"
+fi
 step "7. changed: this repo's history (fixed list and $((40 * cases)) random), the synthetic history corpus"
 python3 rust/rsdiff/gen_changed.py . $((40 * cases)) "$seed" > "$T/changed-random.txt" || bad "gen_changed"
 RSDIFF_TMP=$T/rsdiff-changed scripts/rsdiff . rust/rsdiff/changed-rnav.txt "$T/changed-random.txt" || bad "rsdiff changed (this repo)"
@@ -237,11 +256,28 @@ python3 rust/rsdiff/front_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scra
 RS_VCS_AT_BUILD=$T/vcs-at-build scripts/rs-version-check "$T/rnav-go$exe" "$RNAV_RS" "$T/version" || bad "rs-version-check"
 
 step "9. set: structedit core ($((3000 * cases)) documents), CLI oracle ($((150 * cases)) cases), mutation list"
-go build -o "$T/setdump$exe" ./tools/setdump && go run rust/rsdiff/set_seeds.go internal/structedit > "$T/set-seeds.bin" || bad "build setdump / seeds"
-python3 rust/rsdiff/set_diff.py --go-dump "$T/setdump$exe" --rust "$RNAV_RS" --seeds "$T/set-seeds.bin" --corpus . \
-  -n $((500 * cases)) --synth $((2500 * cases)) --seed "$seed" --scratch "$T/setdiff" || bad "set_diff (structedit core)"
-python3 rust/rsdiff/set_oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --go-dump "$T/setdump$exe" \
-  --corpus . -n $((150 * cases)) --seed "$seed" --scratch "$T/setoracle" || bad "set_oracle (plan/commit set)"
+gfrom=${RS_GOLDEN_FROM:-go}
+if [ $gmode = diff ]; then
+  go build -o "$T/setdump$exe" ./tools/setdump && go run rust/rsdiff/set_seeds.go internal/structedit > "$T/set-seeds.bin" || bad "build setdump / seeds"
+  python3 rust/rsdiff/set_diff.py --go-dump "$T/setdump$exe" --rust "$RNAV_RS" --seeds "$T/set-seeds.bin" --corpus . \
+    -n $((500 * cases)) --synth $((2500 * cases)) --seed "$seed" --scratch "$T/setdiff" || bad "set_diff (structedit core)"
+  python3 rust/rsdiff/set_oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --go-dump "$T/setdump$exe" \
+    --corpus . -n $((150 * cases)) --seed "$seed" --scratch "$T/setoracle" || bad "set_oracle (plan/commit set)"
+else
+  # record from Go: Go's setdump answers and probes, and Go's test seeds are frozen again
+  # (rust/golden/corpus/set-seeds.bin); from Rust: rnav __setdump does both, the seeds stay.
+  # check: everything from the goldens, Rust alone.
+  sd=()
+  if [ $gmode = record ] && [ "$gfrom" = go ]; then
+    go build -o "$T/setdump$exe" ./tools/setdump && go run rust/rsdiff/set_seeds.go internal/structedit > rust/golden/corpus/set-seeds.bin ||
+      bad "build setdump / freeze seeds"
+    sd=(--go-dump "$T/setdump$exe")
+  fi
+  python3 rust/rsdiff/set_diff.py ${sd[@]+"${sd[@]}"} --rust "$RNAV_RS" --corpus . \
+    -n $((500 * cases)) --synth $((2500 * cases)) --seed "$seed" --scratch "$T/setdiff" || bad "set_diff (structedit core)"
+  python3 rust/rsdiff/set_oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" ${sd[@]+"${sd[@]}"} \
+    --corpus "$T/gpin" -n $((150 * cases)) --seed "$seed" --scratch "$T/setoracle" || bad "set_oracle (plan/commit set)"
+fi
 rust/rsdiff/mkcorpus-edit.sh "$T/setsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-set python3 scripts/rsdiff-edit "$T/setsyn" \
   rust/rsdiff/set-synthetic.txt || bad "rsdiff-edit (set list)"
 
