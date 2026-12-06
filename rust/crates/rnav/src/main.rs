@@ -25,6 +25,8 @@ mod golower_table;
 mod gomatch;
 mod gopath;
 mod goregex;
+#[cfg(test)]
+mod gotests_signatures;
 mod handoff;
 mod index;
 mod install;
