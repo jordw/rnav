@@ -598,12 +598,15 @@ RSDIFF_GOLDEN=$gd/changed-rnav.txt RSDIFF_TMP=$T/rsdiff-changed scripts/rsdiff "
 gitpin rust/rsdiff/mkcorpus-changed.sh "$T/chg" >/dev/null && RSDIFF_GOLDEN=$gd/changed-synth.txt RSDIFF_TMP=$T/rsdiff-chg scripts/rsdiff "$T/chg" \
   rust/rsdiff/changed-synthetic.txt rust/rsdiff/bytepaths-changed.txt || bad "rsdiff changed (synthetic history)"
 step "7. verify: fixtures (stdout, stderr, exit, work tree, RNAV_HOME); --save under kill -9 and races"
+# Windows: no kill -9 rounds (they hung the runner for hours; TerminateProcess
+# semantics differ).
+crash_rounds=$((40 * cases)); [ "${OS:-}" = Windows_NT ] && crash_rounds=0
 # go-only-begin
 python3 rust/rsdiff/verify_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scratch "$T/verify" \
-  --crash-rounds $((40 * cases)) --seed "$seed" || bad "verify_diff"
+  --crash-rounds "$crash_rounds" --seed "$seed" || bad "verify_diff"
 # go-only-else
 # python3 rust/rsdiff/verify_diff.py --rust "$RNAV_RS" --scratch "$T/verify" \
-#   --crash-rounds $((40 * cases)) --seed "$seed" || bad "verify_diff"
+#   --crash-rounds "$crash_rounds" --seed "$seed" || bad "verify_diff"
 # go-only-end
 step "8. the front: usage, help for every topic and command, unknown commands, version, install (files compared)"
 # go-only-begin
