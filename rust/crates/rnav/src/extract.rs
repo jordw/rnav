@@ -114,7 +114,6 @@ pub fn index_extract(path: &str, data: &[u8]) -> Vec<Sym> {
 /// parseable language, YAML and ERB included, a panic degraded to no
 /// symbols as in Go's safeParse. Call it on a big-stack thread
 /// (`PATCH_STACK`). `path` is the absolute path, as Go passes it.
-#[cfg_attr(not(unix), allow(dead_code))] // orient/focus are Unix-only for now
 pub fn parse_symbols(path: &str, data: &[u8]) -> Vec<parsers::SymbolInfo> {
     parsing(path, || std::panic::catch_unwind(|| parsers::parse_bytes(path, data)).unwrap_or_default())
 }

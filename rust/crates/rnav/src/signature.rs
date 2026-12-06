@@ -63,7 +63,7 @@ pub fn first_top_level_brace(body: &[u8]) -> Option<usize> {
 pub fn path_ext(p: &str) -> &str {
     let b = p.as_bytes();
     let mut i = b.len();
-    while i > 0 && b[i - 1] != b'/' {
+    while i > 0 && !crate::gopath::OS.is_sep(b[i - 1]) {
         i -= 1;
         if b[i] == b'.' {
             return &p[i..];

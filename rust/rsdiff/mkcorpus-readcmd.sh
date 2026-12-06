@@ -77,6 +77,7 @@ printf 'package server\n\nfunc NoNewline() {\n}' > go/nonl.go
 : > go/empty.go
 printf 'package server\n\n// caf\xe9 \xff\nfunc Latin(s string) string { return "\xe9\xff" }\n\nfunc \xe9t\xe9() {}\n\nfunc K\xe2\x84\xaaelvin() {}\n\nfunc \xc5\xbfort() {}\n' > go/latin1.go
 python3 - <<'P'
+# UTF-8 and LF on every OS (Windows' text mode: the code page and CRLF).
 import random
 r = random.Random(7)
 # 100 and 101 lines: the outline floor.
@@ -88,21 +89,21 @@ for n, name in [(100, "go/hundred.go"), (101, "go/hundred1.go")]:
         i += 1
     while len(body) < n:
         body.append("// pad")
-    open(name, "w").write("\n".join(body[:n]) + "\n")
+    open(name, "w", encoding="utf-8", newline="").write("\n".join(body[:n]) + "\n")
 # A 300-line function and a long file (outline).
 lines = ["package server", "", "func Long() {"] + [f"\t_ = {i}" for i in range(300)] + ["}", ""]
 for i in range(150):
     lines += [f"func G{i}(a, b int) (int, error) {{ return a + b, nil }}"]
 lines += ["type Wide struct {"] + [f"\tF{i} int" for i in range(40)] + ["}"]
-open("go/long.go", "w").write("\n".join(lines) + "\n")
+open("go/long.go", "w", encoding="utf-8", newline="").write("\n".join(lines) + "\n")
 # 1.2 MiB of Go: outside the index (the walk skips files over 1 MiB).
-with open("go/huge.go", "w") as f:
+with open("go/huge.go", "w", encoding="utf-8", newline="") as f:
     f.write("package server\n\nfunc HugeFirst() {\n")
     while f.tell() < 1_250_000:
         f.write(f"\t_ = \"{r.random()}\"\n")
     f.write("}\n\nfunc HugeLast() {}\n")
 # A minified one-line JS file.
-open("js/min.js", "w").write("function a(){return 1}" + "".join(f"function m{i}(x){{return x+{i}}}" for i in range(3000)) + "\n")
+open("js/min.js", "w", encoding="utf-8", newline="").write("function a(){return 1}" + "".join(f"function m{i}(x){{return x+{i}}}" for i in range(3000)) + "\n")
 P
 cp go/server.go ignored/server.go
 cp go/client.go go/x.gen.go
@@ -111,7 +112,8 @@ printf 'package sub\n\nfunc Close() {}\n\ntype Server struct{}\n' > go/sub/sub.g
 ln -s server.go go/link.go
 echo 'not a dir' > dir.go/inner.txt
 printf 'package server\n\nfunc Spaced() {}\n' > 'sp ace/s p.go'
-printf 'package server\n\nfunc Coloned() {}\n' > 'go/a:b.go'
+# Windows has no ':' in names (Git Bash maps it to U+F03A, or the write fails).
+printf 'package server\n\nfunc Coloned() {}\n' > 'go/a:b.go' || true
 printf 'package server\n\nfunc Bracketed() {}\n' > 'go/[x].go'
 
 cat > py/models.py <<'E'

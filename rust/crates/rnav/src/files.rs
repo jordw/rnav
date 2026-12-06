@@ -105,34 +105,53 @@ fn check_flags(args: &[Arg], o: &mut Out) -> Result<(), Exit> {
     Ok(())
 }
 
+// ------------------------------------------- dispatch's path helpers
+//
+// Shared by files and orient/focus (readcmd.rs): Go's dispatch and plan
+// helpers on gopath.rs, so both commands treat paths as Go does on the build
+// target (Windows: backslashes, drive letters, case-insensitive Rel).
+
 /// os.Getwd (gopath::getwd).
-fn getwd() -> std::io::Result<PathBuf> {
+pub(crate) fn getwd() -> std::io::Result<PathBuf> {
     gopath::getwd()
 }
 
 /// dispatch.repoRoot: the nearest ancestor holding a .git entry (filepath.Dir
-/// steps, so `C:\` and `\\host\share` end the walk as in Go).
-fn repo_root(dir: &Path) -> PathBuf {
-    let start = gopath::path_string(dir);
-    let mut d = start.clone();
+/// steps, so `C:\` and `\\host\share` end the walk as in Go), else dir.
+pub(crate) fn repo_root(dir: &Path) -> PathBuf {
+    PathBuf::from(repo_root_str(&gopath::path_string(dir)))
+}
+
+/// repoRoot on a path string.
+pub(crate) fn repo_root_str(dir: &str) -> String {
+    let mut d = dir.to_string();
     loop {
         if std::fs::symlink_metadata(OS.join(&[&d, ".git"])).is_ok() {
-            return PathBuf::from(d);
+            return d;
         }
         let parent = OS.dir(&d);
         if parent == d {
-            return dir.to_path_buf();
+            return dir.to_string();
         }
         d = parent;
     }
 }
 
 /// rpath.Rel (filepath.Rel in slash form). None where Go errs.
-fn rel(root: &str, target: &str) -> Option<String> {
+pub(crate) fn rel(root: &str, target: &str) -> Option<String> {
     OS.rpath_rel(root, target)
 }
 
-fn path_base(p: &str) -> &str {
+/// dispatch.relPath: rpath.Rel(root, path), or path itself.
+pub(crate) fn rel_path(path: &str, root: &str) -> String {
+    rel(root, path).unwrap_or_else(|| path.to_string())
+}
+
+/// path.Base (slash paths).
+pub(crate) fn path_base(p: &str) -> &str {
+    if p.is_empty() {
+        return ".";
+    }
     let p = p.trim_end_matches('/');
     if p.is_empty() {
         return "/";
@@ -145,7 +164,7 @@ fn path_base(p: &str) -> &str {
 
 /// cutAddr: the colon that ends an address's file part, stepping over a
 /// drive letter (`C:\x.go:Sym`, `C:/x.go:Sym`) on every OS, as Go does.
-fn cut_addr(s: &str) -> Option<(&str, &str)> {
+pub(crate) fn cut_addr(s: &str) -> Option<(&str, &str)> {
     let b = s.as_bytes();
     let skip = if b.len() >= 3 && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/') && b[0].is_ascii_alphabetic() {
         2
@@ -156,8 +175,9 @@ fn cut_addr(s: &str) -> Option<(&str, &str)> {
     Some((&s[..skip + i], &s[skip + i + 1..]))
 }
 
-/// rebaseArgFrom(root, cwd, arg).
-fn rebase_arg(root: &str, cwd: &str, arg: &str) -> String {
+/// dispatch.rebaseArgFrom(root, cwd, arg): a path (or `path:rest` address)
+/// typed relative to cwd, as a slash path relative to root; else arg.
+pub(crate) fn rebase_arg_from(root: &str, cwd: &str, arg: &str) -> String {
     let rebase = |p: &str| -> Option<String> {
         let p = OS.from_user(p);
         let abs = if OS.is_abs(&p) { p } else { OS.join(&[cwd, &p]) };
@@ -168,9 +188,6 @@ fn rebase_arg(root: &str, cwd: &str, arg: &str) -> String {
         }
         Some(r)
     };
-    if arg.is_empty() {
-        return arg.to_string();
-    }
     if let Some(r) = rebase(arg) {
         return r;
     }
@@ -195,7 +212,7 @@ fn take_scope(root: &str, args: Vec<Arg>) -> (Vec<Arg>, Arg) {
                 // TODO(spike): a non-UTF-8 scope is never rebased (Go would
                 // rebase it if such a path existed).
                 scopes.push(match (&cwd, std::str::from_utf8(s)) {
-                    (Ok(c), Ok(st)) => rebase_arg(root, c, st).into_bytes(),
+                    (Ok(c), Ok(st)) => rebase_arg_from(root, c, st).into_bytes(),
                     _ => s.to_vec(),
                 });
             }
@@ -204,18 +221,20 @@ fn take_scope(root: &str, args: Vec<Arg>) -> (Vec<Arg>, Arg) {
     (rest, scopes.join(&b','))
 }
 
-/// plan.normScope (without the cache).
-fn norm_scope(root: &str, scope: &str) -> String {
+/// plan.normScope (the cache is `scope_norms`).
+pub(crate) fn norm_scope(root: &str, scope: &str) -> String {
     let mut s = OS.clean(&OS.from_user(scope));
+    // abs is the scope as given (cleaned), whichever form s takes.
     let abs = if !OS.is_abs(&s) {
         OS.join(&[root, &s])
     } else {
+        let abs = s.clone();
         if let Some(r) = rel(root, &s) {
             if !r.starts_with("..") {
                 s = r;
             }
         }
-        s.clone()
+        abs
     };
     if gopath::lstat_kind(&abs).is_ok_and(|k| k == gopath::LKind::Symlink) {
         if let Some(target) = gopath::eval_symlinks(&abs) {
@@ -227,20 +246,15 @@ fn norm_scope(root: &str, scope: &str) -> String {
             }
         }
     }
-    finish_norm_scope(OS.to_slash(&s))
-}
-
-fn finish_norm_scope(s: String) -> String {
-    // Go: filepath.ToSlash(s); "." -> ""; TrimSuffix "/"
     if s == "." {
-        return String::new();
+        s = String::new();
     }
-    s.trim_end_matches('/').to_string()
+    OS.to_slash(&s)
 }
 
-/// plan.InScope with a repo-relative file; `norm` holds every part of the
-/// scope normalized (`scope_norms`), so the test is pure and shareable.
-fn in_scope(rel: &str, scope: &str, norm: &HashMap<String, String>) -> bool {
+/// plan.InScope with a repo-relative slash path; `norm` holds every part of
+/// the scope normalized (`scope_norms`), so the test is pure and shareable.
+pub(crate) fn in_scope(rel: &str, scope: &str, norm: &HashMap<String, String>) -> bool {
     if scope.is_empty() {
         return true;
     }
@@ -255,7 +269,7 @@ fn in_scope(rel: &str, scope: &str, norm: &HashMap<String, String>) -> bool {
 }
 
 /// plan.normScope of every part of a (comma-list) scope.
-fn scope_norms(root: &str, scope: &str) -> HashMap<String, String> {
+pub(crate) fn scope_norms(root: &str, scope: &str) -> HashMap<String, String> {
     scope.split(',').filter(|s| !s.is_empty()).map(|s| (s.to_string(), norm_scope(root, s))).collect()
 }
 
@@ -263,7 +277,7 @@ fn scope_norms(root: &str, scope: &str) -> HashMap<String, String> {
 
 /// ondemand.NormalizeRoot: Abs, then EvalSymlinks (Go's, not realpath:
 /// macOS keeps the spelling, Windows gets no `\\?\` prefix), else Clean(abs).
-fn normalize_root(root: &Path) -> PathBuf {
+pub(crate) fn normalize_root(root: &Path) -> PathBuf {
     let r = gopath::path_string(root);
     let r = if r.is_empty() { ".".to_string() } else { r };
     let abs = gopath::abs(&r).unwrap_or(r);
@@ -390,7 +404,7 @@ fn is_glob(p: &[u8]) -> bool {
 }
 
 /// search.MatchGlob.
-fn match_glob(pattern: &[u8], rel: &str) -> bool {
+pub(crate) fn match_glob(pattern: &[u8], rel: &str) -> bool {
     let base = path_base(rel).as_bytes();
     let rel = rel.as_bytes();
     let g = |p: &[u8], n: &[u8]| crate::gomatch::match_bytes(p, n).unwrap_or(false);

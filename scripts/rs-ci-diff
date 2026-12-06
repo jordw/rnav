@@ -54,19 +54,13 @@ RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-shared scripts/rsdiff . rust/rsdiff/common.
 step "1. rsdiff on the synthetic corpus"
 rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_TMP=$T/rsdiff-synth scripts/rsdiff "$T/synth" rust/rsdiff/synthetic.txt rust/rsdiff/platform.txt || bad "rsdiff (synthetic)"
 
-# orient/focus run natively on Unix only (handoff::implemented); on Windows
-# they are handed to Go, so comparing them there would test nothing.
-if [ "${OS:-}" = Windows_NT ]; then
-  step "1. rsdiff orient/focus: skipped (Windows hands them to Go for now)"
-else
-  step "1. rsdiff orient/focus on this repo (fixed lists and $((40 * cases)) random files)"
-  python3 rust/rsdiff/gen_readcmd.py . $((40 * cases)) "$seed" > "$T/readcmd-random.txt" || bad "gen_readcmd"
-  RSDIFF_TMP=$T/rsdiff-readcmd scripts/rsdiff . rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-rnav.txt "$T/readcmd-random.txt" ||
-    bad "rsdiff orient/focus (this repo)"
-  step "1. rsdiff orient/focus on the readcmd corpus (edges; a 32 MiB index, so edits go to the dirty tracker)"
-  rust/rsdiff/mkcorpus-readcmd.sh "$T/rsyn" --big >/dev/null && RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" \
-    rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-synthetic.txt rust/rsdiff/readcmd-dirty.txt || bad "rsdiff orient/focus (readcmd corpus)"
-fi
+step "1. rsdiff orient/focus on this repo (fixed lists and $((40 * cases)) random files)"
+python3 rust/rsdiff/gen_readcmd.py . $((40 * cases)) "$seed" > "$T/readcmd-random.txt" || bad "gen_readcmd"
+RSDIFF_TMP=$T/rsdiff-readcmd scripts/rsdiff . rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-rnav.txt "$T/readcmd-random.txt" ||
+  bad "rsdiff orient/focus (this repo)"
+step "1. rsdiff orient/focus on the readcmd corpus (edges; a 32 MiB index, so edits go to the dirty tracker)"
+rust/rsdiff/mkcorpus-readcmd.sh "$T/rsyn" --big >/dev/null && RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" \
+  rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-synthetic.txt rust/rsdiff/readcmd-dirty.txt || bad "rsdiff orient/focus (readcmd corpus)"
 
 step "1. rsdiff mutations (index-driven search vs the walk), separate and shared homes"
 for mode in sep shared; do

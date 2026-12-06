@@ -96,31 +96,9 @@ impl Error {
     }
 }
 
-/// Go's syscall.Errno strings for the errors a read can meet.
+/// Go's syscall.Errno text (gopath::errno_text).
 pub fn errno_text(e: &std::io::Error) -> String {
-    match e.raw_os_error() {
-        Some(1) => "operation not permitted".into(),
-        Some(2) => "no such file or directory".into(),
-        Some(5) => "input/output error".into(),
-        Some(13) => "permission denied".into(),
-        Some(20) => "not a directory".into(),
-        Some(21) => "is a directory".into(),
-        Some(36) => "file name too long".into(),
-        Some(40) => "too many levels of symbolic links".into(),
-        _ => {
-            let s = e.to_string();
-            match s.find(" (os error") {
-                Some(i) => {
-                    let mut t = s[..i].to_string();
-                    if let Some(c) = t.get(..1) {
-                        t.replace_range(..1, &c.to_lowercase());
-                    }
-                    t
-                }
-                None => s,
-            }
-        }
-    }
+    crate::gopath::errno_text(e)
 }
 
 /// *PathError text: "<op> <path>: <errno>".
@@ -279,7 +257,7 @@ struct IdxSym {
 
 /// store.LoadSymbolIndex, ghost-filtered as loadSymbolIndexCached.
 struct SymIndex {
-    data: memmap2::Mmap,
+    data: crate::fsx::Mapped,
     files: Vec<String>,
     /// filepath.Join(root, files[i]), joined once per file on first use.
     abs: Vec<std::cell::OnceCell<String>>,
@@ -295,11 +273,6 @@ fn u64le(d: &[u8], o: usize) -> u64 {
     u64::from_le_bytes(d[o..o + 8].try_into().unwrap())
 }
 
-/// filepath.Clean (gopath.rs, the build target's flavour).
-fn clean(p: &str) -> String {
-    crate::gopath::OS.clean(p)
-}
-
 impl SymIndex {
     fn load(rnav_dir: &Path) -> Option<SymIndex> {
         // HasSymbolIndex: a valid header with symbols.
@@ -308,8 +281,7 @@ impl SymIndex {
             return None;
         }
         let f = fs::File::open(rnav_dir.join(index::TRIGRAM_FILE)).ok()?;
-        // SAFETY: read-only map of a file rnav replaces only by rename.
-        let data = unsafe { memmap2::Mmap::map(&f) }.ok()?;
+        let data = crate::fsx::map_read(&f).ok()?;
         let len = data.len() as u64;
         // The header was validated against this file's size by read_header;
         // a file swapped in between is re-checked here.
@@ -444,7 +416,7 @@ impl SymIndex {
 
 /// filepath.Join(root, rel) for an absolute root.
 pub fn join(root: &str, rel: &str) -> String {
-    clean(&format!("{root}/{rel}"))
+    crate::gopath::OS.join(&[root, rel])
 }
 
 /// staleness.Tracker.Dirty: the dirty list, trimmed, deduplicated, sorted.
@@ -505,7 +477,7 @@ impl Store {
 
     /// o.absPath.
     pub fn abs_path(&self, p: &str) -> String {
-        if p.starts_with('/') {
+        if crate::gopath::OS.is_abs(p) {
             p.to_string()
         } else {
             join(&self.root, p)
@@ -780,7 +752,7 @@ impl Store {
         }
         let has_text = |p: &str| fs::read(p).is_ok_and(|d| contains(&to_lower(&d), &lower));
         let mut out = BTreeMap::new();
-        let handled: HashSet<String> = cand.iter().filter_map(|p| crate::readcmd::rel(&self.root, p)).collect();
+        let handled: HashSet<String> = cand.iter().filter_map(|p| crate::files::rel(&self.root, p)).collect();
         for p in &cand {
             if has_text(p) {
                 if let Ok(s) = self.parse_file(p) {

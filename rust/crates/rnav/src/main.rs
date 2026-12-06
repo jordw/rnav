@@ -17,12 +17,9 @@ mod goregex;
 mod handoff;
 mod index;
 mod loops;
-#[cfg(unix)]
 mod readcmd;
-#[cfg(unix)]
 mod signature;
 mod symbols;
-#[cfg(unix)]
 mod symstore;
 mod tabwriter;
 mod trigram;
@@ -116,7 +113,6 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
             c
         }
         // orient and focus (readcmd.rs); None: a case this port hands to Go.
-        #[cfg(unix)]
         b"orient" | b"focus" => {
             let which = if raw[0] == b"orient" { "orient" } else { "focus" };
             match readcmd::run(which, raw[1..].to_vec()) {
