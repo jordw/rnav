@@ -37,7 +37,7 @@ bad() { echo "FAILED: $*"; fails=$((fails+1)); }
 
 cd "$here" || exit 2
 exe=$(go env GOEXE)
-if [ $native = 1 ]; then (cd rust && cargo build --release -q -p rnav -p parsers --bin symdump) || exit 1; else (cd rust && cargo build --release -q) || exit 1; fi
+if [ $native = 1 ]; then (cd rust && cargo build --release -q -p rnav && cargo build --release -q -p parsers --bin symdump) || exit 1; else (cd rust && cargo build --release -q) || exit 1; fi
 go build -o "$T/rnav-go$exe" . || exit 1
 export RNAV_GO=$T/rnav-go$exe RNAV_RS=$here/rust/target/release/rnav$exe
 
