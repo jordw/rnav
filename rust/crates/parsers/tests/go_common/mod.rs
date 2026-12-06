@@ -15,6 +15,14 @@ pub fn assert_syms<'a>(got: impl Iterator<Item = (&'a str, &'a [u8])>, want: &[(
     assert_eq!(got, want, "got {} symbols, want {}", got.len(), want.len());
 }
 
+/// Runs `f` on a thread with rnav's parser stack (extract::PARSE_STACK,
+/// 256 MiB): the parsers recurse as deep as the input nests, as Go's do on
+/// goroutine stacks that grow to 1 GiB; a test thread's 2 MiB is not the
+/// stack the parsers run on in rnav.
+pub fn on_parse_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    std::thread::Builder::new().stack_size(256 << 20).spawn(f).unwrap().join().unwrap()
+}
+
 /// The time limit of a ported timed test: Go's limit in release builds,
 /// 10 s in debug builds (unoptimised Rust is far slower than `go test`).
 pub fn time_limit(go_limit: Duration) -> Duration {
