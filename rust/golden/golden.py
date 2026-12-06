@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Goldens: Go's frozen outputs, so the Rust checks run without Go
-(rust/golden/README.md).
+"""Goldens: rnav's expected outputs, byte for byte (rust/golden/README.md).
+# go-only-begin
+Recorded from Go, so the Rust checks run without Go.
 
 Every differential harness has three modes, picked by RS_GOLDEN (or the
 harness's own --record/--check flag, which sets it):
@@ -9,6 +10,17 @@ harness's own --record/--check flag, which sets it):
   record           Go runs; what it did is written under rust/golden/
   check            Rust runs alone; what it did must equal the golden, byte
                    for byte. No Go toolchain or binary is needed.
+# go-only-else
+# They are Go's outputs frozen at the cutover, re-recorded from rnav after an
+# intentional behaviour change.
+#
+# Every harness has two modes, picked by RS_GOLDEN (or the harness's own
+# --record/--check flag, which sets it):
+#
+#   check    (also unset) rnav runs; what it did must equal the golden, byte
+#            for byte
+#   record   rnav runs; what it did is written under rust/golden/
+# go-only-end
 
 A golden is a *transcript*: a text file of records, each a title line and
 length-prefixed fields, so arbitrary bytes (non-UTF-8, CR, NUL) survive and
@@ -36,7 +48,11 @@ Python API (import from a harness: sys.path.insert(0, <repo>/rust/golden)):
     g.put(title, [("exit", b"0"), ("stdout", out), ("stderr", err)])   # record
     g.check(title, [(...)])   # check: compare; prints a diff, counts a failure
     g.save()                  # record: write the file; check: report unused titles
+# go-only-begin
     golden.mode()             # "record" | "check" | None
+# go-only-else
+    # golden.mode()             # "record" | "check" (unset: check)
+# go-only-end
 
 CLI, for the shell harnesses:
 
@@ -62,8 +78,13 @@ XZ_OVER = 2 << 20
 
 
 def mode():
-    m = os.environ.get("RS_GOLDEN", "") or None
+    m = os.environ.get("RS_GOLDEN", "") or None  # go-only
+    # go-only-begin
     if m not in (None, "record", "check"):
+    # go-only-else
+    # m = os.environ.get("RS_GOLDEN", "") or "check"
+    # if m not in ("record", "check"):
+    # go-only-end
         sys.exit(f"RS_GOLDEN={m!r}: want record or check")
     return m
 

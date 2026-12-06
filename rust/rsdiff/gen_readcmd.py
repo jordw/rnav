@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """gen_readcmd.py <corpus> <files> <seed> [symdump]: print `orient` and
 `focus` command lines for scripts/rsdiff, generated from the corpus's own
+# go-only-begin
 symbols (the parsers crate's symdump, the same parser Go and Rust run).
+# go-only-else
+# symbols (the parsers crate's symdump, the same parser rnav runs).
+# go-only-end
 
 For each of <files> sampled files (every language rnav parses, plus some it
 does not): the file itself (outline or source), every symbol by file:Symbol

@@ -1,15 +1,26 @@
 #!/usr/bin/env python3
 """fixtures.py: the fixture corpora Go code generated, frozen.
 
+# go-only-begin
 internal/codeindex/ondemand/cmd/fixturecorpus (Go) writes every string
 literal of some Go test files, plus deterministic mutants, as NNNNNN<ext>
 for each of a list of extensions, the same bytes under every extension.
 Go and those test files go away, so the corpus is kept here as a tarball:
+# go-only-else
+# Before the cutover a Go generator wrote every string literal of the Go
+# implementation's test files, plus deterministic mutants, as NNNNNN<ext> for
+# each of a list of extensions, the same bytes under every extension. Its
+# output is kept here as a tarball:
+# go-only-end
 each input once, named NNNNNN (no extension), plus a member EXTS listing the
 extensions. USTAR, members sorted, mtime 0, uid/gid 0, no owner names, mode
 0644, xz preset 9: the same corpus gives the same bytes.
 
+# go-only-begin
     fixtures.py freeze <dir> <tarball>   # dir: fixturecorpus output (+ extra exts)
+# go-only-else
+    # fixtures.py freeze <dir> <tarball>   # dir: NNNNNN<ext> files
+# go-only-end
     fixtures.py expand <tarball> <dir>   # NNNNNN<ext> for every ext (hard links)
 
 freeze leaves an existing tarball alone when its content is the same, and

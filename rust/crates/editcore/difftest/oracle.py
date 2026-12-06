@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
-"""Differential oracle: Go rnav vs the Rust rnav on the edit commands
+"""\
+# go-only-begin
+Differential oracle: Go rnav vs the Rust rnav on the edit commands
 (rust/SPIKE-step4-edit.md): `plan`/`commit replace` (every form, symbol and
 range targets included), `commit insert`, `plan`/`commit drop --in a range`
 and `commit create`, with `--verify`, `--verify=related` and `--verify=…`
 on every commit form, plus a handed-off form (drop --match).
+# go-only-else
+# CLI oracle: rnav's edit commands against their goldens
+# (rust/SPIKE-step4-edit.md): `plan`/`commit replace` (every form, symbol and
+# range targets included), `commit insert`, `plan`/`commit drop --in a range`
+# and `commit create`, with `--verify`, `--verify=related` and `--verify=…`
+# on every commit form, plus `drop --match`.
+# go-only-end
 
 Each tree gets a check (setup_verify): none (exit 3, with or without a
 detectable one), a `.rnav/verify` hook (passing, failing with addresses,
@@ -12,6 +21,7 @@ mid-check, interleaving stdout and stderr, not executable), RNAV_VERIFY_CMD,
 or the `go vet ./...` default (go.mod); half the trees are real git repos,
 so the check's side effects are reported.
 
+# go-only-begin
 Each case builds (or reuses) a small repo tree from real corpus files (source
 files keep their language, so symbol targets and the "now:" report run the
 parsers), copies it to one fixed path, runs the Go binary, snapshots stdout,
@@ -29,6 +39,20 @@ Seeds come from the Go tests: TestParseEdits/TestParseEditsErrors
 (internal/plan/batch_test.go), the CRLF/insert pieces of
 FuzzTransactionSplice (internal/edit/transaction_fuzz_test.go), and the
 escape cases of UnescapeCandidates.
+# go-only-else
+# Each case builds (or reuses) a small repo tree from real corpus files (source
+# files keep their language, so symbol targets and the "now:" report run the
+# parsers), copies it to one fixed path, runs rnav, and records stdout,
+# stderr, exit code, every file's bytes and mode and symlink target, the
+# RNAV_HOME it wrote (root.txt) and the commit-lock files under TMPDIR. A
+# sequence case runs 2-4 commands on one copy (edit, then edit or read the
+# result again). Modes: see "golden mode" below.
+#
+#   oracle.py --rust <rnav> [--corpus <dir>...] [-n N] [--seed S] --scratch DIR
+#
+# Seeds: the edit-script parser's test cases, the CRLF/insert pieces of the
+# transaction splice fuzz test, and the escape cases of UnescapeCandidates.
+# go-only-end
 """
 import argparse, collections, os, random, re, shutil, stat, subprocess, sys, json, hashlib
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "rsdiff"))
@@ -58,7 +82,7 @@ PARSED = (".go", ".py", ".ts", ".js", ".rs", ".rb", ".java", ".c", ".h", ".cpp",
           ".kt", ".swift", ".php", ".scala", ".zig", ".cs", ".erb")
 SYMRE = re.compile(rb"(?:func|def|class|fn|struct|interface|type|module|function|const|let|var|enum|trait|impl)\s+"
                    rb"(?:\([^)]*\)\s*)?([A-Za-z_][A-Za-z0-9_]*)")
-EXE = ".exe" if os.name == "nt" else ""
+EXE = ".exe" if os.name == "nt" else ""  # go-only
 # .rnav/verify hooks (setup_verify). "kill" checks that the command's output
 # was written before the check started: rnav dies mid-check.
 HOOKS = {
@@ -77,6 +101,7 @@ HOOKS = {
 }
 ENV_CMDS = ["true", "echo \"$RNAV_CHANGED_FILES\"; exit 2", "   ", "printf 'sym.go:5: no newline'; false",
             "sleep 1; echo late >&2", "echo $RNAV_RELATED_TESTS; echo x >> uni.txt; exit 1"]
+# go-only-begin
 WRAPPER_GO = r'''package main
 
 // Appends a line to $ORACLE_GO_LOG, then runs $ORACLE_GO_REAL with the same
@@ -118,6 +143,7 @@ def counting_wrapper(scratch):
         f.write("module wrap\n\ngo 1.21\n")
     subprocess.run(["go", "build", "-o", exe, "."], cwd=src, check=True, capture_output=True)
     return exe
+# go-only-end
 
 
 def symbols_of(data):
@@ -422,7 +448,11 @@ def gen_drop(rng, files):
     elif r < 0.96:
         argv += ["--in", f"/ABS/{f}:{lo}-{hi}"]
     else:
+        # go-only-begin
         argv += ["--match", "return"]  # step 4c: handed to Go
+        # go-only-else
+        # argv += ["--match", "return"]
+        # go-only-end
     if cmd == "commit" and rng.random() < 0.1:
         argv.append("--force")
     if rng.random() < 0.03:
@@ -693,6 +723,7 @@ def fresh(d):
     os.makedirs(d)
 
 
+# go-only-begin
 def side_dirs(scratch):
     """What a run wrote outside the tree: RNAV_HOME (root.txt) and TMPDIR
     (the commit-lock files, named by Go's lock key)."""
@@ -705,6 +736,7 @@ def side_dirs(scratch):
     return out
 
 
+# go-only-end
 def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env, venv):
     av = []
     for a in argv:
@@ -731,7 +763,11 @@ def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env, ven
     if stdin_mode == "idle":
         # A pipe nobody writes or closes (an agent harness's stdin): the
         # implicit read gives up after 300 ms; an explicit @- waits forever,
+        # go-only-begin
         # in Go as in Rust, so it is cut off here and counted as a timeout.
+        # go-only-else
+        # # so it is cut off here and counted as a timeout.
+        # go-only-end
         pr = subprocess.Popen([binary] + av, cwd=wd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, env=env)
         try:
@@ -753,6 +789,7 @@ def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env, ven
     return p.returncode, p.stdout, p.stderr
 
 
+# go-only-begin
 def run_seq(binary, base, work, steps, scratch, env, venv):
     """Runs the steps on one fresh copy; returns per step (code, out, err,
     tree + side dirs snapshot)."""
@@ -770,14 +807,24 @@ def run_seq(binary, base, work, steps, scratch, env, venv):
     return res
 
 
+# go-only-end
+# go-only-begin
 # os.CreateTemp's random part (a decimal uint32), random in Go as in Rust.
+# go-only-else
+# # A temp file's random part (a decimal uint32): random per run.
+# go-only-end
 TEMPNAME = re.compile(rb"(\.rnav-backup-|\.rnav-edit-)[0-9]+|\.[0-9]+\.tmp")
+# go-only-begin
 # go test's run time, or "(cached)" once the other side ran it.
 VERDICTS = [("OK", b"verify: OK"), ("FAILED", b"verify: FAILED"), ("NOT RUN", b"verify: NOT RUN"),
             ("bad flag", b"unknown --verify=")]
+# go-only-else
+# # go test's run time, or "(cached)".
+# go-only-end
 GOTEST_TIME = re.compile(rb"\t(?:[0-9.]+s|\(cached\))")
 
 
+# go-only-begin
 def classify(g, r):
     gc, go, ge, gs = g
     rc, ro, re_, rs = r
@@ -800,21 +847,28 @@ def classify(g, r):
     return cls
 
 
+# go-only-end
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--go", help="the Go rnav (not needed in check mode)")
+    ap.add_argument("--go", help="the Go rnav (not needed in check mode)")  # go-only
     ap.add_argument("--rust", required=True)
     ap.add_argument("--corpus", nargs="+", help="corpus dirs (not needed in check mode)")
     ap.add_argument("-n", type=int, default=500)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--scratch", required=True)
     ap.add_argument("--trees", type=int, default=8, help="cases per generated tree")
-    ap.add_argument("--keep", type=int, default=3, help="failures kept per class")
+    ap.add_argument("--keep", type=int, default=3, help="failures kept per class")  # go-only
     args = ap.parse_args()
     golden, gh = _golden_libs()
+    # go-only-begin
     if gh.side():
         corpus = load_corpus(args.corpus) if golden.mode() == "record" else []
         sys.exit(golden_main(args, GOLDEN_REL % golden.osname(), oracle_tree(corpus), oracle_steps))
+    # go-only-else
+    # corpus = load_corpus(args.corpus) if golden.mode() == "record" else []
+    # sys.exit(golden_main(args, GOLDEN_REL % golden.osname(), oracle_tree(corpus), oracle_steps))
+    # go-only-end
+    # go-only-begin
     args.go, args.rust = os.path.abspath(args.go), os.path.abspath(args.rust)
     corpus = load_corpus(args.corpus)
     rng = random.Random(args.seed)
@@ -904,16 +958,25 @@ def main():
             if c["filediff"]:
                 print("  files differ: %r" % c["filediff"])
     sys.exit(1 if fails else 0)
+    # go-only-end
 
 
 # ------------------------------------------------------------- golden mode
 #
+# go-only-begin
 # RS_GOLDEN=record|check (rust/golden/README.md). Record runs one binary (Go,
 # or Rust with RS_GOLDEN_FROM=rust) and writes, per tree, the tree itself
 # (frozen bytes, so check needs neither the corpus nor the generator) and,
 # per case, the steps and what each did: exit, stdout, stderr, the tree and
 # RNAV_HOME/TMPDIR afterwards, normalised. Check runs the Rust binary alone
 # (RNAV_GO names a file that does not exist: a hand-off fails) and compares.
+# go-only-else
+# # RS_GOLDEN=check (the default) or record (rust/golden/README.md). Record runs
+# # rnav and writes, per tree, the tree itself (frozen bytes, so check needs
+# # neither the corpus nor the generator) and, per case, the steps and what each
+# # did: exit, stdout, stderr, the tree and RNAV_HOME/TMPDIR afterwards,
+# # normalised. Check replays the steps and compares.
+# go-only-end
 #
 # The `go vet ./...` default of go.mod trees (verify kind "gomod"): every
 # golden run gets a PATH without go; gomod trees take turns between no go at
@@ -923,6 +986,7 @@ def main():
 # output relayed, failures parsed into addresses, exit codes), the same on
 # every machine and without Go; what the real `go vet` says about these
 # trees is the toolchain's business, not rnav's.
+# go-only-begin
 #
 # A case whose Rust run hands a step off to Go (a form not ported yet: it
 # names the missing Go binary) is listed as HANDOFF and counted, not failed,
@@ -930,6 +994,7 @@ def main():
 # mismatches. Once the form is native the golden compares it; after the
 # cutover there is no hand-off left to tolerate.
 SIDE_NATIVE = "plan,commit"
+# go-only-end
 
 
 def _golden_libs():
@@ -952,7 +1017,11 @@ def golden_snapshot(work, scratch):
                 if f.endswith(".lock"):
                     out[rel] = "lock"
                 elif os.path.basename(dp) == "plans":
+                    # go-only-begin
                     out[rel] = "plan"  # a plan cache entry (Go's plancache): name only, it holds a time
+                    # go-only-else
+                    # out[rel] = "plan"  # a plan cache entry: name only, it holds a time
+                    # go-only-end
                 else:
                     out[rel] = open(p, "rb").read()
     return out
@@ -1045,25 +1114,38 @@ def golden_steps_from(gh, rec):
     return steps
 
 
+# go-only-begin
 def golden_main(args, rel, new_tree, new_steps, native=SIDE_NATIVE, summary_name="oracle"):
+# go-only-else
+# def golden_main(args, rel, new_tree, new_steps, summary_name="oracle"):
+# go-only-end
     """The record/check loop shared with set_oracle.py.
 
     new_tree(rng, i, gen_dir) -> (state, venv, git): builds a tree in gen_dir
     (its own fake .git kept unless git) and returns whatever new_steps needs;
     new_steps(rng, state) -> steps [(argv, stdin, cwd, extra, mode)]."""
     golden, gh = _golden_libs()
-    side = gh.side()
+    side = gh.side()  # go-only
     g = golden.Transcript(rel)
     scratch = os.path.abspath(args.scratch)
     if os.path.exists(scratch):
         harnessfs.rmtree(scratch)
     os.makedirs(scratch)
+    # go-only-begin
     nogo = os.path.join(scratch, gh.NOGO)
     binary = os.path.abspath(args.go if side == "go" else args.rust)
     env = gh.side_env(os.environ, side, native, nogo)
+    # go-only-else
+    # binary = os.path.abspath(args.rust)
+    # env = dict(os.environ)
+    # go-only-end
     paths = {"shim": gh.child_path(scratch, True), "nogo": gh.child_path(scratch, False)}
     base, work, gen = (os.path.join(scratch, n) for n in ("base", "work", "gen"))
+    # go-only-begin
     codes, pending, handed, failed = collections.Counter(), 0, 0, 0
+    # go-only-else
+    # codes, failed = collections.Counter(), 0
+    # go-only-end
     tree_meta = None
 
     def thaw(blob, meta):
@@ -1074,7 +1156,11 @@ def golden_main(args, rel, new_tree, new_steps, native=SIDE_NATIVE, summary_name
             gh.git_init(base)
 
     def run(steps, meta, title, check):
+        # go-only-begin
         nonlocal pending, handed, failed
+        # go-only-else
+        # nonlocal failed
+        # go-only-end
         venv = dict(meta["venv"], PATH=paths[meta["path"]])
         res = golden_run_case(golden, gh, binary, env, venv, base, work, scratch, steps)
         sf, inputs = golden_steps_fields(steps)
@@ -1084,6 +1170,7 @@ def golden_main(args, rel, new_tree, new_steps, native=SIDE_NATIVE, summary_name
         if not check:
             g.put(title, fields)
             return
+        # go-only-begin
         errs = [dict(res)["stderr.%d" % k] for k in range(len(steps))]
         if any(gh.handed_off(e, nogo) for e in errs):
             handed += 1
@@ -1093,6 +1180,7 @@ def golden_main(args, rel, new_tree, new_steps, native=SIDE_NATIVE, summary_name
                 k = next(k for k, e in enumerate(errs) if gh.handed_off(e, nogo))
                 print("HANDOFF (not native yet) %s step %d: %r" % (golden._b(title).decode(), k, steps[k][0])[:300])
                 return
+        # go-only-end
         if not g.check(title, fields):
             failed += 1
             print("  in case %s: %r" % (title.decode() if isinstance(title, bytes) else title, [s[0] for s in steps]))
@@ -1113,8 +1201,13 @@ def golden_main(args, rel, new_tree, new_steps, native=SIDE_NATIVE, summary_name
                 thaw(blob, tree_meta)
             run(new_steps(rng, state), tree_meta, "case %d" % i, False)
         g.save()
+        # go-only-begin
         print("%s golden recorded from %s: %d cases, exit codes %s -> %s" % (
             summary_name, side, args.n, dict(codes), golden.path(rel)))
+        # go-only-else
+        # print("%s golden recorded: %d cases, exit codes %s -> %s" % (
+        #     summary_name, args.n, dict(codes), golden.path(rel)))
+        # go-only-end
         return 0
     n = 0
     for title in g.order:
@@ -1129,8 +1222,12 @@ def golden_main(args, rel, new_tree, new_steps, native=SIDE_NATIVE, summary_name
         n += 1
         run(golden_steps_from(gh, rec), tree_meta, title, True)
     bad = g.save()
+    # go-only-begin
     print("%s check: %d cases, %d differ from the golden, %d handed off to Go (%d tolerated: RS_GOLDEN_STRICT=1 fails them); exit codes %s" % (
         summary_name, n, bad, handed, pending, dict(codes)))
+    # go-only-else
+    # print("%s check: %d cases, %d differ from the golden; exit codes %s" % (summary_name, n, bad, dict(codes)))
+    # go-only-end
     return 1 if bad else 0
 
 

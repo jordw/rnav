@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """verify_diff.py: `rnav verify` (and the --verify library path it shares),
+# go-only-begin
 Go vs Rust. Each case builds a fixture repo once, then for each binary copies
 it to the same path, runs the case's commands there with the same fresh
 RNAV_HOME, and compares stdout, stderr and exit code of every command, the
@@ -28,6 +29,29 @@ Golden modes (rust/golden/README.md; RS_GOLDEN=record|check):
   check   the Rust binary alone, compared with the golden; then the --save
           kill -9 rounds (Rust, as before) and the races Rust-vs-Rust (8 Rust
           saves at once). The Go/Rust mixed race is gone with Go.
+# go-only-else
+# against goldens. Each case builds a fixture repo, runs its commands there
+# with a fresh RNAV_HOME, and records stdout, stderr and exit code of every
+# command, the resulting work tree (bytes, modes, symlink targets; .git
+# excluded) and the RNAV_HOME files (last-verify.log, root.txt).
+#
+#   verify_diff.py --rust <rnav> --scratch <dir> [--only <substr>] [-v]
+#
+# Modes (rust/golden/README.md; RS_GOLDEN=record|check, unset: check):
+#   record  rust/golden/verify/<os>/verify.txt is rewritten: per command its
+#           exit, stdout and stderr, per case the work tree and RNAV_HOME
+#           after the commands (file contents of RNAV_HOME, content hashes of
+#           the tree), all normalised: scratch, work and home dirs as
+#           placeholders, the names rnav hashes from the work tree's paths
+#           (home key, lock files) as <home:…>/<lock:…>.
+#           The --save crash and race checks do not run (nothing to freeze).
+#   check   compared with the golden; then two file-safety checks of
+#           `verify --save`: crash (kill -9 at random points while it
+#           replaces .rnav/verify; the hook is always the old or the new
+#           script, never torn, never missing) and race (8 saves of
+#           different scripts at once; the hook ends as one of them, no temp
+#           file is left behind).
+# go-only-end
 In both modes no `go` is on the children's PATH: the go.mod cases (govet-*,
 gotest-*) get rust/golden/gharness.py's go shim, which answers `go vet`/`go
 test` from `// goshim-fail: <msg>` lines (added to the bad fixtures in
@@ -342,7 +366,11 @@ def snapshot(root, norm=None):
     return out
 
 
+# go-only-begin
 def run_side(binary, is_rust, case, work, home, verbose):
+# go-only-else
+# def run_side(binary, case, work, home, verbose):
+# go-only-end
     if os.path.exists(work):
         harnessfs.rmtree(work)
     if os.path.exists(home):
@@ -356,9 +384,11 @@ def run_side(binary, is_rust, case, work, home, verbose):
         if case.get("PATH"):
             e["PATH"] = case["PATH"]
         e.update(env)
+        # go-only-begin
         if is_rust:
             e["RNAV_RS_NATIVE"] = "verify"
             e["RNAV_GO"] = os.path.join(home, "no-such-go")
+        # go-only-end
         d = os.path.join(work, cwd) if cwd else work
         e["PWD"] = d
         p = subprocess.run([binary, *argv], cwd=d, env=e, stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
@@ -366,6 +396,7 @@ def run_side(binary, is_rust, case, work, home, verbose):
     return results, snapshot(work), snapshot(home, case["norm"])
 
 
+# go-only-begin
 def show(a, b, label):
     import difflib
     al = a.decode("utf-8", "replace").splitlines()
@@ -378,6 +409,11 @@ def crash_and_race(go, rs, scratch, rounds, seed, rust_only=False):
     """verify --save: kill -9 mid-write never tears the hook; concurrent
     Go and Rust saves (rust_only: eight Rust saves) leave one whole script
     and no temp files."""
+# go-only-else
+# def crash_and_race(rs, scratch, rounds, seed):
+#     """verify --save: kill -9 mid-write never tears the hook; eight
+#     concurrent saves leave one whole script and no temp files."""
+# go-only-end
     rnd = random.Random(seed)
     repo = os.path.join(scratch, "crash")
     if os.path.exists(repo):
@@ -399,7 +435,11 @@ def crash_and_race(go, rs, scratch, rounds, seed, rust_only=False):
 
     env = {k: v for k, v in os.environ.items() if not k.startswith("RNAV_")}
     env["RNAV_HOME"] = os.path.join(scratch, "crash-home")
+    # go-only-begin
     rsenv = dict(env, RNAV_RS_NATIVE="verify", RNAV_GO=os.path.join(scratch, "no-such-go"))
+    # go-only-else
+    # rsenv = env
+    # go-only-end
     bad = 0
     killed = 0
     for i in range(rounds):
@@ -415,20 +455,32 @@ def crash_and_race(go, rs, scratch, rounds, seed, rust_only=False):
         if got not in (script(old), script(new)):
             print("CRASH: torn hook after kill (round %d, %d bytes)" % (i, len(got)))
             bad += 1
+        # go-only-begin
         # temp files a kill leaves (Go leaves them too): clean for the next round
+        # go-only-else
+        # # temp files a kill leaves: clean for the next round
+        # go-only-end
         for n in os.listdir(os.path.dirname(hook)):
             if n != "verify":
                 os.remove(os.path.join(os.path.dirname(hook), n))
     print("crash: %d rounds, %d killed mid-run, %d torn" % (rounds, killed, bad))
 
+    # go-only-begin
     # race: 4 Go + 4 Rust saves at once, several rounds
+    # go-only-else
+    # # race: 8 saves at once, several rounds
+    # go-only-end
     for r in range(max(1, rounds // 10)):
         procs, want = [], []
         for k in range(8):
             cmd = "race%d-%d %s" % (r, k, big[: 1000 * (k + 1)])
             want.append(script(cmd))
+            # go-only-begin
             b, e = (go, env) if k % 2 == 0 and not rust_only else (rs, rsenv)
             procs.append(subprocess.Popen([b, "verify", "--save", cmd], cwd=repo, env=e, stdout=subprocess.DEVNULL,
+            # go-only-else
+            # procs.append(subprocess.Popen([rs, "verify", "--save", cmd], cwd=repo, env=rsenv, stdout=subprocess.DEVNULL,
+            # go-only-end
                                           stderr=subprocess.PIPE))
         for p in procs:
             if p.wait() != 0:
@@ -446,13 +498,17 @@ def crash_and_race(go, rs, scratch, rounds, seed, rust_only=False):
         if not WINDOWS and os.stat(hook).st_mode & 0o777 != 0o755:
             print("RACE: hook mode %o" % (os.stat(hook).st_mode & 0o777))
             bad += 1
+    # go-only-begin
     print("race: %d rounds of %s saves" % (max(1, rounds // 10), "8 Rust" if rust_only else "4 Go + 4 Rust"))
+    # go-only-else
+    # print("race: %d rounds of 8 saves" % max(1, rounds // 10))
+    # go-only-end
     return bad
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--go", required=True)
+    ap.add_argument("--go", required=True)  # go-only
     ap.add_argument("--rust", required=True)
     ap.add_argument("--scratch", required=True)
     ap.add_argument("--only", default="")
@@ -460,9 +516,14 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
+    # go-only-begin
     go, rs = os.path.abspath(a.go), os.path.abspath(a.rust)
+    # go-only-else
+    # rs = os.path.abspath(a.rust)
+    # go-only-end
     scratch = os.path.abspath(a.scratch)
     os.makedirs(scratch, exist_ok=True)
+    # go-only-begin
     if golden.mode():
         return golden_main(a, go, rs, scratch)
     total = same = differ = skipped = 0
@@ -522,6 +583,9 @@ def main():
     if not a.only and a.crash_rounds > 0:
         bad = crash_and_race(go, rs, scratch, a.crash_rounds, a.seed)
     return 1 if differ or bad else 0
+    # go-only-else
+    # return golden_main(a, rs, scratch)
+    # go-only-end
 
 
 def golden_snapshot(root, subs, contents):
@@ -550,12 +614,20 @@ def golden_snapshot(root, subs, contents):
     return b"".join(out)
 
 
+# go-only-begin
 def golden_main(a, go, rs, scratch):
     which = gh.side()
+# go-only-else
+# def golden_main(a, rs, scratch):
+# go-only-end
     if a.only and golden.mode() == "record":
         print("verify_diff: --only and record mode: a partial golden would be written")
         return 2
+    # go-only-begin
     binary, is_rust = (go, False) if which == "go" else (rs, True)
+    # go-only-else
+    # binary = rs
+    # go-only-end
     t = golden.Transcript("verify/%s/verify.txt" % golden.osname())
     paths = {"nogo": gh.child_path(scratch, False), "shim": gh.child_path(scratch, True)}
     total = skipped = 0
@@ -571,7 +643,11 @@ def golden_main(a, go, rs, scratch):
         case["PATH"] = paths[case["gopath"]]
         work = os.path.join(scratch, "work", "repo")
         home = os.path.join(scratch, "work", "home")
+        # go-only-begin
         res, _, _ = run_side(binary, is_rust, case, work, home, a.v)
+        # go-only-else
+        # res, _, _ = run_side(binary, case, work, home, a.v)
+        # go-only-end
         # a relative path from the work tree to / (cmd-env's /abs/z.go) is as deep as the scratch dir
         up = "../" * len([c for c in work.replace("\\", "/").split("/") if c and not c.endswith(":")])
         subs = ([(work, "$WORK"), (home, "$RNAV_HOME"), (scratch, "$SCRATCH"), (up, "$UP_TO_ROOT/")] + gh.uid_subs() +
@@ -587,11 +663,20 @@ def golden_main(a, go, rs, scratch):
         t.record_or_check(case["name"] + ": after", [("tree", golden_snapshot(work, subs, False)),
                                                     ("RNAV_HOME", golden_snapshot(home, subs, True))])
     fails = t.fails if a.only else t.save()
+    # go-only-begin
     print("verify_diff (%s from %s): %d checks, %d golden differences%s" % (
         golden.mode(), which, total, fails, (", %d cases skipped (Unix only)" % skipped) if skipped else ""))
+    # go-only-else
+    # print("verify_diff (%s): %d checks, %d golden differences%s" % (
+    #     golden.mode(), total, fails, (", %d cases skipped (Unix only)" % skipped) if skipped else ""))
+    # go-only-end
     bad = 0
     if golden.mode() == "check" and not a.only and a.crash_rounds > 0:
+        # go-only-begin
         bad = crash_and_race(None, rs, scratch, a.crash_rounds, a.seed, rust_only=True)
+        # go-only-else
+        # bad = crash_and_race(rs, scratch, a.crash_rounds, a.seed)
+        # go-only-end
     return 1 if fails or bad else 0
 
 

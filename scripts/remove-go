@@ -14,7 +14,8 @@
 #      go.mod, go.sum, internal/ (the Go implementation; internal/editcore,
 #      the Go output of the Lean spec, included), tools/ (Go oracles and
 #      generators: the goldens replace them), experiments/ Go code (vote,
-#      callgraph, the rust spike's Go benches), rust/rsdiff/set_seeds.go,
+#      callgraph, the rust spike's Go benches), rust/rsdiff/set_seeds.go and
+#      set_cov_gaps.py (Go coverage),
 #      scripts/gen-editcore.sh (Go editcore generation), scripts/handoff-test,
 #      the hand-off's tests and probe (rust/crates/rnav/tests/handoff.rs,
 #      examples/handoff_probe.rs), .github/workflows/rust.yml (folded into
@@ -51,7 +52,7 @@ while [ $# -gt 0 ]; do
     --no-relayout) relayout=0;;
     --force) force=1;;
     --dry-run) dry=$2; shift;;
-    *) sed -n '2,45p' "$0"; exit 2;;
+    *) sed -n '2,46p' "$0"; exit 2;;
   esac
   shift
 done
@@ -86,7 +87,7 @@ done
 # --- 2. Go sources and Go-only tools
 rmlist=(main.go go.mod go.sum internal tools
   experiments/go.mod experiments/vote experiments/callgraph experiments/rust
-  rust/rsdiff/set_seeds.go scripts/gen-editcore.sh scripts/handoff-test
+  rust/rsdiff/set_seeds.go rust/rsdiff/set_cov_gaps.py scripts/gen-editcore.sh scripts/handoff-test
   rust/crates/rnav/tests/handoff.rs rust/crates/rnav/examples/handoff_probe.rs
   .github/workflows/rust.yml)
 # experiments/rust is the Go-vs-Rust spike (Go benches and the Rust code they
