@@ -41,11 +41,10 @@ rnav's behaviour is pinned byte for byte by goldens under `golden/`
 stderr, exit code and files written of every command in its lists, on a
 pinned copy of this repo (`golden/corpus/`) and on generated adversarial
 corpora (`harness/mkcorpus*.sh`), the index files included (as a hash and a
-decoded summary). They were frozen when every command had been checked byte
-for byte ([docs/port/](docs/port/README.md) has their history), and they
-change only when a change re-records them on purpose.
+decoded summary). They change only when a change re-records them on purpose.
+[docs/design/](docs/design/README.md) describes the design they pin.
 
-`scripts/rs-ci-diff --check` runs the Rust binary alone against them. A
+`scripts/rs-ci-diff --check` runs rnav against them. A
 check fails on any differing byte, a missing record, or a record the harness
 no longer produces.
 
@@ -67,8 +66,7 @@ and printed by `rnav help` and `rnav install`, so editing them is a behaviour
 change too: re-record the front's goldens.
 
 Command lists and corpus generators are in `harness/`; adding a case to a list
-is adding a golden record, so record after adding. `bench/` has the speed
-scripts the port used (each times two binaries on a corpus).
+is adding a golden record, so record after adding.
 
 ## The edit core
 

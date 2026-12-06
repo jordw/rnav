@@ -151,7 +151,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
                 None => unsupported(&raw),
             }
         }
-        // verify and changed (verify.rs, changed.rs; docs/port/SPIKE-step4-verify-changed.md).
+        // verify and changed (verify.rs, changed.rs; docs/design/commands.md).
         b"verify" => match verify::run_verify_cmd(raw[1..].to_vec(), &mut o) {
             Ok(()) => 0,
             Err(files::Exit(c)) => c,

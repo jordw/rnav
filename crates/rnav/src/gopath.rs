@@ -1,7 +1,7 @@
 //! Path handling as Go's standard library does it, for both flavours:
 //! `path/filepath` (Clean, Join, Rel, Dir, Base, IsAbs, VolumeName, ToSlash,
 //! FromSlash, EvalSymlinks, Abs), `os.Getwd`, `os.UserHomeDir`, and rnav's
-//! repo-relative path helpers (`rpath_*`; docs/port/README.md, "Platforms").
+//! repo-relative path helpers (`rpath_*`; docs/design/paths.md).
 //!
 //! The string algorithms take a [`Flavor`], so the Windows rules (drive
 //! letters, UNC volumes, `\` and `/` both separators, case-insensitive
@@ -1206,7 +1206,7 @@ mod tests {
             let got = match f[0] {
                 "clean" => WINDOWS.clean(f[1]),
                 "join" => WINDOWS.join(&f[1..parts]),
-                "rel" if want == "!hang" => continue, // a Go bug (SPIKE-step2-platforms.md)
+                "rel" if want == "!hang" => continue, // pinned, not fixed (docs/design/paths.md)
                 "rel" => WINDOWS.rel(f[1], f[2]).unwrap_or("!err".into()),
                 "dir" => WINDOWS.dir(f[1]),
                 "base" => WINDOWS.base(f[1]),
@@ -1258,7 +1258,7 @@ mod tests {
 
     /// Go 1.24's Rel never returns for a UNC share root against a path that
     /// climbs out of it (the goldens say `!hang`); rel loops the same way.
-    /// Matched, not fixed (SPIKE-step2-platforms.md, Go bugs).
+    /// Pinned, not fixed (docs/design/paths.md).
     #[test]
     fn rel_unc_hang_matches_go() {
         let (tx, rx) = std::sync::mpsc::channel();

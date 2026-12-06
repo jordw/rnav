@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""front_diff.py: the front of rnav (docs/port/SPIKE-step5-front.md):
+"""front_diff.py: the front of rnav (docs/design/commands.md):
 the usage text, `rnav help [topic]`, `rnav <command> --help|-h`, unknown
 commands, `rnav version`, and `rnav install` with the files it leaves.
 

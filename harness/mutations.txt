@@ -1,6 +1,6 @@
-# Mutation-heavy `files` list (rust/SPIKE-step2-files.md): edits between
-# commands, within and past the walk TTL, aimed at everything Go's per-query
-# walk sees and the Rust walk cache (walkcache.rs) must see too. Runs in any
+# Mutation-heavy `files` list (docs/design/walk-cache.md): edits between
+# commands, within and past the walk TTL, aimed at everything a per-query
+# walk sees and the walk cache (walkcache.rs) must see too. Runs in any
 # git corpus: it works under zzmut/, keeps root .gitignore edits reversible
 # (backup in .git/), commits only on a scratch copy (see rs-ci-diff), and
 # removes what it made at the end. Run it on a scratch copy or clone.
@@ -24,9 +24,9 @@ files zzneedle
 !printf 'zzneedle one grown longer\n' > zzmut/a/one.txt
 files zzneedle
 files --regex 'grown'
-# Same size, mtime put back: Go's index check misses it for a literal (the
-# index still has the old trigrams), a regex reads every file. Both sides
-# must agree in both cases.
+# Same size, mtime put back: the index check misses it for a literal (the
+# index still has the old trigrams), a regex reads every file. Both are
+# pinned (docs/design/walk-cache.md).
 !sleep 3.2
 files zzneedle
 !cp -p zzmut/a/two.txt .git/zz-two && printf 'zzhidden two\n' > zzmut/a/two.txt && touch -r .git/zz-two zzmut/a/two.txt
@@ -149,7 +149,7 @@ files zzneedle
 # Names that are not UTF-8 (macOS: refused, so these compare two trees
 # without them) and names in U+10FF00..U+10FFFF: the walk cache records
 # them, the tick adds, patches and drops them, the index stores their bytes
-# (rust/SPIKE-step6-bytepaths.md).
+# (docs/design/paths.md).
 !printf 'zzneedle latin1\n' > "$(printf 'zzmut/caf\351.txt')" 2>/dev/null; true
 files zzneedle
 files 'zzmut/**' --json

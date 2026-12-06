@@ -24,15 +24,15 @@ covered and may change in any release.
 
 ### Changed
 
-- **rnav is now written in Rust, and ships as one binary.** It was ported
+- **rnav is now written in Rust, and ships as one binary.** It was rewritten
   from Go command by command; each command switched over only when its
-  stdout, stderr, exit code, the files it wrote and the index matched the Go
-  rnav's byte for byte on the test corpora. That
-  behaviour is now frozen in goldens the Rust binary is tested against.
+  stdout, stderr, exit code, the files it wrote and the index matched the
+  previous implementation's byte for byte on the test corpora. That
+  behaviour is now frozen in goldens rnav is tested against.
   Commands, flags, exit codes, addresses, the vote mask, ballots and `--json`
-  are unchanged; so is the on-disk index (format 4), which the Rust rnav
-  reuses as it finds it.
-- **Faster**, measured against the Go rnav on the same machine (warm index
+  are unchanged; so is the on-disk index (format 4), which is reused as it
+  is found.
+- **Faster**, measured against the previous implementation on the same machine (warm index
   unless noted; kubernetes is 32k files, vscode similar):
   - building the index from cold: about 2.2× (kubernetes 4.75 s → 2.14 s);
   - `files`: 3–8× on literal searches (kubernetes `files NewForConfigOrDie`
@@ -57,11 +57,11 @@ covered and may change in any release.
   `make install` (now built with cargo).
 - The proved edit core (vote-mask rules, splice, plan fingerprint) is
   generated from the same Lean model in `spec/`, now as Rust (1.0.0 below
-  says "generated Go": that was the Go rnav).
+  says "generated Go": that was the previous implementation).
 
 ### Removed
 
-- `rnav-go` and the hand-off to it: archives no longer ship the Go binary,
+- `rnav-go` and the hand-off to it: archives no longer ship a second binary,
   and `RNAV_GO` and `RNAV_RS_NATIVE` are no longer read.
 - `go install github.com/jordw/rnav` no longer builds rnav: the repository
   has no Go code.

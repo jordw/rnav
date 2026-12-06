@@ -282,7 +282,7 @@ pin_mtimes()
 if GMODE:
     both("round 100, own index")
 
-# Injected parser panic: the Rust index drops that file's symbols, nothing else.
+# Injected parser panic: the index drops that file's symbols, nothing else.
 def syms(b):  # files, and (path, name, rest) per symbol
     nf, = struct.unpack_from("<I", b, 12)
     fto, = struct.unpack_from("<Q", b, 28)
@@ -352,7 +352,7 @@ if GMODE:
 
 # Paths that are not UTF-8 (Windows: an unpaired surrogate, read as WTF-8)
 # and a name in U+10FF00..U+10FFFF: the writer stores their bytes, through
-# ticks and a full build (docs/port/SPIKE-step6-bytepaths.md). macOS (APFS)
+# ticks and a full build (docs/design/paths.md). macOS (APFS)
 # refuses names that are not UTF-8: those are skipped, the U+10FFxx one runs.
 bad = "\udcff" if os.name == "nt" else os.fsdecode(b"\xff")
 odd = [("zz_" + bad + "_latin1.go", "non-UTF-8 file"),

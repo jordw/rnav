@@ -1,6 +1,6 @@
 name: CI
 
-# Build, test and lint the Cargo workspace on every OS, then check the Rust
+# Build, test and lint the Cargo workspace on every OS, then check the rnav
 # binary against the goldens (golden/README.md: rnav's expected outputs,
 # frozen, and re-recorded only after an intentional change).
 

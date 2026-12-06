@@ -3,7 +3,7 @@
 //! rsdiff-index, rs-writer-ticks): trigrams and every file's symbols, format
 //! 4, the `extractor-version` stamp (`index_stamp`), the trust rule (stamp
 //! matches and the header's FlagSymbolsComplete), the tick lock, full builds,
-//! ticks, patches and the dirty tracker. docs/port/SPIKE-writer.md has the design.
+//! ticks, patches and the dirty tracker. docs/design/index.md has the design.
 
 use crate::extract::{Sym, PARSE_STACK, PATCH_STACK};
 use crate::trigram::extract_trigrams;

@@ -134,27 +134,29 @@ lexical import-gate, §6.1).
 
 What actually carries a per-language implementation, and what is universal:
 
-**Universal — `internal/lexkit` (no language facts).** `scanner` (byte cursor, comment/space
+**Universal — the lexer toolkit, `lexkit` (no language facts).** `scanner` (byte cursor, comment/space
 skipping), `idents`, `strings`, `balanced` (delimiter matching), `scope` (a generic
 `ScopeStack[T]` *data structure*, not binding logic). Every parser is built on these.
 
 **Per-language — KEPT:**
-- **Structural parsers `parse_<lang>.go`** (14: go, cpp, csharp, java, kotlin, lua, php,
-  python, ruby, rust, scala, swift, ts, zig; ~22 extensions via `langByExt`). Hand-written
-  tokenizer + structural extractor -> `[]SymbolInfo` (`Type`, `Name`, byte/line range,
-  `Body`, `ParentIndex` for container nesting, `Receiver`). Each also extracts **import-
+- **Structural parsers, one per language** (14: go, cpp, csharp, java, kotlin, lua, php,
+  python, ruby, rust, scala, swift, ts, zig; ~22 extensions mapped by an extension table;
+  today `crates/parsers/src/<lang>.rs`). Hand-written tokenizer + structural extractor ->
+  a list of symbols (type, name, byte/line range, body, parent index for container
+  nesting, receiver). Each also extracts **import-
   statement spans**. This is the engine under `orient`/`focus`/`anchor`, signatures, the
   import-gate, and the alias-edge extractor.
-- **File-scoped outliners `parse_yaml.go`, `parse_erb.go`** — indentation / `<% %>`-tag
+- **File-scoped outliners for YAML and ERB** — indentation / `<% %>`-tag
   scanners with no imports and no scope. Names are synthesized paths (`jobs.deploy.steps
-  [Verify rollout]`, `content_for:sidebar`), so `langConfig.fileScoped` keeps them out of
+  [Verify rollout]`, `content_for:sidebar`), so the per-language config's file-scoped flag keeps them out of
   repo-wide walks and the symbol index; `focus file:<path>` resolves them (exact, else a
   unique trailing path) via the live per-file parse.
-- **Tiny config `langConfig`/`langByExt`** — five facts per language: `id`, container style
+- **A tiny per-language config table** — five facts per language: `id`, container style
   (brace / indent / keyword), `containerClose` (`"end"` for Ruby), `methodsOutside` (Go),
   `fileScoped` (YAML, ERB).
-- **Signature rendering `signatures.go`** — per-*family*: `goSignature`, `pythonSignature`,
-  `braceSignature` (C-likes), field extractors, `containerHeader`, docstring extraction.
+- **Signature rendering** (today `crates/rnav/src/signature.rs`) — per-*family*: Go,
+  Python, C-like brace languages, plus field extractors, container headers and docstring
+  extraction.
 
 **Per-language — NEW (lexical, small):**
 - **Alias-edge extractor** — per-language renaming-alias / re-export syntax
@@ -168,9 +170,10 @@ skipping), `idents`, `strings`, `balanced` (delimiter matching), `scope` (a gene
   resolution. Replaces edr's 15 per-language import resolvers (§6.1, §12.2).
 
 **Per-language — DELETED:**
-- `internal/scope/<lang>/` builders (14), `builtins/`, `namespace/` (cross-file scope),
-  `reconcile.go` (declaration merging) — the binding graph (~30k LOC).
-- `imports_<lang>.go` (15) — replaced by the universal lexical import-gate above.
+- edr's per-language scope builders (14), builtins, cross-file namespace scope and
+  declaration merging — the binding graph (~30k LOC).
+- edr's per-language import resolvers (15) — replaced by the universal lexical import-gate
+  above.
 
 ## 4A. The core loop — v2 revision (authoritative shape)
 
@@ -369,14 +372,14 @@ Plan {
 1. re-derive the Plan from the intent (pure planner over the **current** repo);
 2. **stale-plan guard** (only for a partial `accept_mask` — a positional vote): look up
    the fingerprint `plan` recorded for this intent in the per-repo plan cache
-   (`internal/plancache`). No fresh entry, or a fingerprint that doesn't match the
+   (`<index dir>/plans/`). No fresh entry, or a fingerprint that doesn't match the
    re-derived plan → the tree moved (or was never planned): **fail loud, apply nothing**,
    re-plan. The fingerprint is over the *ordered hunk sequence*, not just the touched-file
    hashes, because the mask is positional: mask bit `i` must still address the occurrence
    the agent voted on, so a newly-added occurrence *file* (which changes no existing file
    but reorders/extends the ballot) has to trip the guard too;
 3. **validate-all** every accepted hunk's `pre_hash` across all files, **then write-all** via
-   the `internal/edit` Transaction splice.
+   the edit Transaction's splice (`crates/rnav/src/edit/txn.rs`).
 
 **Safe by default, no flag to carry.** The guard is a tool-enforced invariant, not an opt-in
 parameter: `plan` writes the ballot fingerprint to the cache, `commit` consults it
@@ -414,8 +417,8 @@ Editing decomposes into a **pure planner**, a **dumb applier**, and a **reconcil
 finishable. The planner stages hunks into a buffer; the agent refines at hunk granularity;
 commit applies them.
 
-**Atomicity — corrected.** The applier is rnav's own pure-Go hash-guarded splice
-(`internal/edit/transaction.go`), the *only* path that mutates files — **per-file atomic
+**Atomicity — corrected.** The applier is rnav's own hash-guarded splice (the
+edit Transaction, today `crates/rnav/src/edit/txn.rs`), the *only* path that mutates files — **per-file atomic
 with backup-based recovery, NOT crash-atomic across files** (its own docstring says so). To
 recover git apply's one real virtue (reject the whole patch if any part is stale), commit
 runs a **validate-all-then-write-all** pass: re-check every hunk's pre-hash across all files
@@ -496,7 +499,7 @@ Three consequences reshape the filter's job:
 **The import-gate is lexical — no resolvers, no `scope` coupling (settled).** Step 3 gates on
 a trigram match between the target's path/module tokens and the import-statement spans the
 parsers already extract — not on a resolved import graph. This deletes edr's 15
-`imports_<lang>.go` resolvers (which only consumed `scope.Result` as a carrier for import
+per-language import resolvers (which only consumed `scope.Result` as a carrier for import
 decls anyway) and removes the last obstacle to deleting `scope` 100% (§12.2). One caveat
 survives: the gate is **file-level and permissive** — in header-heavy C++ / large Python
 packages it may filter little, so it is an *ordering* signal, not a precision guarantee. That
@@ -621,7 +624,7 @@ is why §11.1 and §12.1 exist.
 | Deleted from edr | Caveat |
 |---|---|
 | `scope/` binding graph (~30k, 14 builders + builtins + namespace) | **100%** — no slice survives (§12.2) |
-| `imports_<lang>.go` import resolvers (15) | replaced by a universal lexical import-gate (§6.1) |
+| per-language import resolvers (15) | replaced by a universal lexical import-gate (§6.1) |
 | semantic write dispatch, cross-file rename, move/insert verbs | replaced by planner -> vote -> commit |
 | full *parsers'* binding/semantic layer | the lexer + light structural extraction stays |
 | staleness dirty-tracker | partly — external-change detection is the same job and must stay (§11.4) |
@@ -631,31 +634,27 @@ is why §11.1 and §12.1 exist.
 |---|---|
 | trigram + symbol/identifier index, walk | retrieval substrate |
 | import-gate (lexical) | universal trigram match over extracted import spans; on-demand, no per-language resolver, no `scope` coupling (§6.1) |
-| `internal/edit` Transaction | becomes the *only* mutation path — per-file atomic, NOT multi-file crash-atomic; commit adds a validate-all pre-check |
+| the edit Transaction | becomes the *only* mutation path — per-file atomic, NOT multi-file crash-atomic; commit adds a validate-all pre-check |
 | `lexkit` (+ Scope/ScopeStack, receiver/import extraction) | already does the structural work rnav keeps |
 
 ### 9.1 Carry-over manifest (scaffold checklist)
 
-Path-level plan for standing the new repo up from edr. **Copy** = lift mostly verbatim;
-**Rewrite** = same role, new implementation; **Delete** = absent in rnav.
+rnav was stood up from edr component by component. **Copied** (mostly verbatim): the
+lexer toolkit; the structural parsers, signatures and language table (extended with
+import-span and alias-edge extractors, §4.1); the trigram store and walk; external-change
+detection (trimmed: the dirty-tracker write-log dropped, §11.4); the edit Transaction and
+diff (now the only mutation path, with the validate-all pre-check added to `commit`); the
+budgeted output layer (plus vote-candidate and anticipatory renderers); the CLI entry
+(slimmed, rewired to the v1 registry); the in-process Python binding (deferred, §5.1,
+§12.7). **New**: the lexical import-gate (§6.1). **Rewritten** around the §4A loop: the
+command registry (the write category dropped, v1 verbs locked, §5) and the dispatch
+(enumerator handlers for orient/files/refs, act handlers for focus and plan/commit).
+**Deleted**: the per-language import resolvers (§6.1), the scope binding graph (100%,
+§12.2), semantic write dispatch with cross-file rename and move/insert verbs (replaced by
+planner -> vote -> commit), and session checkpoint/undo/build-state (git is undo; delta-read
+dedup kept).
 
-| edr path | action | notes |
-|---|---|---|
-| `internal/lexkit` | copy | the finishable lexer layer; foundation |
-| `internal/codeindex/ondemand` (parsers, signatures, langs) | copy + extend | structural extraction stays; **add** import-span + alias-edge extractors (§4.1) |
-| lexical import-gate | **new** | universal; trigram over extracted import spans, on-demand (§6.1) — no per-language code |
-| `internal/codeindex/store` (trigram: format/build/query; walk) | copy | retrieval substrate |
-| `internal/codeindex/staleness` | copy (trim) | keep external-change detection; drop the dirty-tracker write-log (§11.4) |
-| `internal/edit` (Transaction, diff) | copy | becomes the ONLY mutation path; add the validate-all pre-check to `commit` |
-| `internal/output` | copy | budgeted JSON+body; add vote-candidate + anticipatory renderers |
-| `internal/cmdspec` | rewrite | drop the write category; locked v1 verbs (§5) |
-| `internal/dispatch` | rewrite | enumerator handlers (orient/files/refs) + act handlers (focus, plan/commit); route through the §4A loop |
-| `cmd/` (Cobra) | copy (slim) | rewire to the v1 registry |
-| `internal/codeindex/store/imports_<lang>.go` (15) | **delete** | replaced by the universal lexical import-gate (§6.1); only used `scope.Result` as an import-decl carrier |
-| `internal/scope` (~30k, 14 builders + builtins + namespace) | **delete (100%)** | the binding graph; no slice survives |
-| semantic write dispatch, cross-file rename, move/insert verbs | delete | replaced by planner -> vote -> commit |
-| `internal/session` checkpoint/undo/build-state | delete | git is undo; keep delta-read dedup only |
-| Python in-process binding | copy (defer) | over the same dispatch core; the stateful `Plan` path is deferred (§5.1, §12.7) |
+(The path-level version of this checklist named edr's source files and is omitted.)
 
 ## 10. Empirical findings (and what they don't yet show)
 
@@ -838,7 +837,7 @@ deferred to §11/§12.
   so input cost is bounded by design and the residual is a flagged-incomplete rename, not an
   unbounded read. **Pass:** the widest round stays under the ceiling for all but a small,
   named hot-identifier tail.
-- **12.2 — Import graph: lexical gate, no resolvers (DECIDED).** edr's `imports_<lang>.go`
+- **12.2 — Import graph: lexical gate, no resolvers (DECIDED).** edr's per-language import
   resolvers only consumed `scope.Result` as a carrier for `KindImport` decls — import *path
   strings*, which the ondemand parsers already extract independently. So the refs import-gate
   does **not** need resolved import edges: it gates on a trigram match between the target's

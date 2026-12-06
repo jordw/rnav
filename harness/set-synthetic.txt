@@ -1,5 +1,5 @@
 # One sequence on mkcorpus-edit.sh's corpus (scripts/rsdiff-edit) for
-# plan/commit set (rust/SPIKE-step4-set.md): JSON and YAML, every argument
+# plan/commit set (docs/design/commands.md): JSON and YAML, every argument
 # form, each edit followed by reads (focus on YAML addresses) or more edits
 # of what it changed. The JSON/YAML files beyond deploy.yml are made by the
 # `!` lines below.

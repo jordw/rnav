@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rsdiff for mutating command lists (docs/port/SPIKE-step4-edit.md).
+"""rsdiff for mutating command lists (docs/design/edits.md).
 
   scripts/rsdiff-edit <corpus-dir> <list> [more lists...]
 

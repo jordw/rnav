@@ -43,7 +43,7 @@ jobs:
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
-      - name: Test the Rust front (crates/rnav)
+      - name: Test rnav (crates/rnav)
         run: cargo test -p rnav --locked
 
   build:

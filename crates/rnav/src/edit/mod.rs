@@ -1,4 +1,4 @@
-//! The edit engine and the single-file edit commands (docs/port/SPIKE-step4-edit.md):
+//! The edit engine and the single-file edit commands (docs/design/edits.md):
 //! `plan`/`commit replace`, `commit insert`, `plan`/`commit drop --in a range`
 //! and `commit create`, byte-identical to the goldens. The splice is the
 //! leanto-generated core (crates/editcore/leanto), generated from the Lean

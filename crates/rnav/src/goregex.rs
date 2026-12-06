@@ -6,7 +6,7 @@
 //!   * `\<` `\>` are literals in Go, word boundaries in Rust -> rewritten.
 //!   * `\Q...\E` quoting: Go only -> rewritten to escaped literals.
 //!   * Error messages: Go's are reproduced for the common syntax errors by a
-//!     small pre-parser (`go_check`). TODO(spike): not every Go error code.
+//!     small pre-parser (`go_check`). TODO: not every Go error code.
 //!   * Invalid UTF-8 in the haystack: Go treats each bad byte as U+FFFD (so
 //!     `.` matches it); Rust's `.` does not. Not emulated.
 
@@ -634,7 +634,7 @@ fn class(pat: &str, chars: &[(usize, char)], i: usize) -> Result<(String, usize)
                 's' => out.push_str("\\t\\n\\f\\r "),
                 'w' => out.push_str("0-9A-Za-z_"),
                 'D' | 'S' | 'W' => {
-                    // TODO(spike): negated Perl class inside a bracket keeps
+                    // TODO: negated Perl class inside a bracket keeps
                     // Rust's Unicode meaning.
                     out.push('\\');
                     out.push(e);

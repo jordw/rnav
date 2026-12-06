@@ -1,7 +1,7 @@
 //! `rnav refs`: every word-bounded occurrence of a name (`find`), with the
 //! comment/string classifier from the `refs` crate (crates/refs), loop
 //! tags from `loops.rs`, and symbols from the parsers crate.
-//! docs/port/SPIKE-step3-refs.md.
+//! docs/design/commands.md.
 //!
 //! Byte-identical to the goldens on stdout, stderr and exit code. Paths go
 //! through gopath.rs (Go's filepath rules for the host OS), so this runs
@@ -9,7 +9,7 @@
 //!
 //! Arguments and paths are `bstr`-encoded Strings (the raw bytes, losslessly),
 //! decoded where bytes are compared or printed. A symbol starting at line 0
-//! (its line index would be -1) ends the run as a Go runtime panic: its
+//! (its line index would be -1) ends the run as a runtime panic: its
 //! message on stderr, exit 2. No big-stack thread: `run` returns None.
 //! (No parser produces such a symbol; the case is kept anyway.)
 //!
@@ -34,7 +34,7 @@ struct Exit(i32);
 /// A symbol starting at line 0: its line index would be -1, a panic.
 pub(crate) struct LineZero;
 
-/// The panic's message, as Go's runtime prints it (exit 2).
+/// The panic's message, as the goldens pin it (exit 2).
 pub(crate) const LINE_ZERO_PANIC: &str = "panic: runtime error: index out of range [-1]\n";
 
 enum Stop {

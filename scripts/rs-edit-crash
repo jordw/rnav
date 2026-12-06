@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Crash safety of the Rust edit commands (docs/port/SPIKE-step4-edit.md).
+"""Crash safety of the edit commands (docs/design/edits.md).
 
   scripts/rs-edit-crash <rnav> [--kills N] [--scratch DIR]
 
@@ -32,13 +32,13 @@ COMMITS = [
     (["commit", "replace", "--old", "two", "--new", "2", "--all"], None, ["a.txt", "run.sh", "c.md"]),
     (["commit", "create", "new/dir/x.txt", "--content", "hello\n"], None, ["new/dir/x.txt"]),
     (["commit", "create", "c.md", "--content", "replaced\n"], None, ["c.md"]),
-    # set (docs/port/SPIKE-step4-set.md): replace, delete in a CRLF file, insert
+    # set (docs/design/commands.md): replace, delete in a CRLF file, insert
     # through a symlink, a 0755 file.
     (["commit", "set", "cfg.json", "a.b", "[1, 2]"], None, ["cfg.json"]),
     (["commit", "set", "k.yaml", "spec.items[1]", "--delete"], None, ["k.yaml"]),
     (["commit", "set", "link.json", "new.deep", "v", "--create"], None, ["cfg.json"]),
     (["commit", "set", "exec.yaml", "mode", "@-"], b"multi\nline\n", ["exec.yaml"]),
-    # the voted edits (docs/port/SPIKE-step4c-rename.md): an accept-all rename
+    # the voted edits (docs/design/edits.md): an accept-all rename
     # over three files (CRLF, a 0755 one), --code, and a drop --match sweep
     # of 120 lines in one file (the piecewise splice) plus one in another.
     (["commit", "rename", "two", "--to", "TWO"], None, ["a.txt", "run.sh", "c.md"]),
@@ -155,8 +155,8 @@ def golden_main(args):
     check (the default): 1. rnav aborted at every step: each crashed
     tree holds only old or new bytes per target (new = the recorded tree),
     modes and symlinks kept, nothing but temp leftovers; the completed run
-    equals the recorded tree. 2. Recovery: the Rust commit on each frozen
-    crashed tree equals the recorded recovery. 3. Random SIGKILLs of Rust
+    equals the recorded tree. 2. Recovery: the commit on each frozen
+    crashed tree equals the recorded recovery. 3. Random SIGKILLs of rnav
     (Unix), the same invariants."""
     sys.path.insert(0, os.path.join(HERE, "golden"))
     import golden, gharness as gh

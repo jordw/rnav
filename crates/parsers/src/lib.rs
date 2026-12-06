@@ -1,6 +1,6 @@
 //! rnav's hand-written symbol parsers, one module per supported language,
 //! the lexkit primitives they use, and the dispatch by extension (`types`).
-//! The goldens are the oracle; see ../../SPIKE-parsers.md.
+//! The goldens are the oracle; see docs/design/parsers.md.
 pub mod cpp;
 pub mod csharp;
 pub mod erb;

@@ -17,8 +17,8 @@ OUT=${OUT:-$(mktemp -d)}
 mkdir -p "$OUT"
 gm=${RS_GOLDEN:-check}
 (cd "$here" && cargo build --release -q)
-# Standalone, the crate builds into ./target; as a member of the rust/
-# workspace, into target.
+# Standalone, the crate builds into ./target; as a member of the
+# workspace, into the workspace target.
 tdir=$here/target; [ -f "$here/../../Cargo.toml" ] && tdir=$here/../../target
 RS=${CARGO_TARGET_DIR:-$tdir}/release/symdump
 case $lang in

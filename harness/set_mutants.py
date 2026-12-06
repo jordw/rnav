@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Seeds bugs into the Rust structedit port one at a time and checks that
-set_diff.py catches each (docs/port/SPIKE-step4-set.md). Restores the source
+"""Seeds bugs into structedit.rs one at a time and checks that
+set_diff.py catches each (docs/design/commands.md). Restores the source
 after every mutant.
 
   set_mutants.py [--scratch DIR] [--only TEXT]

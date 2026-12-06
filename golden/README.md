@@ -1,10 +1,9 @@
 # Goldens: rnav's expected outputs, byte for byte
 
 Every harness checks rnav against a record in this directory: what rnav
-printed, exited with, and left on disk, for every case. They were frozen
-when every command had been checked byte for byte
-([docs/port/](../docs/port/README.md) has their history), and they change only
-when a change re-records them on purpose.
+printed, exited with, and left on disk, for every case. They change only
+when a change re-records them on purpose. The design they pin is described
+in [docs/design/](../docs/design/README.md).
 
 ```
 scripts/rs-ci-diff            # check (the default): rnav vs golden/, byte for byte
@@ -24,6 +23,23 @@ read every failure: each should be the change you meant. Then
 uploads `golden/<os>/…` as an artifact to commit). `git diff --stat
 golden` shows what moved, and the transcripts diff as text; commit them
 with the change.
+
+## What each harness checks
+
+| what | harness |
+|---|---|
+| `files`, `orient`, `focus`, `refs`, `changed` output | `scripts/rsdiff <corpus> <lists>`: `harness/common.txt`, `readcmd*.txt`, `refs*.txt`, `changed*.txt`, `platform.txt`, `bytepaths*.txt`; generated lists from `harness/gen_*.py` |
+| synthetic and edge corpora | `harness/mkcorpus*.sh` (`oddnames.py` adds paths that are not UTF-8, or in U+10FF00..U+10FFFF, to each) |
+| index-driven search under edits | `scripts/rsdiff` on `harness/mutations.txt` with `RNAV_RS_WALKCHECK=1` (each query's file set also checked against a real walk) |
+| index bytes; ticked indexes; one shared index | `scripts/rsdiff-index`, `scripts/rs-writer-ticks`, `scripts/rs-shared-index` |
+| parsers | `crates/parsers/diff.sh` over the frozen fixture corpus and this repo |
+| comment/string classifier | `crates/refs/diff.sh` (`classifydump`) |
+| `files` annotations | `rnav __symdump` |
+| edit core | `crates/editcore/difftest/core_diff.py` (`coredump`) |
+| edit commands | `crates/editcore/difftest/oracle.py`; `scripts/rsdiff-edit` with `harness/edit-*.txt`, `vote-*.txt`; `scripts/rs-edit-crash` (abort at every commit step, random kills, recovery); `harness/concurrency.py` |
+| `set` | `rnav __setdump` (structedit's core), `harness/set_oracle.py`, `harness/set-synthetic.txt` |
+| `verify` | `harness/verify_diff.py` (fixtures with their resulting trees, kill -9 and races on `--save`) |
+| the front (usage, `help`, `--help`, `version`, `install`) | `harness/front_diff.py`; `scripts/rs-version-check` |
 
 ## Format
 

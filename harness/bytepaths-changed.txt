@@ -1,7 +1,7 @@
 # `rnav changed` on harness/mkcorpus-changed.sh's history, over paths
 # that are not UTF-8 and in U+10FF00..U+10FFFF (oddnames.py's odd/ tree:
 # added in c1; in c2 symbols added, a file deleted, one renamed). macOS
-# skips the non-UTF-8 names. rust/SPIKE-step6-bytepaths.md.
+# skips the non-UTF-8 names. docs/design/paths.md.
 changed c1..c2
 changed c1..c2 --json
 changed c1..c2 --in odd

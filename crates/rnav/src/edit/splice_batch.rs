@@ -1,6 +1,6 @@
 //! Routing around the generated splice's quadratic close-gap path
-//! (docs/port/README.md known issues, SPIKE-editcore.md; SPIKE-step4c-rename.md
-//! has the argument and the benchmark).
+//! (docs/design/edits.md, "Splicing in pieces", has the argument and the
+//! benchmark).
 //!
 //! leanto's Rust backend turns Splice.lean's `fwd` recursion into a loop
 //! that, for every edit that closes a gap, evaluates `nextStart` on

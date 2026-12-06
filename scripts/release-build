@@ -5,7 +5,7 @@
 #   scripts/release-build <tag> <os> <arch> <outdir>
 #
 # Builds, for <os>/<arch> (linux|darwin|windows × amd64|arm64):
-#   rnav     the Rust front (crates/rnav), cargo build --release --locked
+#   rnav     the binary (crates/rnav), cargo build --release --locked
 #            with RNAV_VERSION=<tag> (its embedded stamp, build.rs); Linux
 #            through cargo-zigbuild against glibc 2.17, so it runs on any
 #            glibc distro; Windows with a static CRT (no vcruntime DLL);

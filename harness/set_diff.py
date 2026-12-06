@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """\
-Golden check for structedit (docs/port/SPIKE-step4-set.md): `rnav __setdump`
+Golden check for structedit (docs/design/commands.md): `rnav __setdump`
 against golden/setdiff/common/setdiff.txt, case by case, byte for byte.
 
   set_diff.py --rust <rnav> [--corpus DIR ...] [-n FILES]
