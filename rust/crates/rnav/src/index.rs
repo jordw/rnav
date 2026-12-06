@@ -181,26 +181,6 @@ pub fn read_header(rnav_dir: &Path) -> Option<Header> {
     validate(&h, size).then_some(h)
 }
 
-/// Whether every path in a file table is UTF-8 (parse_file_table is lossy).
-fn file_table_utf8(ft: &[u8], num_files: u32) -> bool {
-    let mut pos = 0usize;
-    for _ in 0..num_files {
-        if pos + 2 > ft.len() {
-            break;
-        }
-        let pl = u16::from_le_bytes([ft[pos], ft[pos + 1]]) as usize;
-        pos += 2;
-        if pos + pl + 16 > ft.len() {
-            break;
-        }
-        if std::str::from_utf8(&ft[pos..pos + pl]).is_err() {
-            return false;
-        }
-        pos += pl + 16;
-    }
-    true
-}
-
 fn parse_file_table(ft: &[u8], num_files: u32) -> Vec<FileEntry> {
     let mut files = Vec::with_capacity(num_files as usize);
     let mut pos = 0usize;
@@ -213,7 +193,7 @@ fn parse_file_table(ft: &[u8], num_files: u32) -> Vec<FileEntry> {
         if pos + pl + 16 > ft.len() {
             break;
         }
-        let path = String::from_utf8_lossy(&ft[pos..pos + pl]).into_owned();
+        let path = crate::bstr::enc(&ft[pos..pos + pl]);
         pos += pl;
         let mtime = u64le(ft, pos) as i64;
         let size = u64le(ft, pos + 8) as i64;
@@ -409,7 +389,7 @@ struct SymTables<'a> {
 
 /// Snapshot.Marshal, byte for byte (lengths are Go's uint16 truncations).
 fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[TrigramEntry], st: &SymTables) -> Vec<u8> {
-    let ft_len: usize = files.iter().map(|f| 2 + f.path.len() + 16).sum();
+    let ft_len: usize = files.iter().map(|f| 2 + crate::bstr::dec(&f.path).len() + 16).sum();
     let sym_len: usize = st.symbols.iter().map(|s| 23 + s.sym.name.len()).sum();
     let mut b = Vec::with_capacity(
         HEADER
@@ -432,8 +412,9 @@ fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[Trig
     b.extend_from_slice(&st.flags.to_le_bytes());
     let fto = b.len() as u64;
     for f in files {
-        b.extend_from_slice(&(f.path.len() as u16).to_le_bytes());
-        b.extend_from_slice(f.path.as_bytes());
+        let path = crate::bstr::dec(&f.path);
+        b.extend_from_slice(&(path.len() as u16).to_le_bytes());
+        b.extend_from_slice(&path);
         b.extend_from_slice(&f.mtime.to_le_bytes());
         b.extend_from_slice(&f.size.to_le_bytes());
     }
@@ -521,26 +502,27 @@ fn tracker_clear(rnav_dir: &Path) {
 
 fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
     let Ok(data) = crate::fsx::read(tracker_path(rnav_dir)) else { return Vec::new() };
-    if std::str::from_utf8(&data).is_err() {
-        walk::note_non_utf8();
-    }
-    let text = String::from_utf8_lossy(&data);
-    let mut set: Vec<String> =
-        text.split('\n').map(|l| l.trim()).filter(|l| !l.is_empty() && *l != "1").map(|s| s.to_string()).collect();
-    set.sort();
+    let mut set: Vec<String> = data
+        .split(|&b| b == b'\n')
+        .map(crate::gocompat::trim_space)
+        .filter(|l| !l.is_empty() && *l != b"1")
+        .map(crate::bstr::enc)
+        .collect();
+    set.sort_by(|a, b| crate::bstr::cmp(a, b));
     set.dedup();
     set
 }
 
 fn tracker_mark(rnav_dir: &Path, paths: &[String]) {
-    let mut s = String::new();
+    let mut s = Vec::new();
     for p in paths {
-        let p = p.trim();
+        let p = crate::bstr::dec(p);
+        let p = crate::gocompat::trim_space(&p);
         if p.is_empty() {
             continue;
         }
-        s.push_str(p);
-        s.push('\n');
+        s.extend_from_slice(p);
+        s.push(b'\n');
     }
     if s.is_empty() {
         return;
@@ -549,7 +531,7 @@ fn tracker_mark(rnav_dir: &Path, paths: &[String]) {
     if let Ok(mut f) =
         crate::fsx::with_mode(fs::OpenOptions::new().append(true).create(true), 0o600).open(tracker_path(rnav_dir))
     {
-        let _ = f.write_all(s.as_bytes());
+        let _ = f.write_all(&s);
     }
 }
 
@@ -564,7 +546,7 @@ type FileData = (FileEntry, Vec<u32>, Vec<Sym>);
 /// pi.abs; the extractor reads only its extension, but a parser panic prints
 /// it under RNAV_DEBUG, so it must be spelled as Go spells it on every OS).
 fn abs_str(root: &Path, rel: &str) -> String {
-    crate::gopath::OS.join(&[&root.to_string_lossy(), rel])
+    crate::gopath::OS.join(&[&crate::gopath::path_string(root), rel])
 }
 
 /// Runs `f` on `n` scoped threads with the parser stack (`PARSE_STACK`) when
@@ -592,9 +574,6 @@ where
 pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> Result<bool, NeedGo> {
     let Some(_lock) = lock_file(rnav_dir, true) else { return Ok(false) };
     let paths = Walker::new(root).collect();
-    if walk::non_utf8_seen() {
-        return Err(NeedGo::NonUtf8Path);
-    }
     if paths.is_empty() {
         return Ok(true);
     }
@@ -637,7 +616,7 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
     let mut need = Vec::new();
     let mut results: Vec<FileData> = Vec::new();
     for rel in paths {
-        let Ok(md) = fs::metadata(root.join(&rel)) else { continue };
+        let Ok(md) = fs::metadata(crate::bstr::join(root, &rel)) else { continue };
         let mt = mtime_nanos(&md);
         // Reuse only if the old symbol table is complete (a trigram-only
         // build has none for its files) or no extractor runs.
@@ -669,7 +648,7 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
                 break;
             }
             let n = &need[i];
-            let Ok(data) = crate::fsx::read(root.join(&n.rel)) else { continue };
+            let Ok(data) = crate::fsx::read(crate::bstr::join(root, &n.rel)) else { continue };
             let (tris, syms) = if walk::is_binary(&data) {
                 (Vec::new(), Vec::new())
             } else {
@@ -686,7 +665,7 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
         return Err(NeedGo::NoStack);
     }
     results.extend(fresh.into_inner().unwrap());
-    results.sort_by(|a, b| a.0.path.cmp(&b.0.path));
+    results.sort_by(|a, b| crate::bstr::cmp(&a.0.path, &b.0.path));
     let mut tri_map: IntMap<u32, Vec<u32>> = IntMap::default();
     let mut files = Vec::with_capacity(results.len());
     let mut symbols: Vec<SymEntry> = Vec::new();
@@ -728,16 +707,13 @@ pub struct Loaded {
 /// Why the native writer hands a write to Go instead.
 #[derive(Debug, PartialEq, Eq)]
 pub enum NeedGo {
-    /// A path (walked, in the index or in the dirty tracker) is not UTF-8:
-    /// this port keeps paths as `String`, Go keeps their bytes.
-    NonUtf8Path,
     /// No thread with the parser stack could be started.
     NoStack,
 }
 
 /// loadIndex (`Unmarshal`) with `with_symbols`, else loadIndexTrigrams
 /// (`UnmarshalTrigrams`): the same checks, the same errors (None), in the
-/// same order. Err when a path is not UTF-8.
+/// same order. Paths are `bstr`-encoded.
 fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, NeedGo> {
     let Ok(data) = crate::fsx::read(rnav_dir.join(TRIGRAM_FILE)) else { return Ok(None) };
     let Some(h) = read_header_bytes(&data) else { return Ok(None) };
@@ -754,7 +730,7 @@ fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, Nee
             return Ok(None);
         }
         let p = pos as usize;
-        let Ok(path) = String::from_utf8(data[p..p + pl as usize].to_vec()) else { return Err(NeedGo::NonUtf8Path) };
+        let path = crate::bstr::enc(&data[p..p + pl as usize]);
         let mtime = u64le(&data, p + pl as usize) as i64;
         let size = u64le(&data, p + pl as usize + 8) as i64;
         pos += pl + 16;
@@ -817,17 +793,9 @@ fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, Nee
 }
 
 /// store.IndexedPaths(rnavDir) != nil: the whole index loads (Go's
-/// `Unmarshal`). A path that is not UTF-8 counts as loaded and is noted
-/// (walk::note_non_utf8) so the caller can hand its command to Go.
-#[cfg_attr(not(unix), allow(dead_code))] // orient/focus are Unix-only for now
+/// `Unmarshal`).
 pub fn index_loads(rnav_dir: &Path) -> bool {
-    match load_index(rnav_dir, true) {
-        Ok(l) => l.is_some(),
-        Err(_) => {
-            walk::note_non_utf8();
-            true
-        }
-    }
+    matches!(load_index(rnav_dir, true), Ok(Some(_)))
 }
 
 /// store.QueryTrigrams over an (already lowercased) query.
@@ -885,11 +853,11 @@ pub fn query(rnav_dir: &Path, tris: &[u32]) -> Option<Vec<String>> {
             break;
         }
         if need.contains(&i) {
-            paths.push(String::from_utf8_lossy(&ft[pos..pos + pl]).into_owned());
+            paths.push(crate::bstr::enc(&ft[pos..pos + pl]));
         }
         pos += pl + 16;
     }
-    paths.sort();
+    paths.sort_by(|a, b| crate::bstr::cmp(a, b));
     Some(paths)
 }
 
@@ -1058,7 +1026,8 @@ fn stamp_walk(rnav_dir: &Path) {
 }
 
 fn read_walk_stamp(rnav_dir: &Path) -> (i64, Vec<String>) {
-    let Ok(data) = fs::read_to_string(rnav_dir.join(WALK_STAMP_FILE)) else { return (0, Vec::new()) };
+    let Ok(data) = crate::fsx::read(rnav_dir.join(WALK_STAMP_FILE)) else { return (0, Vec::new()) };
+    let data = crate::bstr::enc(&data);
     let (first, rest) = data.split_once('\n').unwrap_or((&data, ""));
     let Some(num) = first.strip_prefix(WALK_STAMP_MAGIC) else { return (0, Vec::new()) };
     let Ok(since) = num.parse::<i64>() else { return (0, Vec::new()) };
@@ -1066,15 +1035,15 @@ fn read_walk_stamp(rnav_dir: &Path) -> (i64, Vec<String>) {
 }
 
 fn record_walk(rnav_dir: &Path, start: i64, watch: &[String]) {
-    let mut b = String::new();
-    b.push_str(WALK_STAMP_MAGIC);
-    b.push_str(&start.to_string());
-    b.push('\n');
+    let mut b = Vec::new();
+    b.extend_from_slice(WALK_STAMP_MAGIC.as_bytes());
+    b.extend_from_slice(start.to_string().as_bytes());
+    b.push(b'\n');
     for d in watch {
-        b.push_str(d);
-        b.push('\n');
+        crate::bstr::put(&mut b, d);
+        b.push(b'\n');
     }
-    if atomic_write(&rnav_dir.join(WALK_STAMP_FILE), b.as_bytes()).is_err() {
+    if atomic_write(&rnav_dir.join(WALK_STAMP_FILE), &b).is_err() {
         stamp_walk(rnav_dir);
     }
 }
@@ -1108,11 +1077,7 @@ fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
             return None;
         }
         let ft = &data[h.file_table_off as usize..h.posting_off as usize];
-        let files = parse_file_table(ft, h.num_files);
-        if files.iter().any(|f| f.path.contains('\u{FFFD}')) && !file_table_utf8(ft, h.num_files) {
-            walk::note_non_utf8();
-        }
-        files
+        parse_file_table(ft, h.num_files)
     };
     if files.is_empty() {
         return None;
@@ -1142,7 +1107,7 @@ fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
             for (rs, out) in refs.chunks(chunk).zip(results.chunks_mut(chunk)) {
                 s.spawn(move || {
                     for (r, o) in rs.iter().zip(out.iter_mut()) {
-                        match fs::metadata(root.join(&r.path)) {
+                        match fs::metadata(crate::bstr::join(root, &r.path)) {
                             Err(_) => o.deleted = true,
                             Ok(md) => {
                                 if mtime_nanos(&md) != r.mtime || md.len() as i64 != r.size {
@@ -1203,7 +1168,7 @@ fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
     let mut watch: HashSet<String> = HashSet::new();
     let since = since_opt - DIR_MTIME_SLACK;
     for (dir, d) in &dirs {
-        let Ok(md) = fs::metadata(root.join(dir)) else { continue };
+        let Ok(md) = fs::metadata(crate::bstr::join(root, dir)) else { continue };
         if !md.is_dir() {
             continue;
         }
@@ -1214,7 +1179,7 @@ fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
         if since_opt > 0 && mt < since && !(d.has_files && mt > d.max_mtime) {
             continue;
         }
-        let Ok(rd) = fs::read_dir(root.join(dir)) else { continue };
+        let Ok(rd) = fs::read_dir(crate::bstr::join(root, dir)) else { continue };
         for e in rd.flatten() {
             let name = walk::name_of(&e.file_name());
             let rel = path_join(dir, &name);
@@ -1233,11 +1198,12 @@ fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
             }
         }
     }
-    diff.modified.sort();
-    diff.deleted.sort();
-    diff.added.sort();
+    let go_sort = |v: &mut Vec<String>| v.sort_by(|a, b| crate::bstr::cmp(a, b));
+    go_sort(&mut diff.modified);
+    go_sort(&mut diff.deleted);
+    go_sort(&mut diff.added);
     let mut w: Vec<String> = watch.into_iter().collect();
-    w.sort();
+    go_sort(&mut w);
     // Keep only what the walk would admit.
     diff.added.retain(|rel| filter.admits(root, rel));
     Some((diff, w))
@@ -1260,7 +1226,7 @@ fn scan_new_dir(
     out: &mut Vec<String>,
     watch: &mut HashSet<String>,
 ) {
-    let Ok(rd) = fs::read_dir(root.join(dir)) else { return };
+    let Ok(rd) = fs::read_dir(crate::bstr::join(root, dir)) else { return };
     watch.insert(dir.to_string());
     for e in rd.flatten() {
         let name = walk::name_of(&e.file_name());
@@ -1291,7 +1257,7 @@ fn collect_patches(root: &Path, dirty: &[String], extract: Option<Extract>) -> (
     let mut seen = vec![0u8; crate::trigram::BITSET_BYTES];
     let mut dbuf = Vec::new();
     for rel in dirty {
-        let abs = root.join(rel);
+        let abs = crate::bstr::join(root, rel);
         let Ok(md) = fs::metadata(&abs) else {
             deleted.insert(rel.clone());
             continue;
@@ -1444,9 +1410,6 @@ fn incremental_tick(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> R
     let start = now_nanos();
     let changes = stat_changes(root, rnav_dir);
     let tracked = tracker_dirty(rnav_dir);
-    if walk::non_utf8_seen() {
-        return Err(NeedGo::NonUtf8Path);
-    }
     match changes {
         Some((changes, watch)) => {
             let mut dirty: Vec<String> = Vec::new();
@@ -1454,7 +1417,7 @@ fn incremental_tick(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> R
             dirty.extend(changes.deleted);
             dirty.extend(changes.added);
             dirty.extend(tracked.iter().cloned());
-            dirty.sort();
+            dirty.sort_by(|a, b| crate::bstr::cmp(a, b));
             dirty.dedup();
             if !dirty.is_empty() && defer_patch(rnav_dir, dirty.len()) {
                 let known: HashSet<&String> = tracked.iter().collect();
@@ -1498,8 +1461,8 @@ pub fn trusted(rnav_dir: &Path) -> bool {
 /// IncrementalTick returns at the same point, before any lock or write);
 /// otherwise a full build or a tick, written natively (`NATIVE_WRITER`) with
 /// Go's rule, locks and bytes. `RNAV_RS_GO_WRITER=1` hands every write to
-/// `rnav-go __ensure-index` instead (debugging), as does a path this port
-/// cannot carry (`NeedGo`).
+/// `rnav-go __ensure-index` instead (debugging), as does a build that could
+/// not start a big-stack parser thread (`NeedGo::NoStack`).
 pub fn ensure_fresh(root: &Path, rnav_dir: &Path) {
     if trusted(rnav_dir) && !staleness(root, rnav_dir) {
         return;

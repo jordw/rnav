@@ -43,7 +43,7 @@ pub fn parse_symbols(abs: &Path) -> Vec<Symbol> {
     if std::fs::metadata(abs).is_err() {
         return Vec::new();
     }
-    let p = abs.to_string_lossy();
+    let p = crate::bstr::from_path(abs);
     let Some(lang) = lang_for_path(&p) else { return Vec::new() };
     let Ok(data) = crate::fsx::read(abs) else { return Vec::new() };
     crate::extract::parsing(&p, || parse_lang(lang, &data))
@@ -54,13 +54,8 @@ pub fn parse_symbols(abs: &Path) -> Vec<Symbol> {
 
 /// loops.Cache.Get's analysis for `abs`: empty when unsupported or unreadable.
 pub fn analyze_loops(abs: &Path) -> Vec<Loop> {
-    #[cfg(unix)]
-    let p = std::os::unix::ffi::OsStrExt::as_bytes(abs.as_os_str());
-    #[cfg(not(unix))]
-    let p = abs.to_string_lossy();
-    #[cfg(not(unix))]
-    let p = p.as_bytes();
-    let Some(l) = loops::lang(p) else { return Vec::new() };
+    let p = crate::bstr::os_bytes(abs.as_os_str());
+    let Some(l) = loops::lang(&p) else { return Vec::new() };
     match crate::fsx::read(abs) {
         Ok(src) => loops::analyze(l, &src),
         Err(_) => Vec::new(),
@@ -82,10 +77,7 @@ impl<'a> Cache<'a> {
     /// filepath.Join(root, rel): Go's hit path (OS separators; it is what
     /// a parser panic names under RNAV_DEBUG).
     fn abs(&self, rel: &str) -> std::path::PathBuf {
-        match self.root.to_str() {
-            Some(r) => crate::gopath::OS.join(&[r, rel]).into(),
-            None => self.root.join(rel),
-        }
+        crate::bstr::os(&crate::gopath::OS.join(&[&crate::gopath::path_string(self.root), rel]))
     }
 
     pub fn symbols(&self, rel: &str) -> Rc<Vec<Symbol>> {
@@ -119,7 +111,7 @@ pub fn dump(root: &Path, out: &Path) -> i32 {
         if i >= paths.len() {
             break;
         }
-        let abs = root.join(&paths[i]);
+        let abs = crate::bstr::join(root, &paths[i]);
         let syms = parse_symbols(&abs);
         let lps = analyze_loops(&abs);
         if syms.is_empty() && lps.is_empty() {
@@ -134,7 +126,7 @@ pub fn dump(root: &Path, out: &Path) -> i32 {
         for l in &lps {
             b.extend_from_slice(format!("L {} {} {} {} {}\n", l.line, l.col, l.end_line, l.end_col, l.kind).as_bytes());
         }
-        let dst = out.join(format!("{}.o", paths[i]));
+        let dst = crate::bstr::join(out, &format!("{}.o", paths[i]));
         let _ = std::fs::create_dir_all(dst.parent().unwrap());
         if let Ok(mut f) = std::fs::File::create(&dst) {
             let _ = f.write_all(&b);

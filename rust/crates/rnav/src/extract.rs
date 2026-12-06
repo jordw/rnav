@@ -143,7 +143,11 @@ pub fn install_panic_hook() {
                 .map(|s| s.to_string())
                 .or_else(|| p.downcast_ref::<String>().cloned())
                 .unwrap_or_default();
-            eprintln!("rnav: parser panic on {path}: {msg}");
+            // `path` is bstr-encoded: Go prints its bytes.
+            let mut line = b"rnav: parser panic on ".to_vec();
+            crate::bstr::put(&mut line, &path);
+            line.extend_from_slice(format!(": {msg}\n").as_bytes());
+            let _ = std::io::Write::write_all(&mut std::io::stderr(), &line);
         }
     }));
 }

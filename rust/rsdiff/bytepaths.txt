@@ -1,0 +1,82 @@
+# Paths that are not UTF-8 (Windows: not UTF-16) and paths in
+# U+10FF00..U+10FFFF, for files, orient, focus and refs, on any corpus that
+# holds rust/rsdiff/oddnames.py's odd/ tree (every mkcorpus*.sh; macOS skips
+# the non-UTF-8 names, and these lines then compare two "not found"s).
+# rust/SPIKE-step6-bytepaths.md. rsdiff fails a line that hands off to Go.
+#
+# U+10FF41 is $'\xf4\x8f\xbd\x81', U+10FFFF $'\xf4\x8f\xbf\xbf'.
+files zzodd
+files zzodd --json
+files ZzOdd --context 2
+files zzodd --in odd
+files zzodd --in odd --json
+files zzodd --ballot
+files zzodd --in-loop
+files zzodd --in-loop --json
+files ZzOddCaller --word
+files --regex 'zz(odd|x)'
+files --regex 'Zz[O]dd' --json
+files 'odd/**'
+files 'odd/**/*.go' --json
+files 'odd/**' --ballot
+files '**/*.py'
+files $'odd/**/\xf4\x8f\xbf\xbf.py'
+files $'zz\xffodd'
+files $'odd/caf\xff*'
+files zzodd --in $'odd/caf\xff.go'
+files zzodd --in $'odd/d\xffir'
+files zzodd --in $'odd/d\xffir,odd/plain.go'
+files zzodd --in $'odd/\xf4\x8f\xbd\x81dir'
+files zzodd --in $'odd/hi\xf4\x8f\xbd\x81.txt' --json
+files zzodd --in "$(cd "$corpus" && ls -d odd/d*ir 2>/dev/null | head -1)"
+files 'zzodd plain' --in odd
+orient ZzOdd
+orient ZzOdd --ballot
+orient ZzOddCaller --address
+orient --glob 'odd/**'
+orient --glob $'odd/caf\xff*'
+orient --in odd
+orient --in $'odd/d\xffir'
+orient ZzOdd --kind function --in odd
+orient --address ZzOddCaller
+orient --address $'odd/caf\xff.go:ZzOdd'
+orient --grep $'Zz\xff'
+orient --lang ruby --in odd
+focus ZzOdd
+focus ZzOddCaller
+focus odd/plain.go
+focus odd/plain.go:ZzOdd
+focus $'odd/caf\xff.go'
+focus $'odd/caf\xff.go:ZzOdd'
+focus $'odd/caf\xff.go:ZzOdd-ZzOddCaller'
+focus $'odd/caf\xff.go:3-5'
+focus $'odd/caf\xff.go:4'
+focus $'odd/caf\xff.go:Nope'
+focus $'odd/\x80lead.py:ZzOdd'
+focus $'odd/tail\xc3'
+focus $'odd/d\xffir/deeper/x.rb'
+focus $'odd/d\xffir/deeper/x.rb:ZzOdd'
+focus $'odd/\xf4\x8f\xbd\x81dir/\xf4\x8f\xbf\xbf.py:ZzOdd'
+focus $'odd/hi\xf4\x8f\xbd\x81.txt'
+focus $'odd/mix\xf4\x8f\xbd\x81\xff.go:ZzOdd' --pad 1
+focus $'nosuch\xff.go'
+focus $'nosuch\xff.go:Sym'
+focus $'Zz\xffOdd'
+refs ZzOdd
+refs ZzOdd --json
+refs ZzOddCaller --in-loop
+refs ZzOddCaller --in-loop --json
+refs ZzOdd --in odd
+refs ZzOdd --in $'odd/d\xffir'
+refs ZzOdd --ballot
+refs $'odd/caf\xff.go:ZzOdd'
+refs $'odd/caf\xff.go:Nope'
+refs $'Zz\xffOdd'
+@odd files zzodd
+@odd focus plain.go:ZzOdd
+@$'odd/d\xffir' files zzodd
+@$'odd/d\xffir' files zzodd --in deeper
+@$'odd/d\xffir' focus inner.go:ZzOdd
+@$'odd/d\xffir' orient ZzOdd --in .
+@$'odd/d\xffir' refs ZzOdd
+@$'odd/\xf4\x8f\xbd\x81dir' focus $'\xf4\x8f\xbf\xbf.py'

@@ -25,14 +25,16 @@ pub struct Out {
 
 pub struct Exit(pub i32);
 
+/// `msg` is built from `bstr`-encoded paths and plain text: its Go bytes go
+/// out.
 fn die(o: &mut Out, msg: &str, code: i32) -> Exit {
-    o.stderr.extend_from_slice(msg.as_bytes());
+    crate::bstr::put(&mut o.stderr, msg);
     Exit(code)
 }
 
 #[derive(Clone)]
 pub struct LineMatch {
-    pub path: String, // repo-relative
+    pub path: String, // repo-relative, bstr-encoded
     pub line: i64,
     pub text: Vec<u8>,
 }
@@ -119,14 +121,14 @@ pub(crate) fn getwd() -> std::io::Result<PathBuf> {
 /// dispatch.repoRoot: the nearest ancestor holding a .git entry (filepath.Dir
 /// steps, so `C:\` and `\\host\share` end the walk as in Go), else dir.
 pub(crate) fn repo_root(dir: &Path) -> PathBuf {
-    PathBuf::from(repo_root_str(&gopath::path_string(dir)))
+    crate::bstr::os(&repo_root_str(&gopath::path_string(dir)))
 }
 
 /// repoRoot on a path string.
 pub(crate) fn repo_root_str(dir: &str) -> String {
     let mut d = dir.to_string();
     loop {
-        if std::fs::symlink_metadata(OS.join(&[&d, ".git"])).is_ok() {
+        if std::fs::symlink_metadata(crate::bstr::os(&OS.join(&[&d, ".git"]))).is_ok() {
             return d;
         }
         let parent = OS.dir(&d);
@@ -181,7 +183,7 @@ pub(crate) fn rebase_arg_from(root: &str, cwd: &str, arg: &str) -> String {
     let rebase = |p: &str| -> Option<String> {
         let p = OS.from_user(p);
         let abs = if OS.is_abs(&p) { p } else { OS.join(&[cwd, &p]) };
-        std::fs::symlink_metadata(&abs).ok()?;
+        std::fs::symlink_metadata(crate::bstr::os(&abs)).ok()?;
         let r = rel(root, &abs)?;
         if r == ".." || r.starts_with("../") {
             return None;
@@ -209,11 +211,9 @@ fn take_scope(root: &str, args: Vec<Arg>) -> (Vec<Arg>, Arg) {
         for s in v.split(|&b| b == b',') {
             let s = trim_space(s);
             if !s.is_empty() {
-                // TODO(spike): a non-UTF-8 scope is never rebased (Go would
-                // rebase it if such a path existed).
-                scopes.push(match (&cwd, std::str::from_utf8(s)) {
-                    (Ok(c), Ok(st)) => rebase_arg_from(root, c, st).into_bytes(),
-                    _ => s.to_vec(),
+                scopes.push(match &cwd {
+                    Ok(c) => crate::bstr::dec(&rebase_arg_from(root, c, &crate::bstr::enc(s))).into_owned(),
+                    Err(_) => s.to_vec(),
                 });
             }
         }
@@ -281,15 +281,11 @@ pub(crate) fn normalize_root(root: &Path) -> PathBuf {
     let r = gopath::path_string(root);
     let r = if r.is_empty() { ".".to_string() } else { r };
     let abs = gopath::abs(&r).unwrap_or(r);
-    PathBuf::from(gopath::eval_symlinks(&abs).map(|p| OS.clean(&p)).unwrap_or_else(|| OS.clean(&abs)))
+    crate::bstr::os(&gopath::eval_symlinks(&abs).map(|p| OS.clean(&p)).unwrap_or_else(|| OS.clean(&abs)))
 }
 
 /// ondemand.HomeRnavDir.
 pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
-    #[cfg(unix)]
-    if repo_root.to_str().is_none() {
-        return home_rnav_dir_bytes(repo_root);
-    }
     let abs = home_abs(repo_root);
     let Some(dir) = home_key_dir(&abs) else { return repo_rnav_dir(&abs) };
     if !writable_dir(&dir) {
@@ -297,44 +293,7 @@ pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
     }
     let crumb = dir.join("root.txt");
     if std::fs::metadata(&crumb).is_err() {
-        let mut b = abs.as_bytes().to_vec();
-        b.push(b'\n');
-        if let Ok(mut f) = crate::fsx::create_private(&crumb, true) {
-            let _ = f.write_all(&b);
-        }
-    }
-    dir
-}
-
-/// HomeRnavDir for a root that is not UTF-8 (Unix): the key hashes the raw
-/// bytes, as Go's string does. realpath stands in for EvalSymlinks (the
-/// same on Linux; such a root is rare, and its writes go to Go anyway).
-#[cfg(unix)]
-fn home_rnav_dir_bytes(repo_root: &Path) -> PathBuf {
-    use sha2::Digest;
-    use std::os::unix::ffi::OsStrExt;
-    crate::walk::note_non_utf8();
-    let abs = std::fs::canonicalize(repo_root).unwrap_or(repo_root.to_path_buf());
-    let base = match std::env::var_os("RNAV_HOME").filter(|v| !v.is_empty()) {
-        Some(b) => PathBuf::from(b),
-        None => match std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-            Some(h) => PathBuf::from(h).join(".rnav"),
-            None => return abs.join(".rnav"),
-        },
-    };
-    let h = sha2::Sha256::digest(abs.as_os_str().as_bytes());
-    let hexs: String = h.iter().map(|b| format!("{:02x}", b)).collect();
-    let mut key = format!("{}_", &hexs[..12]).into_bytes();
-    key.extend_from_slice(abs.file_name().map(|n| n.as_bytes()).unwrap_or(b"/"));
-    let dir = base.join("repos").join(std::ffi::OsStr::from_bytes(&key));
-    if !writable_dir(&dir) {
-        let d = abs.join(".rnav");
-        let _ = crate::fsx::mkdir_all_private(&d);
-        return d;
-    }
-    let crumb = dir.join("root.txt");
-    if std::fs::metadata(&crumb).is_err() {
-        let mut b = abs.as_os_str().as_bytes().to_vec();
+        let mut b = crate::bstr::dec(&abs).into_owned();
         b.push(b'\n');
         if let Ok(mut f) = crate::fsx::create_private(&crumb, true) {
             let _ = f.write_all(&b);
@@ -358,27 +317,25 @@ fn home_key_dir(abs: &str) -> Option<PathBuf> {
         Some(b) => gopath::path_string(Path::new(&b)),
         None => OS.join(&[&gopath::user_home_dir()?, ".rnav"]),
     };
-    let h = sha2::Sha256::digest(abs.as_bytes());
+    let h = sha2::Sha256::digest(crate::bstr::dec(abs));
     let hexs: String = h.iter().map(|b| format!("{:02x}", b)).collect();
     let key = format!("{}_{}", &hexs[..12], OS.base(abs));
-    Some(PathBuf::from(OS.join(&[&base, "repos", &key])))
+    Some(crate::bstr::os(&OS.join(&[&base, "repos", &key])))
 }
 
 /// The index dir HomeRnavDir would use, if it already exists, found without
 /// creating or writing anything (Go's glob path never touches the index).
-/// None for a root that is not UTF-8 (the walk cache steps aside anyway).
 fn existing_rnav_dir(root: &Path) -> Option<PathBuf> {
     let n = normalize_root(root);
-    n.to_str()?;
     let abs = home_abs(&n);
     if let Some(d) = home_key_dir(&abs).filter(|d| d.is_dir()) {
         return Some(d);
     }
-    Some(PathBuf::from(OS.join(&[&abs, ".rnav"]))).filter(|d| d.is_dir())
+    Some(crate::bstr::os(&OS.join(&[&abs, ".rnav"]))).filter(|d| d.is_dir())
 }
 
 fn repo_rnav_dir(abs: &str) -> PathBuf {
-    let d = PathBuf::from(OS.join(&[abs, ".rnav"]));
+    let d = crate::bstr::os(&OS.join(&[abs, ".rnav"]));
     let _ = crate::fsx::mkdir_all_private(&d);
     d
 }
@@ -405,8 +362,8 @@ fn is_glob(p: &[u8]) -> bool {
 
 /// search.MatchGlob.
 pub(crate) fn match_glob(pattern: &[u8], rel: &str) -> bool {
-    let base = path_base(rel).as_bytes();
-    let rel = rel.as_bytes();
+    let base = &*crate::bstr::dec(path_base(rel));
+    let rel = &*crate::bstr::dec(rel);
     let g = |p: &[u8], n: &[u8]| crate::gomatch::match_bytes(p, n).unwrap_or(false);
     if let Some(i) = pattern.windows(3).rposition(|w| w == b"**/") {
         let tail = &pattern[i + 3..];
@@ -469,7 +426,7 @@ pub(crate) fn file_set(root: &Path, rnav_dir: Option<&Path>, keep: &(dyn Fn(&str
 /// Grep `rels` (in no order) on a few threads; `hits` returns a file's
 /// matching lines.
 fn grep_files(root: &Path, rels: &[&str], hits: &(dyn Fn(&str, &[u8]) -> Vec<LineMatch> + Sync)) -> Vec<LineMatch> {
-    walkcache::par_map(rels, |rel| match crate::fsx::read(root.join(rel)) {
+    walkcache::par_map(rels, |rel| match crate::fsx::read(crate::bstr::join(root, rel)) {
         Ok(data) => hits(rel, &data),
         Err(_) => Vec::new(),
     })
@@ -520,7 +477,7 @@ fn fulltext(
         // None: read it whatever its stat; Some(entry): compare the stat.
         let lookup = |rel: &str| -> Option<(i64, i64)> {
             let m = pred?;
-            match m.get(rel.as_bytes()) {
+            match m.get(&*crate::bstr::dec(rel)) {
                 Some(&(mt, sz, false)) => Some((mt, sz)),
                 _ => None,
             }
@@ -539,13 +496,13 @@ fn fulltext(
                 return;
             }
             if let Some((mt, sz)) = lookup(&rel) {
-                if let Ok(md) = std::fs::metadata(root.join(&rel)) {
+                if let Ok(md) = std::fs::metadata(crate::bstr::join(root, &rel)) {
                     if index::mtime_nanos(&md) == mt && md.len() as i64 == sz {
                         return;
                     }
                 }
             }
-            let Ok(data) = crate::fsx::read(root.join(&rel)) else { return };
+            let Ok(data) = crate::fsx::read(crate::bstr::join(root, &rel)) else { return };
             out.extend(fulltext_hits(&rel, &data, &has));
         });
         out
@@ -591,7 +548,7 @@ fn regex_search(
         if !keep(&rel) {
             return;
         }
-        let Ok(data) = crate::fsx::read(root.join(&rel)) else { return };
+        let Ok(data) = crate::fsx::read(crate::bstr::join(root, &rel)) else { return };
         out.extend(regex_hits(&rel, &data, re, whole.as_ref()));
     });
     out
@@ -816,7 +773,7 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         Err(e) => return Err(die(o, &format!("rnav files: {}\n", e), 1)),
     };
     let root = repo_root(&cwd);
-    let root_s = root.to_string_lossy().into_owned();
+    let root_s = gopath::path_string(&root);
     let (args, scope) = take_scope(&root_s, args);
     let (args, ballot) = take_flag(args, "--ballot");
     let (args, word) = take_flag(args, "--word");
@@ -845,13 +802,12 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         return Err(die(o, "rnav files: needs a pattern (fulltext, or a path glob)\n", 2));
     }
     let patterns = args;
-    let scope_s = String::from_utf8_lossy(&scope).into_owned();
+    let scope_s = crate::bstr::enc(&scope);
     let norms = scope_norms(&root_s, &scope_s);
     let keep = |rel: &str| in_scope(rel, &scope_s, &norms);
 
     // A path glob is slash-form; on Windows `internal\\**\\*.go` means the same.
-    let glob_pat = OS.from_user(&String::from_utf8_lossy(&patterns[0])).into_bytes();
-    let glob_pat = if OS.windows { glob_pat } else { patterns[0].clone() };
+    let glob_pat = crate::bstr::dec(&OS.from_user(&crate::bstr::enc(&patterns[0]))).into_owned();
     if patterns.len() == 1 && !regex && is_glob(&glob_pat) {
         let pattern = &glob_pat;
         let glob_keep = |r: &str| match_glob(pattern, r) && keep(r);
@@ -867,7 +823,7 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
                 if i > 0 {
                     j.push(b',');
                 }
-                json_string(&mut j, m.as_bytes());
+                json_string(&mut j, &crate::bstr::dec(m));
             }
             j.extend_from_slice(b"],\"mode\":\"glob\",\"pattern\":");
             json_string(&mut j, pattern);
@@ -877,11 +833,13 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         }
         let mut tw = TabWriter::new();
         for (i, m) in matches.iter().enumerate() {
+            let mut row = Vec::new();
             if ballot {
-                tw.write(format!("[{}] {}\n", i, m).as_bytes());
-            } else {
-                tw.write(format!("{}\n", m).as_bytes());
+                row.extend_from_slice(format!("[{}] ", i).as_bytes());
             }
+            crate::bstr::put(&mut row, m);
+            row.push(b'\n');
+            tw.write(&row);
         }
         o.stdout.extend_from_slice(&tw.finish());
         o.stderr.extend_from_slice(format!("\n{} files (glob: {})\n", matches.len(), quote(pattern)).as_bytes());
@@ -950,7 +908,7 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
                 j.push(b',');
             }
             j.extend_from_slice(b"{\"file\":");
-            json_string(&mut j, l.path.as_bytes());
+            json_string(&mut j, &crate::bstr::dec(&l.path));
             j.extend_from_slice(format!(",\"line\":{}", l.line).as_bytes());
             let syms = cache.symbols(&l.path);
             if let Some(s) = symbols::enclosing(&syms, l.line) {
@@ -1019,7 +977,8 @@ pub fn run_files(args: Vec<Arg>, o: &mut Out) -> Result<(), Exit> {
         if ballot {
             row.extend_from_slice(format!("[{}] ", i).as_bytes());
         }
-        row.extend_from_slice(format!("{}:{}", l.path, l.line).as_bytes());
+        crate::bstr::put(&mut row, &l.path);
+        row.extend_from_slice(format!(":{}", l.line).as_bytes());
         row.extend_from_slice(&sym);
         row.extend_from_slice(LoopHit::tag(&loop_at_v[i]).as_bytes());
         row.push(b'\t');
@@ -1082,7 +1041,7 @@ fn files_context(
     for path in &order {
         let mut hits = by_file[path].clone();
         hits.sort();
-        let data = crate::fsx::read(root.join(path));
+        let data = crate::fsx::read(crate::bstr::join(root, path));
         let nl = match &data {
             Ok(d) => split_lines_go(d).len() as i64,
             Err(_) => 0,
@@ -1125,7 +1084,9 @@ fn files_context(
                 seen.insert(&s.name);
                 names.push(&s.name);
             }
-            o.stdout.extend_from_slice(format!("\n{}:{}-{}", path, lo, hi).as_bytes());
+            o.stdout.push(b'\n');
+            crate::bstr::put(&mut o.stdout, path);
+            o.stdout.extend_from_slice(format!(":{}-{}", lo, hi).as_bytes());
             if !names.is_empty() {
                 o.stdout.extend_from_slice(b"  [");
                 o.stdout.extend_from_slice(&names.join(&b", "[..]));

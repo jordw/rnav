@@ -3,6 +3,7 @@
 # likely to disagree on (encodings, whitespace, tabwriter control bytes,
 # ignore rules, excluded files). Used with rust/rsdiff/synthetic.txt.
 set -euo pipefail
+odd=$(cd "$(dirname "$0")" && pwd)/oddnames.py # non-UTF-8 and U+10FFxx names (macOS: skipped)
 d=$1; rm -rf "$d"; mkdir -p "$d"; cd "$d"
 git init -q .
 cat > .gitignore <<'G'
@@ -54,5 +55,6 @@ put("src/app.rb", "class A\n  def go\n    items.each do |x|\n      needle(x)\n  
 put("src/app.py", "def f():\n    for x in y:\n        needle(x)\n    while True:\n        needle()\n")
 put("src/app.ts", "export class C {\n  m() {\n    xs.forEach(x => needle(x));\n    xs.map(x =>\n      needle(x));\n  }\n}\n")
 P
+python3 "$odd" .
 git add -A >/dev/null 2>&1 || true
 git -c user.email=t@t -c user.name=t commit -qm init >/dev/null 2>&1 || true

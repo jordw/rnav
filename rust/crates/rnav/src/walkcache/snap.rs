@@ -95,7 +95,7 @@ impl<'a> Walk<'a> {
         let ok = match devs.iter().find(|d| d.0 == st.dev) {
             Some(&(_, ok)) => ok,
             None => {
-                let ok = trusted_fs(&self.root.join(rel));
+                let ok = trusted_fs(&crate::bstr::join(self.root, rel));
                 devs.push((st.dev, ok));
                 ok
             }
@@ -108,7 +108,7 @@ impl<'a> Walk<'a> {
     }
 
     fn lstat(&self, rel: &str) -> Option<Stat> {
-        fs::symlink_metadata(self.root.join(rel)).ok().map(|m| Stat::of(&m))
+        fs::symlink_metadata(crate::bstr::join(self.root, rel)).ok().map(|m| Stat::of(&m))
     }
 
     fn dir_ignored(&self, name: &str, rel: &str) -> bool {
@@ -144,7 +144,7 @@ impl<'a> Walk<'a> {
     /// The walker's `.git` test (os.Stat, following symlinks); a `.git`
     /// that is a symlink can change without its directory changing.
     fn nested(&self, rel: &str) -> Result<bool, Unsafe> {
-        let git = self.root.join(rel).join(".git");
+        let git = crate::bstr::join(self.root, rel).join(".git");
         if fs::metadata(&git).is_err() {
             return Ok(false);
         }
@@ -172,14 +172,14 @@ impl<'a> Walk<'a> {
         let mut rec =
             Rec { path: rel.to_string(), nested: false, safe: st.safe(self.t0), st, gi: None, files: String::new() };
         let mut dirs = Vec::new();
-        let Ok(rd) = fs::read_dir(self.root.join(rel)) else { return Ok((rec, dirs)) };
+        let Ok(rd) = fs::read_dir(crate::bstr::join(self.root, rel)) else { return Ok((rec, dirs)) };
         let mut ents = Vec::new();
         for e in rd.flatten() {
             let Ok(ft) = e.file_type() else { continue };
-            let Some(name) = e.file_name().to_str().map(|s| s.to_string()) else { return Err(Unsafe) };
+            let name = walk::name_of(&e.file_name());
             ents.push((name, ft));
         }
-        ents.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        ents.sort_unstable_by(|a, b| crate::bstr::cmp(&a.0, &b.0));
         // The .gitignore first: stat'd before the matcher reads it (it reads
         // a directory's rules when it first tests a path below it).
         if let Some((_, ft)) = ents.iter().find(|(n, _)| n == ".gitignore") {
@@ -260,14 +260,16 @@ fn refresh(root: &Path, old: &[Rec]) -> Result<Refresh, Unsafe> {
     // have changed anywhere.
     for r in old {
         if let Some((g, safe)) = r.gi {
-            let now = fs::symlink_metadata(root.join(&r.path).join(".gitignore")).ok().map(|m| Stat::of(&m));
+            let now =
+                fs::symlink_metadata(crate::bstr::join(root, &r.path).join(".gitignore")).ok().map(|m| Stat::of(&m));
             if !safe || now != Some(g) {
                 return Ok(Refresh::FullWalk);
             }
         }
     }
-    let cur =
-        par_map(old, |r| fs::symlink_metadata(root.join(&r.path)).ok().filter(|m| m.is_dir()).map(|m| Stat::of(&m)));
+    let cur = par_map(old, |r| {
+        fs::symlink_metadata(crate::bstr::join(root, &r.path)).ok().filter(|m| m.is_dir()).map(|m| Stat::of(&m))
+    });
     if old.iter().zip(&cur).all(|(r, c)| r.safe && *c == Some(r.st)) {
         return Ok(Refresh::Same);
     }
@@ -570,7 +572,7 @@ fn stat_files(root: &Path, recs: &[Rec], keep: &(dyn Fn(&str) -> bool + Sync)) -
             }
         }
     }
-    let stats = par_map(&paths, |p| fs::symlink_metadata(root.join(p)).ok());
+    let stats = par_map(&paths, |p| fs::symlink_metadata(crate::bstr::join(root, p)).ok());
     paths
         .into_iter()
         .zip(stats)
@@ -596,7 +598,8 @@ fn unchanged(root: &Path, old: &[Rec], keep: &(dyn Fn(&str) -> bool + Sync)) -> 
     }
     for r in old {
         if let Some((g, safe)) = r.gi {
-            let now = fs::symlink_metadata(root.join(&r.path).join(".gitignore")).ok().map(|m| Stat::of(&m));
+            let now =
+                fs::symlink_metadata(crate::bstr::join(root, &r.path).join(".gitignore")).ok().map(|m| Stat::of(&m));
             if !safe || now != Some(g) {
                 return None;
             }
@@ -606,7 +609,7 @@ fn unchanged(root: &Path, old: &[Rec], keep: &(dyn Fn(&str) -> bool + Sync)) -> 
         if !r.safe {
             return None;
         }
-        let path = std::ffi::CString::new(root.join(&r.path).as_os_str().as_bytes()).ok()?;
+        let path = std::ffi::CString::new(crate::bstr::join(root, &r.path).as_os_str().as_bytes()).ok()?;
         #[cfg(target_os = "linux")]
         let mode = libc::O_PATH;
         #[cfg(not(target_os = "linux"))]
@@ -630,7 +633,7 @@ fn unchanged(root: &Path, old: &[Rec], keep: &(dyn Fn(&str) -> bool + Sync)) -> 
                 if !keep(&rel) {
                     continue;
                 }
-                let Ok(name) = std::ffi::CString::new(f.as_bytes()) else { continue };
+                let Ok(name) = std::ffi::CString::new(crate::bstr::dec(f).into_owned()) else { continue };
                 if let Some(s) = fstatat(fd, Some(&name)) {
                     if s.size <= MAX_SIZE {
                         out.push(Admitted { rel, size: s.size, mtime: s.mtime });

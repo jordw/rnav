@@ -17,6 +17,7 @@
 #   an ignored file, a nested repo, a 1.2 MiB file (not walked), names with
 #   spaces and colons, a JS template nested 100k deep (stack depth)
 set -euo pipefail
+odd=$(cd "$(dirname "$0")" && pwd)/oddnames.py # non-UTF-8 and U+10FFxx names (macOS: skipped)
 d=$1
 rm -rf "$d"; mkdir -p "$d"; cd "$d"
 git init -q .
@@ -131,6 +132,7 @@ open("misc/big.go", "wb").write(big)
 deep = b"const Widget = 1;\nconst t = `" + b"${`" * 100000 + b"\n"
 open("js/deep.js", "wb").write(deep)
 P
+python3 "$odd" .
 git add -A -- . ':!nested'
 git -c user.email=a@b -c user.name=n commit -qm init
 chmod 000 misc/locked.txt

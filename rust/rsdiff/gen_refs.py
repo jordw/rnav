@@ -13,7 +13,7 @@ filter. Each command gets a random mix of: file:Symbol (good, typo, empty),
 rebased (./ and ../<repo>/ forms).
 
 symdump defaults to rust/target/release/symdump next to this script."""
-import json, os, random, re, shlex, subprocess, sys
+import json, os, random, re, subprocess, sys
 
 corpus, ncmd, seed = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 here = os.path.dirname(os.path.abspath(__file__))
@@ -23,10 +23,7 @@ rng = random.Random(seed)
 ls = subprocess.run(["git", "ls-files", "-z"], cwd=corpus, capture_output=True).stdout.split(b"\0")
 files = []
 for f in ls:
-    try:
-        f = f.decode()
-    except UnicodeDecodeError:
-        continue
+    f = f.decode("utf-8", "surrogateescape")  # names that are not UTF-8 too (shq.quote)
     p = os.path.join(corpus, f)
     if f and not f.startswith("rust/rsdiff/") and "\n" not in f and os.path.isfile(p) \
             and os.path.getsize(p) <= (1 << 20):
@@ -44,7 +41,7 @@ while len(sample) < nfiles and any(by_ext.values()):
 
 syms = {}
 if os.path.exists(symdump):
-    out = subprocess.run([symdump], cwd=corpus, input="\n".join(sample).encode(), capture_output=True).stdout
+    out = subprocess.run([symdump], cwd=corpus, input="\n".join(sample).encode("utf-8", "surrogateescape"), capture_output=True).stdout
     for line in out.decode("utf-8", "replace").splitlines():
         try:
             d = json.loads(line)
@@ -63,7 +60,10 @@ for f in sample:
     words[f] = ws
 
 dirs = sorted({os.path.dirname(f) for f in files if os.path.dirname(f)})
-q = shlex.quote
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shq  # noqa: E402
+
+q = shq.quote
 repo = os.path.basename(os.path.abspath(corpus))
 
 
@@ -140,5 +140,5 @@ for _ in range(ncmd):
         if rng.random() < p:
             args.insert(rng.randrange(1, len(args) + 1), flag)
     line = " ".join(q(a) for a in args)
-    out.append(("@" + sub + " " if sub else "") + line)
+    out.append(("@" + q(sub) + " " if sub else "") + line)
 print("\n".join(out))

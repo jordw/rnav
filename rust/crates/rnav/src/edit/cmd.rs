@@ -11,13 +11,14 @@
 //!
 //! What is handed to Go whole, before anything is read or written: any other
 //! plan/commit subcommand (rename, set: other steps), `drop --match` (step
-//! 4c), an argument that is not UTF-8 where a path is expected, and a host
-//! where no big-stack thread starts. After stdin was read, a walk that met a path that is not
-//! UTF-8 still hands off (before any write), with stdin replayed to Go.
+//! 4c), and a host where no big-stack thread starts. Paths and path
+//! arguments are `bstr`-encoded Strings (Go's bytes, losslessly): `fs` is
+//! txn.rs's shim over them, and `eout!` prints Go's bytes.
 
 use super::diff;
 use super::plan::{self, BatchErr, Edit, Plan};
 use super::txn;
+use super::txn::fs;
 use crate::files::{Exit, Out};
 use crate::gocompat::{atoi, decode_rune, quote, trim_space};
 use crate::gopath::{self, OS};
@@ -25,7 +26,6 @@ use crate::tabwriter::TabWriter;
 use crate::verify;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::fs;
 use std::io::Read;
 use std::sync::{Mutex, OnceLock};
 
@@ -47,16 +47,14 @@ fn out(b: &[u8]) {
 fn err(b: &[u8]) {
     ERR.lock().unwrap().extend_from_slice(b);
 }
-macro_rules! eout { ($($t:tt)*) => { err(format!($($t)*).as_bytes()) } }
+/// Formatted text holding `bstr`-encoded paths: Go's bytes go to stderr.
+macro_rules! eout { ($($t:tt)*) => { err(&crate::bstr::dec(&format!($($t)*))) } }
 
 mod set; // plan/commit set (after eout!, which it uses)
 
 /// os.Exit after the buffered output (Go writes as it goes; the bytes are
 /// the same).
 fn exit(code: i32) -> ! {
-    if crate::walk::non_utf8_seen() && !WROTE.load(std::sync::atomic::Ordering::SeqCst) {
-        hand_off(); // a lossy path may be in the output: Go prints it exactly
-    }
     let o = std::mem::take(&mut *OUT.lock().unwrap());
     let e = std::mem::take(&mut *ERR.lock().unwrap());
     crate::write_out(std::io::stdout(), &o);
@@ -82,7 +80,7 @@ fn replay_stdin(data: &[u8]) {
     use std::io::{Seek, SeekFrom, Write};
     let dir = std::env::temp_dir();
     let name = dir.join(format!(".rnav-stdin-{}-{}", std::process::id(), txn::hash_bytes(data)));
-    let mut o = fs::OpenOptions::new();
+    let mut o = std::fs::OpenOptions::new();
     o.read(true).write(true).create_new(true);
     #[cfg(windows)]
     {
@@ -100,7 +98,7 @@ fn replay_stdin(data: &[u8]) {
         extern "C" {
             fn dup2(a: i32, b: i32) -> i32;
         }
-        let _ = fs::remove_file(&name);
+        let _ = std::fs::remove_file(&name);
         unsafe {
             dup2(f.as_raw_fd(), 0);
         }
@@ -137,9 +135,6 @@ pub fn run(args: Vec<OsString>) -> ! {
     );
     // drop --match is step 4c's; until it lands Go runs any drop naming it.
     if !native || (sub == b"drop" && rest.iter().any(|a| a == b"--match")) {
-        hand_off();
-    }
-    if !paths_utf8(&rest) {
         hand_off();
     }
     // The parsers recurse per nesting level (symbol targets, the "now:"
@@ -191,28 +186,14 @@ fn run_verify(root: &str, changed: &[String]) {
     }
 }
 
-/// Every argument this port uses as a path must be UTF-8 (paths are Strings
-/// here); text values (--old/--new/--content/--edits) may be any bytes.
-/// `--verify…` is left out first, as takeVerify strips it before the flags
-/// are read (`--old --verify <text>`: the text is --old's).
-fn paths_utf8(args: &[Arg]) -> bool {
-    let args: Vec<&Arg> = args.iter().filter(|a| *a != b"--verify" && !a.starts_with(b"--verify=")).collect();
-    let mut i = 0;
-    while i < args.len() {
-        if matches!(args[i].as_slice(), b"--old" | b"--new" | b"--content" | b"--edits") && i + 1 < args.len() {
-            i += 2;
-            continue;
-        }
-        if std::str::from_utf8(args[i]).is_err() {
-            return false;
-        }
-        i += 1;
-    }
-    true
+/// Formatted text holding `bstr`-encoded paths, as Go's bytes.
+fn gb(s: String) -> Vec<u8> {
+    crate::bstr::dec(&s).into_owned()
 }
 
+/// An argument as a String: `bstr`-encoded (lossless).
 fn s(a: &[u8]) -> String {
-    String::from_utf8_lossy(a).into_owned()
+    crate::bstr::enc(a)
 }
 
 // ------------------------------------------------------------- arg helpers
@@ -254,7 +235,7 @@ fn take_flag(args: &[Arg], flag: &str) -> (Vec<Arg>, bool) {
 }
 
 fn has_value_flag(args: &[Arg], flag: &str) -> bool {
-    args.iter().any(|a| a == flag.as_bytes() || a.starts_with(format!("{flag}=").as_bytes()))
+    args.iter().any(|a| a == flag.as_bytes() || a.starts_with(gb(format!("{flag}=")).as_slice()))
 }
 
 fn first_positional(args: &[Arg]) -> Arg {
@@ -331,7 +312,7 @@ fn getwd(cmd: &str) -> String {
 fn repo_root(dir: &str) -> String {
     let mut d = dir.to_string();
     loop {
-        if fs::symlink_metadata(OS.join(&[&d, ".git"])).is_ok() {
+        if fs::symlink_metadata(&OS.join(&[&d, ".git"])).is_ok() {
             return d;
         }
         let parent = OS.dir(&d);
@@ -530,17 +511,9 @@ fn piped_stdin() -> bool {
     }
 }
 
-/// A path argument's bytes as an OS path (non-UTF-8 kept on Unix).
+/// A path argument's bytes as an OS path (Go's conversion, bstr.rs).
 fn os_path(p: &[u8]) -> std::path::PathBuf {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        std::ffi::OsStr::from_bytes(p).into()
-    }
-    #[cfg(not(unix))]
-    {
-        String::from_utf8_lossy(p).into_owned().into()
-    }
+    crate::bstr::os_from_bytes(p).into()
 }
 
 /// loadArg: `@path` loads a file, `@-` reads stdin (once), `@@x` is `@x`.
@@ -573,13 +546,13 @@ fn load_arg(cmd: &str, flag: &str, v: &[u8]) -> Vec<u8> {
             Ok(d) => return d,
             Err((op, e)) => {
                 err(&[
-                    format!("rnav {cmd}: {flag} ").as_bytes(),
+                    gb(format!("rnav {cmd}: {flag} ")).as_slice(),
                     v,
                     b" could not be read: ",
                     op.as_bytes(),
                     b" ",
                     p,
-                    format!(": {}\n", txn::errno(&e)).as_bytes(),
+                    gb(format!(": {}\n", txn::errno(&e))).as_slice(),
                     b"  (@path loads a file, @- reads stdin, @@",
                     p,
                     b" passes a literal ",
@@ -628,7 +601,7 @@ fn rel_path(path: &str, root: &str) -> String {
 
 /// shellAddr: file:name as one shell word.
 fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
-    let addr = [file.as_bytes(), b":", name].concat();
+    let addr = [&crate::bstr::dec(file)[..], b":", name].concat();
     let mut b = addr.as_slice();
     let mut plain = true;
     while !b.is_empty() {
@@ -671,7 +644,7 @@ fn focus_lines(file: &str, lo: i64, hi: i64) {
     while i <= hi {
         let l = lines[(i - 1) as usize];
         let l = l.strip_suffix(b"\r").unwrap_or(l);
-        out(&[format!("{i}\t").as_bytes(), l, b"\n"].concat());
+        out(&[gb(format!("{i}\t")).as_slice(), l, b"\n"].concat());
         i += 1;
     }
 }
@@ -798,8 +771,8 @@ impl EditAddr {
     fn display(&self) -> Vec<u8> {
         match &self.sym {
             Some(s) => shell_addr(&self.rel, &s.name),
-            None if self.line > 0 => format!("{}:{}", self.rel, self.line).into_bytes(),
-            None => self.rel.clone().into_bytes(),
+            None if self.line > 0 => gb(format!("{}:{}", self.rel, self.line)),
+            None => crate::bstr::dec(&self.rel).into_owned(),
         }
     }
 }
@@ -811,7 +784,7 @@ fn resolve_edit_addr(root: &str, addr: &str) -> Result<EditAddr, Vec<u8>> {
     let mut a = EditAddr { rel: rel_path(&abs, root), file: abs, line: 0, sym: None };
     match fs::metadata(&a.file) {
         Ok(md) if !md.is_dir() => {}
-        _ => return Err(format!("{file} is not a file").into_bytes()),
+        _ => return Err(gb(format!("{file} is not a file"))),
     }
     if rest.is_empty() {
         return Ok(a);
@@ -821,14 +794,18 @@ fn resolve_edit_addr(root: &str, addr: &str) -> Result<EditAddr, Vec<u8>> {
         return Ok(a);
     }
     // NewOnDemand: makes the repo's rnav dir (and its root.txt) as Go does.
-    let _ = crate::files::home_rnav_dir(std::path::Path::new(root));
-    match get_symbol(&a.file, rest.as_bytes()) {
+    let _ = crate::files::home_rnav_dir(&crate::bstr::os(root));
+    match get_symbol(&a.file, &crate::bstr::dec(rest)) {
         Some(sy) => {
             a.sym = Some(sy);
             Ok(a)
         }
-        None => Err(format!("no symbol {} in {} (`rnav focus {}` outlines it)", quote(rest.as_bytes()), a.rel, a.rel)
-            .into_bytes()),
+        None => Err(gb(format!(
+            "no symbol {} in {} (`rnav focus {}` outlines it)",
+            quote(&crate::bstr::dec(rest)),
+            a.rel,
+            a.rel
+        ))),
     }
 }
 
@@ -838,7 +815,7 @@ fn symbol_scope(root: &str, scope: &str) -> Option<EditAddr> {
     if !ok || rest.is_empty() || scope.contains(',') || is_line_number(rest) || is_line_range(rest) {
         return None;
     }
-    match fs::metadata(resolve_file(root, file)) {
+    match fs::metadata(&resolve_file(root, file)) {
         Ok(md) if !md.is_dir() => {}
         _ => return None,
     }
@@ -861,7 +838,7 @@ fn snapshot(pl: &Plan) -> Snapshot {
         if m.contains_key(&h.file) {
             continue;
         }
-        if let Ok(d) = crate::fsx::read(&h.file) {
+        if let Ok(d) = fs::read(&h.file) {
             m.insert(h.file.clone(), d);
         }
     }
@@ -870,7 +847,7 @@ fn snapshot(pl: &Plan) -> Snapshot {
 
 /// changedFiles: snapshotted files whose content differs now, sorted.
 fn changed_files(before: &Snapshot) -> Vec<String> {
-    before.iter().filter(|(f, old)| crate::fsx::read(f).is_ok_and(|now| &now != *old)).map(|(f, _)| f.clone()).collect()
+    before.iter().filter(|(f, old)| fs::read(f).is_ok_and(|now| &now != *old)).map(|(f, _)| f.clone()).collect()
 }
 
 /// reportTouched: the fresh address of each symbol an edit landed in.
@@ -879,7 +856,7 @@ fn report_touched(root: &str, before: &Snapshot, changed: &[String]) {
     const TOTAL: usize = 12;
     let (mut shown, mut omitted) = (0usize, 0usize);
     for f in changed {
-        let Ok(after) = crate::fsx::read(f) else { continue };
+        let Ok(after) = fs::read(f) else { continue };
         let rel = rel_path(f, root);
         let syms = parse(f, &after);
         let spans = diff::changed_line_spans(&before[f], &after);
@@ -898,7 +875,7 @@ fn report_touched(root: &str, before: &Snapshot, changed: &[String]) {
                 .collect();
             let hits = innermost(&hits);
             if hits.is_empty() {
-                lines.push(format!("  now: {rel}:{}-{}", sp.lo, sp.hi).into_bytes());
+                lines.push(gb(format!("  now: {rel}:{}-{}", sp.lo, sp.hi)));
                 continue;
             }
             for h in hits {
@@ -909,7 +886,7 @@ fn report_touched(root: &str, before: &Snapshot, changed: &[String]) {
                     [
                         b"  now: ".as_slice(),
                         &shell_addr(&rel, &h.name),
-                        format!("  lines {}-{}", h.start_line, h.end_line).as_bytes(),
+                        gb(format!("  lines {}-{}", h.start_line, h.end_line)).as_slice(),
                     ]
                     .concat(),
                 );
@@ -945,20 +922,20 @@ fn show_changes(root: &str, before: &Snapshot, changed: &[String]) {
         printed += 1;
     };
     for f in changed {
-        let Ok(after) = crate::fsx::read(f) else { continue };
+        let Ok(after) = fs::read(f) else { continue };
         let rel = rel_path(f, root);
         let Some(runs) = diff::changed_runs(&before[f], &after) else {
-            emit(format!("  {rel}: large change (git diff {rel})").into_bytes());
+            emit(gb(format!("  {rel}: large change (git diff {rel})")));
             continue;
         };
         for r in runs {
-            emit(format!("  {rel}:{}", r.at).into_bytes());
+            emit(gb(format!("  {rel}:{}", r.at)));
             if r.removed.is_empty() && r.added.len() > MAX_RUN {
                 emit([b"    +", r.added[0].as_slice()].concat());
-                emit(format!("    … {} more lines added", r.added.len() - 1).into_bytes());
+                emit(gb(format!("    … {} more lines added", r.added.len() - 1)));
             } else if r.added.is_empty() && r.removed.len() > MAX_RUN {
                 emit([b"    -", r.removed[0].as_slice()].concat());
-                emit(format!("    … {} more lines removed", r.removed.len() - 1).into_bytes());
+                emit(gb(format!("    … {} more lines removed", r.removed.len() - 1)));
             } else {
                 for l in &r.removed {
                     emit([b"    -", l.as_slice()].concat());
@@ -984,7 +961,6 @@ fn after_commit(root: &str, before: &Snapshot) {
 }
 
 fn apply_or_exit(pl: &Plan, moved: &str) -> usize {
-    before_write();
     WROTE.store(true, std::sync::atomic::Ordering::SeqCst);
     match pl.apply() {
         Ok(n) => n,
@@ -992,14 +968,6 @@ fn apply_or_exit(pl: &Plan, moved: &str) -> usize {
             eout!("rnav commit: splice failed ({moved}): {e}\n");
             exit(1);
         }
-    }
-}
-
-/// Before anything is written: a walk that met a path that is not UTF-8
-/// hands the command to Go (this port keeps paths as Strings).
-fn before_write() {
-    if crate::walk::non_utf8_seen() {
-        hand_off();
     }
 }
 
@@ -1016,7 +984,7 @@ fn escape_hint(root: &str, old: &[u8], scope: &[u8]) -> Vec<u8> {
             if !pl.hunks.is_empty() {
                 let first = un.split(|&c| c == b'\n').next().unwrap_or(b"");
                 return [
-                    format!("  hint: the old text has backslash escapes (\\\" \\$ \\n …), matched literally. With them undone it occurs {} time(s):\n    ", pl.hunks.len()).as_bytes(),
+                    gb(format!("  hint: the old text has backslash escapes (\\\" \\$ \\n …), matched literally. With them undone it occurs {} time(s):\n    ", pl.hunks.len())).as_slice(),
                     first,
                     b"\n  Pass text through a heredoc so nothing needs escaping: rnav commit replace --in <file> <<'EOF' with <<<<<<< old / ======= / >>>>>>> new blocks.\n",
                 ]
@@ -1031,7 +999,7 @@ fn parse_edits_or_exit(cmd: &str, v: &[u8]) -> Vec<Edit> {
     match plan::parse_edits(v) {
         Ok(e) => e,
         Err(m) => {
-            err(&[format!("rnav {cmd} replace: ").as_bytes(), &m, b"\n"].concat());
+            err(&[gb(format!("rnav {cmd} replace: ")).as_slice(), &m, b"\n"].concat());
             err("  format: <<<<<<< old / <text> / ======= / <text> / >>>>>>> new, one block per edit\n".as_bytes());
             exit(2);
         }
@@ -1079,11 +1047,11 @@ fn targeted_blocks(cmd: &str, args: &[Arg], root: &str, scope: &str) -> Option<(
 
 /// runReplaceBatch.
 fn run_replace_batch(cmd: &str, edits: &[Edit], scope: &str, root: &str, apply: bool, all: bool) {
-    let (pl, res) = match plan::replace_batch(root, edits, scope.as_bytes()) {
+    let (pl, res) = match plan::replace_batch(root, edits, &crate::bstr::dec(scope)) {
         Ok(x) => x,
         Err(BatchErr::NoMatch { index, edit, scope: bs }) => {
             err(&[
-                format!("rnav {cmd} replace: edit {} of {}: no occurrences of ", index + 1, edits.len()).as_bytes(),
+                gb(format!("rnav {cmd} replace: edit {} of {}: no occurrences of ", index + 1, edits.len())).as_slice(),
                 &excerpt(&edit.old),
                 &in_note(&bs),
                 " — nothing written\n".as_bytes(),
@@ -1098,7 +1066,7 @@ fn run_replace_batch(cmd: &str, edits: &[Edit], scope: &str, root: &str, apply: 
     };
     for (k, r) in res.iter().enumerate() {
         err(&[
-            format!("edit {}: {}\u{d7} {}:{}", k + 1, r.count, rel_path(&r.file, root), r.line).as_bytes(),
+            gb(format!("edit {}: {}\u{d7} {}:{}", k + 1, r.count, rel_path(&r.file, root), r.line)).as_slice(),
             &src_symbol(&r.file, &r.src, r.line),
             b"\n",
         ]
@@ -1127,8 +1095,8 @@ fn run_replace_batch(cmd: &str, edits: &[Edit], scope: &str, root: &str, apply: 
         }
         warn_generated(root, "plan touches", &plan_files(&pl));
         err(&[
-            format!("\nplan — {} edit(s) across {} file(s)", edits.len(), pl.hunks.len()).as_bytes(),
-            &in_note(scope.as_bytes()),
+            gb(format!("\nplan — {} edit(s) across {} file(s)", edits.len(), pl.hunks.len())).as_slice(),
+            &in_note(&crate::bstr::dec(scope)),
             b", all matched. Apply: same command with `commit` in place of `plan` (add --verify)\n",
         ]
         .concat());
@@ -1137,8 +1105,8 @@ fn run_replace_batch(cmd: &str, edits: &[Edit], scope: &str, root: &str, apply: 
     let before = snapshot(&pl);
     apply_or_exit(&pl, "repo moved? re-plan");
     err(&[
-        format!("replaced: {} edit(s) across {} file(s)", edits.len(), pl.hunks.len()).as_bytes(),
-        &in_note(scope.as_bytes()),
+        gb(format!("replaced: {} edit(s) across {} file(s)", edits.len(), pl.hunks.len())).as_slice(),
+        &in_note(&crate::bstr::dec(scope)),
         b"\n",
     ]
     .concat());
@@ -1175,7 +1143,7 @@ fn run_plan_replace(args: &[Arg]) {
             eout!("rnav plan: {e}\n");
             exit(1);
         }
-        out(format!("replace {scope} with {} new byte(s); current content:\n", new_s.len()).as_bytes());
+        out(gb(format!("replace {scope} with {} new byte(s); current content:\n", new_s.len())).as_slice());
         focus_lines(&f, lo, hi);
         warn_generated(&root, "plan touches", &[f]);
         eout!("\nplan replace {scope}. Apply:\n  rnav commit replace --in {scope} --new <…> --verify\n");
@@ -1186,7 +1154,7 @@ fn run_plan_replace(args: &[Arg]) {
         run_replace_batch("plan", &edits, &scope, &root, false, all);
         return;
     }
-    let pl = match plan::replace(&root, &old_s, &new_s, scope.as_bytes()) {
+    let pl = match plan::replace(&root, &old_s, &new_s, &crate::bstr::dec(&scope)) {
         Ok(p) => p,
         Err(e) => {
             eout!("rnav plan: {e}\n");
@@ -1197,16 +1165,16 @@ fn run_plan_replace(args: &[Arg]) {
         err(&[
             b"rnav plan replace: no occurrences of ".as_slice(),
             &excerpt(&old_s),
-            &in_note(scope.as_bytes()),
+            &in_note(&crate::bstr::dec(&scope)),
             " — nothing to apply\n".as_bytes(),
         ]
         .concat());
-        err(&escape_hint(&root, &old_s, scope.as_bytes()));
+        err(&escape_hint(&root, &old_s, &crate::bstr::dec(&scope)));
         exit(1);
     }
     let mut tw = Vec::new();
     for h in &pl.hunks {
-        tw.extend_from_slice(format!("{}:{}\t", rel_path(&h.file, &root), h.line).as_bytes());
+        tw.extend_from_slice(gb(format!("{}:{}\t", rel_path(&h.file, &root), h.line)).as_slice());
         tw.extend_from_slice(&h.text);
         tw.push(b'\n');
     }
@@ -1222,7 +1190,7 @@ fn run_plan_replace(args: &[Arg]) {
             );
         }
     }
-    let note = s(&in_note(scope.as_bytes()));
+    let note = s(&in_note(&crate::bstr::dec(&scope)));
     eout!(
         "\nplan — {} occurrence(s) of the old text{note} — apply with:\n  rnav commit replace --old <…> --new <…>{note}{all_flag} --verify\n",
         pl.hunks.len()
@@ -1263,7 +1231,7 @@ fn run_commit_replace(args: &[Arg]) {
         run_replace_batch("commit", &edits, &scope, &root, true, all);
         return;
     }
-    let pl = match plan::replace(&root, &old_s, &new_s, scope.as_bytes()) {
+    let pl = match plan::replace(&root, &old_s, &new_s, &crate::bstr::dec(&scope)) {
         Ok(p) => p,
         Err(e) => {
             eout!("rnav commit: {e}\n");
@@ -1274,11 +1242,11 @@ fn run_commit_replace(args: &[Arg]) {
         err(&[
             b"rnav commit replace: no occurrences of ".as_slice(),
             &excerpt(&old_s),
-            &in_note(scope.as_bytes()),
+            &in_note(&crate::bstr::dec(&scope)),
             " — nothing changed\n".as_bytes(),
         ]
         .concat());
-        err(&escape_hint(&root, &old_s, scope.as_bytes()));
+        err(&escape_hint(&root, &old_s, &crate::bstr::dec(&scope)));
         exit(1);
     }
     if pl.hunks.len() > 1 && !all {
@@ -1288,13 +1256,13 @@ fn run_commit_replace(args: &[Arg]) {
                 eout!("  … {} more\n", pl.hunks.len() - i);
                 break;
             }
-            err(&[format!("  {}:{}  ", rel_path(&h.file, &root), h.line).as_bytes(), &h.text, b"\n"].concat());
+            err(&[gb(format!("  {}:{}  ", rel_path(&h.file, &root), h.line)).as_slice(), &h.text, b"\n"].concat());
         }
         exit(1);
     }
     let before = snapshot(&pl);
     let n = apply_or_exit(&pl, "repo moved? re-plan");
-    err(&[format!("replaced {n} occurrence(s)").as_bytes(), &in_note(scope.as_bytes()), b"\n"].concat());
+    err(&[gb(format!("replaced {n} occurrence(s)")).as_slice(), &in_note(&crate::bstr::dec(&scope)), b"\n"].concat());
     after_commit(&root, &before);
 }
 
@@ -1323,12 +1291,16 @@ fn commit_symbol_replace(root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], a
         };
         let before = snapshot(&pl);
         apply_or_exit(&pl, "repo moved? re-plan");
-        err(&[b"replaced ".as_slice(), &a.display(), format!(" (was lines {start}-{})\n", sym.end_line).as_bytes()]
-            .concat());
+        err(&[
+            b"replaced ".as_slice(),
+            &a.display(),
+            gb(format!(" (was lines {start}-{})\n", sym.end_line)).as_slice(),
+        ]
+        .concat());
         after_commit(root, &before);
         return;
     }
-    let mut pl = match plan::replace(root, old_s, new_s, a.rel.as_bytes()) {
+    let mut pl = match plan::replace(root, old_s, new_s, &crate::bstr::dec(&a.rel)) {
         Ok(p) => p,
         Err(e) => {
             eout!("rnav commit: {e}\n");
@@ -1361,19 +1333,19 @@ fn commit_symbol_replace(root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], a
     }
     if pl.hunks.len() > 1 && !all {
         err(&[
-            format!("rnav commit replace: the old text matches {} sites in ", pl.hunks.len()).as_bytes(),
+            gb(format!("rnav commit replace: the old text matches {} sites in ", pl.hunks.len())).as_slice(),
             &a.display(),
             " — nothing written. Widen --old, or pass --all:\n".as_bytes(),
         ]
         .concat());
         for h in &pl.hunks {
-            err(&[format!("  {}:{}  ", a.rel, h.line).as_bytes(), &h.text, b"\n"].concat());
+            err(&[gb(format!("  {}:{}  ", a.rel, h.line)).as_slice(), &h.text, b"\n"].concat());
         }
         exit(1);
     }
     let before = snapshot(&pl);
     let n = apply_or_exit(&pl, "repo moved? re-plan");
-    err(&[format!("replaced {n} occurrence(s) in ").as_bytes(), &a.display(), b"\n"].concat());
+    err(&[gb(format!("replaced {n} occurrence(s) in ")).as_slice(), &a.display(), b"\n"].concat());
     after_commit(root, &before);
 }
 
@@ -1541,7 +1513,7 @@ fn run_commit_insert(args: &[Arg]) {
     };
     let n = memchr::memchr_iter(b'\n', trimmed).count() + 1;
     err(&[
-        format!("inserted {n} line(s) {} ", if is_after { "after" } else { "before" }).as_bytes(),
+        gb(format!("inserted {n} line(s) {} ", if is_after { "after" } else { "before" })).as_slice(),
         &a.display(),
         b"\n",
     ]
@@ -1565,7 +1537,7 @@ fn run_plan_drop(args: &[Arg]) {
         eout!("rnav plan: {e}\n");
         exit(1);
     }
-    out(format!("drop {scope} — {} line(s) to remove:\n", hi - lo + 1).as_bytes());
+    out(gb(format!("drop {scope} — {} line(s) to remove:\n", hi - lo + 1)).as_slice());
     focus_lines(&f, lo, hi);
     warn_generated(&root, "plan touches", &[f]);
     eout!("\nplan drop {scope}. Apply:\n  rnav commit drop --in {scope} --verify\n");
@@ -1607,7 +1579,6 @@ fn run_commit_create(args: &[Arg]) {
     let root = must_wd("commit");
     let abs = if OS.is_abs(&path) { path.clone() } else { OS.join(&[&getwd("commit"), &path]) };
     let body = load_arg("commit", "--content", &content);
-    before_write();
     WROTE.store(true, std::sync::atomic::Ordering::SeqCst);
     if let Err(e) = txn::write_file(&abs, &body) {
         eout!("rnav commit: {e}\n");

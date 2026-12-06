@@ -78,30 +78,15 @@ fn main() {
 }
 
 /// argv as Go's os.Args: the raw bytes on Unix; on Windows the UTF-16
-/// command line decoded to UTF-8, unpaired surrogates as U+FFFD.
+/// command line decoded to WTF-8 (syscall.UTF16ToString: an unpaired
+/// surrogate kept as its 3-byte form), which is Rust's OsStr encoding there.
 fn go_arg(a: std::ffi::OsString) -> Vec<u8> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStringExt;
-        a.into_vec()
-    }
-    #[cfg(not(unix))]
-    {
-        a.to_string_lossy().into_owned().into_bytes()
-    }
+    bstr::os_bytes(&a).into_owned()
 }
 
 /// A path argument of a test hook, from its Go-style bytes.
 fn os_path(b: &[u8]) -> std::path::PathBuf {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        std::ffi::OsStr::from_bytes(b).into()
-    }
-    #[cfg(not(unix))]
-    {
-        String::from_utf8_lossy(b).into_owned().into()
-    }
+    bstr::os_from_bytes(b).into()
 }
 
 fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> ! {
@@ -230,18 +215,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
 
 /// argv back as OsStrings, for a hand-off after the native path declined.
 fn raw_os(raw: &[Vec<u8>]) -> Vec<std::ffi::OsString> {
-    raw.iter()
-        .map(|a| {
-            #[cfg(unix)]
-            {
-                <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(a.clone())
-            }
-            #[cfg(not(unix))]
-            {
-                std::ffi::OsString::from(String::from_utf8_lossy(a).into_owned())
-            }
-        })
-        .collect()
+    raw.iter().map(|a| bstr::os_from_bytes(a)).collect()
 }
 
 /// Writes one stream's bytes as Go's os.File does. A Windows console takes

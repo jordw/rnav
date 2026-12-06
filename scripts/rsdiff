@@ -23,6 +23,13 @@
 # TTL), and `@<subdir> <args>` runs the command from <corpus>/<subdir> (<subdir> is
 # eval'd too: no spaces).
 #
+# Hand-offs: the Rust run finds Go through tools/handofflog (built into the
+# scratch dir), which logs every hand-off. `files`, `orient`, `focus`, `refs`,
+# `changed` and `verify` must run natively end to end (`<cmd> --help` aside:
+# that is the front's `help`) (non-UTF-8 paths and
+# arguments included), and no command may hand an index write to Go
+# (`__ensure-index`): either counts as a diff ("handed off").
+#
 # Env: RNAV_GO   Go binary   (default: built from this repo into $RSDIFF_TMP)
 #      RNAV_RS   Rust binary (default: rust/target/release/rnav); it finds the
 #                Go binary through RNAV_GO for the commands it hands over and
@@ -43,6 +50,9 @@ fi
 RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav$(cd "$here" && go env GOEXE)}
 case $RNAV_GO in /*) ;; *) RNAV_GO=$(cd "$(dirname "$RNAV_GO")" && pwd)/$(basename "$RNAV_GO");; esac
 export RNAV_GO
+hwrap=$tmp/rnav-go-handofflog$(cd "$here" && go env GOEXE)
+[ -x "$hwrap" ] || (cd "$here" && go build -o "$hwrap" ./tools/handofflog) || exit 1
+real_go=$RNAV_GO
 name=$(basename "$corpus")
 gohome=$tmp/home-go-$name; rshome=$tmp/home-rs-$name
 [ "${RSDIFF_SHARED:-}" = 1 ] && { gohome=$tmp/home-shared-$name; rshome=$gohome; }
@@ -66,8 +76,18 @@ for list in "$@"; do
     eval "set -- $line"
     o=$tmp/run; mkdir -p "$o"
     (cd "$dir" && RNAV_HOME=$gohome "$RNAV_GO" "$@" >"$o/go.out" 2>"$o/go.err"); gc=$?
-    (cd "$dir" && RNAV_HOME=$rshome RNAV_RS_NATIVE=$1 "$RNAV_RS" "$@" >"$o/rs.out" 2>"$o/rs.err"); rc=$?
+    rm -f "$o/handoff.log"
+    (cd "$dir" && RNAV_HOME=$rshome RNAV_RS_NATIVE=$1 RNAV_HANDOFF_REAL=$real_go RNAV_GO=$hwrap \
+      RNAV_HANDOFF_LOG=$o/handoff.log "$RNAV_RS" "$@" >"$o/rs.out" 2>"$o/rs.err"); rc=$?
     what=""
+    # `<cmd> --help`/`-h` is the front's `help` key (front::native_key), not
+    # $1: handed off by design when only $1 is native.
+    if [ -s "$o/handoff.log" ] && grep -qvE '(^| )(-h|--help)( |$)' "$o/handoff.log"; then
+      case $1 in
+        files|orient|focus|refs|changed|verify) what=" handed off to Go ($(head -c 120 "$o/handoff.log" | tr '\n' ';'))" ;;
+        *) ! grep -q '^__ensure-index' "$o/handoff.log" || what=" handed an index write to Go" ;;
+      esac
+    fi
     cmp -s "$o/go.out" "$o/rs.out" || what="$what stdout"
     cmp -s "$o/go.err" "$o/rs.err" || what="$what stderr"
     [ "$gc" = "$rc" ] || what="$what exit($gc vs $rc)"

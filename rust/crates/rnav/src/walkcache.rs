@@ -26,8 +26,8 @@
 //!   1 MiB, which can change in place; every eligible file is lstat'd per
 //!   query (that stat is also `ContentFilter`'s mtime/size check).
 //! - Where these rules cannot see a change (a `.git` or `.gitignore` that is
-//!   a symlink, a name that is not UTF-8) no snapshot is kept and every query
-//!   walks.
+//!   a symlink) no snapshot is kept and every query walks. Names that are not
+//!   UTF-8 are recorded like any other (`bstr`-encoded; snap.rs).
 //!
 //! The query then re-lists only the directories whose stat moved, reusing
 //! the records of the rest, and rewrites the snapshot when anything changed.

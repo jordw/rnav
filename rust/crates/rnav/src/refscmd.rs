@@ -7,10 +7,11 @@
 //! gopath.rs (Go's filepath rules for the host OS), so this runs natively on
 //! Linux, macOS and Windows.
 //!
-//! Hand-offs instead of a lossy answer: an argument, the working directory or
-//! a walked path that is not UTF-8, a symbol starting at line 0 (Go indexes
-//! line -1 and panics), or no big-stack thread: `run` returns None and
-//! main.rs hands the same argv to Go before anything is printed.
+//! Arguments and paths are `bstr`-encoded Strings (Go's bytes, losslessly),
+//! decoded where Go compares or prints bytes. Hand-offs: a symbol starting
+//! at line 0 (Go indexes line -1 and panics), or no big-stack thread: `run`
+//! returns None and main.rs hands the same argv to Go before anything is
+//! printed.
 //!
 //! Paths, `--in` and rebasing use files.rs's shared helpers (Go's dispatch
 //! and plan helpers on gopath.rs, as files and orient/focus do). The file
@@ -24,7 +25,7 @@ use crate::tabwriter::TabWriter;
 use crate::{index, walk};
 use refs::{Class, Occurrence};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 /// Exit code of an early stop (Go's os.Exit after printing).
@@ -46,19 +47,16 @@ impl From<Exit> for Stop {
 
 type R<T> = Result<T, Stop>;
 
-fn die(o: &mut Out, msg: impl AsRef<[u8]>, code: i32) -> Stop {
-    o.stderr.extend_from_slice(msg.as_ref());
+/// `msg` holds `bstr`-encoded paths and arguments among plain text: Go's
+/// bytes go out.
+fn die(o: &mut Out, msg: impl AsRef<str>, code: i32) -> Stop {
+    crate::bstr::put(&mut o.stderr, msg.as_ref());
     Stop::Exit(Exit(code))
 }
 
 /// The command: Some((output, exit code)), or None to hand off to Go.
 pub fn run(args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
-    // Every argument is UTF-8 or Go answers (names are matched as bytes,
-    // and the rebasing works on strings).
-    let mut sargs = Vec::with_capacity(args.len());
-    for a in args {
-        sargs.push(String::from_utf8(a).ok()?);
-    }
+    let sargs: Vec<String> = args.iter().map(|a| crate::bstr::enc(a)).collect();
     // The classifier and the parsers recurse per nesting level: Go's stacks
     // grow to 1 GiB, so the command runs on a thread with that much.
     let t = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
@@ -89,7 +87,7 @@ fn check_flags(args: &[String], o: &mut Out) -> R<()> {
             let known: Vec<&str> = VALUE_FLAGS.iter().chain(BOOL_FLAGS).copied().collect();
             return Err(die(
                 o,
-                format!("rnav refs: unknown flag {} (accepts {})\n", quote(a.as_bytes()), known.join(", ")),
+                format!("rnav refs: unknown flag {} (accepts {})\n", quote(&crate::bstr::dec(a)), known.join(", ")),
                 2,
             ));
         }
@@ -154,11 +152,11 @@ struct Sym {
 /// GetSymbolsByFile on an absolute path: stat, then (Parseable only) read
 /// and parse; any error is "no symbols" (nil), as refs ignores it.
 fn parse_file(abs: &str) -> Option<Vec<Sym>> {
-    std::fs::metadata(abs).ok()?;
+    std::fs::metadata(crate::bstr::os(abs)).ok()?;
     if parsers::types::lang_for_path(&OS.to_slash(abs)).is_none() {
         return Some(Vec::new());
     }
-    let data = crate::fsx::read(abs).ok()?;
+    let data = crate::fsx::read(crate::bstr::os(abs)).ok()?;
     Some(
         crate::extract::parse_symbols(abs, &data)
             .into_iter()
@@ -353,7 +351,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
         Ok(c) => c,
         Err(e) => return Err(die(o, format!("rnav refs: getwd: {}\n", gopath::errno_text(&e)), 1)),
     };
-    let cwd = cwd.to_str().ok_or(Stop::HandOff(HandOff))?.to_string();
+    let cwd = gopath::path_string(&cwd);
     let root = files::repo_root_str(&cwd);
     let (args, scope) = take_scope(&root, &cwd, args.to_vec());
     let (args, ballot) = take_flag(args, "--ballot");
@@ -371,10 +369,10 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     let target = files::rebase_arg_from(&root, &cwd, &target);
     let mut name = target.clone();
     let mut file_note = String::new();
-    let norm_root = gopath::path_string(&files::normalize_root(Path::new(&root)));
-    let rnav_dir = home_rnav_dir(Path::new(&norm_root));
+    let norm_root = gopath::path_string(&files::normalize_root(&crate::bstr::os(&root)));
+    let rnav_dir = home_rnav_dir(&crate::bstr::os(&norm_root));
     mark("start");
-    index::ensure_fresh(Path::new(&root), &rnav_dir);
+    index::ensure_fresh(&crate::bstr::os(&root), &rnav_dir);
     mark("index fresh");
     if let Some(i) = target.rfind(':') {
         name = target[i + 1..].to_string();
@@ -382,8 +380,9 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
         if is_file(&OS.join(&[&root, file])) {
             let abs = if OS.is_abs(file) { file.to_string() } else { OS.join(&[&norm_root, file]) };
             let found = parse_file(&abs).is_some_and(|syms| {
-                syms.iter()
-                    .any(|s| s.name == name.as_bytes() && s.end_line >= s.start_line && s.end_byte > s.start_byte)
+                syms.iter().any(|s| {
+                    *s.name == *crate::bstr::dec(&name) && s.end_line >= s.start_line && s.end_byte > s.start_byte
+                })
             });
             if !found {
                 return Err(die(
@@ -395,19 +394,16 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
             file_note = format!("  note: these are every lexical {name} in scope, not only uses of {file}'s — refs can't bind a use to its definition; --in narrows, the vote decides\n");
         }
     }
-    let name_b = name.as_bytes();
+    let name_b = &*crate::bstr::dec(&name);
 
     // RepoFiles' one error: the root itself cannot be listed (os.ReadDir).
-    if let Err(e) = std::fs::read_dir(&root) {
+    if let Err(e) = std::fs::read_dir(crate::bstr::os(&root)) {
         return Err(die(o, format!("rnav refs: open {}: {}\n", root, gopath::errno_text(&e)), 1));
     }
     let norms = files::scope_norms(&root, &scope);
     let keep = |rel: &str| files::in_scope(rel, &scope, &norms);
     let occ = find(&root, &rnav_dir, name_b, &keep);
     mark("found (walk, filter, read, classify)");
-    if walk::non_utf8_seen() {
-        return Err(Stop::HandOff(HandOff));
-    }
 
     let mut code: Vec<&Hit> = Vec::new();
     let (mut n_comment, mut n_string) = (0usize, 0usize);
@@ -477,7 +473,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
                 j.push(b',');
             }
             j.extend_from_slice(b"{\"file\":");
-            crate::gocompat::json_string(j, r.h.rel.as_bytes());
+            crate::gocompat::json_string(j, &crate::bstr::dec(&r.h.rel));
             j.extend_from_slice(format!(",\"line\":{},\"col\":{}", r.h.occ.line, r.h.occ.col).as_bytes());
             if !r.sym.is_empty() {
                 j.extend_from_slice(b",\"symbol\":");
@@ -520,7 +516,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
 
     let mut tw = TabWriter::new();
     for (i, r) in rows.iter().enumerate() {
-        let mut addr = format!("{}:{}", r.h.rel, r.h.occ.line).into_bytes();
+        let mut addr = crate::bstr::dec(&format!("{}:{}", r.h.rel, r.h.occ.line)).into_owned();
         if !r.sym.is_empty() {
             addr.extend_from_slice(b" [");
             addr.extend_from_slice(&r.sym);
@@ -560,8 +556,9 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     mark("formatted");
     let c = |k: &str| counts.get(k).copied().unwrap_or(0);
     let decls = if c("decl") > 0 { format!(", {} decl", c("decl")) } else { String::new() };
-    o.stderr.extend_from_slice(
-        format!(
+    crate::bstr::put(
+        &mut o.stderr,
+        &format!(
             "\n{}: {} code candidates — {} def{}, {} call, {} ref ({} in tests, {} in views); filtered {} comment + {} string by classification\n",
             name,
             rows.len(),
@@ -573,10 +570,9 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
             c("view"),
             n_comment,
             n_string
-        )
-        .as_bytes(),
+        ),
     );
-    o.stderr.extend_from_slice(file_note.as_bytes());
+    crate::bstr::put(&mut o.stderr, &file_note);
     if in_loop {
         o.stderr.extend_from_slice(
             format!("  --in-loop: only candidates inside a loop; {} others hidden\n", code.len() - n_loop).as_bytes(),
@@ -585,7 +581,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
         o.stderr.extend_from_slice(format!("  {} inside a loop (--in-loop shows only those)\n", n_loop).as_bytes());
     }
     if non_def > 0 && non_def == non_def_test && !in_loop {
-        o.stderr.extend_from_slice(format!("  every non-definition use of {} is in test code\n", name).as_bytes());
+        crate::bstr::put(&mut o.stderr, &format!("  every non-definition use of {} is in test code\n", name));
     }
     Ok(())
 }
@@ -634,7 +630,7 @@ fn enclosing(syms: &[Sym], line: usize) -> Option<&Sym> {
 /// scanned on a few threads, each with a stack big enough for the
 /// classifier's recursion on a walked (≤ 1 MiB) file.
 fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool + Sync)) -> Vec<Hit> {
-    let root_p = PathBuf::from(root);
+    let root_p = crate::bstr::os(root);
     // `--in` filters Go's hits after Find; filtering the files first gives
     // the same output and reads less.
     let set = files::file_set(&root_p, Some(rnav_dir), keep);
@@ -642,7 +638,7 @@ fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool +
     let rels: Vec<String> = index::with_content_filter(rnav_dir, &tris, |pred| {
         // None: read it whatever its stat; Some: compare the index's stat.
         let lookup = |rel: &str| -> Option<(i64, i64)> {
-            match pred?.get(rel.as_bytes()) {
+            match pred?.get(&*crate::bstr::dec(rel)) {
                 Some(&(mt, sz, false)) => Some((mt, sz)),
                 _ => None,
             }
@@ -660,7 +656,7 @@ fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool +
                     keep(rel)
                         && match lookup(rel) {
                             None => true,
-                            Some((mt, sz)) => std::fs::metadata(root_p.join(OS.from_slash(rel)))
+                            Some((mt, sz)) => std::fs::metadata(crate::bstr::join(&root_p, &OS.from_slash(rel)))
                                 .map_or(true, |md| index::mtime_nanos(&md) != mt || md.len() as i64 != sz),
                         }
                 })
@@ -680,7 +676,7 @@ fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool +
         a.occ
             .class
             .cmp(&b.occ.class)
-            .then_with(|| a.abs.as_bytes().cmp(b.abs.as_bytes()))
+            .then_with(|| crate::bstr::cmp(&a.abs, &b.abs))
             .then(a.occ.line.cmp(&b.occ.line))
             .then(a.occ.byte.cmp(&b.occ.byte))
     });
@@ -729,7 +725,7 @@ fn par_big<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> 
 
 fn scan_one(root: &str, rel: &str, name: &[u8], v: &mut Vec<Hit>) {
     let abs = OS.join(&[root, &OS.from_slash(rel)]);
-    let Ok(data) = crate::fsx::read(&abs) else { return };
+    let Ok(data) = crate::fsx::read(crate::bstr::os(&abs)) else { return };
     if walk::is_binary(&data) {
         return;
     }
@@ -747,7 +743,7 @@ fn scan_one(root: &str, rel: &str, name: &[u8], v: &mut Vec<Hit>) {
 
 /// isFile: os.Stat succeeds and is not a directory.
 fn is_file(p: &str) -> bool {
-    std::fs::metadata(p).is_ok_and(|m| !m.is_dir())
+    std::fs::metadata(crate::bstr::os(p)).is_ok_and(|m| !m.is_dir())
 }
 
 // ------------------------------------------------- Go's dispatch helpers
@@ -761,7 +757,7 @@ fn take_scope(root: &str, cwd: &str, args: Vec<String>) -> (Vec<String>, String)
         for s in v.split(',') {
             let s = trim_space(s.as_bytes());
             if !s.is_empty() {
-                let s = std::str::from_utf8(s).expect("trimmed UTF-8 stays UTF-8");
+                let s = std::str::from_utf8(s).expect("a trimmed String stays UTF-8");
                 scopes.push(files::rebase_arg_from(root, cwd, s));
             }
         }

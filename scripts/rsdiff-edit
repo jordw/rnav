@@ -16,10 +16,16 @@ mutation in the copy (both sides), `@<subdir> <args>` runs from a subdir,
 `&<shell>` is a bash line run as is, with "$B" for rnav (env assignments:
 `&RNAV_VERIFY_CMD='false' "$B" commit … --verify`), `#` starts a comment. Each side gets its own RNAV_HOME and TMPDIR.
 
+The Rust side finds Go through tools/handofflog, which logs every hand-off:
+an index write handed to Go (`__ensure-index`) is a diff, and so is a whole
+command handed to Go, unless it is handed over by design: `--help`/`-h`
+(the front's `help`), or a line naming `rename` or `drop --match` (until
+edit/cmd.rs ports them).
+
 Env: RNAV_GO (Go binary; default: built from this repo), RNAV_RS (default:
 rust/target/release/rnav), RSDIFF_TMP (scratch).
 """
-import hashlib, os, shutil, stat, subprocess, sys, tempfile
+import hashlib, os, re, shutil, stat, subprocess, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rust", "rsdiff"))
 import harnessfs  # noqa: E402
 
@@ -42,6 +48,14 @@ def snap(root):
     return out
 
 
+def allowed_handoff(line, log):
+    """Whether the hand-offs in `log` are ones edit/cmd.rs makes by design."""
+    if any(l.startswith("__ensure-index") for l in log):
+        return False
+    help_key = all(re.search(r"(^| )(-h|--help)( |$)", l) for l in log)  # front.rs's `help`
+    return not log or help_key or " rename " in f" {line} " or "--match" in line
+
+
 def run_list(binary, env, corpus, work, lines, tmp, side):
     if os.path.exists(work):
         harnessfs.rmtree(work)
@@ -62,10 +76,15 @@ def run_list(binary, env, corpus, work, lines, tmp, side):
             sub, line = line[1:].split(" ", 1)
             cwd = os.path.join(work, sub)
         e = dict(env, PWD=cwd, RNAV_HOME=home, TMPDIR=tdir, RNAV_VERIFY_CMD="", corpus=work, B=binary)
+        hlog = os.path.join(tmp, "handoff.log")
+        if os.path.exists(hlog):
+            os.remove(hlog)
+        e["RNAV_HANDOFF_LOG"] = hlog
         cmd = line[1:] if line.startswith("&") else '"$B" ' + line
         p = subprocess.run([harnessfs.bash(), "-c", cmd], cwd=cwd, env=e, capture_output=True,
                            stdin=subprocess.DEVNULL, timeout=120)
-        res.append((p.returncode, p.stdout, p.stderr, snap(work)))
+        log = open(hlog, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(hlog) else []
+        res.append((p.returncode, p.stdout, p.stderr, snap(work), allowed_handoff(line, log) or log))
     return res
 
 
@@ -84,7 +103,10 @@ def main():
     rs = os.path.abspath(os.environ.get("RNAV_RS") or os.path.join(HERE, "rust", "target", "release", "rnav" + EXE))
     base = dict(os.environ)
     base.pop("RNAV_RS_NATIVE", None)
-    rs_env = dict(base, RNAV_GO=go, RNAV_RS_NATIVE="plan,commit,orient,focus")
+    wrap = os.path.join(tmp, "rnav-go-handofflog" + EXE)
+    if not os.path.exists(wrap):
+        subprocess.run(["go", "build", "-o", wrap, "./tools/handofflog"], cwd=HERE, check=True)
+    rs_env = dict(base, RNAV_GO=wrap, RNAV_HANDOFF_REAL=go, RNAV_RS_NATIVE="plan,commit,orient,focus")
     work = os.path.join(tmp, "work")
     total = same = 0
     codes = {}
@@ -113,6 +135,8 @@ def main():
             if a[3] != b[3]:
                 d = sorted(k for k in set(a[3]) | set(b[3]) if a[3].get(k) != b[3].get(k))
                 print(f"  files differ: {d[:8]}")
+            if b[4] is not True:
+                print(f"  handed off to Go: {b[4][:3]}")
     print(f"rsdiff-edit: {same}/{total} lines identical (Go exit codes: {dict(sorted(codes.items()))})")
     sys.exit(0 if same == total else 1)
 

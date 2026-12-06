@@ -89,7 +89,8 @@ RSDIFF_TMP=$T/rsdiff-sep scripts/rsdiff . rust/rsdiff/common.txt rust/rsdiff/rna
 step "1. rsdiff on this repo, one shared home"
 RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-shared scripts/rsdiff . rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (shared home)"
 step "1. rsdiff on the synthetic corpus"
-rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_TMP=$T/rsdiff-synth scripts/rsdiff "$T/synth" rust/rsdiff/synthetic.txt rust/rsdiff/platform.txt || bad "rsdiff (synthetic)"
+rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_TMP=$T/rsdiff-synth scripts/rsdiff "$T/synth" rust/rsdiff/synthetic.txt rust/rsdiff/platform.txt \
+  rust/rsdiff/bytepaths.txt || bad "rsdiff (synthetic)"
 
 step "1. rsdiff orient/focus on this repo (fixed lists and $((40 * cases)) random files)"
 python3 rust/rsdiff/gen_readcmd.py . $((40 * cases)) "$seed" > "$T/readcmd-random.txt" || bad "gen_readcmd"
@@ -97,7 +98,11 @@ RSDIFF_TMP=$T/rsdiff-readcmd scripts/rsdiff . rust/rsdiff/readcmd.txt rust/rsdif
   bad "rsdiff orient/focus (this repo)"
 step "1. rsdiff orient/focus on the readcmd corpus (edges; a 32 MiB index, so edits go to the dirty tracker)"
 rust/rsdiff/mkcorpus-readcmd.sh "$T/rsyn" --big >/dev/null && RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" \
-  rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-synthetic.txt rust/rsdiff/readcmd-dirty.txt || bad "rsdiff orient/focus (readcmd corpus)"
+  rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-synthetic.txt rust/rsdiff/readcmd-dirty.txt rust/rsdiff/bytepaths.txt || bad "rsdiff orient/focus (readcmd corpus)"
+step "1. rsdiff orient/focus, random over the readcmd corpus (odd names included)"
+(cd "$T/rsyn" && git add -A . >/dev/null 2>&1 && git -c user.name=t -c user.email=t@t commit -qm odd >/dev/null 2>&1); true
+python3 rust/rsdiff/gen_readcmd.py "$T/rsyn" $((40 * cases)) "$seed" > "$T/readcmd-random-rsyn.txt" || bad "gen_readcmd (readcmd corpus)"
+RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" "$T/readcmd-random-rsyn.txt" || bad "rsdiff orient/focus (readcmd corpus, random)"
 
 step "1. rsdiff mutations (index-driven search vs the walk), separate and shared homes"
 for mode in sep shared; do
@@ -115,7 +120,7 @@ RSDIFF_TMP=$T/rsdiff-refs scripts/rsdiff . rust/rsdiff/refs.txt rust/rsdiff/refs
 RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-refs-shared scripts/rsdiff . rust/rsdiff/refs-rnav.txt || bad "rsdiff refs (shared home)"
 step "1. rsdiff refs on the refs corpus (every classifier language, edits, an unreadable root)"
 rust/rsdiff/mkcorpus-refs.sh "$T/refsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-refsyn scripts/rsdiff "$T/refsyn" \
-  rust/rsdiff/refs.txt rust/rsdiff/refs-synthetic.txt || bad "rsdiff refs (refs corpus)"
+  rust/rsdiff/refs.txt rust/rsdiff/refs-synthetic.txt rust/rsdiff/bytepaths.txt || bad "rsdiff refs (refs corpus)"
 chmod 755 "$T/refsyn" 2>/dev/null
 
 step "2. index writer: generated Go tables are current"
@@ -172,10 +177,10 @@ fi
 
 step "3b. files annotations: symbols and loops, tools/rsoracle (Go) vs rnav __symdump (Rust)"
 go build -o "$T/rsoracle$exe" ./tools/rsoracle || bad "build rsoracle"
-symdirs=.
+symdirs=". $T/synth"
 if [ $native = 0 ]; then
   go run ./internal/codeindex/ondemand/cmd/fixturecorpus -out "$fx/loops" -mutants 10 internal/loops/*_test.go >/dev/null || bad "fixturecorpus (loops)"
-  symdirs=". $fx/loops $fx/lits"
+  symdirs=". $T/synth $fx/loops $fx/lits"
 fi
 for c in $symdirs; do
   rm -rf "$T/sym-go" "$T/sym-rs"
@@ -192,7 +197,7 @@ step "6. edits: CLI oracle ($((150 * cases)) cases), mutation lists, crash safet
 python3 rust/crates/editcore/difftest/oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" \
   --corpus internal docs rust/crates/parsers/src -n $((150 * cases)) --seed "$seed" --scratch "$T/oracle" || bad "edit oracle"
 rust/rsdiff/mkcorpus-edit.sh "$T/editsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editsyn" \
-  rust/rsdiff/edit-synthetic.txt || bad "rsdiff-edit (edit corpus)"
+  rust/rsdiff/edit-synthetic.txt rust/rsdiff/bytepaths-edit.txt || bad "rsdiff-edit (edit corpus)"
 mkdir -p "$T/editrepo" && git archive HEAD | tar -x -C "$(cd "$T/editrepo" && pwd)" && (cd "$T/editrepo" && git init -q && git add -A &&
   git -c user.name=t -c user.email=t@t commit -qm init) || bad "rsdiff-edit setup"
 RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editrepo" rust/rsdiff/edit-rnav.txt || bad "rsdiff-edit (this repo)"
@@ -202,7 +207,7 @@ step "7. changed: this repo's history (fixed list and $((40 * cases)) random), t
 python3 rust/rsdiff/gen_changed.py . $((40 * cases)) "$seed" > "$T/changed-random.txt" || bad "gen_changed"
 RSDIFF_TMP=$T/rsdiff-changed scripts/rsdiff . rust/rsdiff/changed-rnav.txt "$T/changed-random.txt" || bad "rsdiff changed (this repo)"
 rust/rsdiff/mkcorpus-changed.sh "$T/chg" >/dev/null && RSDIFF_TMP=$T/rsdiff-chg scripts/rsdiff "$T/chg" \
-  rust/rsdiff/changed-synthetic.txt || bad "rsdiff changed (synthetic history)"
+  rust/rsdiff/changed-synthetic.txt rust/rsdiff/bytepaths-changed.txt || bad "rsdiff changed (synthetic history)"
 step "7. verify: fixtures (stdout, stderr, exit, work tree, RNAV_HOME); --save under kill -9 and races"
 python3 rust/rsdiff/verify_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scratch "$T/verify" \
   --crash-rounds $((40 * cases)) --seed "$seed" || bad "verify_diff"

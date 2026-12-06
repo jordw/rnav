@@ -7,6 +7,7 @@
 pub struct BadPattern;
 
 /// Returns Ok(true) if `name` matches the shell pattern `pattern`.
+#[cfg(test)]
 pub fn matches(pattern: &str, name: &str) -> Result<bool, BadPattern> {
     match_bytes(pattern.as_bytes(), name.as_bytes())
 }

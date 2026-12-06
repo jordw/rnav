@@ -17,6 +17,7 @@
 #   on a tick defers a few edited files to the dirty tracker instead of
 #   rewriting the index, and readers must re-parse those (symbolsWithDirty).
 set -euo pipefail
+odd=$(cd "$(dirname "$0")" && pwd)/oddnames.py # non-UTF-8 and U+10FFxx names (macOS: skipped)
 d=$1; big=${2:-}
 rm -rf "$d"; mkdir -p "$d"; cd "$d"
 git init -q .
@@ -489,6 +490,7 @@ for i in range(27):
         f.write(r.randbytes(1_040_000).translate(table))
 P
 fi
+python3 "$odd" .
 git add -A . 2>/dev/null
 git reset -q go/untracked.go
 git -c user.email=t@t -c user.name=t commit -qm init

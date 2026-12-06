@@ -4,9 +4,10 @@
 //! index. Names follow the Go code so the two read side by side.
 //!
 //! Byte-identical to Go (stdout, stderr, exit code); rust/rsdiff/orient-focus*
-//! and scripts/rs-ci-diff check it. What this port cannot carry, it hands to
-//! Go whole (`handoff::hand_off`, the same argv): an argument or a path that
-//! is not UTF-8, and a host where no big-stack thread can start.
+//! and scripts/rs-ci-diff check it. Arguments and paths are `bstr`-encoded
+//! Strings: compared with symbol names and printed as Go's bytes (`gw!`,
+//! `die`). Only a host where no big-stack thread can start hands the command
+//! to Go whole (`handoff::hand_off`, the same argv).
 
 use crate::files::{self, home_rnav_dir, rel_path, Exit, Out};
 use crate::gocompat::{atoi, quote, to_lower};
@@ -15,21 +16,33 @@ use crate::signature;
 use crate::symstore::{self, Error, Store, SymbolInfo};
 use crate::tabwriter::TabWriter;
 use std::io::Write as _;
-use std::path::Path;
 
 type R<T> = Result<T, Exit>;
 
-fn die(o: &mut Out, msg: impl AsRef<[u8]>, code: i32) -> Exit {
-    o.stderr.extend_from_slice(msg.as_ref());
+/// `msg` holds `bstr`-encoded paths and arguments among plain text: Go's
+/// bytes go out.
+fn die(o: &mut Out, msg: impl AsRef<str>, code: i32) -> Exit {
+    crate::bstr::put(&mut o.stderr, msg.as_ref());
     Exit(code)
+}
+
+/// write! of text holding `bstr`-encoded paths: Go's bytes go out.
+macro_rules! gw {
+    ($o:expr, $($t:tt)*) => {
+        crate::bstr::put(&mut $o, &format!($($t)*))
+    };
+}
+
+/// An argument's (or path's) Go bytes.
+fn b(s: &str) -> std::borrow::Cow<'_, [u8]> {
+    crate::bstr::dec(s)
 }
 
 /// Runs orient or focus (`which`) on a big-stack thread (the parsers recurse
 /// per nesting level, as in the index writer: extract::PATCH_STACK) and
 /// returns its output and exit code. None: hand the command to Go.
 pub fn run(which: &'static str, args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
-    // Every argument must be a String in this port.
-    let args: Vec<String> = args.into_iter().map(String::from_utf8).collect::<Result<_, _>>().ok()?;
+    let args: Vec<String> = args.iter().map(|a| crate::bstr::enc(a)).collect();
     let h = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
         let mut o = Out { stdout: Vec::new(), stderr: Vec::new() };
         let r = match which {
@@ -41,17 +54,10 @@ pub fn run(which: &'static str, args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
     let (o, r) = h.ok()?.join().ok()?;
     let code = match r {
         Ok(()) => 0,
-        Err(Exit(c)) if c < 0 => return None, // hand off
         Err(Exit(c)) => c,
     };
-    if crate::walk::non_utf8_seen() {
-        return None; // a path this port keeps lossy: Go prints it exactly
-    }
     Some((o, code))
 }
-
-/// Exit code meaning "hand this command to Go" (never a real exit code).
-const HAND_OFF: i32 = -1;
 
 // ------------------------------------------------------------ arg helpers
 
@@ -69,7 +75,7 @@ fn check_flags(cmd: &str, args: &[String], values: &[&str], bools: &[&str], o: &
             let known: Vec<&str> = values.iter().chain(bools.iter()).copied().collect();
             return Err(die(
                 o,
-                format!("rnav {cmd}: unknown flag {} (accepts {})\n", quote(a.as_bytes()), known.join(", ")),
+                format!("rnav {cmd}: unknown flag {} (accepts {})\n", quote(&b(a)), known.join(", ")),
                 2,
             ));
         }
@@ -94,16 +100,15 @@ fn take_flag_values(args: &[String], flag: &str) -> (Vec<String>, Vec<String>) {
     (rest, vals)
 }
 
-/// os.Getwd (gopath::getwd); InvalidData for a cwd that is not UTF-8.
+/// os.Getwd (gopath::getwd), `bstr`-encoded.
 fn getwd() -> std::io::Result<String> {
-    files::getwd()?.into_os_string().into_string().map_err(|_| std::io::ErrorKind::InvalidData.into())
+    Ok(gopath::path_string(&files::getwd()?))
 }
 
-/// mustWd. Err(HAND_OFF) for a cwd that is not UTF-8.
+/// mustWd.
 fn must_wd(cmd: &str, o: &mut Out) -> R<(String, String)> {
     match getwd() {
         Ok(c) => Ok((files::repo_root_str(&c), c)),
-        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => Err(Exit(HAND_OFF)),
         Err(e) => Err(die(o, format!("rnav {cmd}: getwd: {}\n", gopath::errno_text(&e)), 1)),
     }
 }
@@ -129,7 +134,7 @@ fn rebase_arg(root: &str, arg: &str) -> String {
 }
 
 fn chdir_root(cmd: &str, root: &str, o: &mut Out) -> R<()> {
-    std::env::set_current_dir(root)
+    std::env::set_current_dir(crate::bstr::os(root))
         .map_err(|e| die(o, format!("rnav {cmd}: {}\n", symstore::path_error("chdir", root, &e)), 1))
 }
 
@@ -140,7 +145,7 @@ fn in_scope(file: &str, root: &str, scope: &str, norms: &std::collections::HashM
 
 /// search.MatchGlob.
 fn match_glob(pattern: &str, r: &str) -> bool {
-    files::match_glob(pattern.as_bytes(), r)
+    files::match_glob(&b(pattern), r)
 }
 
 /// displayName: Receiver.Name, or Name.
@@ -153,7 +158,7 @@ fn display_name(s: &SymbolInfo) -> Vec<u8> {
 
 /// shellAddr: file:name as one shell word.
 fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
-    let addr = [file.as_bytes(), b":", name].concat();
+    let addr = [&b(file)[..], b":", name].concat();
     let plain = addr.iter().all(|&c| {
         c == b'_' || c == b'-' || c == b'.' || c == b'/' || c == b':' || c == b'@' || c.is_ascii_alphanumeric()
     });
@@ -174,20 +179,14 @@ fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
 
 /// ondemand.NormalizeRoot (files::normalize_root), as a String.
 fn normalize_root(root: &str) -> String {
-    match files::normalize_root(Path::new(root)).into_os_string().into_string() {
-        Ok(s) => s,
-        Err(_) => {
-            crate::walk::note_non_utf8();
-            OS.clean(root)
-        }
-    }
+    gopath::path_string(&files::normalize_root(&crate::bstr::os(root)))
 }
 
 /// NewOnDemand(root) + ensureIndex(od, root).
 fn open_store(root: &str) -> Store {
     let od_root = normalize_root(root);
-    let rnav_dir = home_rnav_dir(Path::new(&od_root));
-    crate::index::ensure_fresh(Path::new(root), &rnav_dir);
+    let rnav_dir = home_rnav_dir(&crate::bstr::os(&od_root));
+    crate::index::ensure_fresh(&crate::bstr::os(root), &rnav_dir);
     Store::new(od_root, rnav_dir)
 }
 
@@ -202,7 +201,7 @@ fn is_testish(s: &SymbolInfo) -> bool {
     if n.starts_with(b"Test") || n.starts_with(b"Benchmark") || n.starts_with(b"Example") || n.starts_with(b"test") {
         return true;
     }
-    let base = to_lower(path_base_file(&s.file).as_bytes());
+    let base = to_lower(&b(&path_base_file(&s.file)));
     symstore::contains(&base, b"_test.")
         || symstore::contains(&base, b".test.")
         || base.starts_with(b"test_")
@@ -249,7 +248,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
                     o,
                     format!(
                         "rnav orient: unknown flag {} (accepts --grep <re>, --kind <k>, --lang <id>, --glob <pat>, --in <scope>, --address, --ballot)\n",
-                        quote(a.as_bytes())
+                        quote(&b(a))
                     ),
                     2,
                 ));
@@ -262,9 +261,14 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
     let name_re = if grep.is_empty() {
         None
     } else {
-        match crate::goregex::compile(&grep) {
+        match crate::goregex::compile_bytes(&b(&grep)) {
             Ok(r) => Some(r),
-            Err(e) => return Err(die(o, format!("rnav orient: --grep: {e}\n"), 2)),
+            Err(e) => {
+                o.stderr.extend_from_slice(b"rnav orient: --grep: ");
+                o.stderr.extend_from_slice(&e);
+                o.stderr.push(b'\n');
+                return Err(Exit(2));
+            }
         }
     };
     let glob = OS.from_user(&glob); // matched against slash paths
@@ -299,9 +303,9 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
     }
 
     let mut syms = if !pos.is_empty() && filtered {
-        od.search_symbols(pos.as_bytes(), i32::MAX as usize)
+        od.search_symbols(&b(&pos), i32::MAX as usize)
     } else if !pos.is_empty() {
-        od.search_symbols(pos.as_bytes(), 50)
+        od.search_symbols(&b(&pos), 50)
     } else {
         od.all_symbols()
     };
@@ -313,10 +317,10 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
                     return false;
                 }
             }
-            if !kind.is_empty() && !symstore::equal_fold(s.typ.as_bytes(), kind.as_bytes()) {
+            if !kind.is_empty() && !symstore::equal_fold(s.typ.as_bytes(), &b(&kind)) {
                 return false;
             }
-            if !lang.is_empty() && !symstore::lang_is(&s.file, lang.as_bytes()) {
+            if !lang.is_empty() && !symstore::lang_is(&s.file, &b(&lang)) {
                 return false;
             }
             if !glob.is_empty() && !match_glob(&glob, &r) {
@@ -328,7 +332,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
             true
         });
     }
-    let pb = pos.as_bytes();
+    let pb = &*b(&pos);
     syms.sort_by(|a, b| {
         use std::cmp::Ordering;
         if !pb.is_empty() {
@@ -347,7 +351,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
                 return sb.cmp(&sa);
             }
         }
-        a.file.as_bytes().cmp(b.file.as_bytes()).then(a.start_line.cmp(&b.start_line))
+        crate::bstr::cmp(&a.file, &b.file).then(a.start_line.cmp(&b.start_line))
     });
     let mut tw = TabWriter::new();
     for (i, s) in syms.iter().enumerate() {
@@ -358,7 +362,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
         line.extend_from_slice(s.typ.as_bytes());
         line.push(b'\t');
         line.extend_from_slice(&display_name(s));
-        let _ = writeln!(line, "\t{}:{}", rel_path(&s.file, &root), s.start_line);
+        gw!(line, "\t{}:{}\n", rel_path(&s.file, &root), s.start_line);
         tw.write(&line);
     }
     o.stdout.extend_from_slice(&tw.finish());
@@ -384,10 +388,10 @@ fn resolve_address(od: &Store, root: &str, target: &str, o: &mut Out) -> R<()> {
     };
     let matches: Vec<&SymbolInfo> = all
         .iter()
-        .filter(|s| s.name == want_name.as_bytes() && (want_file.is_empty() || s.file.ends_with(want_file)))
+        .filter(|s| *s.name == *b(want_name) && (want_file.is_empty() || b(&s.file).ends_with(&b(want_file))))
         .collect();
     if matches.is_empty() {
-        return Err(die(o, format!("rnav orient --address: no symbol {}\n", quote(target.as_bytes())), 1));
+        return Err(die(o, format!("rnav orient --address: no symbol {}\n", quote(&b(target))), 1));
     }
     for s in &matches {
         if name_count.get(&s.name[..]) == Some(&1) {
@@ -395,7 +399,7 @@ fn resolve_address(od: &Store, root: &str, target: &str, o: &mut Out) -> R<()> {
         } else if !s.receiver.is_empty() && qual_count.get(&display_name(s)) == Some(&1) {
             o.stdout.extend_from_slice(&display_name(s));
         } else {
-            o.stdout.extend_from_slice(rel_path(&s.file, root).as_bytes());
+            crate::bstr::put(&mut o.stdout, &rel_path(&s.file, root));
             o.stdout.push(b':');
             o.stdout.extend_from_slice(&s.name);
         }
@@ -406,7 +410,7 @@ fn resolve_address(od: &Store, root: &str, target: &str, o: &mut Out) -> R<()> {
             o.stderr,
             "\n{} symbols named {} — handles above disambiguate\n",
             matches.len(),
-            quote(want_name.as_bytes())
+            quote(&b(want_name))
         );
     }
     Ok(())
@@ -427,7 +431,7 @@ pub fn run_focus(args: &[String], o: &mut Out) -> R<()> {
             _ => {
                 return Err(die(
                     o,
-                    format!("rnav focus: --pad wants a non-negative line count, got {}\n", quote(pad_str.as_bytes())),
+                    format!("rnav focus: --pad wants a non-negative line count, got {}\n", quote(&b(&pad_str))),
                     2,
                 ))
             }
@@ -436,7 +440,7 @@ pub fn run_focus(args: &[String], o: &mut Out) -> R<()> {
     let mut targets = Vec::new();
     for a in &args {
         if a.starts_with('-') {
-            return Err(die(o, format!("rnav focus: unknown flag {} (focus takes one or more targets: file | file:symbol | file:a-b | file:Sym1-Sym2 | symbol | container:member, plus --pad N)\n", quote(a.as_bytes())), 2));
+            return Err(die(o, format!("rnav focus: unknown flag {} (focus takes one or more targets: file | file:symbol | file:a-b | file:Sym1-Sym2 | symbol | container:member, plus --pad N)\n", quote(&b(a))), 2));
         }
         targets.push(a.clone());
     }
@@ -473,7 +477,7 @@ pub fn run_focus(args: &[String], o: &mut Out) -> R<()> {
 
 fn is_regular_or_other(p: &str) -> Option<bool> {
     // os.Stat: Some(is_dir) when it exists.
-    std::fs::metadata(p).ok().map(|m| m.is_dir())
+    std::fs::metadata(crate::bstr::os(p)).ok().map(|m| m.is_dir())
 }
 
 /// strconv.Atoi(s) succeeds (isLineRange's halves).
@@ -508,7 +512,7 @@ fn ambiguity_ballot(err: &Error, root: &str) -> Option<Vec<u8>> {
     let Error::Ambiguous { name, candidates } = err else { return None };
     let mut b = format!("rnav focus: {} has {} definitions — pick one:\n", quote(name), candidates.len()).into_bytes();
     for c in candidates {
-        b.extend_from_slice(format!("  rnav focus {}:", rel_path(&c.file, root)).as_bytes());
+        gw!(b, "  rnav focus {}:", rel_path(&c.file, root));
         b.extend_from_slice(&c.name);
         let _ = writeln!(b, "    # {}, line {}", c.typ, c.start_line);
     }
@@ -524,7 +528,7 @@ fn focus_target(od: &Store, root: &str, target: &str, pad: i64, o: &mut Out) -> 
             focus_outline(od, target, o)?;
             return Ok(true);
         }
-        return match od.resolve_symbol(target.as_bytes()) {
+        return match od.resolve_symbol(&b(target)) {
             Ok(sym) => {
                 print_symbol(&sym, root, pad, o)?;
                 Ok(true)
@@ -556,58 +560,59 @@ fn focus_target(od: &Store, root: &str, target: &str, pad: i64, o: &mut Out) -> 
     if is_line_range(rest) {
         let (lo, hi) = parse_line_range(rest);
         let (lo, hi) = pad_span(lo, hi, pad);
-        let _ = writeln!(o.stdout, "{file}:{lo}-{hi}");
+        gw!(o.stdout, "{file}:{lo}-{hi}\n");
         focus_lines(file, lo, hi, o)?;
         focus_range_hint(od, root, file, lo, o);
         return Ok(true);
     }
     if is_regular_or_other(file) != Some(false) {
         // Container:member.
-        let parent = match od.resolve_symbol(file.as_bytes()) {
+        let parent = match od.resolve_symbol(&b(file)) {
             Ok(p) => p,
             Err(e) => {
                 match ambiguity_ballot(&e, root) {
                     Some(b) => o.stderr.extend_from_slice(&b),
                     None => {
-                        let _ =
-                            writeln!(o.stderr, "rnav focus: {} is neither a file nor a symbol", quote(file.as_bytes()));
+                        gw!(o.stderr, "rnav focus: {} is neither a file nor a symbol\n", quote(&b(file)));
                     }
                 }
                 return Ok(false);
             }
         };
-        return match member_symbol(od, &parent, rest.as_bytes()) {
+        return match member_symbol(od, &parent, &b(rest)) {
             Some(s) => {
                 print_symbol(&s, root, pad, o)?;
                 Ok(true)
             }
             None => {
                 let pr = rel_path(&parent.file, root);
-                o.stderr.extend_from_slice(
-                    format!("rnav focus: no {} inside {} ", quote(rest.as_bytes()), parent.typ).as_bytes(),
-                );
+                o.stderr
+                    .extend_from_slice(format!("rnav focus: no {} inside {} ", quote(&b(rest)), parent.typ).as_bytes());
                 o.stderr.extend_from_slice(&display_name(&parent));
-                let _ = writeln!(
+                gw!(
                     o.stderr,
-                    " ({}:{}-{}) — `rnav focus {}` outlines it",
-                    pr, parent.start_line, parent.end_line, pr
+                    " ({}:{}-{}) — `rnav focus {}` outlines it\n",
+                    pr,
+                    parent.start_line,
+                    parent.end_line,
+                    pr
                 );
                 Ok(false)
             }
         };
     }
-    let gerr = match od.get_symbol(file, rest.as_bytes()) {
+    let gerr = match od.get_symbol(file, &b(rest)) {
         Ok(s) => {
             print_symbol(&s, root, pad, o)?;
             return Ok(true);
         }
         Err(e) => e,
     };
-    if let Some((a, b)) = rest.split_once('-') {
-        if let (Ok(s1), Ok(s2)) = (od.get_symbol(file, a.as_bytes()), od.get_symbol(file, b.as_bytes())) {
+    if let Some((a, b_)) = rest.split_once('-') {
+        if let (Ok(s1), Ok(s2)) = (od.get_symbol(file, &b(a)), od.get_symbol(file, &b(b_))) {
             let (s1, s2) = if s1.start_line > s2.start_line { (s2, s1) } else { (s1, s2) };
             let (lo, hi) = pad_span(s1.start_line as i64, s2.end_line as i64, pad);
-            let _ = write!(o.stdout, "{}:{}-{}  {} ", rel_path(&s1.file, root), lo, hi, s1.typ);
+            gw!(o.stdout, "{}:{}-{}  {} ", rel_path(&s1.file, root), lo, hi, s1.typ);
             o.stdout.extend_from_slice(&display_name(&s1));
             let _ = write!(o.stdout, " … {} ", s2.typ);
             o.stdout.extend_from_slice(&display_name(&s2));
@@ -625,13 +630,7 @@ fn focus_target(od: &Store, root: &str, target: &str, pad: i64, o: &mut Out) -> 
                 return Ok(true);
             }
             n => {
-                let _ = writeln!(
-                    o.stderr,
-                    "rnav focus: {} matches {} addresses in {} — pick one:",
-                    quote(rest.as_bytes()),
-                    n,
-                    file
-                );
+                gw!(o.stderr, "rnav focus: {} matches {} addresses in {} — pick one:\n", quote(&b(rest)), n, file);
                 for c in &m {
                     o.stderr.extend_from_slice(b"  rnav focus ");
                     o.stderr.extend_from_slice(&shell_addr(&rel_path(&c.file, root), &c.name));
@@ -699,7 +698,7 @@ fn path_symbols(od: &Store, file: &str, want: &str) -> Vec<SymbolInfo> {
         return Vec::new();
     }
     let want = unquote_labels(want);
-    let w = want.as_bytes();
+    let w = &*b(&want);
     let (mut exact, mut suffix) = (Vec::new(), Vec::new());
     let bracketed = [b"[", w, b"]"].concat();
     for s in syms.iter() {
@@ -753,12 +752,12 @@ fn print_symbol(s: &SymbolInfo, root: &str, pad: i64, o: &mut Out) -> R<()> {
     let r = rel_path(&s.file, root);
     if pad > 0 {
         let (lo, hi) = pad_span(s.start_line as i64, s.end_line as i64, pad);
-        let _ = write!(o.stdout, "{r}:{lo}-{hi}  {} ", s.typ);
+        gw!(o.stdout, "{r}:{lo}-{hi}  {} ", s.typ);
         o.stdout.extend_from_slice(&display_name(s));
         let _ = writeln!(o.stdout, " (±{pad} lines)");
         return focus_lines(&s.file, lo, hi, o);
     }
-    let _ = write!(o.stdout, "{r}:{}-{}  {} ", s.start_line, s.end_line, s.typ);
+    gw!(o.stdout, "{r}:{}-{}  {} ", s.start_line, s.end_line, s.typ);
     o.stdout.extend_from_slice(&display_name(s));
     o.stdout.push(b'\n');
     let body = read_line_range(&s.file, s.start_line as i64, s.end_line as i64);
@@ -784,7 +783,7 @@ fn print_symbol(s: &SymbolInfo, root: &str, pad: i64, o: &mut Out) -> R<()> {
 
 /// readLineRange: lines lo..hi joined, "" on any failure.
 fn read_line_range(file: &str, lo: i64, hi: i64) -> Vec<u8> {
-    let Ok(data) = crate::fsx::read(file) else { return Vec::new() };
+    let Ok(data) = crate::fsx::read(crate::bstr::os(file)) else { return Vec::new() };
     let lines: Vec<&[u8]> = data.split(|&c| c == b'\n').collect();
     let lo = lo.max(1);
     let hi = hi.min(lines.len() as i64);
@@ -829,7 +828,7 @@ fn focus_range_hint(od: &Store, root: &str, file: &str, lo: i64, o: &mut Out) {
 /// lineCount: real lines (a trailing newline adds none); None if unreadable
 /// or empty.
 fn line_count(file: &str) -> Option<i64> {
-    let data = crate::fsx::read(file).ok()?;
+    let data = crate::fsx::read(crate::bstr::os(file)).ok()?;
     if data.is_empty() {
         return None;
     }
@@ -851,7 +850,7 @@ fn focus_outline(od: &Store, file: &str, o: &mut Out) -> R<()> {
             focus_lines(file, 1, n, o)?;
             let why =
                 if syms.is_empty() { "no symbols indexed".to_string() } else { format!("{} symbols", syms.len()) };
-            let _ = write!(o.stderr, "\n{file} — {n} lines, {why}; showed source\n");
+            gw!(o.stderr, "\n{file} — {n} lines, {why}; showed source\n");
             if symstore::file_scoped(file) && !syms.is_empty() {
                 o.stderr.extend_from_slice(b"addresses (rnav focus ");
                 o.stderr.extend_from_slice(&shell_addr(file, b"<name>"));
@@ -870,7 +869,7 @@ fn focus_outline(od: &Store, file: &str, o: &mut Out) -> R<()> {
     }
     let scoped = symstore::file_scoped(file);
     // ExtractSignatureCtx reads the file per symbol; one read serves all.
-    let src = if scoped { None } else { syms.first().map(|s| crate::fsx::read(&s.file)) };
+    let src = if scoped { None } else { syms.first().map(|s| crate::fsx::read(crate::bstr::os(&s.file))) };
     let mut tw = TabWriter::new();
     for s in syms.iter() {
         let mut l = format!("{}\t{}\t", s.start_line, s.typ).into_bytes();
@@ -889,7 +888,7 @@ fn focus_outline(od: &Store, file: &str, o: &mut Out) -> R<()> {
         tw.write(&l);
     }
     o.stdout.extend_from_slice(&tw.finish());
-    let _ = write!(o.stderr, "\n{file} — {} symbols\n", syms.len());
+    gw!(o.stderr, "\n{file} — {} symbols\n", syms.len());
     Ok(())
 }
 

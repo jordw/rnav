@@ -48,7 +48,7 @@ def run(side, home, extra_env=None, want_rc=0):
         env["RNAV_FROM_RS"] = "1"
         cmd = [a.go, "__ensure-index"]
     else:
-        env.update(RNAV_RS_NATIVE="__ensure-index", RNAV_GO=a.go if want_rc == 3 else "/nonexistent")
+        env.update(RNAV_RS_NATIVE="__ensure-index", RNAV_GO="/nonexistent")
         cmd = [a.rs, "__ensure-index"]
     env.update(extra_env or {})
     r = subprocess.run(cmd, cwd=tree, env=env, capture_output=True)
@@ -306,32 +306,47 @@ for h in homes.values():
     os.remove(os.path.join(idx_dir(h), "trigram.idx"))
 both("rebuild after the panic")
 
-# A path that is not UTF-8: this port keeps paths as Strings, so the Rust
-# writer hands that write to Go (exit 3) instead of storing a lossy path.
-# Unix: a name with the byte 0xff. macOS (APFS) refuses such names, so there
-# the case is skipped. Windows names are UTF-16: the analogue is an unpaired
-# surrogate (Go reads it as U+FFFD, Rust's OsStr::to_str fails on it).
-if os.name == "nt":
-    bad, what = os.path.join(tree, "zz_\udcff_latin1.go"), "unpaired-surrogate"
-else:
-    bad, what = os.path.join(tree.encode(), b"zz_\xff_latin1.go"), "non-UTF-8"
-try:
-    with open(bad, "wb") as f:
-        f.write(b"package zz\n\nfunc ZzLatin1() {}\n")
-except (OSError, UnicodeError) as e:
-    bad = None
-    print(f"{what} path: SKIPPED, this filesystem refuses such a name ({e.__class__.__name__}: {e})")
-if bad is not None:
+# Paths that are not UTF-8 (Windows: an unpaired surrogate, which Go reads as
+# WTF-8) and a name in U+10FF00..U+10FFFF: the Rust writer stores their
+# bytes natively (exit 0, with no Go binary to hand anything to), through
+# ticks and a full build (rust/SPIKE-step6-bytepaths.md). macOS (APFS)
+# refuses names that are not UTF-8: those are skipped, the U+10FFxx one runs.
+bad = "\udcff" if os.name == "nt" else os.fsdecode(b"\xff")
+odd = [("zz_" + bad + "_latin1.go", "non-UTF-8 file"),
+       (os.path.join("zz_d" + bad + "ir", "inner.go"), "non-UTF-8 directory"),
+       ("zz_\U0010ff41_hi.go", "U+10FF41 file")]
+made = []
+for rel, what in odd:
+    p = os.path.join(tree, rel)
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(b"package zz\n\nfunc ZzLatin1() {}\n")
+        made.append(p)
+    except (OSError, UnicodeError) as e:
+        print(f"{what} path: SKIPPED, this filesystem refuses such a name ({e.__class__.__name__}: {e})")
+if made:
     age_stamps()
     run("go", homes["go"])
-    run("rs", homes["rs"], want_rc=3)
-    compare(f"{what} path, tick (Rust hands the write to Go)")
+    run("rs", homes["rs"])
+    compare("odd paths, tick (native)")
+    with open(made[0], "ab") as f:
+        f.write(b"\nfunc ZzMore() {}\n")
+    age_stamps()
+    run("go", homes["go"])
+    run("rs", homes["rs"])
+    compare("odd paths, tick patching one (native)")
     for h in homes.values():
         os.remove(os.path.join(idx_dir(h), "trigram.idx"))
     run("go", homes["go"])
-    run("rs", homes["rs"], want_rc=3)
-    compare(f"{what} path, full build (Rust hands the write to Go)")
-    os.remove(bad)
+    run("rs", homes["rs"])
+    compare("odd paths, full build (native)")
+    for p in made:
+        os.remove(p)
+    age_stamps()
+    run("go", homes["go"])
+    run("rs", homes["rs"])
+    compare("odd paths removed, tick (native)")
 
 print(f"rs-writer-ticks: {'all identical' if not fails else f'{fails} FAILED'} (scratch {tmp})")
 if not fails:

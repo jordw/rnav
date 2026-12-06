@@ -146,13 +146,27 @@ files 'zzmut/burst/**/*.txt'
 !sleep 3.2
 !rm -rf zzmut/burst/d1 zzmut/burst/d2 && printf 'zzneedle burst3 edited\n' > zzmut/burst/d3/f.txt
 files zzneedle
-# A name that is not UTF-8: the walk cache steps aside (the query walks).
-# Off: Rust keeps paths as String and misses the hit, walk or no walk (a
-# known diff, rust/README.md "Known issues"; walk.rs needs byte paths).
-#!printf 'zzneedle latin1\n' > "$(printf 'zzmut/caf\351.txt')"
-#files zzneedle
-#!rm -f "$(printf 'zzmut/caf\351.txt')"
-#files zzneedle
+# Names that are not UTF-8 (macOS: refused, so these compare two trees
+# without them) and names in U+10FF00..U+10FFFF: the walk cache records
+# them, the tick adds, patches and drops them, the index stores their bytes
+# (rust/SPIKE-step6-bytepaths.md).
+!printf 'zzneedle latin1\n' > "$(printf 'zzmut/caf\351.txt')" 2>/dev/null; true
+files zzneedle
+files 'zzmut/**' --json
+!mkdir -p "$(printf 'zzmut/d\377ir/sub')" 2>/dev/null && printf 'zzneedle in odd dir\n' > "$(printf 'zzmut/d\377ir/sub/a.txt')"; true
+!printf 'zzneedle hi\n' > "$(printf 'zzmut/hi\364\217\275\201.txt')"; printf 'ign\377*\n' > zzmut/.gitignore; printf 'zzneedle ignored\n' > "$(printf 'zzmut/ign\377x.txt')" 2>/dev/null; true
+files zzneedle
+files zzneedle --in zzmut
+!sleep 3.2
+!printf 'zzneedle latin1 edited\n' > "$(printf 'zzmut/caf\351.txt')" 2>/dev/null; printf 'zzneedle hi edited\n' > "$(printf 'zzmut/hi\364\217\275\201.txt')"; true
+files zzneedle
+files 'zzneedle hi edited' --json
+!sleep 3.2
+!rm -rf "$(printf 'zzmut/d\377ir')" "$(printf 'zzmut/caf\351.txt')" "$(printf 'zzmut/ign\377x.txt')" zzmut/.gitignore
+files zzneedle
+!sleep 3.2
+!rm -f "$(printf 'zzmut/hi\364\217\275\201.txt')"
+files zzneedle
 # A .git symlink, dangling then resolving, and a .gitignore symlink: the
 # walk cache steps aside (the query walks), and comes back after. Only where
 # `ln -s` makes real symlinks ($symlinks, set by rsdiff; Git Bash copies or
