@@ -219,7 +219,7 @@ index b728a1a..7f21d62 100644
          assert_eq!(kind("trait"), 0);
      }
 diff --git a/rust/crates/rnav/src/files.rs b/rust/crates/rnav/src/files.rs
-index 936a90b..48038e2 100644
+index 736461c..e0c365c 100644
 --- a/rust/crates/rnav/src/files.rs
 +++ b/rust/crates/rnav/src/files.rs
 @@ -1140,9 +1140,8 @@ fn go_errno(e: &std::io::Error) -> String {
@@ -552,7 +552,7 @@ index b369241..0000000
 -    }
 -}
 diff --git a/rust/crates/rnav/src/index.rs b/rust/crates/rnav/src/index.rs
-index 0a14cc6..3718703 100644
+index 47f623c..3fe1b59 100644
 --- a/rust/crates/rnav/src/index.rs
 +++ b/rust/crates/rnav/src/index.rs
 @@ -1,19 +1,9 @@
@@ -592,7 +592,7 @@ index 0a14cc6..3718703 100644
  /// Go's store.TickLockFile: every index writer holds it (try-lock for a
  /// tick, blocking for a full build).
  pub const TICK_LOCK_FILE: &str = ".tick.lock";
-@@ -1459,33 +1445,15 @@ pub fn trusted(rnav_dir: &Path) -> bool {
+@@ -1472,33 +1458,15 @@ pub fn trusted(rnav_dir: &Path) -> bool {
  /// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
  /// and the read-only Staleness fast path says nothing moved (Go's
  /// IncrementalTick returns at the same point, before any lock or write);
@@ -631,7 +631,7 @@ index 0a14cc6..3718703 100644
  }
  
  /// EnsureFreshTrigram's body, Go's rule exactly, with the production
-@@ -1536,33 +1504,14 @@ mod tests {
+@@ -1559,34 +1527,15 @@ mod tests {
  
      /// The stamp and format are Go's, read from the Go source of this repo.
      #[test]
@@ -673,8 +673,9 @@ index 0a14cc6..3718703 100644
 +        assert_eq!(TICK_LOCK_FILE, ".tick.lock");
      }
  }
+ 
 diff --git a/rust/crates/rnav/src/main.rs b/rust/crates/rnav/src/main.rs
-index 16cb45f..5f29ef3 100644
+index 2b4f14f..804a81d 100644
 --- a/rust/crates/rnav/src/main.rs
 +++ b/rust/crates/rnav/src/main.rs
 @@ -1,13 +1,10 @@
@@ -697,15 +698,15 @@ index 16cb45f..5f29ef3 100644
  mod bstr;
  #[allow(dead_code)] // build.rs's; the crate uses version_string (`__buildvcs`, tests)
  mod buildvcs;
-@@ -25,7 +22,6 @@ mod golower_table;
- mod gomatch;
- mod gopath;
+@@ -27,7 +24,6 @@ mod gopath;
  mod goregex;
+ #[cfg(test)]
+ mod gotests_signatures;
 -mod handoff;
  mod index;
  mod install;
  mod isprint_table;
-@@ -61,19 +57,12 @@ static RELEASE_STAMP: [u8; env!("RNAV_RELEASE_STAMP").len()] = {
+@@ -70,19 +66,12 @@ static RELEASE_STAMP: [u8; env!("RNAV_RELEASE_STAMP").len()] = {
  
  fn main() {
      std::hint::black_box(&RELEASE_STAMP);
@@ -729,7 +730,7 @@ index 16cb45f..5f29ef3 100644
      native_main(args, raw, &key);
  }
  
-@@ -89,6 +78,13 @@ fn os_path(b: &[u8]) -> std::path::PathBuf {
+@@ -98,6 +87,13 @@ fn os_path(b: &[u8]) -> std::path::PathBuf {
      bstr::os_from_bytes(b).into()
  }
  
@@ -743,7 +744,7 @@ index 16cb45f..5f29ef3 100644
  fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> ! {
      let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
      // The front (front.rs, install.rs): no index, no parsers.
-@@ -135,7 +131,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -144,7 +140,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
              o = out;
              c
          }
@@ -752,7 +753,7 @@ index 16cb45f..5f29ef3 100644
          b"orient" | b"focus" => {
              let which = if raw[0] == b"orient" { "orient" } else { "focus" };
              match readcmd::run(which, raw[1..].to_vec()) {
-@@ -143,7 +139,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -152,7 +148,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
                      o = out;
                      code
                  }
@@ -761,7 +762,7 @@ index 16cb45f..5f29ef3 100644
              }
          }
          // verify and changed (verify.rs, changed.rs; rust/SPIKE-step4-verify-changed.md).
-@@ -167,16 +163,16 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -176,16 +172,16 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
                          Err(files::Exit(c)) => c,
                      }
                  }
@@ -781,7 +782,7 @@ index 16cb45f..5f29ef3 100644
          },
          // Test hook for the symbol/loop differential (`tools/rsoracle`'s
          // format): every walked file's symbols and loops, from Rust.
-@@ -191,10 +187,8 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -200,10 +196,8 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
                  _ => 1,
              }
          }
@@ -794,7 +795,7 @@ index 16cb45f..5f29ef3 100644
          b"__ensure-index" if raw.len() == 1 => files::ensure_index_here(),
          // Test hook for scripts/rs-version-check: what `rnav version` would
          // say for a dev build of the checkout at <dir> (buildvcs.rs).
-@@ -213,11 +207,6 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
+@@ -222,11 +216,6 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
      std::process::exit(code);
  }
  
@@ -807,10 +808,19 @@ index 16cb45f..5f29ef3 100644
  /// UTF-16 only: Go decodes rune by rune (each byte of an invalid sequence one
  /// U+FFFD), where Rust's console writer would refuse the bytes outright.
 diff --git a/rust/crates/rnav/tests/common/mod.rs b/rust/crates/rnav/tests/common/mod.rs
-index 464de05..1887eb5 100644
+index 464de05..11afa65 100644
 --- a/rust/crates/rnav/tests/common/mod.rs
 +++ b/rust/crates/rnav/tests/common/mod.rs
-@@ -9,10 +9,6 @@ use std::path::{Path, PathBuf};
+@@ -1,18 +1,12 @@
+ //! Shared harness for the CLI tests ported from Go (rust/GO-TESTS-cmd.md):
+ //! a scratch repository with its own HOME, USERPROFILE and RNAV_HOME, and
+-//! `rnav` run on it natively. A command that would be handed to the Go
+-//! binary fails loudly instead: RNAV_GO points at a file that does not
+-//! exist and nothing named rnav-go sits next to the test binary.
++//! `rnav` run on it.
+ #![allow(dead_code)] // each test file uses part of it
+ 
+ use std::path::{Path, PathBuf};
  use std::process::{Command, Stdio};
  use std::sync::atomic::{AtomicUsize, Ordering};
  
@@ -821,7 +831,7 @@ index 464de05..1887eb5 100644
  pub fn rnav_bin() -> PathBuf {
      PathBuf::from(env!("CARGO_BIN_EXE_rnav"))
  }
-@@ -154,14 +150,12 @@ impl Repo {
+@@ -154,14 +148,12 @@ impl Repo {
      pub fn run(&self, cwd: &Path, args: &[&str], stdin: Option<&[u8]>, env: &[(&str, &str)]) -> Run {
          let mut c = Command::new(rnav_bin());
          c.args(args).current_dir(cwd);
@@ -837,7 +847,7 @@ index 464de05..1887eb5 100644
              .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
              .env("GIT_CONFIG_NOSYSTEM", "1");
          for (k, v) in env {
-@@ -188,21 +182,6 @@ impl Repo {
+@@ -188,21 +180,6 @@ impl Repo {
  
  static STDIN_N: AtomicUsize = AtomicUsize::new(0);
  
