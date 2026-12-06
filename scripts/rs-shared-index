@@ -32,6 +32,18 @@ every write to `rnav-go __ensure-index` instead (the step-0 shape), and then
 only checks that Rust needs no Go while nothing changed.
 
 Runs on Linux, macOS and Windows. Exit 0 when everything matched.
+
+Golden modes (rust/golden/README.md, RS_GOLDEN=record|check): there is one
+binary, and it plays both sides of every phase (check: Rust, so the
+alternation and the races are Rust-vs-Rust on one index; record: Go, or Rust
+with RS_GOLDEN_FROM=rust). The repo is the pinned corpus (materialize.py
+--fresh), commits get fixed ids, and every "quiet run" reference (the
+command on a private, freshly built index) is recorded to / read from
+rust/golden/rs-shared-index/<os>/quiet.txt, outputs normalised ($SCRATCH,
+$HOME). The Go/Rust mixed parts go: no Go process exists, so RNAV_GO names a
+file that does not exist and any hand-off fails as a differing output.
+Everything else holds as in diff mode: the shared index is never rebuilt,
+stays trusted, the text-only phase, the races' allowed outputs.
 """
 import argparse, os, random, re, shutil, subprocess, sys, tempfile, threading, time
 
@@ -43,6 +55,11 @@ HEADER = 72
 FLAG_SYMBOLS_COMPLETE = 1
 STAMP = b"format 4 extractor 3\n"
 GO_WRITER = False  # --go-writer
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rust", "golden"))
+import golden  # noqa: E402
+GMODE = golden.mode()
+GSIDE = None  # golden modes: the one binary that plays both sides ("go" or "rs")
+GT = None
 
 
 def sh(args, **kw):
@@ -97,35 +114,46 @@ class Repo:
         self.tmp, self.go, self.rs = tmp, go, rs
         self.root = os.path.join(tmp, name)
         os.makedirs(self.root)
-        if files is None:
+        if files is None and GMODE:
+            sh([sys.executable, os.path.join(HERE, "rust", "golden", "corpus", "materialize.py"), "--fresh", self.root])
+        elif files is None:
             arch = sh(["git", "archive", "--format=tar", "HEAD"], cwd=HERE).stdout
             subprocess.run(["tar", "-x", "-C", self.root], input=arch, check=True)
         else:
             for rel, text in files.items():
                 self.write(rel, text)
-        self.git("init", "-q")
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "init")
+        if not (files is None and GMODE):
+            self.git("init", "-q")
+            self.git("add", "-A")
+            self.git("commit", "-q", "-m", "init")
         self.home = os.path.join(tmp, "home-" + name)
         self.go_log = os.path.join(tmp, "go-calls-" + name)
         # RNAV_GO for Rust: Go, counting every hand-off and __ensure-index
         # (a compiled wrapper: Windows cannot spawn a shell script).
-        self.go_wrap = counting_wrapper(tmp)
+        # Golden modes: no Go at all, a hand-off fails.
+        self.go_wrap = os.path.join(tmp, "no-rnav-go" + EXE) if GMODE else counting_wrapper(tmp)
 
     def git(self, *a):
         sh(["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "core.autocrlf=false", *a], cwd=self.root)
 
     def run(self, which, args, home=None):
+        if GMODE:
+            which = GSIDE
         env = dict(os.environ, RNAV_HOME=home or self.home, RNAV_GO=self.go_wrap, RNAV_VERIFY_CMD="",
                    RS_SHARED_GO_LOG=self.go_log, RS_SHARED_GO_REAL=self.go)
         if which == "rs":
-            env.update(RNAV_RS_NATIVE="files")
+            # Golden modes: every command natively (there is no Go to hand
+            # `orient` to).
+            env.update(RNAV_RS_NATIVE=args[0] if GMODE else "files")
             if GO_WRITER:
                 env["RNAV_RS_GO_WRITER"] = "1"
             exe = self.rs
         else:
             exe = self.go
         p = subprocess.run([exe, *args], cwd=self.root, env=env, capture_output=True)
+        if GMODE:
+            subs = [(self.tmp, "$SCRATCH"), (os.path.realpath(self.tmp), "$SCRATCH"), (os.environ.get("HOME", ""), "$HOME")]
+            return (p.returncode, golden.norm(p.stdout, subs), golden.norm(p.stderr, subs))
         return (p.returncode, p.stdout, p.stderr)
 
     def index_dir(self, home=None):
@@ -213,8 +241,24 @@ class Repo:
                     raise
                 time.sleep(0.01)
 
-    def reference(self, args):
-        """Go on a private home, built from scratch for this one query."""
+    def reference(self, args, key):
+        """Go on a private home, built from scratch for this one query.
+        Golden modes: recorded under `key`, or (check) read back."""
+        title = "%s: %s" % (key, " ".join(args))
+        if GMODE == "check":
+            f = GT.golden.get(title.encode())
+            GT.seen.add(title.encode())
+            if f is None:
+                fail("no quiet-run reference in the golden for %r (re-record)" % title)
+                return (-1, b"", b"")
+            f = dict(f)
+            return (int(f[b"exit"]), f[b"stdout"], f[b"stderr"])
+        r = self._reference(args)
+        if GMODE == "record":
+            GT.put(title, [("exit", r[0]), ("stdout", r[1]), ("stderr", r[2])])
+        return r
+
+    def _reference(self, args):
         home = tempfile.mkdtemp(dir=self.tmp, prefix="home-ref-")
         try:
             return self.run("go", args, home=home)
@@ -267,7 +311,7 @@ def alternate(repo, rng, steps):
         b = repo.run(second, q)
         if not GO_WRITER and repo.ensure_calls() != calls0:
             fail("step %d: Rust ran Go's __ensure-index %d time(s); its writer is native" % (i, repo.ensure_calls() - calls0))
-        ref = repo.reference(q)
+        ref = repo.reference(q, "alternate %d" % i)
         if i == 0:
             stamp0 = repo.stamp_id()
             if stamp0 is None:
@@ -317,7 +361,7 @@ def text_only(tmp, go, rs, steps):
         a = repo.run(first, q)
         b = repo.run(second, q)
         rs_go_calls = repo.go_calls() - calls0
-        ref = repo.reference(q)
+        ref = repo.reference(q, "text-only %d" % i)
         if i == 0:
             stamp0 = repo.stamp_id()
             if stamp0 is None:
@@ -337,7 +381,7 @@ def text_only(tmp, go, rs, steps):
     print("   %d steps, %d commands, %d Go processes run by Rust" % (steps, steps * 2, repo.go_calls()))
 
 
-def race_round(repo, rng, kind, nproc=8):
+def race_round(repo, rng, kind, nproc=8, rnd=0):
     if kind == "cold":
         shutil.rmtree(repo.home, ignore_errors=True)
     q = rng.choice(QUERIES[:3] + QUERIES[4:])
@@ -383,11 +427,11 @@ def race_round(repo, rng, kind, nproc=8):
     # What a quiet run gives, for every state the tree went through.
     allowed = []
     if kind == "writer":
-        for s in states:
+        for k, s in enumerate(states):
             repo.write(target, s)
-            allowed.append(repo.reference(q))
+            allowed.append(repo.reference(q, "race %d %s, state %d" % (rnd, kind, k)))
     else:
-        allowed.append(repo.reference(q))
+        allowed.append(repo.reference(q, "race %d %s" % (rnd, kind)))
     for who, r in results:
         if kind != "writer":
             if r not in allowed:
@@ -407,7 +451,7 @@ def race_round(repo, rng, kind, nproc=8):
     # After the race: both binaries answer like a fresh index, symbols included.
     repo.age_walk_stamp()
     for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
-        want = repo.reference(qq)
+        want = repo.reference(qq, "after race %d %s" % (rnd, kind))
         for who in ("go", "rs"):
             got = repo.run(who, qq)
             if got != want:
@@ -486,10 +530,23 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--go-writer", action="store_true")
     a = ap.parse_args()
-    global GO_WRITER
+    global GO_WRITER, GSIDE, GT
     GO_WRITER = a.go_writer
     tmp = tempfile.mkdtemp(prefix="rs-shared-index-")
     go = a.go
+    if GMODE:
+        frm = os.environ.get("RS_GOLDEN_FROM", "go") or "go"
+        if frm not in ("go", "rust"):
+            sys.exit("RS_GOLDEN_FROM=%r: want go or rust" % frm)
+        GSIDE = "go" if GMODE == "record" and frm == "go" else "rs"
+        GT = golden.Transcript("rs-shared-index/%s/quiet.txt" % golden.osname())
+        # Commits with fixed ids.
+        os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t.invalid", GIT_COMMITTER_NAME="t",
+                          GIT_COMMITTER_EMAIL="t@t.invalid", GIT_AUTHOR_DATE="2026-01-02T00:00:00Z",
+                          GIT_COMMITTER_DATE="2026-01-02T00:00:00Z")
+        print("golden %s: %s plays both sides (no Go/Rust mix)" % (GMODE, {"go": "Go", "rs": "Rust"}[GSIDE]))
+        if GSIDE == "rs":
+            go = os.path.join(tmp, "no-rnav-go" + EXE)
     if not go:
         go = os.path.join(tmp, "rnav-go" + EXE)
         sh(["go", "build", "-o", go, "."], cwd=HERE)
@@ -501,11 +558,18 @@ def main():
     text_only(tmp, go, os.path.abspath(a.rs), a.steps)
     for r in range(a.races):
         for kind in ("cold", "stale", "writer"):
-            print("== race %d: %s, 4 Go + 4 Rust" % (r + 1, kind))
+            print("== race %d: %s, %s" % (r + 1, kind, "8 %s" % {"go": "Go", "rs": "Rust"}[GSIDE] if GMODE else "4 Go + 4 Rust"))
             calls0 = repo.ensure_calls()
-            race_round(repo, rng, kind)
+            race_round(repo, rng, kind, rnd=r + 1)
             if not GO_WRITER and repo.ensure_calls() != calls0:
                 fail("race %d %s: Rust ran Go's __ensure-index %d time(s); its writer is native" % (r + 1, kind, repo.ensure_calls() - calls0))
+    if GT is not None:
+        if GMODE == "check":
+            unused = [t for t in GT.order if t not in GT.seen]
+            for t in unused[:10]:
+                fail("golden reference never used: %r (re-record)" % t)
+        else:
+            GT.save()
     print("rs-shared-index: %s in %.1fs (%d failures; %d writer-race outputs mixed the file's two versions, accepted%s)"
           % ("OK" if not FAILS else "FAILED", time.time() - t0, len(FAILS), len(MIXED),
              "; %d missed the file while Windows had it delete-pending, accepted" % len(UNOPENABLE) if os.name == "nt" else ""))

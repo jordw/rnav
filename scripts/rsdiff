@@ -36,6 +36,20 @@
 #                for index writes
 #      RSDIFF_TMP     scratch dir (default: mktemp)
 #      RSDIFF_SHOW    lines of diff shown per differing command (default 6)
+#
+# Golden modes (rust/golden/README.md): RS_GOLDEN=record|check, with
+# RSDIFF_GOLDEN=<transcript under rust/golden> (e.g. rsdiff/linux/synth.txt):
+#   record  Go alone runs each line; exit, stdout and stderr (paths
+#           normalised: $CORPUS, $RNAV_HOME, $SCRATCH, $HOME) go to the
+#           transcript, and last the index dirs it made (a key whose hash is
+#           sha256 of its root.txt is written H(root); root.txt normalised).
+#   check   Rust alone runs each line and must equal the transcript, the
+#           index dirs too. No Go: RNAV_GO names a file that does not exist,
+#           so a hand-off fails (Rust's "cannot find the Go rnav binary" in
+#           stderr counts as "handed off").
+#   RS_GOLDEN_FROM=rust (record only; default go): record from the Rust
+#           binary, run as in check mode, for an intentional behaviour change
+#           once Go is gone.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 [ $# -ge 2 ] || { sed -n '2,20p' "$0"; exit 2; }
@@ -43,15 +57,31 @@ corpus=$(cd "$1" && pwd); shift
 tmp=${RSDIFF_TMP:-$(mktemp -d)}
 mkdir -p "$tmp"
 show=${RSDIFF_SHOW:-6}
-if [ -z "${RNAV_GO:-}" ]; then
-  (cd "$here" && go build -o "$tmp/rnav-go$(go env GOEXE)" .) || exit 1
-  RNAV_GO=$tmp/rnav-go$(go env GOEXE)
+gmode=${RS_GOLDEN:-}
+case $gmode in ''|record|check) ;; *) echo "rsdiff: RS_GOLDEN=$gmode: want record or check"; exit 2;; esac
+golden=${RSDIFF_GOLDEN:-}
+[ -z "$gmode" ] || [ -n "$golden" ] || { echo "rsdiff: RS_GOLDEN=$gmode needs RSDIFF_GOLDEN=<transcript>"; exit 2; }
+exe=""; [ "$(python3 "$here/rust/golden/golden.py" os)" = windows ] && exe=.exe
+# The side a golden mode runs: Go records; Rust checks (and records with
+# RS_GOLDEN_FROM=rust).
+gside=go
+case $gmode/${RS_GOLDEN_FROM:-go} in
+  check/*|record/rust) gside=rs;; record/go|/*) ;; *) echo "rsdiff: RS_GOLDEN_FROM=$RS_GOLDEN_FROM: want go or rust"; exit 2;;
+esac
+# Golden modes: commits a `!` line makes get fixed ids.
+[ -z "$gmode" ] || export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+  GIT_AUTHOR_DATE=2026-01-02T00:00:00Z GIT_COMMITTER_DATE=2026-01-02T00:00:00Z
+if [ -n "$gmode" ] && [ $gside = rs ]; then
+  RNAV_GO=$tmp/no-rnav-go$exe   # no Go anywhere: a hand-off finds nothing
+elif [ -z "${RNAV_GO:-}" ]; then
+  (cd "$here" && go build -o "$tmp/rnav-go$exe" .) || exit 1
+  RNAV_GO=$tmp/rnav-go$exe
 fi
-RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav$(cd "$here" && go env GOEXE)}
+RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav$exe}
 case $RNAV_GO in /*) ;; *) RNAV_GO=$(cd "$(dirname "$RNAV_GO")" && pwd)/$(basename "$RNAV_GO");; esac
 export RNAV_GO
-hwrap=$tmp/rnav-go-handofflog$(cd "$here" && go env GOEXE)
-[ -x "$hwrap" ] || (cd "$here" && go build -o "$hwrap" ./tools/handofflog) || exit 1
+hwrap=$tmp/rnav-go-handofflog$exe
+[ -n "$gmode" ] || [ -x "$hwrap" ] || (cd "$here" && go build -o "$hwrap" ./tools/handofflog) || exit 1
 real_go=$RNAV_GO
 name=$(basename "$corpus")
 gohome=$tmp/home-go-$name; rshome=$tmp/home-rs-$name
@@ -64,17 +94,39 @@ corpus_uc=$(basename "$corpus" | tr '[:lower:]' '[:upper:]')
 # by default copies the target, or fails on a dangling one).
 symlinks=0; rm -f "$tmp/.lnprobe"; ln -s nowhere "$tmp/.lnprobe" 2>/dev/null && [ -L "$tmp/.lnprobe" ] && symlinks=1; rm -f "$tmp/.lnprobe"
 declare -a bad
+raw=$tmp/golden-$name.raw; : > "$raw"
+# Golden modes: one transcript record, unnormalised (rust/golden/batch.py
+# normalises and records or checks the lot at the end).
+raw_record() { # title exit stdout-file stderr-file
+  { printf '=== %s\n-- exit %d\n%s\n' "$1" "${#2}" "$2"
+    printf -- '-- stdout %d\n' "$(wc -c < "$3" | tr -d ' ')"; cat "$3"
+    printf '\n-- stderr %d\n' "$(wc -c < "$4" | tr -d ' ')"; cat "$4"; printf '\n\n'; } >> "$raw"
+}
 for list in "$@"; do
+  lineno=0
   while IFS= read -r line || [ -n "$line" ]; do
+    lineno=$((lineno+1))
     case "$line" in ''|'#'*) continue;; esac
     if [ "${line:0:1}" = "!" ]; then (cd "$corpus" && eval "${line:1}"); continue; fi
-    dir=$corpus
+    dir=$corpus; title="$(basename "$list"):$lineno $line"
     if [ "${line:0:1}" = "@" ]; then sub=${line%% *}; eval "sub=${sub#@}"; dir=$corpus/$sub; line=${line#* }; fi
     # A dir spelled in another case exists only on a case-insensitive FS.
     [ -d "$dir" ] || { skipped=$((skipped+1)); continue; }
     total=$((total+1))
     eval "set -- $line"
     o=$tmp/run; mkdir -p "$o"
+    if [ -n "$gmode" ] && [ $gside = go ]; then
+      (cd "$dir" && RNAV_HOME=$gohome "$RNAV_GO" "$@" >"$o/go.out" 2>"$o/go.err"); gc=$?
+      raw_record "$title" "$gc" "$o/go.out" "$o/go.err"; continue
+    elif [ -n "$gmode" ]; then
+      # `<cmd> --help` is the front's `help` (handed off in diff mode): native here.
+      (cd "$dir" && RNAV_HOME=$rshome RNAV_RS_NATIVE=$1,help "$RNAV_RS" "$@" >"$o/rs.out" 2>"$o/rs.err"); rc=$?
+      raw_record "$title" "$rc" "$o/rs.out" "$o/rs.err"
+      if grep -q 'cannot find the Go rnav binary' "$o/rs.err"; then
+        differ=$((differ+1)); echo "DIFF [$name] handed off to Go (there is none in check mode) :: rnav $line"
+      fi
+      continue
+    fi
     (cd "$dir" && RNAV_HOME=$gohome "$RNAV_GO" "$@" >"$o/go.out" 2>"$o/go.err"); gc=$?
     rm -f "$o/handoff.log"
     (cd "$dir" && RNAV_HOME=$rshome RNAV_RS_NATIVE=$1 RNAV_HANDOFF_REAL=$real_go RNAV_GO=$hwrap \
@@ -109,7 +161,36 @@ done
 # made the same index dirs (sha256 of the root as each resolved it, plus its
 # base name) with the same root.txt. A mismatch is a path-resolution diff
 # (symlinks, case, drive letters) that the outputs alone would not show.
-if [ "$gohome" != "$rshome" ]; then
+if [ -n "$gmode" ]; then
+  h=$gohome; [ $gside = rs ] && h=$rshome
+  mkdir -p "$tmp/run"; : > "$tmp/run/empty"
+  python3 -c '
+import hashlib, os, sys
+d, out = sys.argv[1], []
+for k in os.listdir(d) if os.path.isdir(d) else []:
+    if not os.path.isdir(os.path.join(d, k)):
+        continue
+    try:
+        root = open(os.path.join(d, k, "root.txt"), "rb").read()
+    except OSError:
+        root = b"<no root.txt>\n"
+    hx, _, base = k.partition("_")
+    if hx == hashlib.sha256(root.rstrip(b"\n")).hexdigest()[:12]:
+        hx = "H(root)"
+    out.append((os.fsencode(base), root, hx.encode()))
+for base, root, hx in sorted(out):  # not by key: its hash moves with the scratch path
+    sys.stdout.buffer.write(hx + b"_" + base + b" " + root)
+' "$h/repos" > "$tmp/run/keys"
+  raw_record "index dirs (RNAV_HOME/repos)" 0 "$tmp/run/keys" "$tmp/run/empty"
+  total=$((total+1))
+  if RS_GOLDEN=$gmode python3 "$here/rust/golden/batch.py" "$golden" "$raw" --sub "$corpus=\$CORPUS" \
+      --sub "$h=\$RNAV_HOME" --sub "$tmp=\$SCRATCH" --sub "${HOME:-/nonexistent-home}=\$HOME"; then
+    [ "$gmode" = record ] || same=$((total-differ))
+  else
+    differ=$((differ+1))
+  fi
+  [ "$gmode" = record ] && same=0
+elif [ "$gohome" != "$rshome" ]; then
   keys() { (cd "$1/repos" 2>/dev/null && for k in *; do [ -d "$k" ] && printf '%s %s\n' "$k" "$(cat "$k/root.txt" 2>/dev/null)"; done); }
   if ! diff <(keys "$gohome") <(keys "$rshome") >"$tmp/keys.diff"; then
     differ=$((differ+1)); total=$((total+1))
