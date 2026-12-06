@@ -1,0 +1,154 @@
+# `rnav changed` on rust/rsdiff/mkcorpus-changed.sh's corpus. Every
+# argument form, the git error paths, renames, binaries, symlinks,
+# submodules, a shallow clone, detached HEAD, a non-git dir and an unborn
+# repo; then the work tree mutated (staged, unstaged, untracked, deleted,
+# intent-to-add, conflicting) between commands, and restored at the end.
+changed
+changed --json
+changed HEAD
+changed HEAD --json
+changed c1
+changed c1 --json
+changed c2
+changed c2 --json
+changed c3
+changed c3 --json
+changed c4
+changed c4 --json
+changed c5
+changed c6
+changed c7
+changed c7 --json
+changed c8
+changed c9
+changed c9 --json
+changed side
+changed v1
+changed c1..c2
+changed c1..c9
+changed c1..c9 --json
+changed c2..c3 --json
+changed c9..c1
+changed c3..
+changed ..c3
+changed ..
+changed c2...side
+changed side...c9
+changed side...c9 --json
+changed ...side
+changed c1...
+changed ...
+changed --since c1
+changed --since c1 --json
+changed --since c2 --in go
+changed --since c2 --in go/
+changed --since c2 --in go/server.go
+changed --since c2 --in ./go/../py
+changed --since c2 --in nonexistent
+changed --since c2 --in /
+changed --since c2 --in ..
+changed --since c2 --in "$corpus/go"
+changed --since c1 --in 'sp ace'
+changed --since c1 --in go --json
+changed --json --since c4 --in rb
+changed c2 --in go
+changed c2 --in java --json
+@go changed c2 --in .
+@go changed c2 --in ../py
+@go changed --since c1 --in server.go
+@go changed --since c1
+@yml changed c2 --json
+# errors
+changed nope
+changed --since nope
+changed nope..c2
+changed c2..nope
+changed nope...c2
+changed c1^
+changed HEAD:go/server.go
+changed c1 c2
+changed --since c1 c2
+changed --bogus
+changed -x
+changed -
+changed -- c2
+changed --since
+changed --in
+changed --json --since
+changed --since c1 --since c2
+changed --in go --in py --since c1
+changed c1 --since c2
+changed 'c1 c2'
+changed c2 --json --json
+@mods/sub changed
+@mods/sub changed HEAD
+@mods/sub changed HEAD~1..HEAD --json
+@shallow changed
+@shallow changed HEAD
+@shallow changed HEAD~1
+@shallow changed HEAD~1 --json
+@shallow changed HEAD~2
+@.git changed
+@.git/refs changed
+@../${corpus##*/}-nogit changed
+@../${corpus##*/}-nogit changed --json
+@../${corpus##*/}-unborn changed
+@../${corpus##*/}-unborn changed HEAD
+@../${corpus##*/}-unborn changed --since HEAD
+# detached HEAD
+!git checkout -q --detach c3
+changed
+changed HEAD --json
+changed --since c1
+!git checkout -q main
+# the work tree: unstaged edits, staged edits, deletions, untracked files
+!printf '\nfunc (s *Server) Dirty() {}\n' >> go/server.go
+!printf 'def extra():\n    pass\n' >> py/app.py
+!git add py/app.py
+!rm go/it\'s.go
+!printf 'package n\n\nfunc NewFile() {}\n' > go/new.go
+!printf 'untracked text\nline2' > loose.txt
+!printf 'x\0y' > loose.bin
+!mkdir -p ignored && printf 'package i\nfunc I() {}\n' > ignored/i.go
+!printf 'x' > debug.log
+changed
+changed --json
+changed --since c1
+changed --since c1 --json --in go
+changed HEAD --in py
+@go changed
+@go changed --in .
+# intent-to-add, a staged rename, a type change in the work tree, mode
+!printf 'package ita\n\nfunc Intent() {}\n' > go/ita.go && git add -N go/ita.go
+!git mv go/renamed.go go/renamed2.go
+!chmod -x tool.sh
+!rm go/client2.go && ln -s server.go go/client2.go
+changed
+changed --json
+# a symlink pointing at a directory named like a source file, a dangling one
+!mkdir -p dirlike && ln -s ../dirlike go/dir.go && git add go/dir.go
+changed
+!ln -sfn nowhere go/dir.go && git add go/dir.go
+changed
+changed --json
+!git rm -q --cached go/dir.go && rm -f go/dir.go && rmdir dirlike
+# a file the parser cannot read (a directory in the work tree with a tracked name)
+!git rm -q --cached go/new.go 2>/dev/null; rm -f go/new.go
+# a nested untracked repo and an untracked file in a new dir
+!mkdir -p nested && cd nested && git init -q . && printf 'package z\n' > z.go
+!mkdir -p fresh/deep && printf 'package fresh\n\nfunc Fresh() {}\n' > fresh/deep/f.go
+changed
+changed --in fresh
+changed --json --in nested
+# a merge conflict (unmerged paths)
+!git rm -q --cached go/ita.go && rm -rf nested && git stash -q -u && git checkout -q -b conflict c3 && printf 'package server\n\nfunc Side() { _ = 1 }\n' > go/side.go && git add -A && git -c user.name=t -c user.email=t@t commit -qm conflict && (git -c user.name=t -c user.email=t@t merge -q side >/dev/null 2>&1 || true)
+changed
+changed --json
+!git merge --abort; git checkout -q main && git branch -D -q conflict && git stash pop -q && git submodule -q update
+changed
+# a big stash of edits to the same file twice, then restore everything
+!python3 -c "import sys;p='go/server.go';s=open(p,newline='').read();open(p,'w',newline='').write(s.replace('return nil','return  nil'))"
+changed
+changed --json
+!git checkout -q -- . && git reset -q && git clean -qfd -e shallow -e ignored && rm -rf nested ignored debug.log && git checkout -q -- . && git status --short >/dev/null
+changed

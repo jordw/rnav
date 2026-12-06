@@ -3,7 +3,7 @@
 // (rust/crates/editcore/src/gostr.rs) escapes exactly what Go's does. It
 // changes no rnav behaviour.
 //
-//	go run ./tools/isprintdump > rust/crates/editcore/src/isprint_table.rs
+//	go run ./tools/isprintdump > rust/crates/rnav/src/isprint_table.rs
 package main
 
 import (

@@ -1,21 +1,28 @@
 #!/usr/bin/env python3
-"""Differential oracle: Go rnav vs the Rust `rnav-replace` on `plan replace`
-and `commit replace`.
+"""Differential oracle: Go rnav vs the Rust rnav on the edit commands
+(rust/SPIKE-step4-edit.md): `plan`/`commit replace` (every form, symbol and
+range targets included), `commit insert`, `plan`/`commit drop --in a range`
+and `commit create`, plus a few handed-off forms (--verify, drop --match).
 
-Each case builds (or reuses) a small repo tree from real corpus files,
-copies it to one fixed path, runs the Go binary, snapshots stdout, stderr,
-exit code and every file's bytes and mode; then does the same with the Rust
-binary on a fresh copy, at the same path, and compares. Rust exit 99 means
-"not ported" (symbol targets, --verify, parseable files): counted, not a diff.
+Each case builds (or reuses) a small repo tree from real corpus files (source
+files keep their language, so symbol targets and the "now:" report run the
+parsers), copies it to one fixed path, runs the Go binary, snapshots stdout,
+stderr, exit code, every file's bytes and mode and symlink target, the
+RNAV_HOME it wrote (root.txt) and the commit-lock files under TMPDIR (Go's
+lock key); then does the same with the Rust binary (RNAV_RS_NATIVE=plan,commit)
+on a fresh copy at the same path, and compares. A sequence case runs 2-4
+commands on one copy (edit, then edit or read the result again). Rust's
+hand-offs to Go are counted through a wrapper in RNAV_GO: "native" is the
+number of cases Rust answered itself.
 
-  oracle.py --go <rnav> --rust <rnav-replace> --corpus <dir>... [-n N] [--seed S]
+  oracle.py --go <rnav-go> --rust <rnav> --corpus <dir>... [-n N] [--seed S] --scratch DIR
 
 Seeds come from the Go tests: TestParseEdits/TestParseEditsErrors
 (internal/plan/batch_test.go), the CRLF/insert pieces of
 FuzzTransactionSplice (internal/edit/transaction_fuzz_test.go), and the
 escape cases of UnescapeCandidates.
 """
-import argparse, collections, os, random, shutil, stat, subprocess, sys, json, hashlib
+import argparse, collections, os, random, re, shutil, stat, subprocess, sys, json, hashlib
 
 PIECES = ["", "x", "YY", "\n", "z\n", "\r\n", "q\r\nr", "é", "\t", "​", "«»"]
 PARSE_SEEDS = [
@@ -35,6 +42,55 @@ PARSE_SEEDS = [
 ]
 ESCAPES = ['\\"', "\\'", "\\$", "\\`", "\\\\", "\\n", "\\t"]
 EXTS = [".txt", ".md", ".cfg", "", ".TXT", ".json", ".toml", ".sh"]
+# Extensions with a parser: a corpus file keeping one of these runs the
+# parsers (symbol targets, "now: file:Symbol", "edit 1: … [Sym]").
+PARSED = (".go", ".py", ".ts", ".js", ".rs", ".rb", ".java", ".c", ".h", ".cpp", ".yml", ".yaml", ".lua",
+          ".kt", ".swift", ".php", ".scala", ".zig", ".cs", ".erb")
+SYMRE = re.compile(rb"(?:func|def|class|fn|struct|interface|type|module|function|const|let|var|enum|trait|impl)\s+"
+                   rb"(?:\([^)]*\)\s*)?([A-Za-z_][A-Za-z0-9_]*)")
+EXE = ".exe" if os.name == "nt" else ""
+WRAPPER_GO = r'''package main
+
+// Appends a line to $ORACLE_GO_LOG, then runs $ORACLE_GO_REAL with the same
+// args, stdio and env, and exits with its code.
+import (
+	"os"
+	"os/exec"
+	"strings"
+)
+
+func main() {
+	if f, err := os.OpenFile(os.Getenv("ORACLE_GO_LOG"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+		f.WriteString(strings.ReplaceAll(strings.Join(os.Args[1:], " "), "\n", "\\n") + "\n")
+		f.Close()
+	}
+	c := exec.Command(os.Getenv("ORACLE_GO_REAL"), os.Args[1:]...)
+	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := c.Run(); err != nil {
+		if e, ok := err.(*exec.ExitError); ok {
+			os.Exit(e.ExitCode())
+		}
+		os.Exit(2)
+	}
+}
+'''
+
+
+def counting_wrapper(scratch):
+    exe = os.path.join(scratch, "rnav-go-counting" + EXE)
+    src = os.path.join(scratch, "wrapsrc")
+    os.makedirs(src, exist_ok=True)
+    with open(os.path.join(src, "main.go"), "w", encoding="utf-8", newline="") as f:
+        f.write(WRAPPER_GO)
+    with open(os.path.join(src, "go.mod"), "w", encoding="utf-8", newline="") as f:
+        f.write("module wrap\n\ngo 1.21\n")
+    subprocess.run(["go", "build", "-o", exe, "."], cwd=src, check=True, capture_output=True)
+    return exe
+
+
+def symbols_of(data):
+    return sorted(set(m.group(1).decode() for m in SYMRE.finditer(data)))
+
 
 
 def load_corpus(dirs, limit=4000):
@@ -74,7 +130,11 @@ def build_tree(rng, corpus, dest):
         name = os.path.splitext(os.path.basename(src))[0].replace(" ", "_") or "f"
         if rng.random() < 0.08:
             name = rng.choice(["naïve name", "日本", "a b", "x,y", "dash-", "-lead"]) + name[:5]
-        rel = (d + "/" if d else "") + name + rng.choice(EXTS)
+        ext = os.path.splitext(src)[1]
+        if ext.lower() in PARSED and rng.random() < 0.6:
+            rel = (d + "/" if d else "") + name + ext
+        else:
+            rel = (d + "/" if d else "") + name + rng.choice(EXTS)
         r = rng.random()
         if r < 0.2:
             data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
@@ -112,14 +172,35 @@ def build_tree(rng, corpus, dest):
     with open(exe, "wb") as f:
         f.write(b"#!/bin/sh\necho " + common + b"\n")
     os.chmod(exe, 0o755)
-    os.symlink("gen.txt", os.path.join(dest, "link.txt"))
-    os.symlink("sub", os.path.join(dest, "sublink"))
+    ro = os.path.join(dest, "readonly.txt")
+    with open(ro, "wb") as f:
+        f.write(common + b" read-only\n")
+    os.chmod(ro, 0o444)
+    files["readonly.txt"] = common + b" read-only\n"
+    src_go = (b"package p\n\n// Doc for Alpha.\n// More doc.\nfunc Alpha() int {\n\treturn 1 // " + common +
+              b"\n}\n\n#define NOT_DOC 1\n// Beta doc\nfunc Beta(x int) {\n\t" + common + b"(x)\n\t" + common +
+              b"(x)\n}\n\ntype T struct{}\n\nfunc (T) Gamma() {}\n\nfunc Alpha2() {}")
+    files["sym.go"] = src_go
+    with open(os.path.join(dest, "sym.go"), "wb") as f:
+        f.write(src_go)
+    py = b"class K:\n    @staticmethod\n    def m(self):\n        return 1\n\n\ndef top():\n    pass\n"
+    files["sub/k.py"] = py
+    with open(os.path.join(dest, "sub/k.py"), "wb") as f:
+        f.write(py.replace(b"\n", b"\r\n") if rng.random() < 0.3 else py)
+    try:
+        os.symlink("gen.txt", os.path.join(dest, "link.txt"))
+        os.symlink("sub", os.path.join(dest, "sublink"))
+        os.symlink("sym.go", os.path.join(dest, "symlink.go"))
+    except OSError:
+        pass  # no symlinks here (Windows without the privilege)
     with open(os.path.join(dest, "wide.txt"), "wb") as f:
         f.write(("Ω≈ç√∫ " * 20 + "\u0378\u0c80\U0001F600 \u00ad end " + common.decode() + "\n").encode() * 3
                 + b"\x80\x81 " + common + b" \xf4\x90\x80\x80\n")
     files["wide.txt"] = open(os.path.join(dest, "wide.txt"), "rb").read()
     out = {k: v for k, v in files.items() if not k.startswith(("nested/", "ignored/")) and k not in ("a.log", "bin.dat")}
-    out["link.txt"] = files["gen.txt"]
+    if os.path.islink(os.path.join(dest, "link.txt")):
+        out["link.txt"] = files["gen.txt"]
+        out["symlink.go"] = files["sym.go"]
     return out
 
 
@@ -173,8 +254,181 @@ def enc(s):
     return s.encode("utf-8", "surrogateescape")
 
 
+def sym_target(rng, files, rels):
+    """A file:Symbol address: a real symbol of a parsed file mostly."""
+    parsed = [r for r in rels if r.lower().endswith(PARSED)] or rels
+    f = rng.choice(parsed)
+    names = symbols_of(files[f])
+    r = rng.random()
+    if names and r < 0.75:
+        name = rng.choice(names)
+    elif r < 0.85:
+        name = rng.choice(["Alpha", "Beta", "Gamma", "T", "K", "m", "top", "Alpha2"])
+        f = rng.choice(["sym.go", "sub/k.py", "symlink.go"]) if "sym.go" in files else f
+    else:
+        name = rng.choice(["Missing", "alpha", "Alph", "main", "x-y", "0", "1-2", "T.Gamma"])
+    return f, name
+
+
+def addr_for(rng, files, rels):
+    r = rng.random()
+    if r < 0.45:
+        f, name = sym_target(rng, files, rels)
+        return f + ":" + name
+    f = rng.choice(rels)
+    if r < 0.7:
+        n = files[f].count(b"\n") + 1
+        return f + ":" + str(rng.choice([1, 2, n, n + 1, n + 5, rng.randint(1, max(1, n)), 0, -1]))
+    if r < 0.88:
+        return f
+    return rng.choice(["missing.go", "sub", "sub:3", "sublink/keep.txt", "/ABS/" + f, "./" + f, f + ":", "nope:Alpha"])
+
+
+def gen_insert(rng, files):
+    rels = sorted(files)
+    argv = ["commit", "insert"]
+    stdin, extra = None, {}
+    which = rng.choices(["--after", "--before", "both", "none"], [50, 40, 4, 3])[0]
+    if which in ("--after", "both"):
+        argv += ["--after", addr_for(rng, files, rels)]
+    if which in ("--before", "both"):
+        argv += ["--before", addr_for(rng, files, rels)]
+    r = rng.random()
+    content = rng.choice(["func New() {}", "// note\nx := 1", "line\n", "a\nb\n\n", "\n", "# c\n@dec\n", "é\r\nz",
+                          "\tindented()", "x" * 70])
+    if r < 0.1:
+        extra["content.in"] = enc(content)
+        argv += ["--content", "@CONTENTFILE"]
+    elif r < 0.18:
+        argv += ["--content", "@-"]
+        stdin = enc(content)
+    elif r < 0.22:
+        argv += ["--content", ""]
+    elif r < 0.25:
+        pass  # no --content
+    elif r < 0.27:
+        argv += ["--content", "@/nonexistent/c"]
+    else:
+        argv += ["--content", content]
+    if rng.random() < 0.05:
+        argv.append("--bogus")
+    return argv, stdin, extra
+
+
+def gen_drop(rng, files):
+    rels = sorted(files)
+    cmd = rng.choice(["plan", "commit", "commit"])
+    argv = [cmd, "drop"]
+    f = rng.choice(rels)
+    n = files[f].count(b"\n") + 1
+    lo = rng.choice([1, 1, 2, n, n + 1, rng.randint(1, max(1, n)), 0])
+    hi = lo + rng.choice([0, 0, 1, 2, 5, -1, 1000])
+    r = rng.random()
+    if r < 0.85:
+        argv += ["--in", f"{f}:{lo}-{hi}"]
+    elif r < 0.9:
+        argv += ["--in", f]
+    elif r < 0.93:
+        pass
+    elif r < 0.96:
+        argv += ["--in", f"/ABS/{f}:{lo}-{hi}"]
+    else:
+        argv += ["--match", "return"]  # step 4c: handed to Go
+    if cmd == "commit" and rng.random() < 0.1:
+        argv.append("--force")
+    if rng.random() < 0.03:
+        argv.append("--all")
+    return argv, None, {}
+
+
+def gen_create(rng, files):
+    rels = sorted(files)
+    argv = ["commit", "create"]
+    stdin, extra = None, {}
+    r = rng.random()
+    if r < 0.35:
+        path = rng.choice(["new.txt", "n.go", "sub/new.md", "deep/a/b/c.txt", "-dash.txt", "sp ace.txt"])
+    elif r < 0.55:
+        path = rng.choice(rels)
+    elif r < 0.65:
+        path = rng.choice(["link.txt", "symlink.go", "sublink/x.txt", "readonly.txt"])
+    elif r < 0.72:
+        path = "/ABS/created/z.txt"
+    elif r < 0.8:
+        path = rng.choice(["gen.txt/under", "sub", "empty.txt/x"])
+    elif r < 0.85:
+        path = None
+    else:
+        path = "x" + str(rng.randint(0, 9)) + rng.choice(EXTS)
+    if path is not None:
+        argv.append(path)
+    r = rng.random()
+    content = rng.choice(["hello\n", "", "package x\n", "a\r\nb", "é" * 5, "\x01bin"])
+    if r < 0.15:
+        extra["content.in"] = enc(content)
+        argv += ["--content", "@CONTENTFILE"]
+    elif r < 0.25:
+        argv += ["--content", "@-"]
+        stdin = enc(content)
+    elif r < 0.3:
+        pass
+    else:
+        argv += ["--content", content]
+    return argv, stdin, extra
+
+
 def gen_case(rng, files):
     """Returns (argv after binary, stdin bytes or None, cwd rel, extra files)."""
+    kind = rng.choices(["replace", "insert", "drop", "create", "symbol", "verify"], [55, 14, 10, 7, 12, 2])[0]
+    extra = {}
+    if kind == "insert":
+        argv, stdin, extra = gen_insert(rng, files)
+    elif kind == "drop":
+        argv, stdin, extra = gen_drop(rng, files)
+    elif kind == "create":
+        argv, stdin, extra = gen_create(rng, files)
+    elif kind == "symbol":
+        rels = sorted(files)
+        f, name = sym_target(rng, files, rels)
+        argv = [rng.choice(["plan", "commit", "commit", "commit"]), "replace", "--in", f + ":" + name]
+        stdin = None
+        r = rng.random()
+        if r < 0.35:
+            argv += ["--new", rng.choice(["func " + name + "() {}", "// New doc\nfunc " + name + "() {}", "",
+                                           "@decorator\ndef " + name + "():\n    pass", "#define X\nint y;",
+                                           "  \n  // doc after blank\nx", "one line"])]
+        elif r < 0.65:
+            data = files.get(f, b"")
+            old = pick_old(rng, data) if rng.random() < 0.5 else rng.choice(["return", "x", "(", "\n"])
+            argv += ["--old", old, "--new", mutate(rng, old)]
+        elif r < 0.85:
+            data = files.get(f, b"")
+            old = pick_old(rng, data)
+            stdin = enc("<<<<<<< old\n" + old + "\n=======\n" + mutate(rng, old) + "\n>>>>>>> new\n")
+        else:
+            pass  # no --new, no blocks: refused
+        if rng.random() < 0.3:
+            argv.append("--all")
+    elif kind == "verify":
+        argv, stdin, extra = gen_replace(rng, files)
+        argv[0] = "commit"
+        argv.append(rng.choice(["--verify", "--verify=related", "--verify=bogus"]))
+    else:
+        argv, stdin, extra = gen_replace(rng, files)
+    cwd = ""
+    rels = set(files)
+    if rng.random() < 0.15 and "sub/x" not in files:
+        cwd = "sub"
+        flags = ("--in", "--after", "--before")
+        argv = [("../" + a if (i > 0 and argv[i - 1] in flags and (a in rels or a.split(":")[0] in rels)) else a)
+                for i, a in enumerate(argv)]
+        if argv[1] == "create" and len(argv) > 2 and not argv[2].startswith(("-", "/")):
+            argv[2] = rng.choice([argv[2], "../" + argv[2]])
+    return argv, stdin, cwd, extra
+
+
+def gen_replace(rng, files):
+    """Returns (argv after binary, stdin bytes or None, extra files)."""
     cmd = rng.choice(["plan", "commit", "commit"])
     rels = sorted(files)
     form = rng.choices(["blocks", "edits", "oldnew", "range", "parse", "symbol", "misc"], [40, 8, 25, 8, 8, 3, 8])[0]
@@ -320,12 +574,7 @@ def gen_case(rng, files):
         argv.append("--all")
     if rng.random() < 0.15:
         argv.insert(2 + rng.randint(0, max(0, len(argv) - 2)), "--all")
-    if rng.random() < 0.15 and "sub/x" not in files:
-        cwd = "sub"
-    # cwd-relative scopes: when running from sub/, aim relative paths at the root
-    if cwd == "sub":
-        argv = [("../" + a if (a in rels and i > 0 and argv[i - 1] == "--in") else a) for i, a in enumerate(argv)]
-    return argv, stdin, cwd, extra
+    return argv, stdin, extra
 
 
 def snapshot(root):
@@ -343,10 +592,25 @@ def snapshot(root):
     return out
 
 
-def run(binary, base, work, argv, stdin, cwd, extra, scratch, stdin_mode="file"):
-    if os.path.exists(work):
-        shutil.rmtree(work)
-    shutil.copytree(base, work, symlinks=True)
+def fresh(d):
+    if os.path.exists(d):
+        shutil.rmtree(d)
+    os.makedirs(d)
+
+
+def side_dirs(scratch):
+    """What a run wrote outside the tree: RNAV_HOME (root.txt) and TMPDIR
+    (the commit-lock files, named by Go's lock key)."""
+    out = {}
+    for name in ("home", "tmp"):
+        for k, v in snapshot(os.path.join(scratch, name)).items():
+            if name == "tmp" and k.endswith(".lock"):
+                v = "lock"  # flock files: name and existence only
+            out[name + "/" + k] = v
+    return out
+
+
+def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env):
     av = []
     for a in argv:
         a = a.replace("/ABS/", work + "/")
@@ -354,38 +618,68 @@ def run(binary, base, work, argv, stdin, cwd, extra, scratch, stdin_mode="file")
             a = "@" + os.path.join(scratch, "edits.in")
         if a == "@OLDFILE":
             a = "@" + os.path.join(scratch, "old.in")
+        if a == "@CONTENTFILE":
+            a = "@" + os.path.join(scratch, "content.in")
         av.append(a)
     for k, v in extra.items():
         with open(os.path.join(scratch, k), "wb") as f:
             f.write(v)
-    stdin_path = os.path.join(scratch, "stdin")
     wd = os.path.join(work, cwd)
-    env = dict(os.environ, PWD=wd, TMPDIR=os.path.join(scratch, "tmp"))
+    env = dict(env, PWD=wd, TMPDIR=os.path.join(scratch, "tmp"), RNAV_HOME=os.path.join(scratch, "home"),
+               RNAV_VERIFY_CMD="")
     if stdin_mode == "pipe":
         p = subprocess.run([binary] + av, cwd=wd, input=stdin or b"", capture_output=True, env=env, timeout=60)
-        return p.returncode, p.stdout, p.stderr, snapshot(work)
+        return p.returncode, p.stdout, p.stderr
     if stdin_mode == "idle":
-        pr = subprocess.Popen([binary] + av, cwd=wd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
-        o, e = pr.stdout.read(), pr.stderr.read()
-        pr.wait(timeout=60)
-        pr.stdin.close()
-        return pr.returncode, o, e, snapshot(work)
+        # A pipe nobody writes or closes (an agent harness's stdin): the
+        # implicit read gives up after 300 ms; an explicit @- waits forever,
+        # in Go as in Rust, so it is cut off here and counted as a timeout.
+        pr = subprocess.Popen([binary] + av, cwd=wd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, env=env)
+        try:
+            o, e = pr.communicate(timeout=3)
+        except subprocess.TimeoutExpired:
+            pr.kill()
+            pr.communicate()
+            return "timeout", b"", b""
+        return pr.returncode, o, e
+    stdin_path = os.path.join(scratch, "stdin")
     if stdin is not None:
         with open(stdin_path, "wb") as f:
             f.write(stdin)
         fin = open(stdin_path, "rb")
     else:
         fin = open(os.devnull, "rb")
-    wd = os.path.join(work, cwd)
-    env = dict(os.environ, PWD=wd, TMPDIR=os.path.join(scratch, "tmp"))
     p = subprocess.run([binary] + av, cwd=wd, stdin=fin, capture_output=True, env=env, timeout=60)
     fin.close()
-    return p.returncode, p.stdout, p.stderr, snapshot(work)
+    return p.returncode, p.stdout, p.stderr
+
+
+def run_seq(binary, base, work, steps, scratch, env):
+    """Runs the steps on one fresh copy; returns per step (code, out, err,
+    tree + side dirs snapshot)."""
+    if os.path.exists(work):
+        shutil.rmtree(work)
+    shutil.copytree(base, work, symlinks=True)
+    fresh(os.path.join(scratch, "home"))
+    fresh(os.path.join(scratch, "tmp"))
+    res = []
+    for (argv, stdin, cwd, extra, mode) in steps:
+        c, o, e = run_one(binary, work, argv, stdin, cwd, extra, scratch, mode, env)
+        snap = snapshot(work)
+        snap.update(side_dirs(scratch))
+        res.append((c, o, e, snap))
+    return res
+
+
+# os.CreateTemp's random part (a decimal uint32), random in Go as in Rust.
+TEMPNAME = re.compile(rb"(\.rnav-backup-|\.rnav-edit-)[0-9]+|\.[0-9]+\.tmp")
 
 
 def classify(g, r):
     gc, go, ge, gs = g
     rc, ro, re_, rs = r
+    ge, re_ = TEMPNAME.sub(rb"<tmp>", ge), TEMPNAME.sub(rb"<tmp>", re_)
     cls = []
     if gc != rc:
         cls.append(f"exit {gc}!={rc}")
@@ -418,46 +712,64 @@ def main():
     corpus = load_corpus(args.corpus)
     rng = random.Random(args.seed)
     scratch = os.path.abspath(args.scratch)
-    for d in os.listdir(scratch) if os.path.isdir(scratch) else []:
+    os.makedirs(scratch, exist_ok=True)
+    for d in os.listdir(scratch):
         if d.startswith("fail-"):
             shutil.rmtree(os.path.join(scratch, d))
-    os.makedirs(os.path.join(scratch, "tmp"), exist_ok=True)
+    golog = os.path.join(scratch, "go-calls.log")
+    wrapper = counting_wrapper(scratch)
+    go_env = dict(os.environ)
+    rs_env = dict(os.environ, RNAV_RS_NATIVE="plan,commit", RNAV_GO=wrapper, ORACLE_GO_REAL=args.go,
+                  ORACLE_GO_LOG=golog)
+    for e in (go_env, rs_env):
+        e.pop("RNAV_RS_NATIVE", None) if e is go_env else None
     base, work = os.path.join(scratch, "base"), os.path.join(scratch, "work")
     fails = collections.Counter()
     kept = collections.defaultdict(list)
     codes = collections.Counter()
-    unsupported = 0
+    native = handed = steps_total = 0
+    handed_why = collections.Counter()
     files = None
     for i in range(args.n):
         if i % args.trees == 0:
             files = build_tree(rng, corpus, base)
-        argv, stdin, cwd, extra = gen_case(rng, files)
-        mode = rng.choices(["file", "pipe", "idle"], [85, 13, 2])[0]
-        g = run(args.go, base, work, argv, stdin, cwd, extra, scratch, mode)
-        r = run(args.rust, base, work, argv, stdin, cwd, extra, scratch, mode)
-        if r[0] == 99:
-            unsupported += 1
-            continue
-        codes[g[0]] += 1
-        if g[0] == 0 and argv[0] == "commit":
-            codes["commit_ok"] += 1
-            base_snap = snapshot(base)
-            if g[3] != base_snap:
-                codes["commit_changed_files"] += 1
-        cls = classify(g, r)
-        if cls:
-            key = " | ".join(cls)
-            fails[key] += 1
-            if len(kept[key]) < args.keep:
-                kept[key].append({"argv": argv, "cwd": cwd, "stdin": (stdin or b"").decode("utf-8", "replace"),
-                                  "go": [g[0], g[1].decode("utf-8", "replace")[-2000:], g[2].decode("utf-8", "replace")[-2000:]],
-                                  "rust": [r[0], r[1].decode("utf-8", "replace")[-2000:], r[2].decode("utf-8", "replace")[-2000:]],
-                                  "filediff": sorted(set(k for k in set(g[3]) | set(r[3]) if g[3].get(k) != r[3].get(k)))[:10]})
-                shutil.copytree(base, os.path.join(scratch, "fail-%d" % i), symlinks=True, dirs_exist_ok=True)
-                kept[key][-1]["tree"] = os.path.join(scratch, "fail-%d" % i)
-    total = args.n - unsupported
-    print(json.dumps({"cases": args.n, "compared": total, "unsupported": unsupported,
-                      "diffs": sum(fails.values()), "go_exit_codes": dict(codes),
+        steps = []
+        for _ in range(rng.choices([1, 2, 3, 4], [70, 15, 10, 5])[0]):
+            argv, stdin, cwd, extra = gen_case(rng, files)
+            mode = rng.choices(["file", "pipe", "idle"], [85, 13, 2])[0]
+            steps.append((argv, stdin, cwd, extra, mode))
+        g = run_seq(args.go, base, work, steps, scratch, go_env)
+        if os.path.exists(golog):
+            os.remove(golog)
+        r = run_seq(args.rust, base, work, steps, scratch, rs_env)
+        logged = open(golog, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(golog) else []
+        calls = len(logged)
+        for line in logged:
+            why = "verify" if "--verify" in line else "drop --match" if "--match" in line else " ".join(line.split()[:2])
+            handed_why[why] += 1
+        steps_total += len(steps)
+        handed += calls
+        native += len(steps) - min(calls, len(steps))
+        for k, (gs, rs) in enumerate(zip(g, r)):
+            codes[gs[0]] += 1
+            if gs[0] == 0 and steps[k][0][0] == "commit":
+                codes["commit_ok"] += 1
+            cls = classify(gs, rs)
+            if cls:
+                key = " | ".join(cls)
+                fails[key] += 1
+                if len(kept[key]) < args.keep:
+                    argv, stdin, cwd, extra, mode = steps[k]
+                    kept[key].append({"step": k, "steps": [s[0] for s in steps], "cwd": cwd, "mode": mode,
+                                      "stdin": (stdin or b"").decode("utf-8", "replace"),
+                                      "go": [gs[0], gs[1].decode("utf-8", "replace")[-2000:], gs[2].decode("utf-8", "replace")[-2000:]],
+                                      "rust": [rs[0], rs[1].decode("utf-8", "replace")[-2000:], rs[2].decode("utf-8", "replace")[-2000:]],
+                                      "filediff": sorted(set(x for x in set(gs[3]) | set(rs[3]) if gs[3].get(x) != rs[3].get(x)))[:10]})
+                    shutil.copytree(base, os.path.join(scratch, "fail-%d" % i), symlinks=True, dirs_exist_ok=True)
+                    kept[key][-1]["tree"] = os.path.join(scratch, "fail-%d" % i)
+                break  # later steps of a diverged sequence would only echo it
+    print(json.dumps({"cases": args.n, "steps": steps_total, "native_steps": native, "handed_to_go": handed, "handed_why": dict(handed_why),
+                      "diffs": sum(fails.values()), "go_exit_codes": {str(k): v for k, v in codes.items()},
                       "classes": dict(fails)}, indent=1))
     with open(os.path.join(scratch, "failures.json"), "w") as f:
         json.dump(kept, f, indent=1)

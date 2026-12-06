@@ -4,30 +4,35 @@
 //! for testing) run here; every other invocation is handed to the Go binary
 //! `rnav-go` unchanged. Natively implemented so far, and switched off by
 //! default: `files` (rust/SPIKE-files.md), `orient` and `focus`
-//! (readcmd.rs, rust/SPIKE-step2-orient-focus.md).
+//! (readcmd.rs, rust/SPIKE-step2-orient-focus.md), `plan`/`commit` edits
+//! (edit/), `verify` and `changed` (verify.rs, changed.rs).
+mod bstr;
+mod changed;
+mod edit;
 mod extract;
 mod files;
 mod fsx;
 mod gitignore;
 mod gocompat;
+mod goexec;
 mod golower_table;
 mod gomatch;
 mod gopath;
 mod goregex;
 mod handoff;
 mod index;
+mod isprint_table;
 mod loops;
-mod oracle;
-#[cfg(unix)]
 mod readcmd;
 mod refscmd;
-#[cfg(unix)]
 mod signature;
-#[cfg(unix)]
+mod symbols;
 mod symstore;
 mod tabwriter;
 mod trigram;
+mod verify;
 mod walk;
+mod walkcache;
 
 /// `rnav-rs-version:<tag>;` (build.rs): kept in the binary for the release
 /// check (scripts/release-check), never printed. `rnav version` is handed to
@@ -75,17 +80,52 @@ fn go_arg(a: std::ffi::OsString) -> Vec<u8> {
     }
 }
 
+/// A path argument of a test hook, from its Go-style bytes.
+fn os_path(b: &[u8]) -> std::path::PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        std::ffi::OsStr::from_bytes(b).into()
+    }
+    #[cfg(not(unix))]
+    {
+        String::from_utf8_lossy(b).into_owned().into()
+    }
+}
+
 fn native_main(args: Vec<std::ffi::OsString>) -> ! {
-    let raw: Vec<Vec<u8>> = args.into_iter().map(go_arg).collect();
+    // plan/commit: the edit commands (edit/cmd.rs) hand what they do not
+    // port to Go themselves.
+    if args[0] == "plan" || args[0] == "commit" {
+        edit::run(args);
+    }
+    let raw: Vec<Vec<u8>> = args.iter().cloned().map(go_arg).collect();
     extract::install_panic_hook();
     let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
     let code = match raw[0].as_slice() {
-        b"files" => match files::run_files(raw[1..].to_vec(), &mut o) {
-            Ok(()) => 0,
-            Err(files::Exit(c)) => c,
-        },
+        b"files" => {
+            // On a big stack: hit files are parsed for their symbols, and
+            // the parsers recurse per nesting level (extract.rs).
+            let args = raw[1..].to_vec();
+            let run = move || {
+                let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
+                let c = match files::run_files(args, &mut o) {
+                    Ok(()) => 0,
+                    Err(files::Exit(c)) => c,
+                };
+                (o, c)
+            };
+            let (out, c) = match std::thread::Builder::new().stack_size(extract::PATCH_STACK).spawn(run) {
+                Ok(h) => h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)),
+                Err(_) => {
+                    eprintln!("rnav: cannot start the files thread");
+                    std::process::exit(2);
+                }
+            };
+            o = out;
+            c
+        }
         // orient and focus (readcmd.rs); None: a case this port hands to Go.
-        #[cfg(unix)]
         b"orient" | b"focus" => {
             let which = if raw[0] == b"orient" { "orient" } else { "focus" };
             match readcmd::run(which, raw[1..].to_vec()) {
@@ -93,36 +133,48 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
                     o = out;
                     code
                 }
-                None => handoff::hand_off(
-                    &raw.iter()
-                        .map(|a| <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(a.clone()))
-                        .collect::<Vec<_>>(),
-                ),
+                None => handoff::hand_off(&args),
             }
         }
-        // refs (refscmd.rs, every OS); None: a case this port hands to Go.
+        // verify and changed (verify.rs, changed.rs; rust/SPIKE-step4-verify-changed.md).
+        b"verify" => match verify::run_verify_cmd(raw[1..].to_vec(), &mut o) {
+            Ok(()) => 0,
+            Err(files::Exit(c)) => c,
+        },
+        b"changed" => {
+            let args = raw[1..].to_vec();
+            // On a big stack: the parsers recurse per nesting level.
+            let h = std::thread::Builder::new().stack_size(extract::PATCH_STACK).spawn(move || {
+                let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
+                let r = changed::run_changed(args, &mut o);
+                (o, r)
+            });
+            match h.ok().and_then(|h| h.join().ok()) {
+                Some((out, r)) => {
+                    o = out;
+                    match r {
+                        Ok(()) => 0,
+                        Err(files::Exit(c)) => c,
+                    }
+                }
+                None => handoff::hand_off(&raw_os(&raw)),
+            }
+        }
+        // refs (refscmd.rs); None: a case this port hands to Go.
         b"refs" => match refscmd::run(raw[1..].to_vec()) {
             Some((out, code)) => {
                 o = out;
                 code
             }
-            None => handoff::hand_off(&args_os(&raw)),
+            None => handoff::hand_off(&raw_os(&raw)),
         },
+        // Test hook for the symbol/loop differential (`tools/rsoracle`'s
+        // format): every walked file's symbols and loops, from Rust.
+        b"__symdump" if raw.len() == 3 => symbols::dump(&os_path(&raw[1]), &os_path(&raw[2])),
         // Test hook for scripts/rsdiff-index: a full trigram-only build into a
         // scratch dir, as Go's tools/rsoracle -index (no symbols).
         b"__build-index" if raw.len() == 3 => {
-            let p = |b: &[u8]| -> std::path::PathBuf {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::ffi::OsStrExt;
-                    std::ffi::OsStr::from_bytes(b).into()
-                }
-                #[cfg(not(unix))]
-                {
-                    String::from_utf8_lossy(b).into_owned().into()
-                }
-            };
-            match index::build_full_from_walk(&p(&raw[1]), &p(&raw[2]), None) {
+            match index::build_full_from_walk(&os_path(&raw[1]), &os_path(&raw[2]), None) {
                 Ok(true) => 0,
                 _ => 1,
             }
@@ -142,8 +194,8 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
     std::process::exit(code);
 }
 
-/// The raw argv back as OsStrings, for a hand-off after a native start.
-fn args_os(raw: &[Vec<u8>]) -> Vec<std::ffi::OsString> {
+/// argv back as OsStrings, for a hand-off after the native path declined.
+fn raw_os(raw: &[Vec<u8>]) -> Vec<std::ffi::OsString> {
     raw.iter()
         .map(|a| {
             #[cfg(unix)]

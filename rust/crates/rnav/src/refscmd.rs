@@ -12,18 +12,18 @@
 //! line -1 and panics), or no big-stack thread: `run` returns None and
 //! main.rs hands the same argv to Go before anything is printed.
 //!
-//! The helpers below the command (flags, cwd, `--in`, rebasing, the content
-//! filter) are Go's dispatch/plan/codeindex helpers as files.rs ports them;
-//! they are duplicated here, not shared, while files.rs is being reworked
-//! (step 2b). They merge with files.rs's when both have landed.
-use crate::files::{home_rnav_dir, Out};
+//! Paths, `--in` and rebasing use files.rs's shared helpers (Go's dispatch
+//! and plan helpers on gopath.rs, as files and orient/focus do). The file
+//! set is files.rs's: the walk cache's admitted files (index-driven, as
+//! `files`), or a walk, narrowed by the index's ContentFilter.
+use crate::files::{self, home_rnav_dir, Out};
 use crate::gocompat::{quote, to_lower, trim_space};
 use crate::gopath::{self, OS};
 use crate::loops::{self, Loop};
 use crate::tabwriter::TabWriter;
 use crate::{index, walk};
 use refs::{Class, Occurrence};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -332,12 +332,12 @@ fn mark(what: &str) {
 
 fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     check_flags(args, o)?;
-    let cwd = match gopath::getwd() {
+    let cwd = match files::getwd() {
         Ok(c) => c,
         Err(e) => return Err(die(o, format!("rnav refs: getwd: {}\n", gopath::errno_text(&e)), 1)),
     };
     let cwd = cwd.to_str().ok_or(Stop::HandOff(HandOff))?.to_string();
-    let root = repo_root(&cwd);
+    let root = files::repo_root_str(&cwd);
     let (args, scope) = take_scope(&root, &cwd, args.to_vec());
     let (args, ballot) = take_flag(args, "--ballot");
     let (args, as_json) = take_flag(args, "--json");
@@ -351,10 +351,10 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     if target.is_empty() {
         return Err(die(o, "rnav refs: needs a target (file:symbol | symbol)\n", 2));
     }
-    let target = rebase_arg(&root, &cwd, &target);
+    let target = files::rebase_arg_from(&root, &cwd, &target);
     let mut name = target.clone();
     let mut file_note = String::new();
-    let norm_root = normalize_root(&root);
+    let norm_root = gopath::path_string(&files::normalize_root(Path::new(&root)));
     let rnav_dir = home_rnav_dir(Path::new(&norm_root));
     mark("start");
     index::ensure_fresh(Path::new(&root), &rnav_dir);
@@ -384,17 +384,18 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     if let Err(e) = std::fs::read_dir(&root) {
         return Err(die(o, format!("rnav refs: open {}: {}\n", root, gopath::errno_text(&e)), 1));
     }
-    let occ = find(&root, &rnav_dir, name_b);
+    let norms = files::scope_norms(&root, &scope);
+    let keep = |rel: &str| files::in_scope(rel, &scope, &norms);
+    let occ = find(&root, &rnav_dir, name_b, &keep);
     mark("found (walk, filter, read, classify)");
     if walk::non_utf8_seen() {
         return Err(Stop::HandOff(HandOff));
     }
 
-    let mut scope_cache = HashMap::new();
     let mut code: Vec<&Hit> = Vec::new();
     let (mut n_comment, mut n_string) = (0usize, 0usize);
     for h in &occ {
-        if !in_scope(&h.rel, &root, &scope, &mut scope_cache) {
+        if !keep(&h.rel) {
             continue;
         }
         match h.occ.class {
@@ -614,11 +615,40 @@ fn enclosing(syms: &[Sym], line: usize) -> Option<&Sym> {
 /// stable sort over the walk; within one file, byte order). Files are
 /// scanned on a few threads, each with a stack big enough for the
 /// classifier's recursion on a walked (≤ 1 MiB) file.
-fn find(root: &str, rnav_dir: &Path, name: &[u8]) -> Vec<Hit> {
+fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool + Sync)) -> Vec<Hit> {
     let root_p = PathBuf::from(root);
-    let filter = content_filter(rnav_dir, &root_p, name);
-    let rels: Vec<String> =
-        walk::Walker::new(&root_p).collect().into_iter().filter(|rel| filter.as_ref().is_none_or(|f| f(rel))).collect();
+    // `--in` filters Go's hits after Find; filtering the files first gives
+    // the same output and reads less.
+    let set = files::file_set(&root_p, Some(rnav_dir), keep);
+    let tris = index::query_trigrams(&to_lower(name));
+    let rels: Vec<String> = index::with_content_filter(rnav_dir, &tris, |pred| {
+        // None: read it whatever its stat; Some: compare the index's stat.
+        let lookup = |rel: &str| -> Option<(i64, i64)> {
+            match pred?.get(rel.as_bytes()) {
+                Some(&(mt, sz, false)) => Some((mt, sz)),
+                _ => None,
+            }
+        };
+        match &set {
+            Some(set) => set
+                .iter()
+                .filter(|a| keep(&a.rel) && lookup(&a.rel).is_none_or(|(mt, sz)| mt != a.mtime || sz != a.size as i64))
+                .map(|a| a.rel.clone())
+                .collect(),
+            None => walk::Walker::new(&root_p)
+                .collect()
+                .into_iter()
+                .filter(|rel| {
+                    keep(rel)
+                        && match lookup(rel) {
+                            None => true,
+                            Some((mt, sz)) => std::fs::metadata(root_p.join(OS.from_slash(rel)))
+                                .map_or(true, |md| index::mtime_nanos(&md) != mt || md.len() as i64 != sz),
+                        }
+                })
+                .collect(),
+        }
+    });
     mark(&format!("walked and filtered: {} files to read", rels.len()));
     let next = std::sync::atomic::AtomicUsize::new(0);
     let nthreads = walk::num_cpu().clamp(1, 8);
@@ -690,62 +720,7 @@ fn is_file(p: &str) -> bool {
 }
 
 // ------------------------------------------------- Go's dispatch helpers
-
-/// dispatch.repoRoot: the nearest ancestor holding a .git entry.
-fn repo_root(dir: &str) -> String {
-    let mut d = dir.to_string();
-    loop {
-        if std::fs::symlink_metadata(OS.join(&[&d, ".git"])).is_ok() {
-            return d;
-        }
-        let parent = OS.dir(&d);
-        if parent == d {
-            return dir.to_string();
-        }
-        d = parent;
-    }
-}
-
-/// cutAddr: the colon that ends an address's file part, stepping over a
-/// drive letter on every OS, as Go does.
-fn cut_addr(s: &str) -> Option<(&str, &str)> {
-    let b = s.as_bytes();
-    let skip = if b.len() >= 3 && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/') && b[0].is_ascii_alphabetic() {
-        2
-    } else {
-        0
-    };
-    let i = s[skip..].find(':')?;
-    Some((&s[..skip + i], &s[skip + i + 1..]))
-}
-
-/// rebaseArgFrom(root, cwd, arg).
-fn rebase_arg(root: &str, cwd: &str, arg: &str) -> String {
-    let rebase = |p: &str| -> Option<String> {
-        let p = OS.from_user(p);
-        let abs = if OS.is_abs(&p) { p } else { OS.join(&[cwd, &p]) };
-        std::fs::symlink_metadata(&abs).ok()?;
-        let r = OS.rpath_rel(root, &abs)?;
-        if r == ".." || r.starts_with("../") {
-            return None;
-        }
-        Some(r)
-    };
-    if arg.is_empty() {
-        return arg.to_string();
-    }
-    if let Some(r) = rebase(arg) {
-        return r;
-    }
-    if let Some((file, rest)) = cut_addr(arg) {
-        if !file.is_empty() {
-            if let Some(r) = rebase(file) {
-                return format!("{}:{}", r, rest);
-            }
-        }
-    }
-    arg.to_string()
-}
+// The shared ones (files.rs, on gopath.rs) serve files, orient/focus and refs.
 
 /// takeScope: every --in value, comma-split, trimmed, rebased, joined.
 fn take_scope(root: &str, cwd: &str, args: Vec<String>) -> (Vec<String>, String) {
@@ -756,99 +731,9 @@ fn take_scope(root: &str, cwd: &str, args: Vec<String>) -> (Vec<String>, String)
             let s = trim_space(s.as_bytes());
             if !s.is_empty() {
                 let s = std::str::from_utf8(s).expect("trimmed UTF-8 stays UTF-8");
-                scopes.push(rebase_arg(root, cwd, s));
+                scopes.push(files::rebase_arg_from(root, cwd, s));
             }
         }
     }
     (rest, scopes.join(","))
-}
-
-/// plan.normScope.
-fn norm_scope(root: &str, scope: &str) -> String {
-    let mut s = OS.clean(&OS.from_user(scope));
-    let abs = if !OS.is_abs(&s) {
-        OS.join(&[root, &s])
-    } else {
-        if let Some(r) = OS.rpath_rel(root, &s) {
-            if !r.starts_with("..") {
-                s = r;
-            }
-        }
-        s.clone()
-    };
-    if gopath::lstat_kind(&abs).is_ok_and(|k| k == gopath::LKind::Symlink) {
-        if let Some(target) = gopath::eval_symlinks(&abs) {
-            let real_root = gopath::eval_symlinks(root).unwrap_or(root.to_string());
-            if let Some(r) = OS.rpath_rel(&real_root, &target) {
-                if !r.starts_with("..") {
-                    s = r;
-                }
-            }
-        }
-    }
-    let s = OS.to_slash(&s);
-    if s == "." {
-        return String::new();
-    }
-    s.trim_end_matches('/').to_string()
-}
-
-/// plan.InScope with a repo-relative file.
-fn in_scope(rel: &str, root: &str, scope: &str, cache: &mut HashMap<String, String>) -> bool {
-    if scope.is_empty() {
-        return true;
-    }
-    if scope.contains(',') {
-        return scope.split(',').any(|s| in_scope(rel, root, s, cache));
-    }
-    let sc = cache.entry(scope.to_string()).or_insert_with(|| norm_scope(root, scope)).clone();
-    if sc.is_empty() {
-        return true;
-    }
-    rel == sc || path_base(rel) == sc || rel.ends_with(&format!("/{}", sc)) || rel.starts_with(&format!("{}/", sc))
-}
-
-/// path.Base.
-fn path_base(p: &str) -> &str {
-    let p = p.trim_end_matches('/');
-    if p.is_empty() {
-        return "/";
-    }
-    match p.rfind('/') {
-        Some(i) => &p[i + 1..],
-        None => p,
-    }
-}
-
-/// ondemand.NormalizeRoot.
-fn normalize_root(root: &str) -> String {
-    let r = if root.is_empty() { "." } else { root };
-    let abs = gopath::abs(r).unwrap_or(r.to_string());
-    gopath::eval_symlinks(&abs).map(|p| OS.clean(&p)).unwrap_or_else(|| OS.clean(&abs))
-}
-
-type PathFilter<'a> = Box<dyn Fn(&str) -> bool + Sync + 'a>;
-
-/// codeindex.ContentFilter: None when the index cannot narrow (a name
-/// under 3 bytes, no index); else a test that is false only for files the
-/// index proves lack the name (indexed, unchanged, not a candidate).
-fn content_filter<'a>(rnav_dir: &Path, root: &'a Path, pattern: &[u8]) -> Option<PathFilter<'a>> {
-    let tris = index::query_trigrams(&to_lower(pattern));
-    if tris.is_empty() {
-        return None;
-    }
-    let cands = index::query(rnav_dir, &tris)?;
-    let files = index::load_file_table(rnav_dir)?;
-    let cand: HashSet<String> = cands.into_iter().collect();
-    let indexed: HashMap<String, (i64, i64)> = files.into_iter().map(|f| (f.path, (f.mtime, f.size))).collect();
-    Some(Box::new(move |rel: &str| {
-        if cand.contains(rel) {
-            return true;
-        }
-        let Some(&(mt, sz)) = indexed.get(rel) else { return true };
-        match std::fs::metadata(root.join(OS.from_slash(rel))) {
-            Err(_) => true,
-            Ok(md) => index::mtime_nanos(&md) != mt || md.len() as i64 != sz,
-        }
-    }))
 }

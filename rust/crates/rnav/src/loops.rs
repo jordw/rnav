@@ -78,9 +78,10 @@ pub enum Lang {
     Python,
 }
 
-/// loops.lang: by base name, then by filepath.Ext (case-sensitive).
+/// loops.lang: by base name (filepath.Base: `\` separates too on Windows),
+/// then by filepath.Ext (case-sensitive).
 pub fn lang(path: &[u8]) -> Option<Lang> {
-    let base = match path.iter().rposition(|&b| b == b'/') {
+    let base = match path.iter().rposition(|&b| crate::gopath::OS.is_sep(b)) {
         Some(i) => &path[i + 1..],
         None => path,
     };

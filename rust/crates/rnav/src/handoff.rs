@@ -32,16 +32,19 @@ pub const NATIVE_ENV: &str = "RNAV_RS_NATIVE";
 /// The commands this build has a native implementation of (whether or not
 /// they are switched on).
 pub fn implemented() -> &'static [&'static str] {
-    // orient/focus (readcmd.rs) are Unix-only until their path handling moves
-    // onto gopath.rs; on Windows they are handed to Go.
-    #[cfg(unix)]
-    {
-        &["files", "orient", "focus", "refs", "__build-index", "__ensure-index"]
-    }
-    #[cfg(not(unix))]
-    {
-        &["files", "refs", "__build-index", "__ensure-index"]
-    }
+    &[
+        "files",
+        "orient",
+        "focus",
+        "plan",
+        "commit",
+        "verify",
+        "changed",
+        "refs",
+        "__build-index",
+        "__ensure-index",
+        "__symdump",
+    ]
 }
 
 /// Whether `cmd` (argv[1], raw bytes) runs natively in this process.

@@ -49,3 +49,14 @@ files ordkey --in ord/a/.
 # Windows (toNorm). Rust's key must be the same (rsdiff compares the dirs).
 @../$corpus_uc files ordkey
 @../$corpus_uc/src files needle --in deep
+# The filesystem root as a scope (Go: no file is under "/", which is not
+# trimmed to ""), alone and in a list; an absolute scope that is a symlink
+# to a dir in the repo (normScope evaluates the scope as typed, not its
+# repo-relative form). Git Bash hands "/" to Windows programs as its own
+# install dir; both sides get the same argument.
+!ln -s src zzlinkdir 2>/dev/null; true
+files needle --in /
+files needle --in /,src
+files needle --in $corpus/zzlinkdir
+orient needle --in /
+!rm -rf zzlinkdir

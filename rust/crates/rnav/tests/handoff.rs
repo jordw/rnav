@@ -246,13 +246,13 @@ fn rnav_as_its_own_go_binary_is_refused() {
 #[test]
 fn native_switch_ignores_unported_commands() {
     let inst = Install::new("native", true);
-    // `changed` has no native implementation: handed over even when listed.
+    // `install` has no native implementation: handed over even when listed.
     let out = run(
         &inst.rnav(),
-        &[os("changed"), os("x")],
+        &[os("install"), os("x")],
         None,
         &inst.dir,
-        &[("RNAV_RS_NATIVE", "changed,files"), ("PROBE_EXIT", "5")],
+        &[("RNAV_RS_NATIVE", "install,files"), ("PROBE_EXIT", "5")],
     );
     assert_eq!(out.status.code(), Some(5));
 }

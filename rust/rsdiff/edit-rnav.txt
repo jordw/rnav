@@ -1,0 +1,23 @@
+# One sequence on a copy of this repository (scripts/rsdiff-edit): edits on
+# real source, each read back or edited again.
+plan replace --in internal/plan/plan.go:Drop --old '"drop"' --new '"DROP"'
+commit replace --in internal/plan/plan.go:Drop --old '"drop"' --new '"DROP"'
+focus internal/plan/plan.go:Drop
+commit insert --after internal/plan/read.go:readSource --content $'func extraRead() {}'
+orient extraRead
+commit replace --in internal/plan/batch.go <<< $'<<<<<<< old\nfunc editScope(\n=======\nfunc editScope2(\n>>>>>>> new\n<<<<<<< old\neditScope(e, scope)\n=======\neditScope2(e, scope)\n>>>>>>> new'
+commit replace --in internal/plan/batch.go <<< $'<<<<<<< old\nfunc editScope(\n=======\nfunc editScope2(\n>>>>>>> new'
+commit replace --old 'editScope2(e, scope)' --new 'editScope(e, scope)' --all
+plan replace --old 'func ' --new 'func  ' --in internal/edit
+plan replace --old 'HashBytes' --new 'HashBytes' --in internal/edit,internal/plan
+commit drop --in internal/edit/eol.go:1-3
+commit create internal/newpkg/x.go --content $'package newpkg\n\nfunc X() {}\n'
+focus internal/newpkg/x.go
+commit replace --in internal/newpkg/x.go:X --new $'// X doc\nfunc X() int { return 1 }'
+@internal/plan commit replace --in plan.go --old 'package plan' --new 'package plan // p'
+@internal commit insert --after plan/read.go:1 --content '// one'
+@internal/plan commit replace --in ../edit/edit.go:HashBytes --old 'sum[:]' --new 'sum[0:]'
+commit replace --in internal/dispatch/symedit.go:insertPoint <<< $'<<<<<<< old\n\tcase after:\n=======\n\tcase after: // end of file\n>>>>>>> new'
+commit replace --old 'TODO(never-there)' --new x
+commit replace --in internal/atomic/atomic.go --old 'atomic: ' --new 'atomic: '
+commit replace --in internal/atomic/atomic.go --old 'atomic: ' --new 'atomic- ' --all

@@ -15,7 +15,7 @@ fn hx(b: &[u8]) -> String {
     if b.is_empty() {
         return "-".into();
     }
-    editcore::txn::hex(b)
+    b.iter().map(|c| format!("{c:02x}")).collect()
 }
 
 fn num(s: &str) -> Nat {

@@ -8,18 +8,14 @@
 //! Go whole (`handoff::hand_off`, the same argv): an argument or a path that
 //! is not UTF-8, and a host where no big-stack thread can start.
 
-use crate::files::{home_rnav_dir, Exit, Out};
-
-/// filepath.Clean (gopath.rs, the build target's flavour).
-fn clean(p: &str) -> String {
-    crate::gopath::OS.clean(p)
-}
+use crate::files::{self, home_rnav_dir, rel_path, Exit, Out};
 use crate::gocompat::{atoi, quote, to_lower};
+use crate::gopath::{self, OS};
 use crate::signature;
 use crate::symstore::{self, Error, Store, SymbolInfo};
 use crate::tabwriter::TabWriter;
 use std::io::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 type R<T> = Result<T, Exit>;
 
@@ -98,151 +94,27 @@ fn take_flag_values(args: &[String], flag: &str) -> (Vec<String>, Vec<String>) {
     (rest, vals)
 }
 
-/// os.Getwd: $PWD when it names the same directory as ".".
+/// os.Getwd (gopath::getwd); InvalidData for a cwd that is not UTF-8.
 fn getwd() -> std::io::Result<String> {
-    use std::os::unix::fs::MetadataExt;
-    let dot = std::fs::metadata(".")?;
-    if let Some(pwd) = std::env::var_os("PWD") {
-        let p = PathBuf::from(&pwd);
-        if p.is_absolute() {
-            if let Ok(m) = std::fs::metadata(&p) {
-                if m.dev() == dot.dev() && m.ino() == dot.ino() {
-                    return p.into_os_string().into_string().map_err(|_| std::io::ErrorKind::InvalidData.into());
-                }
-            }
-        }
-    }
-    std::env::current_dir()?.into_os_string().into_string().map_err(|_| std::io::ErrorKind::InvalidData.into())
-}
-
-/// repoRoot: the nearest ancestor holding a .git entry, else dir.
-fn repo_root(dir: &str) -> String {
-    let mut d = dir.to_string();
-    loop {
-        if std::fs::symlink_metadata(Path::new(&d).join(".git")).is_ok() {
-            return d;
-        }
-        let parent = path_dir(&d);
-        if parent == d {
-            return dir.to_string();
-        }
-        d = parent;
-    }
-}
-
-/// filepath.Dir.
-fn path_dir(p: &str) -> String {
-    match p.rfind('/') {
-        Some(i) => clean(&p[..i + 1]),
-        None => clean("."),
-    }
+    files::getwd()?.into_os_string().into_string().map_err(|_| std::io::ErrorKind::InvalidData.into())
 }
 
 /// mustWd. Err(HAND_OFF) for a cwd that is not UTF-8.
 fn must_wd(cmd: &str, o: &mut Out) -> R<(String, String)> {
     match getwd() {
-        Ok(c) => Ok((repo_root(&c), c)),
+        Ok(c) => Ok((files::repo_root_str(&c), c)),
         Err(e) if e.kind() == std::io::ErrorKind::InvalidData => Err(Exit(HAND_OFF)),
-        Err(e) => Err(die(o, format!("rnav {cmd}: getwd: {}\n", symstore::errno_text(&e)), 1)),
+        Err(e) => Err(die(o, format!("rnav {cmd}: getwd: {}\n", gopath::errno_text(&e)), 1)),
     }
-}
-
-/// filepath.Rel, with Go's errors as None.
-pub fn rel(basepath: &str, targpath: &str) -> Option<String> {
-    let mut base = clean(basepath);
-    let targ = clean(targpath);
-    if targ == base {
-        return Some(".".into());
-    }
-    if base == "." {
-        base = String::new();
-    }
-    let base_slashed = base.starts_with('/');
-    let targ_slashed = targ.starts_with('/');
-    if base_slashed != targ_slashed {
-        return None;
-    }
-    let (b, t) = (base.as_bytes(), targ.as_bytes());
-    let (bl, tl) = (b.len(), t.len());
-    let (mut b0, mut bi, mut t0, mut ti) = (0, 0, 0, 0);
-    loop {
-        while bi < bl && b[bi] != b'/' {
-            bi += 1;
-        }
-        while ti < tl && t[ti] != b'/' {
-            ti += 1;
-        }
-        if t[t0..ti] != b[b0..bi] {
-            break;
-        }
-        if bi < bl {
-            bi += 1;
-        }
-        if ti < tl {
-            ti += 1;
-        }
-        b0 = bi;
-        t0 = ti;
-    }
-    if &base[b0..bi] == ".." {
-        return None;
-    }
-    if b0 != bl {
-        let seps = base[b0..bl].matches('/').count();
-        let mut s = String::from("..");
-        for _ in 0..seps {
-            s.push_str("/..");
-        }
-        if t0 != tl {
-            s.push('/');
-            s.push_str(&targ[t0..]);
-        }
-        return Some(s);
-    }
-    Some(targ[t0..].to_string())
-}
-
-/// relPath: path relative to root, or path itself.
-fn rel_path(path: &str, root: &str) -> String {
-    rel(root, path).unwrap_or_else(|| path.to_string())
 }
 
 /// cutAddr: split at the colon ending the file part, stepping over a
 /// drive letter.
 fn cut_addr(s: &str) -> (&str, &str, bool) {
-    let b = s.as_bytes();
-    let skip = if b.len() >= 3 && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/') && b[0].is_ascii_alphabetic() {
-        2
-    } else {
-        0
-    };
-    match s[skip..].find(':') {
-        Some(i) => (&s[..skip + i], &s[skip + i + 1..], true),
+    match files::cut_addr(s) {
+        Some((f, r)) => (f, r, true),
         None => (s, "", false),
     }
-}
-
-/// rebaseArgFrom.
-fn rebase_arg_from(root: &str, cwd: &str, arg: &str) -> String {
-    let rebase = |p: &str| -> Option<String> {
-        let abs = if p.starts_with('/') { p.to_string() } else { clean(&format!("{cwd}/{p}")) };
-        std::fs::symlink_metadata(&abs).ok()?;
-        let r = rel(root, &abs)?;
-        if r == ".." || r.starts_with("../") {
-            return None;
-        }
-        Some(r)
-    };
-    if let Some(r) = rebase(arg) {
-        return r;
-    }
-    let (file, rest, ok) = cut_addr(arg);
-    if ok && !file.is_empty() {
-        if let Some(r) = rebase(file) {
-            return format!("{r}:{rest}");
-        }
-    }
-    arg.to_string()
 }
 
 /// rebaseArg (os.Getwd each time, as Go).
@@ -251,7 +123,7 @@ fn rebase_arg(root: &str, arg: &str) -> String {
         return String::new();
     }
     match getwd() {
-        Ok(cwd) => rebase_arg_from(root, &cwd, arg),
+        Ok(cwd) => files::rebase_arg_from(root, &cwd, arg),
         Err(_) => arg.to_string(),
     }
 }
@@ -261,79 +133,14 @@ fn chdir_root(cmd: &str, root: &str, o: &mut Out) -> R<()> {
         .map_err(|e| die(o, format!("rnav {cmd}: {}\n", symstore::path_error("chdir", root, &e)), 1))
 }
 
-/// plan.normScope.
-fn norm_scope(root: &str, scope: &str) -> String {
-    let mut s = clean(scope);
-    let abs = if !s.starts_with('/') {
-        clean(&format!("{root}/{s}"))
-    } else {
-        if let Some(r) = rel(root, &s) {
-            if !r.starts_with("..") {
-                s = r;
-            }
-        }
-        // abs is the scope as given (cleaned), whichever form s took.
-        clean(scope)
-    };
-    if let Ok(md) = std::fs::symlink_metadata(&abs) {
-        if md.file_type().is_symlink() {
-            if let Ok(target) = std::fs::canonicalize(&abs) {
-                let real_root =
-                    std::fs::canonicalize(root).map(|p| p.to_string_lossy().into_owned()).unwrap_or(root.to_string());
-                if let Some(r) = rel(&real_root, &target.to_string_lossy()) {
-                    if !r.starts_with("..") {
-                        s = r;
-                    }
-                }
-            }
-        }
-    }
-    if s == "." {
-        s = String::new();
-    }
-    s
-}
-
-/// plan.InScope.
-fn in_scope(file: &str, root: &str, scope: &str) -> bool {
-    if scope.is_empty() {
-        return true;
-    }
-    if scope.contains(',') {
-        return scope.split(',').any(|s| in_scope(file, root, s));
-    }
-    let scope = norm_scope(root, scope);
-    if scope.is_empty() {
-        return true;
-    }
-    let r = rel(root, file).unwrap_or_else(|| file.to_string());
-    r == scope || path_base(&r) == scope || r.ends_with(&format!("/{scope}")) || r.starts_with(&format!("{scope}/"))
-}
-
-/// path.Base.
-fn path_base(p: &str) -> &str {
-    if p.is_empty() {
-        return ".";
-    }
-    let p = p.trim_end_matches('/');
-    if p.is_empty() {
-        return "/";
-    }
-    match p.rfind('/') {
-        Some(i) => &p[i + 1..],
-        None => p,
-    }
+/// plan.InScope for a symbol's file: `norms` is `files::scope_norms`.
+fn in_scope(file: &str, root: &str, scope: &str, norms: &std::collections::HashMap<String, String>) -> bool {
+    files::in_scope(&rel_path(file, root), scope, norms)
 }
 
 /// search.MatchGlob.
 fn match_glob(pattern: &str, r: &str) -> bool {
-    let base = path_base(r);
-    let g = |p: &str, n: &str| crate::gomatch::matches(p, n).unwrap_or(false);
-    if let Some(i) = pattern.rfind("**/") {
-        let tail = &pattern[i + 3..];
-        return g(tail, base) || g(tail, r);
-    }
-    g(pattern, r) || g(pattern, base)
+    files::match_glob(pattern.as_bytes(), r)
 }
 
 /// displayName: Receiver.Name, or Name.
@@ -365,17 +172,14 @@ fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
     q
 }
 
-/// ondemand.NormalizeRoot.
+/// ondemand.NormalizeRoot (files::normalize_root), as a String.
 fn normalize_root(root: &str) -> String {
-    match std::fs::canonicalize(root) {
-        Ok(p) => match p.into_os_string().into_string() {
-            Ok(s) => s,
-            Err(_) => {
-                crate::walk::note_non_utf8();
-                clean(root)
-            }
-        },
-        Err(_) => clean(root),
+    match files::normalize_root(Path::new(root)).into_os_string().into_string() {
+        Ok(s) => s,
+        Err(_) => {
+            crate::walk::note_non_utf8();
+            OS.clean(root)
+        }
     }
 }
 
@@ -407,8 +211,8 @@ fn is_testish(s: &SymbolInfo) -> bool {
 }
 
 /// filepath.Base.
-fn path_base_file(p: &str) -> &str {
-    path_base(p)
+fn path_base_file(p: &str) -> String {
+    OS.base(p)
 }
 
 pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
@@ -463,6 +267,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
             Err(e) => return Err(die(o, format!("rnav orient: --grep: {e}\n"), 2)),
         }
     };
+    let glob = OS.from_user(&glob); // matched against slash paths
     let filtered =
         name_re.is_some() || !kind.is_empty() || !lang.is_empty() || !glob.is_empty() || !scope_args.is_empty();
 
@@ -484,6 +289,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
     }
     chdir_root("orient", &root, o)?;
     let od = open_store(&root);
+    let norms = files::scope_norms(&root, &scope);
 
     if address {
         if pos.is_empty() {
@@ -516,7 +322,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
             if !glob.is_empty() && !match_glob(&glob, &r) {
                 return false;
             }
-            if !scope.is_empty() && !in_scope(&s.file, &root, &scope) {
+            if !scope.is_empty() && !in_scope(&s.file, &root, &scope, &norms) {
                 return false;
             }
             true
@@ -1090,16 +896,6 @@ fn focus_outline(od: &Store, file: &str, o: &mut Out) -> R<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn rel_like_go() {
-        assert_eq!(rel("/a/b", "/a/b/c/d").as_deref(), Some("c/d"));
-        assert_eq!(rel("/a/b", "/a/x").as_deref(), Some("../x"));
-        assert_eq!(rel("/a/b", "/a/b").as_deref(), Some("."));
-        assert_eq!(rel("/a/b/c", "/").as_deref(), Some("../../.."));
-        assert_eq!(rel("/", "/x").as_deref(), Some("x"));
-        assert_eq!(rel("/a", "x"), None);
-    }
 
     #[test]
     fn addresses() {

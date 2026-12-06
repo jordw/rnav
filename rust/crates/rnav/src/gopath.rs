@@ -872,18 +872,33 @@ pub mod win {
     }
 }
 
-/// An io::Error as Go's syscall error text ("no such file or directory" on
-/// Unix; Windows' own message text there).
+/// An io::Error as Go's syscall error text: Windows' own message text
+/// there (FormatMessage); on Unix the C library's strerror with its first
+/// letter lowered, which is Go's table ("no such file or directory",
+/// "operation not permitted", "is a directory", …) for the errors a path
+/// or a read meets.
 pub fn errno_text(e: &std::io::Error) -> String {
     #[cfg(windows)]
     if let Some(code) = e.raw_os_error() {
         return win::errno_text(code as u32);
     }
-    match e.kind() {
-        std::io::ErrorKind::NotFound => "no such file or directory".into(),
-        std::io::ErrorKind::PermissionDenied => "permission denied".into(),
-        _ => e.to_string(),
+    if e.raw_os_error().is_none() {
+        return match e.kind() {
+            std::io::ErrorKind::NotFound => "no such file or directory".into(),
+            std::io::ErrorKind::PermissionDenied => "permission denied".into(),
+            _ => e.to_string(),
+        };
     }
+    let s = e.to_string();
+    let mut t = match s.find(" (os error") {
+        Some(i) => s[..i].to_string(),
+        None => s,
+    };
+    if let Some(c) = t.get(..1) {
+        let l = c.to_ascii_lowercase();
+        t.replace_range(..1, &l);
+    }
+    t
 }
 
 #[cfg(test)]

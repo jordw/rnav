@@ -224,6 +224,7 @@ fn parse_file_table(ft: &[u8], num_files: u32) -> Vec<FileEntry> {
 }
 
 /// LoadFileTable.
+#[allow(dead_code)] // files reads it via with_content_filter; kept for other readers
 pub fn load_file_table(rnav_dir: &Path) -> Option<Vec<FileEntry>> {
     let mut f = fs::File::open(rnav_dir.join(TRIGRAM_FILE)).ok()?;
     let size = f.metadata().ok()?.len();
@@ -858,6 +859,7 @@ fn intersect(a: &[u32], b: &[u32]) -> Vec<u32> {
 }
 
 /// store.Query: candidate paths (sorted), or None when there is no index.
+#[allow(dead_code)] // files reads it via with_content_filter; kept for other readers
 pub fn query(rnav_dir: &Path, tris: &[u32]) -> Option<Vec<String>> {
     if tris.is_empty() {
         return None;
@@ -869,6 +871,30 @@ pub fn query(rnav_dir: &Path, tris: &[u32]) -> Option<Vec<String>> {
     }
     let data = crate::fsx::map_read(&f).ok()?;
     let h = read_header_bytes(&data)?;
+    let need: HashSet<u32> = query_ids(&data, &h, tris)?.into_iter().collect();
+    let ft = &data[h.file_table_off as usize..h.posting_off as usize];
+    let mut paths = Vec::with_capacity(need.len());
+    let mut pos = 0usize;
+    for i in 0..h.num_files {
+        if pos + 2 > ft.len() {
+            break;
+        }
+        let pl = u16::from_le_bytes([ft[pos], ft[pos + 1]]) as usize;
+        pos += 2;
+        if pos + pl + 16 > ft.len() {
+            break;
+        }
+        if need.contains(&i) {
+            paths.push(String::from_utf8_lossy(&ft[pos..pos + pl]).into_owned());
+        }
+        pos += pl + 16;
+    }
+    paths.sort();
+    Some(paths)
+}
+
+/// Query's matching file ids (sorted), on a mapped, validated index.
+fn query_ids(data: &[u8], h: &Header, tris: &[u32]) -> Option<Vec<u32>> {
     if h.num_trigrams == 0 {
         return None;
     }
@@ -916,10 +942,69 @@ pub fn query(rnav_dir: &Path, tris: &[u32]) -> Option<Vec<String>> {
         }
         result = intersect(&result, l);
     }
-    let need: HashSet<u32> = result.into_iter().collect();
+    Some(result)
+}
+
+/// FxHash-style hasher for the content filter's path keys (no HashDoS
+/// concern: the keys are this repo's own paths).
+#[derive(Default)]
+pub struct PathHasher(u64);
+
+impl std::hash::Hasher for PathHasher {
+    fn write(&mut self, b: &[u8]) {
+        let (words, rest) = b.as_chunks::<8>();
+        for w in words {
+            self.add(u64::from_le_bytes(*w));
+        }
+        for &x in rest {
+            self.add(x as u64);
+        }
+    }
+    fn write_u8(&mut self, x: u8) {
+        self.add(x as u64);
+    }
+    fn write_usize(&mut self, x: usize) {
+        self.add(x as u64);
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+impl PathHasher {
+    #[inline]
+    fn add(&mut self, w: u64) {
+        self.0 = (self.0.rotate_left(5) ^ w).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+}
+
+/// Indexed path -> (mtime, size, is a trigram candidate).
+pub type ContentMap<'a> = HashMap<&'a [u8], (i64, i64, bool), std::hash::BuildHasherDefault<PathHasher>>;
+
+/// codeindex.ContentFilter's data (Query's candidates and LoadFileTable's
+/// entries) from one map of the index, keyed by the path's bytes: `f` gets
+/// None where Go's ContentFilter has no filter (the index is missing or
+/// invalid, or no trigram matches the query's shape). A path listed twice
+/// takes the last entry's stat and is a candidate if any entry is, as Go's
+/// two maps do.
+pub fn with_content_filter<R>(rnav_dir: &Path, tris: &[u32], f: impl FnOnce(Option<&ContentMap>) -> R) -> R {
+    let map = (|| {
+        if tris.is_empty() {
+            return None;
+        }
+        let file = fs::File::open(rnav_dir.join(TRIGRAM_FILE)).ok()?;
+        if file.metadata().ok()?.len() < V2_HEADER as u64 {
+            return None;
+        }
+        let data = crate::fsx::map_read(&file).ok()?;
+        let h = read_header_bytes(&data)?;
+        let ids = query_ids(&data, &h, tris)?;
+        Some((data, h, ids))
+    })();
+    let Some((data, h, ids)) = map else { return f(None) };
     let ft = &data[h.file_table_off as usize..h.posting_off as usize];
-    let mut paths = Vec::with_capacity(need.len());
-    let mut pos = 0usize;
+    let mut m: ContentMap = HashMap::with_capacity_and_hasher(h.num_files as usize, Default::default());
+    let (mut pos, mut next) = (0usize, 0usize);
     for i in 0..h.num_files {
         if pos + 2 > ft.len() {
             break;
@@ -929,13 +1014,17 @@ pub fn query(rnav_dir: &Path, tris: &[u32]) -> Option<Vec<String>> {
         if pos + pl + 16 > ft.len() {
             break;
         }
-        if need.contains(&i) {
-            paths.push(String::from_utf8_lossy(&ft[pos..pos + pl]).into_owned());
+        while next < ids.len() && ids[next] < i {
+            next += 1;
         }
+        let cand = next < ids.len() && ids[next] == i;
+        let mt = u64le(ft, pos + pl) as i64;
+        let sz = u64le(ft, pos + pl + 8) as i64;
+        let e = m.entry(&ft[pos..pos + pl]).or_insert((mt, sz, false));
+        *e = (mt, sz, e.2 || cand);
         pos += pl + 16;
     }
-    paths.sort();
-    Some(paths)
+    f(Some(&m))
 }
 
 // ---------------------------------------------------------------- tick

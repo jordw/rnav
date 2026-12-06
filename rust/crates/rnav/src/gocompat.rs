@@ -149,34 +149,21 @@ pub fn quote(s: &[u8]) -> String {
     out
 }
 
-/// Approximation of strconv.IsPrint: graphic characters and U+0020.
-/// TODO(spike): Go uses exact Unicode tables; this treats control, format,
-/// surrogate, private-use and unassigned-ish ranges as non-printable.
+/// strconv.IsPrint, exactly: the table is dumped from Go itself
+/// (tools/isprintdump, Go 1.24's Unicode tables; isprint_table.rs).
 fn is_print(c: char) -> bool {
-    let u = c as u32;
-    if u < 0x20 || (0x7f..0xa0).contains(&u) {
-        return false;
-    }
-    if u == 0xad {
-        return false;
-    }
-    if (0x2000..=0x200f).contains(&u) && u != 0x2000 {
-        // U+2000..200A are spaces (not graphic in Go except U+0020), 200B-200F format
-        return false;
-    }
-    if u == 0x2000 {
-        return false;
-    }
-    if (0x2028..=0x202f).contains(&u) || (0x205f..=0x206f).contains(&u) {
-        return false;
-    }
-    if u == 0xa0 || u == 0x1680 || u == 0x3000 || u == 0xfeff {
-        return false;
-    }
-    if (0xe000..=0xf8ff).contains(&u) || (0xfff9..=0xfffb).contains(&u) {
-        return false;
-    }
-    true
+    let c = c as u32;
+    crate::isprint_table::NOT_PRINT
+        .binary_search_by(|&(lo, hi)| {
+            if hi < c {
+                std::cmp::Ordering::Less
+            } else if lo > c {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+        .is_err()
 }
 
 /// strconv.Atoi (base 10, optional sign, int64 range).
