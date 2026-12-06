@@ -989,7 +989,11 @@ def golden_subs(gh, scratch, work, before, argvs):
                 p = os.path.normpath(os.path.join(work, cwd, part))
                 if p not in seen:
                     seen.add(p)
-                    pairs.append((p, "$WORK/" + os.path.relpath(p, work)))
+                    try:
+                        rel = os.path.relpath(p, work)
+                    except ValueError:  # Windows: another drive or a UNC-looking text argument
+                        continue
+                    pairs.append((p, "$WORK/" + rel))
     return [(scratch, "$SCRATCH")] + gh.hash_subs(pairs) + gh.uid_subs()
 
 
