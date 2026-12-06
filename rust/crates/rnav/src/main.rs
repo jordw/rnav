@@ -4,13 +4,17 @@
 //! for testing) run here; every other invocation is handed to the Go binary
 //! `rnav-go` unchanged. Natively implemented so far, and switched off by
 //! default: `files` (rust/SPIKE-files.md), `orient` and `focus`
-//! (readcmd.rs, rust/SPIKE-step2-orient-focus.md).
+//! (readcmd.rs, rust/SPIKE-step2-orient-focus.md), `plan`/`commit` edits
+//! (edit/), `verify` and `changed` (verify.rs, changed.rs).
+mod bstr;
+mod changed;
 mod edit;
 mod extract;
 mod files;
 mod fsx;
 mod gitignore;
 mod gocompat;
+mod goexec;
 mod golower_table;
 mod gomatch;
 mod gopath;
@@ -27,6 +31,7 @@ mod signature;
 mod symstore;
 mod tabwriter;
 mod trigram;
+mod verify;
 mod walk;
 
 /// `rnav-rs-version:<tag>;` (build.rs): kept in the binary for the release
@@ -105,6 +110,30 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
                 ),
             }
         }
+        // verify and changed (verify.rs, changed.rs; rust/SPIKE-step4-verify-changed.md).
+        b"verify" => match verify::run_verify_cmd(raw[1..].to_vec(), &mut o) {
+            Ok(()) => 0,
+            Err(files::Exit(c)) => c,
+        },
+        b"changed" => {
+            let args = raw[1..].to_vec();
+            // On a big stack: the parsers recurse per nesting level.
+            let h = std::thread::Builder::new().stack_size(extract::PATCH_STACK).spawn(move || {
+                let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
+                let r = changed::run_changed(args, &mut o);
+                (o, r)
+            });
+            match h.ok().and_then(|h| h.join().ok()) {
+                Some((out, r)) => {
+                    o = out;
+                    match r {
+                        Ok(()) => 0,
+                        Err(files::Exit(c)) => c,
+                    }
+                }
+                None => handoff::hand_off(&raw_os(&raw)),
+            }
+        }
         // Test hook for scripts/rsdiff-index: a full trigram-only build into a
         // scratch dir, as Go's tools/rsoracle -index (no symbols).
         b"__build-index" if raw.len() == 3 => {
@@ -137,6 +166,22 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
     write_out(std::io::stdout(), &o.stdout);
     write_out(std::io::stderr(), &o.stderr);
     std::process::exit(code);
+}
+
+/// argv back as OsStrings, for a hand-off after the native path declined.
+fn raw_os(raw: &[Vec<u8>]) -> Vec<std::ffi::OsString> {
+    raw.iter()
+        .map(|a| {
+            #[cfg(unix)]
+            {
+                <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(a.clone())
+            }
+            #[cfg(not(unix))]
+            {
+                std::ffi::OsString::from(String::from_utf8_lossy(a).into_owned())
+            }
+        })
+        .collect()
 }
 
 /// Writes one stream's bytes as Go's os.File does. A Windows console takes

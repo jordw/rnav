@@ -16,7 +16,10 @@ also run natively when switched on (`RNAV_RS_NATIVE=orient,focus`;
 `SPIKE-step2-orient-focus.md`), and so do the single-file edits, `plan`/`commit
 replace`, `commit insert`, `plan`/`commit drop --in a range` and `commit
 create`, on every OS (`RNAV_RS_NATIVE=plan,commit`; `SPIKE-step4-edit.md`:
-`--verify`, `drop --match`, `rename` and `set` are still handed to Go).
+`--verify`, `drop --match`, `rename` and `set` are still handed to Go). `verify` and `changed` run natively on
+every OS when switched on (`RNAV_RS_NATIVE=verify,changed`;
+`SPIKE-step4-verify-changed.md`), and `verify.rs` is the `--verify` library
+the native commit paths call.
 
 The spikes that came before this are logged in `SPIKE-files.md` (`files`, the
 index and the harness), `SPIKE-parsers.md` (all 16 parsers),
@@ -181,6 +184,8 @@ starts a symbol table), so format 4 records that evidence as a header flag.
 | hand-off pass-through bytes | `cargo test -p rnav` (`tests/handoff.rs`, with `examples/handoff_probe.rs` standing in for Go) | |
 | `files` speed | `python3 rust/bench_files.py …` (SPIKE-files.md) | |
 | `orient`/`focus` output | `scripts/rsdiff <corpus> rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-<corpus>.txt`; random: `python3 rust/rsdiff/gen_readcmd.py <corpus> <files> <seed>`; edges: `rust/rsdiff/mkcorpus-readcmd.sh DIR --big` with `readcmd-synthetic.txt readcmd-dirty.txt` | `symdump` built |
+| `changed` output | `scripts/rsdiff . rust/rsdiff/changed-rnav.txt`; random over a history: `python3 rust/rsdiff/gen_changed.py <repo> <n> <seed>`; edges: `rust/rsdiff/mkcorpus-changed.sh DIR` with `changed-synthetic.txt` | git |
+| `verify` (outputs, trees, `--save` under kill -9 and races) | `python3 rust/rsdiff/verify_diff.py --go <rnav-go> --rust <rnav> --scratch DIR` | git, sh, go |
 | `orient`/`focus` speed (warm) | `python3 rust/bench_readcmd.py <corpus> <rounds> <rnav-go> <rust rnav> -- <args> ;; …` | |
 
 `rsdiff` runs each command line twice. The Go run is plain. The Rust run sets
@@ -250,7 +255,7 @@ things:
 
 | path | what |
 |---|---|
-| `crates/rnav` | the `rnav` binary: hand-off, allow-list, native `files` (spike A), native `orient`/`focus` (`readcmd.rs` on `symstore.rs`, the ondemand symbol layer, and `signature.rs`; Unix only for now), the index reader and writer (`index.rs`, `extract.rs`), Go's path rules (`gopath.rs`, golden tests in `testdata/`) and per-OS fs calls (`fsx.rs`) |
+| `crates/rnav` | the `rnav` binary: hand-off, allow-list, native `files` (spike A), native `orient`/`focus` (`readcmd.rs` on `symstore.rs`, the ondemand symbol layer, and `signature.rs`; Unix only for now), native `verify` and `changed` (`verify.rs`, `changed.rs`, on `goexec.rs`, Go's os/exec, and `bstr.rs`, Go's byte strings), the index reader and writer (`index.rs`, `extract.rs`), Go's path rules (`gopath.rs`, golden tests in `testdata/`) and per-OS fs calls (`fsx.rs`) |
 | `crates/parsers` | the 16 parsers + `symdump`; `simd` (memchr) on by default |
 | `crates/rnav/src/edit` | the edit engine and commands: `txn.rs` (transaction, locks, EOL, atomic write), `plan.rs`, `diff.rs`, `cmd.rs` (SPIKE-step4-edit.md) |
 | `crates/editcore` | the leanto-generated core re-exported, bin `coredump`, the core and CLI oracles (`difftest/`) |

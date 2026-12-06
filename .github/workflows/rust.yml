@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # `rnav changed` is diffed over this repo's history
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24.x'
@@ -79,6 +81,8 @@ jobs:
           git config --global user.email "ci@rnav.invalid"
           git config --global init.defaultBranch main
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # `rnav changed` is diffed over this repo's history
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24.x'
