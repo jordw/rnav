@@ -910,3 +910,79 @@ mod tests {
         assert_eq!(shell_addr("a.go", b"F"), b"a.go:F");
     }
 }
+
+#[cfg(test)]
+mod go_tests {
+    use super::*;
+
+    fn sym(name: &str, file: &str) -> SymbolInfo {
+        SymbolInfo {
+            typ: "function",
+            name: name.into(),
+            file: file.into(),
+            start_line: 0,
+            end_line: 0,
+            start_byte: 0,
+            end_byte: 0,
+            receiver: vec![],
+        }
+    }
+
+    /// dispatch_test.go TestIsTestish.
+    #[test]
+    fn is_testish_cases() {
+        for (n, f) in [
+            ("TestFoo", "a.go"),
+            ("BenchmarkX", "a.go"),
+            ("ExampleY", "a.go"),
+            ("helper", "pkg/foo_test.go"),
+            ("helper", "pkg/foo.test.ts"),
+            ("test_thing", "x.py"),
+            ("helper", "src/tests/util.go"),
+            ("helper", "src/test/util.go"),
+        ] {
+            assert!(is_testish(&sym(n, f)), "{n} {f}");
+        }
+        for (n, f) in [("BuildIndex", "internal/codeindex/codeindex.go"), ("Latest", "contestant.go")] {
+            assert!(!is_testish(&sym(n, f)), "{n} {f}");
+        }
+    }
+
+    /// TestPadSpan, TestParseLineRange, TestIsLineRange.
+    #[test]
+    fn pad_span_and_ranges() {
+        assert_eq!(pad_span(10, 20, 0), (10, 20));
+        assert_eq!(pad_span(10, 20, 5), (5, 25));
+        assert_eq!(pad_span(3, 4, 10), (1, 14), "clamped at line 1");
+        assert_eq!(parse_line_range("120-140"), (120, 140));
+        for s in ["10-25", "1-1", "0-999"] {
+            assert!(is_line_range(s), "{s}");
+        }
+        for s in ["10", "a-b", "10-", "-25", "10-25-30", "Symbol"] {
+            assert!(!is_line_range(s), "{s}");
+        }
+    }
+
+    /// ambiguity_test.go TestAmbiguityBallot.
+    #[test]
+    fn ambiguity_ballot_lists_candidates() {
+        let mut c1 = sym("Balancer", "/repo/balancer.c");
+        c1.typ = "struct";
+        c1.start_line = 3;
+        let mut c2 = sym("Balancer", "/repo/balancer.h");
+        c2.typ = "type";
+        c2.start_line = 4;
+        let err = Error::Ambiguous { name: b"Balancer".to_vec(), candidates: vec![c1, c2] };
+        let got = String::from_utf8(ambiguity_ballot(&err, "/repo").unwrap()).unwrap();
+        for want in [
+            "\"Balancer\" has 2 definitions",
+            "rnav focus balancer.c:Balancer",
+            "# struct, line 3",
+            "rnav focus balancer.h:Balancer",
+            "# type, line 4",
+        ] {
+            assert!(got.contains(want), "ballot missing {want:?}:\n{got}");
+        }
+        assert!(ambiguity_ballot(&Error::Msg(b"plain miss".to_vec()), "/repo").is_none());
+    }
+}

@@ -827,3 +827,15 @@ mod tests {
         assert_eq!(count_lines(b"a\n"), 1);
     }
 }
+
+#[cfg(test)]
+mod go_tests {
+    use super::*;
+
+    /// changed_test.go TestLineDiff.
+    #[test]
+    fn line_diff_counts() {
+        let v = |s: &[&str]| s.iter().map(|x| x.as_bytes().to_vec()).collect::<Vec<_>>();
+        assert_eq!(line_diff(&v(&["a", "b", "c", "d"]), &v(&["a", "x", "c", "d", "e"])), (2, 1));
+    }
+}
