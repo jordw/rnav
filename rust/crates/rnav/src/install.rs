@@ -277,4 +277,20 @@ mod tests {
         assert_eq!(fnv1a32(b""), 0x811c9dc5);
         assert_eq!(fnv1a32(b"a"), 0xe40c292c);
     }
+
+    /// internal/dispatch install_test.go TestSpliceBlockEOL_CRLF: a CRLF
+    /// CLAUDE.md keeps its line endings through install, re-install and
+    /// uninstall; an LF file gains no CR.
+    #[test]
+    fn splice_block_eol_crlf() {
+        let block = [OPEN_PREFIX, b" test -->\nrules\n", CLOSE].concat();
+        let orig = b"# Mine\r\n\r\nkeep this\r\n".as_slice();
+        let (added, action) = splice_block_eol(orig, &block, false);
+        assert_eq!(action, "added");
+        assert_eq!(count(&added, b"\n"), count(&added, b"\r\n"), "install mixed line endings into a CRLF file");
+        assert_eq!(splice_block_eol(&added, &block, false).1, "current");
+        let (removed, action) = splice_block_eol(&added, &block, true);
+        assert_eq!((removed.as_slice(), action), (orig, "removed"));
+        assert!(!splice_block_eol(b"a\n", &block, false).0.contains(&b'\r'), "LF file gained CR");
+    }
 }

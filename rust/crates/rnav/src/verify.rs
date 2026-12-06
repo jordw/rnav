@@ -1655,4 +1655,47 @@ mod tests {
         assert_eq!(shell_addr("a/b.go", "F"), "a/b.go:F");
         assert_eq!(shell_addr("a.yml", "jobs.x[it's]"), r"'a.yml:jobs.x[it'\''s]'");
     }
+
+    /// internal/atomic atomic_test.go (WriteFile): the body lands, a missing
+    /// parent is created, nothing but the target is left beside it, a name
+    /// with spaces works, and concurrent writers never interleave. (WriteVia,
+    /// the streaming form, has no Rust twin: every caller writes a body.)
+    #[test]
+    fn atomic_write_like_go() {
+        let dir = std::env::temp_dir().join(format!("rnav-atomic-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let d = bstr::from_os(dir.as_os_str());
+        let only = |name: &str| {
+            let names: Vec<String> =
+                fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+            assert_eq!(names, vec![name.to_string()], "leftover files");
+        };
+        let p = OS.join(&[&d, "out.bin"]);
+        atomic_write(&p, b"hello world").unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"hello world");
+        only("out.bin");
+
+        let a = vec![b'A'; 256 << 10];
+        let b = vec![b'B'; 256 << 10];
+        std::thread::scope(|sc| {
+            for _ in 0..20 {
+                sc.spawn(|| atomic_write(&p, &a).unwrap());
+                sc.spawn(|| atomic_write(&p, &b).unwrap());
+            }
+        });
+        let got = fs::read(&p).unwrap();
+        assert!(got == a || got == b, "final file is a mix of both writes");
+        only("out.bin");
+        fs::remove_file(&p).unwrap();
+
+        let sp = OS.join(&[&d, "has spaces.bin"]);
+        atomic_write(&sp, b"ok").unwrap();
+        assert_eq!(fs::read(&sp).unwrap(), b"ok");
+
+        let deep = OS.join(&[&d, "a", "b", "out.bin"]);
+        atomic_write(&deep, b"x").unwrap();
+        assert_eq!(fs::read(&deep).unwrap(), b"x");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
