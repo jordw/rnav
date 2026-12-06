@@ -282,6 +282,8 @@ struct IdxSym {
 struct SymIndex {
     data: memmap2::Mmap,
     files: Vec<String>,
+    /// filepath.Join(root, files[i]), joined once per file on first use.
+    abs: Vec<std::cell::OnceCell<String>>,
     syms: Vec<IdxSym>,
     name_posts: Vec<(u64, u32, u64)>,
     postings: (usize, usize),
@@ -385,7 +387,8 @@ impl SymIndex {
                 npos += 20;
             }
         }
-        Some(SymIndex { data, files, syms, name_posts, postings })
+        let abs = (0..files.len()).map(|_| std::cell::OnceCell::new()).collect();
+        Some(SymIndex { data, files, abs, syms, name_posts, postings })
     }
 
     fn name(&self, s: &IdxSym) -> &[u8] {
@@ -396,7 +399,7 @@ impl SymIndex {
         SymbolInfo {
             typ: kind_string(s.kind),
             name: self.name(s).to_vec(),
-            file: join(root, &self.files[s.file_id as usize]),
+            file: self.abs[s.file_id as usize].get_or_init(|| join(root, &self.files[s.file_id as usize])).clone(),
             start_line: s.start_line,
             end_line: s.end_line,
             start_byte: s.start_byte,
