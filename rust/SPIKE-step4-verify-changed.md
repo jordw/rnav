@@ -181,7 +181,10 @@ were mine to fix and are fixed (rerun: identical): the `is a directory`
 errno text, and a list line (`ln -sf` over a symlink to a directory needs
 `-n`). The shared-home `files --in-loop` step differed by one file in that
 run because I created `rust/bench_changed.py` while it ran (after its
-sidecar was built); rerun alone, 102/102.
+sidecar was built); rerun alone, 102/102. A second full `scripts/rs-ci-diff`
+on the final commit: **all differential checks passed** (step 6: 66 + 116
+`changed` commands identical, verify_diff 267/267, crash 40 rounds / 0 torn,
+races clean).
 
 **Not run here: macOS and Windows.** `rs-ci-diff --native` (steps 1, 2, 5,
 6) runs there in CI; zero diffs on those OSes is claimed only once that job
