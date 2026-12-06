@@ -347,9 +347,9 @@ fn count_lines(b: &[u8]) -> i64 {
 /// os.ReadFile with Go's error text.
 fn read_file(p: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
-    let mut f = std::fs::File::open(bstr::os(p)).map_err(|e| format!("open {p}: {}", gopath::errno_text(&e)))?;
+    let mut f = std::fs::File::open(bstr::os(p)).map_err(|e| format!("open {p}: {}", goexec::errno_text(&e)))?;
     let mut v = Vec::new();
-    f.read_to_end(&mut v).map_err(|e| format!("read {p}: {}", gopath::errno_text(&e)))?;
+    f.read_to_end(&mut v).map_err(|e| format!("read {p}: {}", goexec::errno_text(&e)))?;
     Ok(v)
 }
 
@@ -715,7 +715,7 @@ pub fn run_changed(args: Vec<Vec<u8>>, o: &mut Out) -> Result<(), Exit> {
     let cwd = match gopath::getwd() {
         Ok(p) => bstr::from_os(p.as_os_str()),
         Err(e) => {
-            emit(&mut o.stderr, &format!("rnav changed: getwd: {}\n", gopath::errno_text(&e)));
+            emit(&mut o.stderr, &format!("rnav changed: getwd: {}\n", goexec::errno_text(&e)));
             return Err(Exit(1));
         }
     };

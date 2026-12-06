@@ -17,9 +17,10 @@ def main():
     if "--" not in sys.argv:
         sys.exit(__doc__)
     i = sys.argv.index("--")
-    repo, rounds, go, rs = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+    repo, rounds = sys.argv[1], int(sys.argv[2])
+    go, rs = os.path.abspath(sys.argv[3]), os.path.abspath(sys.argv[4])
     sets = [shlex.split(s) for s in " ".join(sys.argv[i + 1:]).split(";;") if s.strip()]
-    base = {k: v for k, v in os.environ.items() if not k.startswith("RNAV_")}
+    base = {k: v for k, v in os.environ.items() if not k.startswith("RNAV_") or k == "RNAV_VERIFY_CMD"}
     print("| command | Go ms | Rust ms | Go/Rust |")
     print("|---|---:|---:|---:|")
     for args in sets:

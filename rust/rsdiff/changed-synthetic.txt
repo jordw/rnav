@@ -128,7 +128,7 @@ changed --json
 # a symlink pointing at a directory named like a source file, a dangling one
 !mkdir -p dirlike && ln -s ../dirlike go/dir.go && git add go/dir.go
 changed
-!ln -sf nowhere go/dir.go && git add go/dir.go
+!ln -sfn nowhere go/dir.go && git add go/dir.go
 changed
 changed --json
 !git rm -q --cached go/dir.go && rm -f go/dir.go && rmdir dirlike

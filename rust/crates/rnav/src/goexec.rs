@@ -26,6 +26,26 @@ use crate::gopath::{self, OS};
 use std::io::Read;
 use std::process::{Command, Stdio};
 
+/// An io::Error as Go's syscall.Errno text: on Unix the C library's message
+/// with its first letter lowered, which is how Go's errno tables read
+/// ("is a directory", "no such file or directory", "text file busy"); on
+/// Windows the system's own message (gopath::errno_text).
+pub fn errno_text(e: &std::io::Error) -> String {
+    if cfg!(windows) || e.raw_os_error().is_none() {
+        return gopath::errno_text(e);
+    }
+    let s = e.to_string();
+    let mut t = match s.find(" (os error") {
+        Some(i) => s[..i].to_string(),
+        None => s,
+    };
+    if let Some(c) = t.get(..1) {
+        let l = c.to_lowercase();
+        t.replace_range(..1, &l);
+    }
+    t
+}
+
 /// One command as Go's exec.Cmd would be built.
 pub struct Spec<'a> {
     /// argv; [0] is the program name as given. `bstr` strings.
@@ -73,7 +93,7 @@ fn run(spec: &Spec, combined: bool) -> Done {
     };
     // os.StartProcess checks Dir first.
     if let Err(e) = std::fs::metadata(bstr::os(spec.dir)) {
-        return fail(format!("chdir {}: {}", spec.dir, gopath::errno_text(&e)));
+        return fail(format!("chdir {}: {}", spec.dir, errno_text(&e)));
     }
     let mut cmd = Command::new(bstr::os(&path));
     #[cfg(unix)]
@@ -108,7 +128,7 @@ fn run(spec: &Spec, combined: bool) -> Done {
         }
     }
     cmd.stdin(if spec.stdin.is_some() { Stdio::piped() } else { Stdio::null() });
-    let start_err = |e: std::io::Error| format!("fork/exec {}: {}", path, gopath::errno_text(&e));
+    let start_err = |e: std::io::Error| format!("fork/exec {}: {}", path, errno_text(&e));
     if combined {
         let (mut r, w) = match std::io::pipe() {
             Ok(p) => p,
@@ -277,7 +297,7 @@ fn split_list(path: &str) -> Vec<String> {
 #[cfg(unix)]
 fn find_executable(file: &str) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
-    let md = std::fs::metadata(bstr::os(file)).map_err(|e| format!("stat {}: {}", file, gopath::errno_text(&e)))?;
+    let md = std::fs::metadata(bstr::os(file)).map_err(|e| format!("stat {}: {}", file, errno_text(&e)))?;
     if md.is_dir() {
         return Err("is a directory".into());
     }

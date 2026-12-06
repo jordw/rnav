@@ -1054,7 +1054,7 @@ pub fn must_wd(cmd: &str, o: &mut Out) -> Result<String, Exit> {
     match gopath::getwd() {
         Ok(p) => Ok(repo_root(&bstr::from_os(p.as_os_str()))),
         Err(e) => {
-            emit(o, &format!("rnav {cmd}: getwd: {}\n", gopath::errno_text(&e)));
+            emit(o, &format!("rnav {cmd}: getwd: {}\n", goexec::errno_text(&e)));
             Err(Exit(1))
         }
     }
@@ -1153,17 +1153,17 @@ fn chmod(p: &str, mode: u32) -> Result<(), String> {
     {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(bstr::os(p), fs::Permissions::from_mode(mode))
-            .map_err(|e| format!("chmod {p}: {}", gopath::errno_text(&e)))
+            .map_err(|e| format!("chmod {p}: {}", goexec::errno_text(&e)))
     }
     #[cfg(not(unix))]
     {
         // Go on Windows: only the read-only bit (0200 set: writable).
         let path = bstr::os(p);
-        let md = fs::metadata(&path).map_err(|e| format!("chmod {p}: {}", gopath::errno_text(&e)))?;
+        let md = fs::metadata(&path).map_err(|e| format!("chmod {p}: {}", goexec::errno_text(&e)))?;
         let mut perm = md.permissions();
         #[allow(clippy::permissions_set_readonly_false)]
         perm.set_readonly(mode & 0o200 == 0);
-        fs::set_permissions(&path, perm).map_err(|e| format!("chmod {p}: {}", gopath::errno_text(&e)))
+        fs::set_permissions(&path, perm).map_err(|e| format!("chmod {p}: {}", goexec::errno_text(&e)))
     }
 }
 
@@ -1188,7 +1188,7 @@ fn mkdir_all(dir: &str) -> Result<(), String> {
         if fs::symlink_metadata(bstr::os(dir)).is_ok_and(|m| m.is_dir()) {
             return Ok(());
         }
-        return Err(format!("mkdir {dir}: {}", gopath::errno_text(&e)));
+        return Err(format!("mkdir {dir}: {}", goexec::errno_text(&e)));
     }
     Ok(())
 }
@@ -1212,7 +1212,7 @@ pub fn atomic_write(path: &str, body: &[u8]) -> Result<(), String> {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries < 10000 => tries += 1,
             Err(e) => {
                 let pat = OS.join(&[&dir, &format!("{base}.*.tmp")]);
-                return Err(format!("atomic: create temp in {dir}: createtemp {pat}: {}", gopath::errno_text(&e)));
+                return Err(format!("atomic: create temp in {dir}: createtemp {pat}: {}", goexec::errno_text(&e)));
             }
         }
     };
@@ -1223,15 +1223,15 @@ pub fn atomic_write(path: &str, body: &[u8]) -> Result<(), String> {
     };
     if let Err(e) = std::io::Write::write_all(&mut f, body) {
         drop(f);
-        return fail(format!("write {tmp}: {}", gopath::errno_text(&e)));
+        return fail(format!("write {tmp}: {}", goexec::errno_text(&e)));
     }
     if let Err(e) = f.sync_all() {
         drop(f);
-        return fail(format!("atomic: sync {tmp}: sync {tmp}: {}", gopath::errno_text(&e)));
+        return fail(format!("atomic: sync {tmp}: sync {tmp}: {}", goexec::errno_text(&e)));
     }
     drop(f);
     if let Err(e) = crate::fsx::rename(&bstr::os(&tmp), &bstr::os(path)) {
-        return fail(format!("atomic: rename {tmp} -> {path}: rename {tmp} {path}: {}", gopath::errno_text(&e)));
+        return fail(format!("atomic: rename {tmp} -> {path}: rename {tmp} {path}: {}", goexec::errno_text(&e)));
     }
     Ok(())
 }
