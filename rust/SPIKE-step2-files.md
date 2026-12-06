@@ -181,3 +181,121 @@ The list now has that exact shape (and the binary before the fix fails it,
 78/80); records check their ancestors against the dropped set instead.
 
 (Big-corpus runs and benchmarks: below.)
+
+### Big corpora (all with `RNAV_RS_WALKCHECK=1`)
+
+| corpus | lists | commands | identical |
+|---|---|---:|---:|
+| kubernetes (shallow clone) | common + kubernetes + 150 randomized (`gen_random.py`, seed 7) + mutations | 330 | 330 |
+| kubernetes | mutations again on the final build, one shared home | 80 | 80 |
+| vscode (shallow clone) | common + vscode + 150 randomized (seed 11) + mutations | 330 | 330 |
+| rails, django, react, discourse (polyglot: Ruby/ERB, Python, JSX, JS) | common + 100 randomized (seed 3) + mutations, each | 4 × 267 | 4 × 267 |
+
+(The first kubernetes run started on the build before the ancestry fix and
+picked up the fixed binary partway; the second run is the final build.)
+
+### Benchmarks
+
+`python3 rust/bench_files.py <corpus> 5 go=… rswalk=… rs=…`: median of 5
+interleaved rounds, wall ms. `go` is the Go rnav, `rswalk` the Rust `files`
+before this step (walk per query, native annotations: commit 1f4792a), `rs`
+this step. `warm`: index fresh, walk stamp younger than the 3 s TTL;
+`warm+tick`: stamp aged, so the command first runs the index tick (the
+usual case between agent turns); `warm+edit`: as warm+tick after rewriting
+one file. Each home first builds its index with a fulltext query (a glob
+alone never builds one; in a session the index exists).
+
+**kubernetes** (32k files):
+
+| query | mode | Go | Rust, walk | Rust, index-driven | Go / index-driven |
+|---|---|---:|---:|---:|---:|
+| `files NewForConfigOrDie` | warm | 411 | 315 | **57** | 7.3× |
+| | warm+tick | 590 | 405 | 161 | 3.7× |
+| | warm+edit | 526 | 409 | 158 | 3.3× |
+| `files TODO` (7.5k hits) | warm | 481 | 372 | 128 | 3.8× |
+| | warm+tick | 642 | 461 | 234 | 2.7× |
+| `files --regex 'func \(kl \*Kubelet\) [a-z]'` | warm | 738 | 382 | 169 | 4.4× |
+| | warm+tick | 918 | 476 | 281 | 3.3× |
+| `files '**/*_test.go'` | warm | 392 | 288 | **28** | 13.8× |
+| | warm+tick | 405 | 286 | 30 | 13.7× |
+| `files NewForConfigOrDie --in pkg/kubelet` | warm | 398 | 312 | 57 | 7.0× |
+| | warm+tick | 562 | 413 | 166 | 3.4× |
+| `files 'func (kl *Kubelet)'` | warm | 396 | 321 | **45** | 8.9× |
+| | warm+tick | 544 | 391 | 154 | 3.5× |
+
+**vscode** (22k files):
+
+| query | mode | Go | Rust, walk | Rust, index-driven | Go / index-driven |
+|---|---|---:|---:|---:|---:|
+| `files IEditorService` | warm | 425 | 248 | 81 | 5.2× |
+| | warm+tick | 495 | 331 | 159 | 3.1× |
+| `files createDecorator` | warm | 442 | 279 | 71 | 6.2× |
+| | warm+tick | 514 | 362 | 154 | 3.3× |
+| `files TODO` | warm | 411 | 264 | 83 | 5.0× |
+| | warm+tick | 486 | 331 | 156 | 3.1× |
+| `files --regex 'constructor\(\s*@\w+'` | warm | 790 | 389 | 232 | 3.4× |
+| | warm+tick | 855 | 483 | 304 | 2.8× |
+| `files '**/*.ts'` | warm | 346 | 218 | **36** | 9.6× |
+| | warm+tick | 353 | 213 | 34 | 10.4× |
+| `files IEditorService --in src/vs/workbench/contrib` | warm | 374 | 249 | 55 | 6.8× |
+| | warm+tick | 471 | 314 | 130 | 3.6× |
+
+Peak RSS: Go 12–42 MB, Rust 12–41 MB.
+
+### Where the time goes now
+
+`RNAV_RS_TIMING=1` on kubernetes (in-process ms; wall adds ~10–20 ms of
+process start, hit-file parsing and output):
+
+| phase | warm literal | warm+tick literal | warm `TODO` | warm regex |
+|---|---:|---:|---:|---:|
+| index freshness (Staleness; the tick when stale) | 0.05 | **100–140** | 0.05 | 0.05 |
+| snapshot read + decode (1.3 MB) | 2 | 1.5 | 2 | 2 |
+| directory + file stats (6k dirs, 32k files) | 30–50 | 30–50 | 30–45 | 30–40 |
+| ContentFilter (one mmap, file table map) | 3 | 3 | 3–5 | – |
+| reads + grep | 10 | 10 | 80–100 (3.5k files) | 130–190 (every file) |
+
+- The per-file stat is the floor of this design, and Go's semantics need
+  it: `ContentFilter` checks every indexed file's stat, and an in-place edit
+  changes no directory. One `fstatat` per file through its directory's fd
+  costs ~1.2 µs on this VM (4 threads; 1 thread: ~55 ms).
+- **warm+tick is dominated by the tick** (Go-parity `IncrementalTick`: a
+  stat of every indexed file and every directory, then readdirs), which
+  stats the same 32k files again. Next lever (the writer's code, not
+  touched here): give the tick the same dir-fd stats, or let the tick and
+  the walk cache share one stat pass.
+- A regex reads every admitted file, as Go does. Pruning it by trigrams
+  would differ from Go on a same-size `touch -r` edit (item 2 of the
+  freshness argument), so it is not done.
+
+## Gates (final build)
+
+`go test ./...`, `gofmt -l`, `cargo fmt --check`, `cargo clippy --workspace
+--all-targets -D warnings`, `cargo test --workspace`: clean. Full
+`scripts/rs-ci-diff`: all passed (rsdiff 102/102 ×2, synthetic 147/147,
+mutations 80/80 separate and shared; rsdiff-index, rs-writer-ticks; parsers
+0 differing; symdump 0 differing on this repo, the loops literals (5,134
+annotated files) and the fixtures (22,715); editcore; rs-shared-index).
+
+## Go bugs met
+
+None new. Matched as before: the invalid-UTF-8 literal that `ContentFilter`
+lowercases to U+FFFD (SPIKE-files.md), and the literal search's blindness to
+a same-size edit with its mtime put back (it is Go's `ContentFilter`
+semantics; the mutation list checks Rust shares it, and that the regex path
+does not).
+
+## Left / for others
+
+- **Non-UTF-8 file names**: Rust misses hits in them, walk or walk cache
+  (pre-existing; `walk.rs` byte paths, 2c's area). The walk cache steps aside
+  for them; the mutation step is commented out in `mutations.txt` until
+  that lands.
+- **The tick** is now most of warm+tick (100–140 ms on kubernetes) and
+  re-stats what the walk cache stats; see "Where the time goes now".
+- Small shared-file edits: `walk.rs` `MAX_SIZE` made `pub`; `index.rs`
+  gains `with_content_filter`/`PathHasher` (`query`/`load_file_table` kept,
+  now unused by `files`); `main.rs` runs `files` on a big stack and adds the
+  `__symdump` hook; `handoff::implemented` lists `__symdump`; `libc` is a
+  new dependency (already in the lock file via memmap2).
+- `tools/rsoracle` (Go test tooling) only had its doc comment updated.
