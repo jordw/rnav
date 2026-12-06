@@ -23,13 +23,13 @@ rm -rf "$out"; mkdir -p "$out"
 case $(uname -s) in Linux) hostos=linux;; Darwin) hostos=darwin;; *) hostos=windows;; esac
 case $(uname -m) in x86_64|amd64) hostarch=amd64;; *) hostarch=arm64;; esac
 built=(); skipped=(); failed=()
-for goos in linux darwin windows; do
-  for goarch in amd64 arm64; do
-    log=$out/build-${goos}-${goarch}.log
-    if arc=$(scripts/release-build "$tag" "$goos" "$goarch" "$out" 2>"$log" | tail -1) && [ -f "$arc" ]; then
+for os in linux darwin windows; do
+  for arch in amd64 arm64; do
+    log=$out/build-${os}-${arch}.log
+    if arc=$(scripts/release-build "$tag" "$os" "$arch" "$out" 2>"$log" | tail -1) && [ -f "$arc" ]; then
       built+=("$arc")
     else
-      skipped+=("$goos/$goarch (see $log)")
+      skipped+=("$os/$arch (see $log)")
     fi
   done
 done

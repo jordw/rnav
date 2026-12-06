@@ -27,7 +27,7 @@ covered and may change in any release.
 - **rnav is now written in Rust, and ships as one binary.** It was ported
   from Go command by command; each command switched over only when its
   stdout, stderr, exit code, the files it wrote and the index matched the Go
-  rnav's byte for byte on the test corpora, on Linux, macOS and Windows. That
+  rnav's byte for byte on the test corpora. That
   behaviour is now frozen in goldens the Rust binary is tested against.
   Commands, flags, exit codes, addresses, the vote mask, ballots and `--json`
   are unchanged; so is the on-disk index (format 4), which the Rust rnav

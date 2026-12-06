@@ -48,7 +48,7 @@ jobs:
 
   build:
     needs: test
-    name: build (${{ matrix.goos }}/${{ matrix.goarch }})
+    name: build (${{ matrix.os }}/${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -57,12 +57,12 @@ jobs:
           # check: full = contents, stamp, `version`;
           # version = contents, stamp, `version` (emulated); static = contents
           # and stamp only (no way to run the binary on that runner).
-          - { goos: linux, goarch: amd64, runner: ubuntu-latest, check: full }
-          - { goos: linux, goarch: arm64, runner: ubuntu-latest, check: version, emulate: qemu }
-          - { goos: darwin, goarch: arm64, runner: macos-latest, check: full }
-          - { goos: darwin, goarch: amd64, runner: macos-latest, check: version, emulate: rosetta }
-          - { goos: windows, goarch: amd64, runner: windows-latest, check: full }
-          - { goos: windows, goarch: arm64, runner: windows-latest, check: static }
+          - { os: linux, arch: amd64, runner: ubuntu-latest, check: full }
+          - { os: linux, arch: arm64, runner: ubuntu-latest, check: version, emulate: qemu }
+          - { os: darwin, arch: arm64, runner: macos-latest, check: full }
+          - { os: darwin, arch: amd64, runner: macos-latest, check: version, emulate: rosetta }
+          - { os: windows, arch: amd64, runner: windows-latest, check: full }
+          - { os: windows, arch: arm64, runner: windows-latest, check: static }
     defaults:
       run:
         shell: bash
@@ -86,7 +86,7 @@ jobs:
           fi
       - name: Install Rust
         run: |
-          case "${{ matrix.goos }}/${{ matrix.goarch }}" in
+          case "${{ matrix.os }}/${{ matrix.arch }}" in
             linux/amd64) t=x86_64-unknown-linux-gnu ;;   linux/arm64) t=aarch64-unknown-linux-gnu ;;
             darwin/amd64) t=x86_64-apple-darwin ;;       darwin/arm64) t=aarch64-apple-darwin ;;
             windows/amd64) t=x86_64-pc-windows-msvc ;;   windows/arm64) t=aarch64-pc-windows-msvc ;;
@@ -95,7 +95,7 @@ jobs:
           rustup default "$RUST_VERSION"
           rustc --version
       - name: Install zig and cargo-zigbuild (Linux, glibc 2.17 baseline)
-        if: matrix.goos == 'linux'
+        if: matrix.os == 'linux'
         run: |
           python3 -m pip install "ziglang==$ZIG_VERSION"
           cargo install cargo-zigbuild --version "$CARGO_ZIGBUILD_VERSION" --locked
@@ -116,7 +116,7 @@ jobs:
         run: sudo softwareupdate --install-rosetta --agree-to-license || true
       - name: Build the archive
         run: |
-          arc=$(scripts/release-build "$TAG" ${{ matrix.goos }} ${{ matrix.goarch }} dist | tail -1)
+          arc=$(scripts/release-build "$TAG" ${{ matrix.os }} ${{ matrix.arch }} dist | tail -1)
           echo "ARCHIVE=$arc" >> "$GITHUB_ENV"
       - name: Check the archive (${{ matrix.check }})
         run: |
@@ -128,7 +128,7 @@ jobs:
           scripts/release-check "$ARCHIVE" "$TAG" "$level"
       - uses: actions/upload-artifact@v4
         with:
-          name: rnav_${{ env.TAG }}_${{ matrix.goos }}_${{ matrix.goarch }}
+          name: rnav_${{ env.TAG }}_${{ matrix.os }}_${{ matrix.arch }}
           path: dist/rnav_*
           if-no-files-found: error
 
