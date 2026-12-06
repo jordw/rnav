@@ -209,7 +209,17 @@ class Repo:
         tmp = os.path.join(self.tmp, "write.%d.%d.tmp" % (os.getpid(), threading.get_ident()))
         with open(tmp, "w", encoding="utf-8", newline="") as f:
             f.write(text)
-        os.replace(tmp, p)
+        # Windows refuses to replace a file another process has open
+        # (ERROR_ACCESS_DENIED / sharing violation) for a moment while rnav
+        # reads it; rnav's own atomic rename retries for the same reason.
+        for attempt in range(100):
+            try:
+                os.replace(tmp, p)
+                break
+            except PermissionError:
+                if os.name != "nt" or attempt == 99:
+                    raise
+                time.sleep(0.01)
 
     def reference(self, args):
         """Go on a private home, built from scratch for this one query."""

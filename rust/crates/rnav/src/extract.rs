@@ -73,10 +73,12 @@ fn injected_panic(path: &str) -> bool {
     static V: OnceLock<Option<String>> = OnceLock::new();
     V.get_or_init(|| {
         let v = std::env::var("RNAV_RS_TEST_PANIC").ok().filter(|v| !v.is_empty())?;
-        Some(if cfg!(windows) { v.replace('/', "\\") } else { v })
+        Some(if cfg!(windows) { v.replace('\\', "/") } else { v })
     })
     .as_deref()
-    .is_some_and(|v| path.ends_with(v))
+    // On Windows the path can mix separators (a root from Git Bash, a
+    // repo-relative tail), so both sides are compared in slash form.
+    .is_some_and(|v| if cfg!(windows) { path.replace('\\', "/").ends_with(v) } else { path.ends_with(v) })
 }
 
 /// indexExtractor(path, data): `path` is the absolute path (Go passes
