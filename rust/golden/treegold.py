@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """treegold.py: a golden for an output tree, one record per file (title: its
 path relative to the tree, '/'-separated; field `o`: its bytes). Used for
+# go-only-begin
 step 3b's annotations (tools/rsoracle and `rnav __symdump` write one
 <file>.o per annotated input; rust/golden/README.md).
+# go-only-else
+# step 3b's annotations (`rnav __symdump` writes one <file>.o per annotated
+# input; rust/golden/README.md).
+# go-only-end
 
     treegold.py record <transcript> <tree>
     treegold.py check  <transcript> <tree>
