@@ -1,5 +1,4 @@
-//! `plan drop --match` / `commit drop --match <mask>` (internal/dispatch:
-//! runPlanDrop's and runCommitDrop's match path): a voted deletion sweep,
+//! `plan drop --match` / `commit drop --match <mask>`: a voted deletion sweep,
 //! one candidate per occurrence's enclosing statement (vote.rs's
 //! drop_match), with rename's ballot, mask rules and stale-plan guard.
 //! The range form (`--in file:lo-hi`) stays in cmd.rs.
@@ -7,7 +6,7 @@
 use super::vote;
 use super::*;
 
-/// runPlanDrop, `--match` given (non-empty).
+/// `plan drop`, `--match` given (non-empty).
 pub(super) fn run_plan(root: &str, m: &[u8], scope: &str) {
     let m = load_arg("plan", "--match", m);
     let pl = match vote::drop_match(root, &m, scope) {
@@ -32,7 +31,7 @@ pub(super) fn run_plan(root: &str, m: &[u8], scope: &str) {
     );
 }
 
-/// runCommitDrop, `--match` given: `args` are what is left after the
+/// `commit drop`, `--match` given: `args` are what is left after the
 /// flags (args[1] is the mask).
 pub(super) fn run_commit(root: &str, m: &[u8], scope: &str, args: &[Arg], force: bool) {
     let m = load_arg("commit", "--match", m);

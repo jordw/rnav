@@ -1,5 +1,5 @@
-//! SymbolInfo and the handwritten_adapt.go adapters, plus Parse/ParseBytes
-//! dispatch (langs.go) for the ported languages.
+//! SymbolInfo and the adapters from each parser's raw symbols, plus the
+//! parse dispatch by extension for every supported language.
 
 use crate::{cpp, rust, zig};
 use crate::{csharp, php, swift};
@@ -58,8 +58,8 @@ fn line_end_byte(offsets: &[u32], line: i64, src_len: usize) -> u32 {
     offsets[line as usize]
 }
 
-/// The *ToSymbolInfo adapters (all identical bar Go's ParentIndex = -1, which
-/// the Go port encodes in RawSym.parent).
+/// Raw symbols to SymbolInfo (the parent index, -1 for none, comes from
+/// RawSym.parent).
 pub fn to_symbol_info(src: &[u8], syms: Vec<RawSym>) -> Vec<SymbolInfo> {
     if syms.is_empty() {
         return Vec::new();
@@ -163,7 +163,7 @@ pub fn lang_for_path(path: &str) -> Option<Lang> {
     }
 }
 
-/// safeParse: a panicking parser degrades to no symbols.
+/// A panicking parser degrades to no symbols.
 pub fn safe_parse(f: impl FnOnce() -> Vec<SymbolInfo> + std::panic::UnwindSafe) -> Vec<SymbolInfo> {
     std::panic::catch_unwind(f).unwrap_or_default()
 }
@@ -197,7 +197,7 @@ pub fn parse_lang_raw(lang: Lang, src: &[u8]) -> Vec<SymbolInfo> {
     }
 }
 
-/// yamlToSymbolInfo's lineSpanSymbol: ParentIndex -1, no receiver.
+/// YAML symbols as raw symbols: parent -1, no receiver.
 fn yaml_raw(syms: Vec<yaml::YamlSymbol>) -> Vec<RawSym> {
     syms.into_iter()
         .map(|s| RawSym {
@@ -211,7 +211,7 @@ fn yaml_raw(syms: Vec<yaml::YamlSymbol>) -> Vec<RawSym> {
         .collect()
 }
 
-/// Parse (langs.go): dispatch by extension.
+/// Parses by extension.
 pub fn parse(path: &str, src: &[u8]) -> Vec<SymbolInfo> {
     match lang_for_path(path) {
         Some(l) => parse_lang(l, src),
@@ -219,14 +219,14 @@ pub fn parse(path: &str, src: &[u8]) -> Vec<SymbolInfo> {
     }
 }
 
-/// ParseBytes: Parse plus receiver resolution.
+/// parse plus receiver resolution.
 pub fn parse_bytes(path: &str, src: &[u8]) -> Vec<SymbolInfo> {
     let mut syms = parse(path, src);
     resolve_receivers(&mut syms);
     syms
 }
 
-/// rubyToSymbolInfo: "module" becomes "class".
+/// Ruby symbols as raw symbols: "module" becomes "class".
 fn ruby_raw(r: ruby::RubyResult) -> Vec<RawSym> {
     let f = |s: ruby::RubySymbol| RawSym {
         typ: if s.typ == "module" { "class" } else { s.typ },
@@ -239,7 +239,7 @@ fn ruby_raw(r: ruby::RubyResult) -> Vec<RawSym> {
     r.symbols.into_iter().map(f).collect()
 }
 
-/// erbToSymbolInfo (lineSpanSymbol): no parent.
+/// ERB symbols as raw symbols: no parent.
 fn erb_raw(syms: Vec<erb::ERBSymbol>) -> Vec<RawSym> {
     let f = |s: erb::ERBSymbol| RawSym {
         typ: s.typ,

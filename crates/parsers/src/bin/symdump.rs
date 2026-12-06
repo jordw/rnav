@@ -1,5 +1,6 @@
-//! Rust side of the differential oracle: same input (paths on stdin) and
-//! byte-identical output format as internal/codeindex/ondemand/cmd/symdump.
+//! The parser dump: the symbols of each file named on stdin, one JSON line
+//! per file, in the symdump golden corpus's format (`-bench N` times the
+//! parsers per language instead).
 use parsers::lua;
 use parsers::ruby;
 use parsers::types::{lang_for_path, parse_bytes, parse_lang, Lang};
@@ -147,9 +148,9 @@ fn dump(out: &mut Vec<u8>, path: &str, src: &[u8]) {
     out.push(b'\n');
 }
 
-/// Go grows goroutine stacks up to 1 GiB; the TS parser recurses (template
-/// `${`, JSX, patterns) as deep as the input nests. Run on a thread with the
-/// same budget so deep input degrades like Go instead of aborting at 8 MiB.
+/// The TS parser recurses (template `${`, JSX, patterns) as deep as the
+/// input nests. Run on a thread with a 1 GiB stack so deep input degrades
+/// instead of aborting at 8 MiB.
 fn main() {
     std::thread::Builder::new().stack_size(1 << 30).spawn(real_main).unwrap().join().unwrap();
 }

@@ -1,7 +1,6 @@
-//! `rnav changed`: port of internal/dispatch/changed.go. Symbols added,
-//! removed and modified between two revisions, or a revision and the
-//! working tree, from git subprocesses (run as Go runs them: goexec.rs) and
-//! the parsers crate (ondemand.ParseBytes).
+//! `rnav changed`: symbols added, removed and modified between two
+//! revisions, or a revision and the working tree, from git subprocesses (run
+//! as Go's os/exec runs them: goexec.rs) and the parsers crate.
 //!
 //! Strings are `bstr` strings: git's paths (`core.quotepath=off`, raw
 //! bytes), symbol names and source lines stay byte for byte.
@@ -19,7 +18,7 @@ fn emit(buf: &mut Vec<u8>, s: &str) {
     buf.extend_from_slice(&bstr::dec(s));
 }
 
-/// takeFlagValue: every `flag value` pair removed; the last value.
+/// Every `flag value` pair removed; the last value.
 fn take_flag_value(args: Vec<String>, flag: &str) -> (Vec<String>, String) {
     let mut rest = Vec::new();
     let mut value = String::new();
@@ -36,7 +35,7 @@ fn take_flag_value(args: Vec<String>, flag: &str) -> (Vec<String>, String) {
     (rest, value)
 }
 
-/// gitIn(dir, "", args...): git -c core.quotepath=off, stdin a closed pipe;
+/// Runs git in dir: git -c core.quotepath=off, stdin a closed pipe;
 /// on failure git's stderr, else the exec error.
 fn git(dir: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     let mut argv = vec!["git".to_string(), "-c".to_string(), "core.quotepath=off".to_string()];
@@ -92,7 +91,7 @@ fn or_head(r: &str) -> String {
     }
 }
 
-/// parseChangedSpec.
+/// The revisions to compare, from `--since` and the positional argument.
 fn parse_spec(top: &str, since: &str, args: &[String]) -> Result<Spec, String> {
     let mut pos = Vec::new();
     for a in args {
@@ -239,7 +238,7 @@ impl SymChange {
     }
 }
 
-/// splitZ: trailing NULs trimmed, then split on NUL.
+/// Trailing NULs trimmed, then split on NUL.
 fn split_z(b: &[u8]) -> Vec<String> {
     let mut end = b.len();
     while end > 0 && b[end - 1] == 0 {
@@ -251,7 +250,7 @@ fn split_z(b: &[u8]) -> Vec<String> {
     b[..end].split(|&c| c == 0).map(bstr::enc).collect()
 }
 
-/// parseNameStatus.
+/// The changed files of `git diff --name-status -z` output.
 fn parse_name_status(out: &[u8]) -> Vec<FileChange> {
     let toks = split_z(out);
     let mut files = Vec::new();
@@ -309,7 +308,7 @@ fn atoi(s: &str) -> i64 {
     }
 }
 
-/// parseNumstat, keyed by the new path.
+/// `git diff --numstat -z` output, keyed by the new path.
 fn parse_numstat(out: &[u8]) -> HashMap<String, (i64, i64, bool)> {
     let toks = split_z(out);
     let mut m = HashMap::new();
@@ -343,7 +342,7 @@ fn count_lines(b: &[u8]) -> i64 {
     n
 }
 
-/// os.ReadFile with Go's error text.
+/// Reads a file; errors carry Go's os.ReadFile error text.
 fn read_file(p: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let mut f = crate::fsx::open(bstr::os(p)).map_err(|e| format!("open {p}: {}", goexec::errno_text(&e)))?;
@@ -360,7 +359,7 @@ fn file_scoped(p: &str) -> bool {
     matches!(parsers::types::lang_for_path(p), Some(parsers::types::Lang::Yaml | parsers::types::Lang::ERB))
 }
 
-/// collectChanges.
+/// The changed files between the revisions, with line counts and symbol changes.
 fn collect_changes(top: &str, spec: &Spec) -> Result<Vec<FileChange>, String> {
     let diff = ["diff", "--no-ext-diff", "--no-color", "-M", "-z"];
     let mut revs = vec![spec.base.as_str()];
@@ -419,7 +418,8 @@ fn collect_changes(top: &str, spec: &Spec) -> Result<Vec<FileChange>, String> {
     Ok(files)
 }
 
-/// linkMoves.
+/// Links a symbol removed from one file and added to another (one of each
+/// per key) as a move.
 fn link_moves(files: &mut [FileChange]) {
     let mut added: HashMap<String, Vec<(usize, usize)>> = HashMap::new();
     let mut removed: HashMap<String, Vec<(usize, usize)>> = HashMap::new();
@@ -453,7 +453,8 @@ struct SymRec {
     own: Vec<Vec<u8>>,
 }
 
-/// symbolRecs.
+/// A file's symbols with their qualified keys and own lines (nested symbols'
+/// lines cut out, trailing blanks trimmed).
 fn symbol_recs(path: &str, src: Option<&[u8]>) -> Vec<SymRec> {
     let Some(src) = src else { return Vec::new() };
     let syms = crate::extract::parse_symbols(path, src);
@@ -508,7 +509,7 @@ fn symbol_recs(path: &str, src: Option<&[u8]>) -> Vec<SymRec> {
     recs
 }
 
-/// qualifiedName.
+/// A symbol's name qualified by its parents (or its receiver).
 fn qualified_name(syms: &[parsers::SymbolInfo], i: usize) -> String {
     let mut names = vec![bstr::enc(&syms[i].name)];
     let mut cur = syms[i].parent_index;
@@ -524,7 +525,8 @@ fn qualified_name(syms: &[parsers::SymbolInfo], i: usize) -> String {
     names.join(".")
 }
 
-/// diffSymbols.
+/// The symbol changes between two versions of a file: added, then
+/// modified, then removed.
 fn diff_symbols(old_path: &str, old_src: Option<&[u8]>, new_path: &str, new_src: Option<&[u8]>) -> Vec<SymChange> {
     let olds = symbol_recs(old_path, old_src);
     let news = symbol_recs(new_path, new_src);
@@ -581,7 +583,7 @@ fn diff_symbols(old_path: &str, old_src: Option<&[u8]>, new_path: &str, new_src:
     added
 }
 
-/// lineDiff: lines added and removed going from a to b (LCS).
+/// Lines added and removed going from a to b (LCS).
 fn line_diff(a: &[Vec<u8>], b: &[Vec<u8>]) -> (i64, i64) {
     let (mut a, mut b) = (a, b);
     while !a.is_empty() && !b.is_empty() && a[0] == b[0] {
@@ -637,7 +639,7 @@ fn in_note(scope: &str) -> String {
     }
 }
 
-/// writeJSON(changedJSON(f)): one line, fields in struct order, omitempty.
+/// One file's JSON line, fields in a fixed order, empty ones omitted.
 fn write_json(out: &mut Vec<u8>, f: &FileChange, spec: &Spec) {
     let s = |out: &mut Vec<u8>, v: &str| json_string(out, &bstr::dec(v));
     out.extend_from_slice(b"{\"schema\":1,\"status\":");
@@ -703,7 +705,7 @@ fn write_json(out: &mut Vec<u8>, f: &FileChange, spec: &Spec) {
     out.extend_from_slice(b"]}\n");
 }
 
-/// runChanged.
+/// `rnav changed`.
 pub fn run_changed(args: Vec<Vec<u8>>, o: &mut Out) -> Result<(), Exit> {
     let args: Vec<String> = args.iter().map(|a| bstr::enc(a)).collect();
     check_flags("changed", &args, &["--since", "--in"], &["--json"], o)?;
@@ -828,10 +830,9 @@ mod tests {
 }
 
 #[cfg(test)]
-mod go_tests {
+mod cases {
     use super::*;
 
-    /// changed_test.go TestLineDiff.
     #[test]
     fn line_diff_counts() {
         let v = |s: &[&str]| s.iter().map(|x| x.as_bytes().to_vec()).collect::<Vec<_>>();

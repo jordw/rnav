@@ -1,4 +1,4 @@
-//! Port of parse_kotlin.go.
+//! The Kotlin parser.
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT as IC, DEFAULT_IDENT_START as IS};
 use crate::types::RawSym;
 
@@ -48,9 +48,10 @@ pub fn parse_kotlin(src: &[u8]) -> KotlinResult {
     p.result
 }
 
-/// lexkit's ScanInterpolatedString with Kotlin's fixed `"`, `${` and
-/// `SkipBalanced('{', '}', kotlinStringScanner)` callback. Kept local so
-/// the shared lexkit port is untouched.
+/// An interpolated string scan with Kotlin's fixed `"` and `${`, each
+/// interpolation skipped as a balanced `{…}` (`kotlin_string_scanner`
+/// skipping the strings inside). Kept local so the shared lexkit is
+/// untouched.
 fn scan_kotlin_string(s: &mut Scanner) {
     if s.pos >= s.src.len() || s.src[s.pos] != b'"' {
         return;

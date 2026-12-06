@@ -1,9 +1,9 @@
-//! Port of internal/codeindex/walk/gitignore.go: root .gitignore plus lazily
-//! loaded nested ones, last match wins, matched with Go's filepath.Match.
+//! The walk's .gitignore: root .gitignore plus lazily loaded nested ones,
+//! last match wins, matched with Go's filepath.Match.
 //!
-//! `compiled = true` adds the one optimisation the Go-tuned variant in
-//! _gobench also gets: patterns without glob metacharacters, and `*<literal>`
-//! basename patterns, are pre-classified so they skip the generic matcher.
+//! `compiled = true` adds one optimisation: patterns without glob
+//! metacharacters, and `*<literal>` basename patterns, are pre-classified so
+//! they skip the generic matcher.
 //! The result is identical by construction (see `Kind`).
 
 use crate::gomatch;
@@ -21,7 +21,7 @@ enum Kind {
     Generic,
 }
 
-/// Patterns and paths are matched as Go's bytes (a `.gitignore` is read as
+/// Patterns and paths are matched as raw bytes (a `.gitignore` is read as
 /// bytes, paths come `bstr`-encoded and are decoded once per test).
 #[derive(Clone, Debug)]
 pub struct Pattern {
@@ -97,7 +97,8 @@ fn gmatch(p: &[u8], n: &[u8]) -> bool {
     gomatch::match_bytes(p, n).unwrap_or(false)
 }
 
-/// Faithful port of matchPattern.
+/// One pattern against a slash path: `**` spans directories; an anchored
+/// pattern matches the whole path, else the basename or the whole path.
 fn match_pattern(path: &[u8], pattern: &[u8], anchored: bool) -> bool {
     if let Some(i) = find(pattern, b"**") {
         let prefix = pattern[..i].strip_suffix(b"/").unwrap_or(&pattern[..i]);
@@ -141,7 +142,7 @@ fn match_compiled(path: &[u8], p: &Pattern) -> bool {
 }
 
 impl Matcher {
-    /// None when the root .gitignore is missing (callers fall back to DefaultIgnore).
+    /// None when the root .gitignore is missing (callers fall back to DEFAULT_IGNORE).
     pub fn load(root: &Path, compiled: bool) -> Option<Matcher> {
         let patterns = read_ignore_file(&root.join(".gitignore"))?;
         Some(Matcher { root: root.to_path_buf(), patterns, nested: RwLock::new(HashMap::new()), compiled })

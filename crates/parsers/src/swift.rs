@@ -1,4 +1,4 @@
-//! Port of parse_swift.go.
+//! The Swift parser.
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT as IC, DEFAULT_IDENT_START as IS};
 use crate::types::RawSym;
 
@@ -254,7 +254,7 @@ impl<'a> SwiftParser<'a> {
                 self.member_start = false;
                 return;
             }
-            // A failed guard falls through to `_`, like Go's switch.
+            // A failed guard falls through to `_`.
             b"case" if self.current_kind() == Kind::Enum && !self.in_function() => {
                 self.parse_enum_cases();
                 return;

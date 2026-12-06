@@ -1,5 +1,5 @@
-//! Byte-for-byte port of Go's `path/filepath.Match` (Unix flavour: `\` escapes,
-//! `/` separator). rnav's gitignore matcher is built on it, so a port must keep
+//! Go's `path/filepath.Match`, byte for byte (Unix flavour: `\` escapes,
+//! `/` separator). rnav's gitignore matcher is built on it, so it must keep
 //! its quirks (e.g. `[^...]` negation, `*` never crossing `/`, bad pattern =>
 //! no match) or the file set changes.
 

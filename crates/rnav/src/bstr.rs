@@ -1,20 +1,21 @@
-//! Go strings (arbitrary bytes) carried through this crate's `String` APIs.
+//! Byte strings (arbitrary bytes) carried through this crate's `String` APIs.
 //!
-//! This is how the Rust port keeps paths (and argv, env values, git output)
-//! byte-exact end to end: one lossless encoding of Go's bytes as a `String`,
-//! decoded at every boundary (the filesystem, output, the index, sorting).
+//! This is how rnav keeps paths (and argv, env values, git output)
+//! byte-exact end to end: one lossless encoding of the raw bytes as a
+//! `String`, decoded at every boundary (the filesystem, output, the index,
+//! sorting).
 //!
-//! "Go's bytes" for a path are what Go's string holds: the raw bytes on
-//! Unix; on Windows the WTF-8 of the UTF-16 name (Go 1.21+'s
-//! syscall.UTF16ToString: an unpaired surrogate becomes its 3-byte WTF-8
-//! form, ED A0..BF xx), which is also what Rust's `OsStr::as_encoded_bytes`
-//! holds there. Back to the OS, Windows gets Go's encodeWTF16: the WTF-8
-//! surrogates become their code units again, any other invalid byte U+FFFD.
+//! A path's bytes are the raw bytes on Unix; on Windows the WTF-8 of the
+//! UTF-16 name (as Go 1.21+'s syscall.UTF16ToString makes it: an unpaired
+//! surrogate becomes its 3-byte WTF-8 form, ED A0..BF xx), which is also
+//! what Rust's `OsStr::as_encoded_bytes` holds there. Back to the OS,
+//! Windows gets Go's encodeWTF16: the WTF-8 surrogates become their code
+//! units again, any other invalid byte U+FFFD.
 //!
 //! Why a String encoding and not `Vec<u8>`/`OsString` paths: gopath (Clean,
 //! Join, Rel), the gitignore matcher, scopes, symbol addresses, the edit
-//! engine and `verify`/`changed` all work on `&str`, and Go's own path code
-//! only ever looks at ASCII (`/`, `.`, `\`, `:`). The encoding commutes with
+//! engine and `verify`/`changed` all work on `&str`, and the path code only
+//! ever looks at ASCII (`/`, `.`, `\`, `:`). The encoding commutes with
 //! all of that, so only the boundaries change.
 //!
 //! `enc` maps bytes to a String: valid UTF-8 stays as it is, except the 256
@@ -25,9 +26,9 @@
 //! exact inverse of `enc` for every byte string (the old encoding could not
 //! round-trip a name holding U+10FF00..U+10FFFF itself).
 //!
-//! Where Go looks at runes (strings.EqualFold, `%q`, JSON, filepath.Match),
-//! decode first (`dec`, `go_chars`): an invalid byte is then one RuneError of
-//! width 1, as in Go, and a real U+10FFxx is one rune again.
+//! Where Go's library looks at runes (strings.EqualFold, `%q`, JSON,
+//! filepath.Match), decode first (`dec`, `go_chars`): an invalid byte is then
+//! one RuneError of width 1, as in Go, and a real U+10FFxx is one rune again.
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -94,13 +95,13 @@ fn enc_slow(b: &[u8]) -> String {
 }
 
 /// Whether `s` (an `enc` string) may hold markers: false means its bytes are
-/// Go's bytes already.
+/// the raw bytes already.
 #[inline]
 pub fn plain(s: &str) -> bool {
     !s.as_bytes().contains(&MARK_LEAD)
 }
 
-/// Go's bytes for a String made by `enc`.
+/// The raw bytes of a String made by `enc`.
 pub fn dec(s: &str) -> Cow<'_, [u8]> {
     if plain(s) {
         return Cow::Borrowed(s.as_bytes());
@@ -117,17 +118,17 @@ pub fn dec(s: &str) -> Cow<'_, [u8]> {
     Cow::Owned(out)
 }
 
-/// Appends Go's bytes for `s` to `out` (output buffers).
+/// Appends the raw bytes of `s` to `out` (output buffers).
 pub fn put(out: &mut Vec<u8>, s: &str) {
     out.extend_from_slice(&dec(s));
 }
 
-/// Go's string comparison (bytewise) of two `enc` strings.
+/// Bytewise comparison of the raw bytes of two `enc` strings.
 ///
 /// Both strings agree up to their first differing byte `i`, and so does the
 /// character holding it, which starts at the same place `s` (at most 3 bytes
-/// before `i`) in each. If neither character at `s` is a marker, Go's bytes
-/// of the two strings agree up to there too and then differ exactly as the
+/// before `i`) in each. If neither character at `s` is a marker, the raw
+/// bytes of the two strings agree up to there too and then differ exactly as the
 /// encoded ones do; a marker (lead byte 0xF4) anywhere in `i-3..=i` sends the
 /// comparison to the decoded bytes instead.
 pub fn cmp(a: &str, b: &str) -> Ordering {
@@ -141,8 +142,8 @@ pub fn cmp(a: &str, b: &str) -> Ordering {
     x[i..].cmp(&y[i..])
 }
 
-/// The runes Go's `for range` sees in `s`'s bytes: each byte of an invalid
-/// sequence one U+FFFD.
+/// The runes Go's `for range` would see in `s`'s bytes: each byte of an
+/// invalid sequence one U+FFFD.
 pub fn go_chars(s: &str) -> impl Iterator<Item = char> + '_ {
     let b = dec(s);
     let mut i = 0;
@@ -163,12 +164,12 @@ pub fn os(s: &str) -> PathBuf {
 }
 
 /// An `enc` string as an OS string (a path, an argument for a child
-/// process, an env value), as Go converts its string.
+/// process, an env value).
 pub fn to_os(s: &str) -> OsString {
     os_from_bytes(&dec(s))
 }
 
-/// Go's bytes as an OS string (module doc).
+/// Raw bytes as an OS string (module doc).
 pub fn os_from_bytes(b: &[u8]) -> OsString {
     #[cfg(unix)]
     {
@@ -190,7 +191,7 @@ pub fn join(root: &Path, rel: &str) -> PathBuf {
     root.join(os(rel))
 }
 
-/// An OS string as Go sees it, `enc`oded: the raw bytes on Unix, the WTF-8
+/// An OS string's bytes, `enc`oded: the raw bytes on Unix, the WTF-8
 /// bytes on Windows (module doc).
 pub fn from_os(s: &OsStr) -> String {
     if let Some(t) = s.to_str() {
@@ -201,7 +202,7 @@ pub fn from_os(s: &OsStr) -> String {
     enc(&os_bytes(s))
 }
 
-/// An OS string's Go bytes (module doc).
+/// An OS string's raw bytes (module doc).
 pub fn os_bytes(s: &OsStr) -> Cow<'_, [u8]> {
     #[cfg(unix)]
     {
@@ -216,13 +217,13 @@ pub fn os_bytes(s: &OsStr) -> Cow<'_, [u8]> {
     }
 }
 
-/// A path as Go sees it (`from_os` on a Path).
+/// A path's bytes, `enc`oded (`from_os` on a Path).
 pub fn from_path(p: &Path) -> String {
     from_os(p.as_os_str())
 }
 
-/// syscall.encodeWTF16: Go's bytes to UTF-16 for a Windows call. A WTF-8
-/// surrogate (ED A0..BF 80..BF) becomes that code unit, any other invalid
+/// As Go's syscall.encodeWTF16: raw bytes to UTF-16 for a Windows call. A
+/// WTF-8 surrogate (ED A0..BF 80..BF) becomes that code unit, any other invalid
 /// byte U+FFFD. Exposed on every host for the unit tests.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
 pub fn encode_wtf16(b: &[u8]) -> Vec<u16> {
@@ -252,7 +253,7 @@ pub fn encode_wtf16(b: &[u8]) -> Vec<u16> {
     out
 }
 
-/// syscall.decodeWTF16: UTF-16 from a Windows call to Go's bytes.
+/// As Go's syscall.decodeWTF16: UTF-16 from a Windows call to raw bytes.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
 pub fn decode_wtf16(s: &[u16]) -> Vec<u8> {
     let mut out = Vec::with_capacity(s.len());
@@ -318,7 +319,7 @@ mod tests {
         assert!(cmp(&enc(b"a\x80"), &enc("a\u{e9}".as_bytes())) == Ordering::Less);
         assert!(cmp(&enc(b"a\xff"), &enc("a\u{e9}".as_bytes())) == Ordering::Greater);
         assert!(cmp(&enc("\u{10FFFF}".as_bytes()), &enc(b"\xf5")) == Ordering::Less);
-        // cmp agrees with Go's bytewise order on every pair of a mixed set.
+        // cmp agrees with the bytewise order on every pair of a mixed set.
         let set: Vec<Vec<u8>> = [
             &b""[..],
             b"a",
@@ -354,7 +355,7 @@ mod tests {
     }
 
     /// Random strings over the bytes that make markers, partial sequences
-    /// and real characters: enc/dec round-trip, cmp is Go's order.
+    /// and real characters: enc/dec round-trip, cmp is the bytewise order.
     #[test]
     fn random_pairs() {
         const AB: &[u8] = &[b'a', b'/', 0x80, 0x8f, 0xbd, 0xbf, 0xa0, 0xa9, 0xc3, 0xe2, 0xed, 0xf4, 0xf5, 0xff];
@@ -382,7 +383,7 @@ mod tests {
 
     #[test]
     fn wtf16() {
-        // Go's syscall wtf8 tests: lone surrogates round-trip, pairs join.
+        // The cases of Go's syscall wtf8 tests: lone surrogates round-trip, pairs join.
         let w: Vec<u16> = vec![0x61, 0xD800, 0x62, 0xDC00, 0xD83D, 0xDE00, 0xDFFF];
         let b = decode_wtf16(&w);
         assert_eq!(b, [&b"a\xed\xa0\x80b\xed\xb0\x80"[..], "\u{1F600}".as_bytes(), b"\xed\xbf\xbf"].concat());

@@ -1,15 +1,14 @@
-//! Port of the signature half of internal/codeindex/ondemand
-//! (signatures.go: ExtractSignatureFromSource and the per-language
-//! signature rules; blockscan.go: firstTopLevelBrace; lexkit's
-//! CFamilyStrings). `focus <file>` prints these, one line per symbol.
+//! Symbol signatures: the per-language signature rules, the top-level brace
+//! scan and C-family string skipping. `focus <file>` prints these, one line
+//! per symbol.
 //!
-//! Everything works on bytes, as Go's strings do: a file that is not UTF-8
-//! slices and trims the same way.
+//! Everything works on bytes: a file that is not UTF-8 slices and trims the
+//! same way.
 
 use crate::gocompat::{decode_rune, is_space, trim_space};
 use parsers::lexkit::Scanner;
 
-/// lexkit.CFamilyStrings: "…" and '…' literals, `…` raw strings, // and
+/// Skips C-family "…" and '…' literals, `…` raw strings, // and
 /// /* */ comments.
 pub(crate) fn cfamily_strings(s: &mut Scanner) -> bool {
     match s.peek() {
@@ -44,7 +43,7 @@ pub(crate) fn cfamily_strings(s: &mut Scanner) -> bool {
     }
 }
 
-/// firstTopLevelBrace: the first '{' outside strings and comments.
+/// The first '{' outside strings and comments.
 pub fn first_top_level_brace(body: &[u8]) -> Option<usize> {
     let mut s = Scanner::new(body);
     while !s.eof() {
@@ -59,7 +58,7 @@ pub fn first_top_level_brace(body: &[u8]) -> Option<usize> {
     None
 }
 
-/// filepath.Ext (case kept, as ExtractSignatureFromSource uses it).
+/// filepath.Ext (case kept, as `from_source` uses it).
 pub fn path_ext(p: &str) -> &str {
     let b = p.as_bytes();
     let mut i = b.len();
@@ -191,7 +190,7 @@ fn python_signature(body: &[u8]) -> Vec<u8> {
     sig.join(&b"\n"[..])
 }
 
-/// ExtractSignatureFromSource(sym, src) for a symbol of `file` (abs path).
+/// The signature of a symbol of `file` (abs path), from the file's source.
 pub fn from_source(file: &str, typ: &str, name: &[u8], start: u32, end: u32, src: &[u8]) -> Vec<u8> {
     if end as usize > src.len() || start > end {
         return [typ.as_bytes(), b" ", name].concat();
@@ -206,7 +205,7 @@ pub fn from_source(file: &str, typ: &str, name: &[u8], start: u32, end: u32, src
     }
 }
 
-/// dispatch.oneLine: the first line, trimmed.
+/// The first line, trimmed.
 pub fn one_line(s: &[u8]) -> &[u8] {
     trim_space(first_line(s))
 }
@@ -233,7 +232,6 @@ mod tests {
     }
 }
 
-// Go test port (docs/port/GO-TESTS.md).
 #[cfg(test)]
-#[path = "gotests_blockscan.rs"]
-mod gotests_blockscan;
+#[path = "blockscan_cases.rs"]
+mod blockscan_cases;

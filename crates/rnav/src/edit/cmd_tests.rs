@@ -1,7 +1,5 @@
-//! internal/dispatch's tests of the edit commands' helpers (dispatch_test.go,
-//! addr_test.go, scoped_test.go, symdoc_test.go, symedit_test.go,
-//! report_test.go, guards_test.go), ported where the helper has a Rust twin
-//! here. Whole-command behaviour is in tests/cmd_edit.rs.
+//! Tests of the edit commands' helpers. Whole-command behaviour is in
+//! tests/cmd_edit.rs.
 use super::*;
 
 fn a(v: &[&str]) -> Vec<Arg> {
@@ -90,10 +88,10 @@ fn in_note_and_excerpt() {
     assert_eq!(excerpt("x".repeat(70).as_bytes()), format!("\"{}…\"", "x".repeat(60)).as_bytes());
 }
 
-/// TestLoadArg's non-exiting paths (a missing @file exits 2: tests/cmd_edit.rs).
+/// load_arg's non-exiting paths (a missing @file exits 2: tests/cmd_edit.rs).
 #[test]
 fn load_arg_cases() {
-    let s = txn::go_tests::Scratch::new("loadarg");
+    let s = txn::cases::Scratch::new("loadarg");
     let path = s.file("body.txt", b"loaded\n");
     for (input, want) in [
         ("literal".to_string(), "literal".to_string()),
@@ -121,7 +119,7 @@ fn starts_with_leading_line_cases() {
     }
 }
 
-/// TestLeadingStart_StopsAtPreprocessor.
+/// A symbol's leading comment block stops at a preprocessor line.
 #[test]
 fn leading_start_stops_at_preprocessor() {
     let lines = split_lines(b"#include <x.h>\n// doc\nint f(void);\n");
@@ -180,7 +178,7 @@ fn five_funcs(body: [&str; 5]) -> String {
     b
 }
 
-/// TestSrcSymbol: a batch edit's line resolves in the text it was counted in.
+/// A batch edit's line resolves in the text it was counted in.
 #[test]
 fn src_symbol_cases() {
     let src = five_funcs(["1", "2", "3", "4", "5"]);
@@ -188,16 +186,16 @@ fn src_symbol_cases() {
     assert_eq!(src_symbol("p.go", src.as_bytes(), 1), b"");
 }
 
-/// TestRepoRootAndRebase, the repoRoot half (the rebase half runs from a
-/// subdirectory: tests/cmd_edit.rs).
+/// Finding the repo root (rebasing paths from a subdirectory is tested in
+/// tests/cmd_edit.rs).
 #[test]
 fn repo_root_cases() {
-    let s = txn::go_tests::Scratch::new("root");
+    let s = txn::cases::Scratch::new("root");
     let sub = OS.join(&[&s.0, "sub", "deep"]);
     std::fs::create_dir_all(OS.join(&[&s.0, ".git"])).unwrap();
     std::fs::create_dir_all(&sub).unwrap();
     assert_eq!(repo_root(&sub), s.0);
-    let nogit = txn::go_tests::Scratch::new("nogit");
+    let nogit = txn::cases::Scratch::new("nogit");
     // A scratch dir under the system temp dir: no .git above it.
     assert_eq!(repo_root(&nogit.0), nogit.0);
 }

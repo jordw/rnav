@@ -1,15 +1,12 @@
-//! Port of internal/loops: iteration constructs found lexically, so a search
+//! Iteration constructs found lexically, so a search
 //! hit can say whether it runs once or once per item (`[in loop: …]`).
 //!
-//! One file per Go file, folded into one module: `Analyze` and `lang`
-//! (loops.go), `scanBrace` and the JSX stepping (brace.go), `scanRuby`
-//! (ruby.go), `scanPython` (python.go) and `erbToRuby` (erb.go). Names and
-//! the order of every check follow the Go code; checked against Go's
-//! `loops.Analyze` over whole corpora with `rnav __symdump` vs
-//! `tools/rsoracle` (docs/port/SPIKE-step2-files.md).
+//! `analyze` and `lang`, then one scanner per family: `scan_brace` (C-like
+//! and JS, with the JSX stepping), `scan_ruby`, `scan_python` and
+//! `erb_to_ruby` for ERB.
 use parsers::lexkit::{Scanner, DEFAULT_IDENT_CONT as CONT, DEFAULT_IDENT_START as START};
 
-/// loops.Loop. Lines and columns are 1-based; columns are byte offsets.
+/// One loop. Lines and columns are 1-based; columns are byte offsets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loop {
     pub kind: String,
@@ -20,7 +17,7 @@ pub struct Loop {
 }
 
 impl Loop {
-    /// Loop.Contains.
+    /// Whether the loop's span holds (line, col).
     pub fn contains(&self, line: i64, col: i64) -> bool {
         if line < self.line || line > self.end_line {
             return false;
@@ -41,7 +38,7 @@ impl Loop {
     }
 }
 
-/// Info.At: the innermost loop containing any of `cols` on `line` (empty
+/// The innermost loop containing any of `cols` on `line` (empty
 /// cols: position unknown), and how many loops contain it.
 pub fn at<'a>(loops: &'a [Loop], line: i64, cols: &[i64]) -> Option<(&'a Loop, i64)> {
     let zero = [0i64];
@@ -78,8 +75,8 @@ pub enum Lang {
     Python,
 }
 
-/// loops.lang: by base name (filepath.Base: `\` separates too on Windows),
-/// then by filepath.Ext (case-sensitive).
+/// A file's language: by base name (filepath.Base: `\` separates too on
+/// Windows), then by filepath.Ext (case-sensitive).
 pub fn lang(path: &[u8]) -> Option<Lang> {
     let base = match path.iter().rposition(|&b| crate::gopath::OS.is_sep(b)) {
         Some(i) => &path[i + 1..],
@@ -106,7 +103,7 @@ pub fn lang(path: &[u8]) -> Option<Lang> {
     }
 }
 
-/// loops.Analyze, for a file whose `lang` is known.
+/// The loops of a file whose `lang` is known.
 pub fn analyze(l: Lang, src: &[u8]) -> Vec<Loop> {
     let mut loops = match l {
         Lang::Ruby => scan_ruby(src),
@@ -120,7 +117,7 @@ pub fn analyze(l: Lang, src: &[u8]) -> Vec<Loop> {
     loops
 }
 
-/// lineTable: byte offset to 1-based (line, col).
+/// Byte offset to 1-based (line, col).
 struct LineTable(Vec<usize>);
 
 impl LineTable {
@@ -160,7 +157,7 @@ fn is_alnum(c: u8) -> bool {
     c.is_ascii_alphanumeric()
 }
 
-/// Scanner.PeekAt with a signed offset (0 out of range).
+/// `Scanner::peek_at` with a signed offset (0 out of range).
 fn peek_rel(s: &Scanner, n: isize) -> u8 {
     let i = s.pos as isize + n;
     if i < 0 || i as usize >= s.src.len() {
@@ -170,7 +167,8 @@ fn peek_rel(s: &Scanner, n: isize) -> u8 {
     }
 }
 
-/// lexkit.CFamilyStrings (the cases scanBrace reaches it with).
+/// Skips a C-family string or comment (the cases `scan_brace` reaches it
+/// with).
 fn cfamily_strings(s: &mut Scanner) -> bool {
     match s.peek() {
         b'"' => {
@@ -374,7 +372,7 @@ impl<'a> Brace<'a> {
     }
 }
 
-/// scanBrace.
+/// The loops of a brace language (C-like, JS, JSX).
 fn scan_brace(src: &[u8], mode: Mode) -> Vec<Loop> {
     let js = mode != Mode::C;
     let jsx = mode == Mode::Jsx;
@@ -630,7 +628,7 @@ fn next_non_space_at(src: &[u8], mut i: usize) -> u8 {
     }
 }
 
-/// extendedRegexEnd: just past the `/#`, or None (Go's -1).
+/// Just past the `/#` ending an extended regex, or None.
 fn extended_regex_end(src: &[u8], mut i: usize) -> Option<usize> {
     i += 1;
     while i < src.len() {
@@ -665,7 +663,7 @@ fn regex_closes_on_line(src: &[u8], mut i: usize) -> bool {
     false
 }
 
-/// jsStringEnd: (end, ok).
+/// The end of a JS string literal: (end, ok).
 fn js_string_end(src: &[u8], mut i: usize) -> (usize, bool) {
     let q = src[i];
     i += 1;
@@ -693,7 +691,7 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     (0..=hay.len() - needle.len()).find(|&i| &hay[i..i + needle.len()] == needle)
 }
 
-/// jsxScan.
+/// Steps through JSX from `i`, updating `st`.
 fn jsx_scan(src: &[u8], mut i: usize, st: &mut JsxState) -> (usize, JsxResult) {
     while i < src.len() {
         let c = src[i];
@@ -763,7 +761,7 @@ fn jsx_scan(src: &[u8], mut i: usize, st: &mut JsxState) -> (usize, JsxResult) {
     (src.len(), JsxResult::Fail)
 }
 
-/// jsxLooksLikeTag.
+/// Whether the `<` at `i` starts a JSX tag (not a type parameter list).
 fn jsx_looks_like_tag(src: &[u8], mut i: usize) -> bool {
     i += 1;
     if i < src.len() && src[i] == b'>' {
@@ -910,7 +908,8 @@ struct Rb<'a> {
     heredocs: Vec<Vec<u8>>,
 }
 
-/// lexkit.ScanInterpolatedString with Ruby's `#{` and rbSkipInterp.
+/// An interpolated string with Ruby's `#{`, the code inside skipped by
+/// `rb_skip_interp`.
 fn rb_scan_interp_string(s: &mut Scanner, quote: u8) {
     if s.pos >= s.src.len() || s.src[s.pos] != quote {
         return;
@@ -943,7 +942,7 @@ fn rb_scan_interp_string(s: &mut Scanner, quote: u8) {
     }
 }
 
-/// rbSkipInterp.
+/// Skips the code of a `#{…}` interpolation, up to its closing brace.
 fn rb_skip_interp(s: &mut Scanner) {
     let mut depth = 1;
     while !s.eof() && depth > 0 {
@@ -1541,7 +1540,7 @@ impl<'a> Rb<'a> {
     }
 }
 
-/// endlessDef.
+/// Whether the rest of a `def` line is an endless method (`def f = …`).
 fn endless_def(rest: &[u8]) -> bool {
     let rest = match rest.iter().position(|&b| b == b'\n') {
         Some(i) => &rest[..i],
@@ -1657,7 +1656,7 @@ fn brackets_balanced(s: &[u8]) -> bool {
     d == 0
 }
 
-/// scanPython.
+/// The loops of a Python file.
 fn scan_python(src: &[u8]) -> Vec<Loop> {
     let lines: Vec<&[u8]> = src.split(|&b| b == b'\n').collect();
     let mut in_triple: Option<&[u8]> = None;
@@ -1735,7 +1734,8 @@ fn scan_python(src: &[u8]) -> Vec<Loop> {
 
 // -------------------------------------------------------------------- erb
 
-/// erbToRuby.
+/// An ERB file as Ruby: the code inside `<% %>` kept, everything else
+/// blanked (newlines kept, so positions stay).
 fn erb_to_ruby(src: &[u8]) -> Vec<u8> {
     let mut out: Vec<u8> = src.iter().map(|&b| if b == b'\n' { b'\n' } else { b' ' }).collect();
     let s = src;
@@ -1798,4 +1798,4 @@ mod tests {
 }
 
 #[cfg(test)]
-mod gotests;
+mod cases;

@@ -1,6 +1,4 @@
-//! internal/edit's diff tests, ported (spans_test.go, diff_test.go). Go's
-//! DiffPreview had no caller outside its tests and has no Rust twin; its
-//! header and hunk checks are made on UnifiedDiff, which every diff uses.
+//! The changed-line spans and the unified diff (its headers and hunks).
 use super::*;
 
 fn spans(v: &[(usize, usize)]) -> Vec<LineSpan> {

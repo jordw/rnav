@@ -1,7 +1,5 @@
-//! Ports of internal/codeindex/ondemand crlf_test.go (CRLF and LF outlines
-//! agree) and receiver_test.go (methods carry their type as receiver; Go's
-//! test goes through OnDemand.GetSymbolsByFile, which is Parse plus
-//! resolveReceivers: `parse_bytes` here).
+//! CRLF and LF outlines agree, and methods carry their type as receiver
+//! (through `parse_bytes`, which resolves receivers).
 use parsers::{parse, parse_bytes, SymbolInfo};
 use std::path::Path;
 
@@ -24,9 +22,9 @@ fn replace(src: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     out
 }
 
-/// TestParseCRLFMatchesLF: every parser yields the same outline (names,
-/// kinds, receivers, line spans and, modulo '\r', bodies) for a file with
-/// CRLF line endings as for its LF twin.
+/// Every parser yields the same outline (names, kinds, receivers, line spans
+/// and, modulo '\r', bodies) for a file with CRLF line endings as for its LF
+/// twin.
 #[test]
 fn parse_crlf_matches_lf() {
     let mut files: Vec<_> = std::fs::read_dir(testdata("crlf")).unwrap().map(|e| e.unwrap().path()).collect();
@@ -108,8 +106,8 @@ const RECEIVER_FILES: [(&str, &str); 8] = [
     ),
 ];
 
-/// TestReceiverPopulated: per file, the named symbols' receivers ("" for a
-/// non-method); the first symbol of each name is checked, as Go's loop does.
+/// Per file, the named symbols' receivers ("" for a non-method); the first
+/// symbol of each name is checked.
 #[test]
 fn receiver_populated() {
     let checks: [(&str, &[(&str, &str)]); 8] = [

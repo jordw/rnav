@@ -1,7 +1,6 @@
-//! internal/structedit's tests (set_test.go, set_fuzz_test.go), ported: every
-//! TestSetJSON/TestSetYAML case with its splice-only and still-parses checks,
-//! TestSetNotFound, TestParsePath, and FuzzSet's properties over its seeds and
-//! seeded random mutations of them (a fixed-seed loop instead of Go's fuzzer).
+//! structedit's tests: the JSON and YAML set cases with their splice-only
+//! and still-parses checks, not-found errors, path round trips, and the
+//! fuzz properties over their seeds and fixed-seed random mutations of them.
 use super::*;
 
 fn op(path: &str, value: &str) -> Op {
@@ -17,7 +16,7 @@ fn op_delete(path: &str) -> Op {
     Op { delete: true, ..op(path, "") }
 }
 
-/// runCases: Set, Apply, the bytes outside the splice unchanged, the result
+/// Set, apply, the bytes outside the splice unchanged, the result
 /// still parses in its format.
 fn run_cases(f: Format, cases: &[(&str, &str, Op, String)]) {
     for (name, src, op, want) in cases {
@@ -371,7 +370,7 @@ fn parse_path_round_trip() {
     }
 }
 
-// ------------------------------------------------------------ FuzzSet
+// ------------------------------------------------------ fuzz properties
 
 /// A JSON value as encoding/json decodes it into `any` (numbers as f64,
 /// objects keyed by string), with a decoder of its own so the model does not
@@ -389,7 +388,7 @@ enum J {
 struct Dec<'a> {
     s: &'a [u8],
     i: usize,
-    /// Set when an object repeats a key (jsonUniqueKeys).
+    /// Set when an object repeats a key.
     dup: bool,
 }
 
@@ -528,7 +527,8 @@ fn decode(src: &[u8]) -> Option<(J, bool)> {
     Some((v, !d.dup))
 }
 
-/// modelSet.
+/// The model of a set or delete (`v` None) by key path on the decoded
+/// document; false when the path does not lead to a key.
 fn model_set(doc: &mut J, keys: &[String], v: Option<J>) -> bool {
     let J::Obj(m) = doc else { return false };
     if keys.len() == 1 {
@@ -547,7 +547,7 @@ fn model_set(doc: &mut J, keys: &[String], v: Option<J>) -> bool {
     }
 }
 
-/// One FuzzSet input: the properties Go's fuzz target checks.
+/// One fuzz input: the properties every set must keep.
 fn fuzz_set_one(src: &[u8], path: &str, value: &str, flags: u8) {
     if src.len() > 4096 || path.len() > 128 || value.len() > 256 {
         return;
@@ -652,8 +652,7 @@ impl Rng {
     }
 }
 
-/// FuzzSet: the seeds, then seeded mutations of documents, paths, values and
-/// flags (Go's fuzzer explored the same space from the same seeds).
+/// The seeds, then seeded mutations of documents, paths, values and flags.
 #[test]
 fn fuzz_set_properties() {
     let seeds = fuzz_seeds();

@@ -55,7 +55,7 @@ pub struct Spec<'a> {
     /// Some: Cmd.Env = os.Environ() + these (the PWD rule does not apply).
     /// None: Cmd.Env = nil.
     pub env: Option<&'a [(String, String)]>,
-    /// Windows: Cmd.SysProcAttr.CmdLine for `cmd.exe` (cmdExeCommand); the
+    /// Windows: Cmd.SysProcAttr.CmdLine for `cmd.exe` (verify's `run_cmd_exe`); the
     /// arguments after the program are this line, raw.
     pub raw_tail: Option<&'a str>,
     /// stdin: None is nil (the null device), Some is a strings.Reader.

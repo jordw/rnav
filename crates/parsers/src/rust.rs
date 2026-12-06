@@ -1,4 +1,4 @@
-//! Port of parse_rust.go.
+//! The Rust parser.
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT as IC, DEFAULT_IDENT_START as IS};
 use crate::types::RawSym;
 
@@ -121,7 +121,7 @@ fn scan_rust_raw_string(s: &mut Scanner) {
     }
 }
 
-/// isCfgMacro: cfg-family macro names whose body is normal Rust code.
+/// Cfg-family macro names whose body is normal Rust code.
 fn is_cfg_macro(w: &[u8]) -> bool {
     if w == b"cfg" || w == b"cfg_if" || w == b"cfg_attr" {
         return true;

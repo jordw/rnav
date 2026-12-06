@@ -1,8 +1,8 @@
-//! The shared index under RNAV_HOME, end to end, ported from the root Go
-//! tests index_compat_e2e_test.go and index_textonly_e2e_test.go. The header
-//! is decoded here on its own (the store format: magic, version 4, counts
-//! and offsets, flags at 68 with bit 0 = symbol table complete), so a test
-//! does not trust the reader it checks.
+//! The shared index under RNAV_HOME, end to end: an incompatible or corrupt
+//! index is rebuilt, and a repo without symbols is built once and then
+//! reused. The header is decoded here on its own (the store format: magic,
+//! version 4, counts and offsets, flags at 68 with bit 0 = symbol table
+//! complete), so a test does not trust the reader it checks.
 mod common;
 use common::*;
 use std::path::Path;

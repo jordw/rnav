@@ -1,7 +1,6 @@
-//! internal/dispatch's verify tests (verify_test.go, verify_effects_test.go,
-//! verify_shell_test.go), ported where tests.rs above had not already. The
-//! check-command priority (TestVerifyCommand_Priority) reads the process
-//! environment, so it is a CLI test: tests/cmd_verify.rs.
+//! The verify tests not already in tests.rs above: detection, related tests,
+//! side effects, failure parsing and the shell. The check-command priority
+//! reads the process environment, so it is a CLI test: tests/cmd_verify.rs.
 use super::*;
 
 struct Dir(String);
@@ -12,7 +11,7 @@ impl Dir {
         let d = std::env::temp_dir().join(format!("rnav-vt-{tag}-{}-{n}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
-        // filepath.EvalSymlinks, as Go's tests do (not fs::canonicalize's \\?\ form).
+        // filepath.EvalSymlinks's form (not fs::canonicalize's \\?\ form).
         Dir(crate::gopath::eval_symlinks(&bstr::from_os(d.as_os_str())).unwrap())
     }
     fn write(&self, rel: &str, body: &[u8]) {
@@ -222,9 +221,8 @@ fn log_tail_cases() {
     assert_eq!(log_tail(out, 2, "/p"), "… (2 earlier line(s) omitted; full log: /p)\nc\nd\n".as_bytes());
 }
 
-/// TestRunSteps: steps run in order, the first failure stops the check with
-/// its output kept, and the step after it never runs. (Go runs its own test
-/// binary as the portable command; sh stands in here.)
+/// Steps run in order, the first failure stops the check with its output
+/// kept, and the step after it never runs.
 #[cfg(unix)]
 #[test]
 fn run_steps_stops_at_first_failure() {
@@ -244,7 +242,7 @@ fn run_steps_stops_at_first_failure() {
     assert!(fs::metadata(&marker).is_err(), "the step after a failure ran");
 }
 
-/// scoped_test.go TestShellAddr: an address is shell-quoted only when it
+/// An address is shell-quoted only when it
 /// needs it.
 #[test]
 fn shell_addr_cases() {

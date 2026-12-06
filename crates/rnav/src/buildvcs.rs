@@ -1,16 +1,14 @@
-//! `rnav version`'s string, computed at build time exactly as the Go rnav's
-//! is (main.go's versionString over -ldflags and debug.ReadBuildInfo).
+//! `rnav version`'s string, computed at build time.
 //!
 //! build.rs includes this file (`#[path]`) and bakes the result into the
 //! binary as RNAV_VERSION_STRING; the crate includes it too, for its tests and
-//! the `__buildvcs` hook (scripts/rs-version-check runs both against `go
-//! build` on scratch repositories). It uses std only.
+//! the `__buildvcs` hook (scripts/rs-version-check). It uses std only.
 //!
-//! - **Release builds** set `RNAV_VERSION=<tag>` (scripts/release-build), as
-//!   Go's are linked with `-X main.version=<tag>`: `rnav <tag>`.
-//! - **Dev builds** (RNAV_VERSION unset or empty) get what `go build` (Go
-//!   1.24, -buildvcs=auto) stamps into a binary built from the same git
-//!   checkout, rendered as versionString does:
+//! - **Release builds** set `RNAV_VERSION=<tag>` (scripts/release-build):
+//!   `rnav <tag>`.
+//! - **Dev builds** (RNAV_VERSION unset or empty) get the version the Go 1.24
+//!   toolchain's VCS stamping (-buildvcs=auto) would derive for the same git
+//!   checkout:
 //!   - the module version Go derives from the checkout (cmd/go's
 //!     setBuildInfo → modfetch's codeRepo.convert on the local repo): the
 //!     highest canonical v0/v1 semver tag on HEAD, else a pseudo-version
@@ -30,16 +28,16 @@
 //!
 //! A dev build's string is fixed when build.rs last ran: build.rs reruns when
 //! HEAD, a ref or the tags move (a commit, a checkout, a tag), not on an
-//! edit, so `+dirty` can lag behind Go's (which asks git on every build;
-//! `touch crates/rnav/build.rs` refreshes it). Release builds never
+//! edit, so `+dirty` can lag behind the working tree (`touch
+//! crates/rnav/build.rs` refreshes it). Release builds never
 //! depend on git.
 
 use std::cmp::Ordering;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// versionString(ldflags, ReadBuildInfo) for a build of `dir`'s checkout.
-/// `ldflags` is RNAV_VERSION (the -X main.version value).
+/// The version string for a build of `dir`'s checkout. `ldflags` is
+/// RNAV_VERSION (the release tag, or empty for a dev build).
 pub fn version_string(ldflags: &str, dir: &Path) -> String {
     if !ldflags.is_empty() {
         return format!("rnav {ldflags}");
@@ -59,8 +57,8 @@ pub fn version_string(ldflags: &str, dir: &Path) -> String {
     }
 }
 
-/// What `go build` records: vcs.revision, vcs.modified, and Main.Version
-/// when modfetch could derive one.
+/// What cmd/go's VCS stamping records: vcs.revision, vcs.modified, and
+/// Main.Version when modfetch could derive one.
 pub struct Status {
     pub revision: Option<String>,
     pub modified: bool,
@@ -99,8 +97,8 @@ fn git(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
 }
 
 /// cmd/go's VCS stamping (vcs.gitStatus, then modfetch on the local repo).
-/// None: no stamp (not a git checkout, no git, or git failing where Go's
-/// build would fail).
+/// None: no stamp (not a git checkout, no git, or git failing where cmd/go
+/// would fail).
 pub fn vcs_status(dir: &Path) -> Option<Status> {
     let top = git(dir, &["rev-parse", "--show-toplevel"])?;
     let top = String::from_utf8(top).ok()?;

@@ -1,4 +1,4 @@
-//! Port of parse_java.go.
+//! The Java parser.
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT as IC, DEFAULT_IDENT_START as IS};
 use crate::types::RawSym;
 

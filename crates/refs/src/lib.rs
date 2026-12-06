@@ -1,6 +1,5 @@
-//! Port of rnav's internal/refs (Go): the comment/string classifier
-//! ([`classify`], classify.go) and lexical, classified occurrence finding
-//! (this file, refs.go's per-file half). The repo walk and the `refs`
+//! The comment/string classifier ([`classify`]) and lexical, classified
+//! occurrence finding in one file (this file). The repo walk and the `refs`
 //! command live in the rnav crate (refscmd.rs); edits (rename/drop ballots,
 //! replace) call this crate too.
 //!
@@ -10,8 +9,8 @@ pub mod classify;
 
 pub use classify::{class_of, classified_ranges, lang_for, lang_for_base, Class, Lang, Range};
 
-/// One word-bounded (or substring) occurrence in a file (Go's
-/// refs.Occurrence without the file, which the caller holds).
+/// One word-bounded (or substring) occurrence in a file (without the file,
+/// which the caller holds).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Occurrence {
     /// 1-based line.
@@ -28,7 +27,7 @@ pub struct Occurrence {
     pub suspect: bool,
 }
 
-/// scanFile: the word-bounded occurrences of name in one file, classified.
+/// The word-bounded occurrences of name in one file, classified.
 pub fn scan_file(lg: &Lang, data: &[u8], name: &[u8]) -> Vec<Occurrence> {
     let hits = name_occurrences(data, name);
     if hits.is_empty() {
@@ -37,7 +36,7 @@ pub fn scan_file(lg: &Lang, data: &[u8], name: &[u8]) -> Vec<Occurrence> {
     classify_hits(lg, data, &hits)
 }
 
-/// scanFileSubstring: raw (not word-bounded) occurrences, classified.
+/// Raw (not word-bounded) occurrences, classified.
 pub fn scan_file_substring(lg: &Lang, data: &[u8], pattern: &[u8]) -> Vec<Occurrence> {
     let hits = substring_occurrences(data, pattern);
     if hits.is_empty() {
@@ -67,7 +66,7 @@ pub fn classify_hits(lg: &Lang, data: &[u8], hits: &[usize]) -> Vec<Occurrence> 
         .collect()
 }
 
-/// substringOccurrences: offsets of every non-overlapping occurrence of pat.
+/// Offsets of every non-overlapping occurrence of pat.
 pub fn substring_occurrences(src: &[u8], pat: &[u8]) -> Vec<usize> {
     let mut out = Vec::new();
     if pat.is_empty() {
@@ -85,7 +84,7 @@ pub fn substring_occurrences(src: &[u8], pat: &[u8]) -> Vec<usize> {
     out
 }
 
-/// nameOccurrences: offsets of every word-bounded occurrence of name.
+/// Offsets of every word-bounded occurrence of name.
 pub fn name_occurrences(src: &[u8], name: &[u8]) -> Vec<usize> {
     let mut out = Vec::new();
     if name.is_empty() {
@@ -121,7 +120,7 @@ fn memchr_from(src: &[u8], b: u8, from: usize, to: usize) -> Option<usize> {
     src[from..to].iter().position(|&c| c == b).map(|k| from + k)
 }
 
-/// lineTable: byte offsets to 1-based line and column.
+/// Byte offsets to 1-based line and column.
 pub struct LineTable {
     starts: Vec<usize>,
 }

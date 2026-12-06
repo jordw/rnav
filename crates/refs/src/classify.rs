@@ -1,4 +1,4 @@
-//! The comment/string classifier: a port of internal/refs/classify.go.
+//! The comment/string classifier.
 //!
 //! One pass over a file's bytes yields its comment and string byte ranges, in
 //! source order (sorted, disjoint). Everything outside them is code. The
@@ -6,13 +6,12 @@
 //! ([`lang_for_base`]). This is the module `refs`, and later rename/drop
 //! ballots and replace, call.
 //!
-//! **Stack.** Like Go's, the scan recurses as deep as the input nests (a JS
-//! template's `${…}` inside a template, Python f-string fields). Go's
-//! goroutine stack grows to 1 GiB; callers here must run the scan on a thread
-//! with a big stack (the rnav binary's 1 GiB parser threads, or the dump
-//! tool's), or a pathological input aborts the process.
+//! **Stack.** The scan recurses as deep as the input nests (a JS template's
+//! `${…}` inside a template, Python f-string fields). Callers must run the
+//! scan on a thread with a big stack (the rnav binary's 1 GiB parser
+//! threads, or the dump tool's), or a pathological input aborts the process.
 
-/// An occurrence's lexical context (Go's refs.Class, same numbering).
+/// An occurrence's lexical context (the numbering is part of the output).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Class {
     Code = 0,
@@ -63,7 +62,7 @@ enum Heredoc {
     Php,
 }
 
-/// One language's comment and string grammar (Go's `lang`).
+/// One language's comment and string grammar.
 pub struct Lang {
     pub name: &'static str,
     /// A real language table, not the fallback guess: unclosed ranges are
@@ -250,7 +249,7 @@ fn ext_lower(ext: &[u8]) -> Vec<u8> {
     out
 }
 
-/// langFor on a base name (Go's `filepath.Base` of the path; the caller
+/// The table for a base name (Go's `filepath.Base` of the path; the caller
 /// takes the base with its OS's rules): a few well-known basenames, else the
 /// extension lowered, else the generic guess.
 pub fn lang_for_base(base: &[u8]) -> &'static Lang {
@@ -311,7 +310,7 @@ fn windows_volume_len(p: &[u8]) -> usize {
     0
 }
 
-/// langFor: the table for a path (Unix base rules).
+/// The table for a path (its base by the build target's rules).
 pub fn lang_for(path: &[u8]) -> &'static Lang {
     lang_for_base(base(path, cfg!(windows)))
 }
@@ -326,7 +325,7 @@ pub struct Range {
     pub open: bool,
 }
 
-/// classifiedRanges: one scan of src, its comment and string ranges sorted
+/// One scan of src: its comment and string ranges sorted
 /// by start (and disjoint). See the module doc on stack depth.
 pub fn classified_ranges(src: &[u8], lg: &Lang) -> Vec<Range> {
     classified_ranges_through(src, lg, usize::MAX)
@@ -343,7 +342,7 @@ pub fn classified_ranges_through(src: &[u8], lg: &Lang, last: usize) -> Vec<Rang
     c.out
 }
 
-/// classOf: the class at byte off (Code unless inside a range), and whether
+/// The class at byte off (Code unless inside a range), and whether
 /// that range never closed. Ranges must be sorted (classified_ranges).
 pub fn class_of(off: usize, ranges: &[Range]) -> (Class, bool) {
     for r in ranges {
@@ -392,7 +391,7 @@ fn hp(src: &[u8], i: usize, p: &[u8]) -> bool {
     i + p.len() <= src.len() && &src[i..i + p.len()] == p
 }
 
-/// lineEnd: index of the newline ending the line holding i, or EOF.
+/// Index of the newline ending the line holding i, or EOF.
 fn line_end(src: &[u8], i: usize) -> usize {
     match src[i..].iter().position(|&c| c == b'\n') {
         Some(k) => i + k,
@@ -400,7 +399,7 @@ fn line_end(src: &[u8], i: usize) -> usize {
     }
 }
 
-/// scanUntil: index past the first closer at or after j, or EOF.
+/// Index past the first closer at or after j, or EOF.
 fn scan_until(src: &[u8], j: usize, closer: &[u8]) -> (usize, bool) {
     if j > src.len() {
         return (src.len(), false);
@@ -1188,8 +1187,7 @@ impl Classifier<'_> {
             }
             self.add(start, i, Class::String, !closed);
         }
-        // c.pending = c.pending[:0]: the queue is empty again (the Go slice
-        // keeps its capacity; nothing observable).
+        // self.pending was taken above: the queue is empty again.
         i
     }
 }

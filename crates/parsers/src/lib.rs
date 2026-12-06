@@ -1,16 +1,15 @@
-//! Spike B: faithful Rust ports of rnav's hand-written Go, Python and
-//! TypeScript symbol parsers (internal/codeindex/ondemand/parse_{go,python,ts}.go)
-//! and the lexkit primitives they use. The Go code is the oracle; see
-//! ../../SPIKE-parsers.md.
+//! rnav's hand-written symbol parsers, one module per supported language,
+//! the lexkit primitives they use, and the dispatch by extension (`types`).
+//! The goldens are the oracle; see ../../SPIKE-parsers.md.
 pub mod cpp;
 pub mod csharp;
 pub mod erb;
 pub mod go;
-#[cfg(test)]
-mod gotests_lexkit;
 pub mod java;
 pub mod kotlin;
 pub mod lexkit;
+#[cfg(test)]
+mod lexkit_cases;
 pub mod lua;
 pub mod php;
 pub mod python;

@@ -1,7 +1,7 @@
-//! Port of Go's text/tabwriter for the configuration rnav uses:
+//! Go's text/tabwriter, in the configuration rnav uses:
 //! NewWriter(out, minwidth 0, tabwidth 4, padding 2, padchar ' ', flags 0).
-//! Faithful to Go's algorithm (cells, column blocks, recursive format,
-//! Escape '\xff' handling, '\f' flush, width in runes).
+//! The same algorithm (cells, column blocks, recursive format, Escape
+//! '\xff' handling, '\f' flush, width in runes).
 
 use crate::gocompat::rune_count;
 

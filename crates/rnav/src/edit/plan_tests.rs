@@ -1,8 +1,7 @@
-//! internal/plan's tests of the planners Rust has (plan_test.go, batch_test.go,
-//! race_test.go), ported. The ballot side (Rename, DropMatch, masks,
-//! fingerprints, rounds) is the rename/drop --match port's: its Go tests are
-//! CLI tests in tests/cmd_rename.rs, ignored until that lands.
-use super::txn::go_tests::Scratch;
+//! Tests of the single-file and literal planners. The ballot side (rename,
+//! drop --match, masks, fingerprints, rounds) is tested through the CLI in
+//! tests/cmd_rename.rs.
+use super::txn::cases::Scratch;
 use super::*;
 use std::fs;
 
@@ -78,7 +77,7 @@ fn in_scope_symlink_scope_resolves_to_target() {
     assert!(in_scope(&OS.join(&[&s.0, "a.go"]), &s.0, "link.go"), "--in link.go should scope to a.go");
 }
 
-/// takeScope's comma list (guards_test.go TestTakeScope_Several, the InScope half).
+/// A comma-separated --in scope matches any of its parts.
 #[test]
 fn in_scope_comma_list() {
     let root = test_root();
@@ -158,7 +157,7 @@ fn replace_crlf() {
     assert_eq!(read(&OS.join(&[&s.0, "a.go"])), "func c() {\r\n\treturn 3\r\n}\r\n");
 }
 
-// --------------------------------------------------------- batch_test.go
+// --------------------------------------------------------- batch edits
 
 #[test]
 fn parse_edits_cases() {
@@ -245,16 +244,15 @@ fn replace_batch_crlf() {
     assert_eq!(read(&OS.join(&[&s.0, "a.go"])), "X\r\nY\r\nz\r\n");
 }
 
-// ---------------------------------------------------------- race_test.go
+// ------------------------------------------------------- concurrent edits
 
 const RACE_SRC: &str = "package p\n\nvar (\n\tA = 9\n\tB = 7\n)\n";
 const RACE_OTHER: &str = "package p\n\nvar (\n\tA = 10\n\tB = 7\n)\n";
 
 /// The concurrent-edit contract: a plan is hash-guarded by the reading it was
 /// made from, so another process's commit after that read makes Apply refuse
-/// rather than splice stale offsets into the new text. (Go swaps the planners'
-/// file read to commit right after it; Rust has no such hook, so the other
-/// commit lands after planning, which the same guard must catch.)
+/// rather than splice stale offsets into the new text. (The other commit
+/// lands after planning, which the same guard must catch.)
 #[test]
 fn plan_then_other_commit_refuses() {
     type Planner = fn(&str, &str) -> Plan;

@@ -1,5 +1,4 @@
-//! Port of parse_ts.go: the TypeScript/JavaScript (and JSX) symbol + import
-//! extractor. Control flow mirrors the Go function by function.
+//! The TypeScript/JavaScript (and JSX) symbol + import extractor.
 use crate::lexkit::{is_default_ident_start, Scanner, Scope, ScopeStack, TS_IDENT_CONT as TC, TS_IDENT_START as TS};
 use crate::types::RawSym;
 

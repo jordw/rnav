@@ -3,7 +3,7 @@ name = "refs"
 version = "0.0.0"
 edition = "2021"
 publish = false
-description = "Port of rnav's internal/refs: the comment/string classifier (classify.go) and lexical occurrence finding (refs.go)"
+description = "rnav's refs: the comment/string classifier and lexical occurrence finding"
 
 [dependencies]
 parsers = { path = "../parsers" }

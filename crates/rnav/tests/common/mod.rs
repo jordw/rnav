@@ -1,6 +1,5 @@
-//! Shared harness for the CLI tests ported from Go (docs/port/GO-TESTS.md):
-//! a scratch repository with its own HOME, USERPROFILE and RNAV_HOME, and
-//! `rnav` run on it.
+//! Shared harness for the CLI tests: a scratch repository with its own
+//! HOME, USERPROFILE and RNAV_HOME, and `rnav` run on it.
 #![allow(dead_code)] // each test file uses part of it
 
 use std::path::{Path, PathBuf};
@@ -20,7 +19,8 @@ pub struct Run {
 }
 
 impl Run {
-    /// stdout then stderr (Go's CombinedOutput, near enough for `contains`).
+    /// stdout then stderr (near enough to the combined output for
+    /// `contains`).
     pub fn out(&self) -> String {
         format!("{}{}", self.stdout, self.stderr)
     }
@@ -56,7 +56,7 @@ fn scratch(tag: &str) -> PathBuf {
 }
 
 impl Repo {
-    /// A repository marked by an empty .git directory (dispatch's codeRepo):
+    /// A repository marked by an empty .git directory:
     /// enough for rnav to find its root, no git needed.
     pub fn plain(tag: &str, files: &[(&str, &str)]) -> Repo {
         let r = Repo::bare(tag);
@@ -77,7 +77,7 @@ impl Repo {
         r
     }
 
-    /// A real git repository with `files` committed (e2e_test.go newE2ERepo).
+    /// A real git repository with `files` committed.
     pub fn git_repo(tag: &str, files: &[(&str, &str)]) -> Repo {
         let r = Repo::bare(tag);
         for (p, b) in files {
@@ -180,7 +180,7 @@ impl Repo {
 
 static STDIN_N: AtomicUsize = AtomicUsize::new(0);
 
-/// e2e_test.go goFiles: a small Go package, n files, each with a function
+/// A small Go package, n files, each with a function
 /// and a type.
 pub fn go_files(n: usize) -> Vec<(String, String)> {
     let mut v = vec![("go.mod".to_string(), "module example.com/m\n\ngo 1.24\n".to_string())];

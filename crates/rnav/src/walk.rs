@@ -1,10 +1,9 @@
-//! Port of internal/codeindex/walk/walk.go: `RepoFiles` (via `walkPaths`),
-//! `IgnoreFilter` (Ignored/Admits/SkipsDir), `IsAlwaysIgnoredPath`, `IsBinary`.
+//! The repo walk (`Walker::each`), the ignore rules (`IgnoreFilter`),
+//! `is_always_ignored_path` and `is_binary`.
 //!
-//! Same rules, same order of checks and syscalls per entry as Go. Same
-//! parallelism shape: root files first, then top-level directories fanned out
-//! over NumCPU walkers, every admitted path handed to ONE consumer (Go's
-//! `paths` channel + single goroutine running fn). Paths are repo-relative.
+//! Root files first, then top-level directories fanned out over NumCPU
+//! walkers, every admitted path handed to ONE consumer (a channel read on
+//! the calling thread). Paths are repo-relative.
 
 use crate::gitignore::Matcher;
 use std::path::Path;
@@ -36,7 +35,7 @@ pub const DEFAULT_IGNORE: &[&str] = &[
 ];
 pub const MAX_SIZE: u64 = 1 << 20;
 
-/// A directory entry's name as Go sees it, `bstr`-encoded (bstr.rs).
+/// A directory entry's name, `bstr`-encoded (bstr.rs).
 pub fn name_of(n: &std::ffi::OsStr) -> String {
     crate::bstr::from_os(n)
 }
@@ -125,7 +124,7 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// RepoFiles: every admitted file (repo-relative) is passed to `consume`
+    /// Every admitted file (repo-relative) is passed to `consume`
     /// on the calling thread, while walker threads produce them.
     pub fn each(&self, mut consume: impl FnMut(String)) {
         let rd = match std::fs::read_dir(self.root) {
@@ -164,8 +163,7 @@ impl<'a> Walker<'a> {
                     if i >= dirs.len() {
                         break;
                     }
-                    // Batch per 64 paths: same pipeline shape as Go's
-                    // buffered channel, fewer wakeups.
+                    // Batch per 64 paths: fewer wakeups.
                     let mut batch = Vec::with_capacity(64);
                     self.walk_dir(&dirs[i], &mut |p| {
                         batch.push(p);
@@ -196,8 +194,8 @@ impl<'a> Walker<'a> {
 
 /// Whether Go's DirEntry.Type() has ModeSymlink: any symlink on Unix; on
 /// Windows only IO_REPARSE_TAG_SYMLINK. A junction is ModeIrregular there
-/// (Go 1.23+), neither dir nor link, so Go's walk admits it as a file, and
-/// so does this one (Rust's FileType calls every name-surrogate a symlink).
+/// (Go 1.23+), neither dir nor link, so the walk admits it as a file
+/// (Rust's FileType calls every name-surrogate a symlink).
 fn is_go_symlink(ft: std::fs::FileType, abs: &Path) -> bool {
     #[cfg(windows)]
     if ft.is_symlink() {
@@ -225,7 +223,7 @@ pub fn num_cpu() -> usize {
     std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
 }
 
-/// walk.IgnoreFilter: the walker's rules for a single path.
+/// The walker's rules for a single path.
 pub struct IgnoreFilter {
     gi: Option<Matcher>,
 }

@@ -1,5 +1,5 @@
-//! Port of internal/codeindex/ondemand/parse_lua.go (ParseLua). Faithful,
-//! quirks included; Go is the oracle (docs/port/SPIKE-parsers.md).
+//! The Lua parser. Its quirks are part of the expected output (the goldens;
+//! docs/port/SPIKE-parsers.md).
 
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT, DEFAULT_IDENT_START};
 use crate::types::RawSym;
@@ -41,7 +41,7 @@ pub fn parse_lua(src: &[u8]) -> LuaResult {
     LuaResult { symbols: p.syms, imports: p.imports }
 }
 
-/// luaStringScanner: Lua strings and comments for SkipBalanced.
+/// Lua strings and comments for skip_balanced.
 fn lua_string_scanner(s: &mut Scanner) -> bool {
     match s.peek() {
         b'"' => {
@@ -74,7 +74,7 @@ fn lua_string_scanner(s: &mut Scanner) -> bool {
     false
 }
 
-/// scanLuaLongString: past a long string/comment starting at '['. True if it
+/// Past a long string/comment starting at '['. True if it
 /// looked like a long bracket and was consumed (an unclosed one runs to EOF).
 fn scan_lua_long_string(s: &mut Scanner) -> bool {
     if s.eof() || s.peek() != b'[' {
@@ -115,7 +115,7 @@ fn scan_lua_long_string(s: &mut Scanner) -> bool {
 }
 
 impl<'a> P<'a> {
-    /// The token loop shared by run and skipFunctionBody, minus identifiers.
+    /// The token loop shared by run and skip_function_body, minus identifiers.
     /// Returns Some(word) for an identifier, None when it consumed something else.
     #[inline]
     fn step(&mut self) -> Option<&'a [u8]> {

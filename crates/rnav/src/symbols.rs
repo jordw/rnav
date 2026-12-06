@@ -1,15 +1,14 @@
 //! Symbols and loop spans per hit file, for `files`'s `[Symbol]` and
-//! `[in loop: …]` annotations, computed natively as Go computes them:
+//! `[in loop: …]` annotations:
 //!
-//! - symbols: `ondemand.OnDemand.GetSymbolsByFile` (`parseFile`: stat, then
-//!   `Parseable`, then read, then `Parse`; any error is "no symbols"), on the
-//!   parsers crate. `resolveReceivers` changes only types, which `files`
-//!   never prints, so it is not needed here.
-//! - loops: `loops.Cache.Get` (`loops.rs`).
+//! - symbols: `parse_symbols` (stat, then parseable, then read, then parse;
+//!   any error is "no symbols"), on the parsers crate. Receiver resolution
+//!   changes only types, which `files` never prints, so it is not done here.
+//! - loops: `analyze_loops` (`loops.rs`).
 //!
 //! Each file is parsed and analyzed at most once per run, and only when a
 //! hit asks. Parsers recurse per nesting level, so the caller runs on a big
-//! stack (main.rs runs `files` on one, as Go's goroutine stacks grow).
+//! stack (main.rs runs `files` on one).
 use crate::loops::{self, Loop};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -22,8 +21,8 @@ pub struct Symbol {
     pub end: u32,
 }
 
-/// dispatch.enclosingSymbol: the smallest span containing line (uint32
-/// span arithmetic, as Go's); the first wins ties.
+/// The enclosing symbol: the smallest span containing line (uint32 span
+/// arithmetic); the first wins ties.
 pub fn enclosing(syms: &[Symbol], line: i64) -> Option<&Symbol> {
     let mut best: Option<&Symbol> = None;
     for s in syms {
@@ -37,7 +36,7 @@ pub fn enclosing(syms: &[Symbol], line: i64) -> Option<&Symbol> {
     best
 }
 
-/// GetSymbolsByFile for the absolute path `abs`.
+/// The symbols of the file at the absolute path `abs` (none on any error).
 pub fn parse_symbols(abs: &Path) -> Vec<Symbol> {
     use parsers::types::{lang_for_path, parse_lang};
     if std::fs::metadata(abs).is_err() {
@@ -52,7 +51,7 @@ pub fn parse_symbols(abs: &Path) -> Vec<Symbol> {
         .collect()
 }
 
-/// loops.Cache.Get's analysis for `abs`: empty when unsupported or unreadable.
+/// The loops of the file at `abs`: empty when unsupported or unreadable.
 pub fn analyze_loops(abs: &Path) -> Vec<Loop> {
     let p = crate::bstr::os_bytes(abs.as_os_str());
     let Some(l) = loops::lang(&p) else { return Vec::new() };
@@ -74,7 +73,7 @@ impl<'a> Cache<'a> {
         Cache { root, syms: RefCell::default(), loops: RefCell::default() }
     }
 
-    /// filepath.Join(root, rel): Go's hit path (OS separators; it is what
+    /// filepath.Join(root, rel): the hit's path (OS separators; it is what
     /// a parser panic names under RNAV_DEBUG).
     fn abs(&self, rel: &str) -> std::path::PathBuf {
         crate::bstr::os(&crate::gopath::OS.join(&[&crate::gopath::path_string(self.root), rel]))
@@ -99,9 +98,9 @@ impl<'a> Cache<'a> {
     }
 }
 
-/// `rnav __symdump <root> <out>` (test hook, never on NATIVE): Go's
-/// `tools/rsoracle <root> <out>` format, from the Rust code paths above, so
-/// `diff -r` checks every walked file's symbols and loops against Go.
+/// `rnav __symdump <root> <out>` (test hook): every walked file's symbols and
+/// loops, from the code paths above, as one `<file>.o` each under out, so
+/// `diff -r` checks them against the goldens.
 pub fn dump(root: &Path, out: &Path) -> i32 {
     use std::io::Write;
     let paths = crate::walk::Walker::new(root).collect();

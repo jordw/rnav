@@ -1,9 +1,7 @@
-//! The command registry: Go's internal/cmdspec, ported. The command
-//! surface (`rnav help`, the usage text) and `rnav <command> --help` are
-//! printed from it (front.rs). While the Go tree exists, `cargo test`
-//! checks this table against internal/cmdspec/cmdspec.go entry by entry
-//! (tests below), so the two cannot drift; scripts/rs-ci-diff compares the
-//! printed help of every command and topic as well.
+//! The command registry. The command surface (`rnav help`, the usage text)
+//! and `rnav <command> --help` are printed from it (front.rs);
+//! scripts/rs-ci-diff compares the printed help of every command and topic
+//! with the goldens.
 
 /// Groups commands by mutation semantics (the usage text's sections).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -176,7 +174,7 @@ pub const REGISTRY: &[Command] = &[
     },
 ];
 
-/// cmdspec.Lookup: the command named exactly `name` (bytes, as argv).
+/// The command named exactly `name` (bytes, as argv).
 pub fn lookup(name: &[u8]) -> Option<&'static Command> {
     REGISTRY.iter().find(|c| c.name.as_bytes() == name)
 }
@@ -193,8 +191,8 @@ mod tests {
         assert!(lookup(b"").is_none());
     }
 
-    /// internal/cmdspec cmdspec_test.go TestRegistrySurface: the shipped
-    /// command surface, pinned (changing it is a design decision).
+    /// The shipped command surface, pinned (changing it is a design
+    /// decision).
     #[test]
     fn registry_surface() {
         use Category::*;
@@ -220,7 +218,6 @@ mod tests {
         }
     }
 
-    /// TestLookup, TestLookupVersion.
     #[test]
     fn lookup_like_go() {
         assert_eq!(lookup(b"plan").map(|c| c.name), Some("plan"));
@@ -231,7 +228,7 @@ mod tests {
         }
     }
 
-    /// TestHelpTextIsPlain: no design-doc references or internal jargon.
+    /// No design-doc references or internal jargon in the help text.
     #[test]
     fn help_text_is_plain() {
         for c in REGISTRY {

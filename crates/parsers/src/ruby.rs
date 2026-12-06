@@ -1,6 +1,5 @@
-//! Port of internal/codeindex/ondemand/parse_ruby.go and parse_ruby_dsl.go
-//! (ParseRuby, the DSL/declared-symbol readers). Go is the oracle; quirks
-//! are kept as they are.
+//! The Ruby parser and its DSL/declared-symbol readers. Their quirks are
+//! part of the expected output (the goldens).
 
 use crate::lexkit::{is_ascii_digit, Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT, DEFAULT_IDENT_START};
 
@@ -65,8 +64,9 @@ struct RbParser<'a> {
     pending_heredocs: Vec<RbHeredoc>,
 }
 
-/// lexkit.ScanInterpolatedString with interpOpen "#{" and rbSkipInterp as
-/// the callback (kept local so the shared lexkit stays untouched).
+/// An interpolated string scan with "#{" opening an interpolation and
+/// `rb_skip_interp` skipping it (kept local so the shared lexkit stays
+/// untouched).
 pub(crate) fn rb_scan_interp_string(s: &mut Scanner, quote: u8) {
     if s.pos >= s.src.len() || s.src[s.pos] != quote {
         return;
@@ -748,7 +748,7 @@ impl<'a> RbParser<'a> {
         &src[start..self.s.pos]
     }
 
-    // ---- parse_ruby_dsl.go ----
+    // ---- DSL and declared-symbol readers ----
 
     fn parse_dsl(&mut self, kind: &'static str) -> bool {
         let parent = self.stack.nearest_sym();

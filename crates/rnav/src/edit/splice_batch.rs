@@ -16,7 +16,7 @@
 //!    two conflicting (Splice.lean's `inRange` and `conflicts`, checked on
 //!    the start-sorted list; for equal starts `conflicts` is symmetric, so
 //!    the verdict does not depend on their order). Otherwise the whole call
-//!    goes to the generated splice, which reports Go's error.
+//!    goes to the generated splice, which reports the error.
 //! 2. A piece boundary b is the start of an edit, strictly after the
 //!    previous edit's start (equal starts, insertions at one point, stay in
 //!    one piece, in their original relative order: the generated merge sort

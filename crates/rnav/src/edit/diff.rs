@@ -1,5 +1,5 @@
-//! Port of internal/edit/diff.go (UnifiedDiff) and spans.go (ChangedLineSpans,
-//! ChangedRuns, Myers matching). Lines are byte strings.
+//! Unified diffs and changed-line spans and runs (Myers matching). Lines
+//! are byte strings.
 
 type Line<'a> = &'a [u8];
 
@@ -183,7 +183,7 @@ fn format_hunk(lines: &[DiffLine], old_start: usize, new_start: usize) -> Vec<u8
     b
 }
 
-/// diff.go splitLines: split on '\n', dropping one trailing empty element.
+/// Split on '\n', dropping one trailing empty element.
 fn split_lines(s: &[u8]) -> Vec<Line<'_>> {
     if s.is_empty() {
         return Vec::new();
@@ -195,7 +195,7 @@ fn split_lines(s: &[u8]) -> Vec<Line<'_>> {
     v
 }
 
-/// edit.UnifiedDiff.
+/// The unified diff of old and new, labelled `label`.
 pub fn unified_diff(label: &str, old: &[u8], new: &[u8]) -> Vec<u8> {
     let ol = split_lines(old);
     let nl = split_lines(new);
@@ -231,7 +231,7 @@ fn split_keep(b: &[u8]) -> Vec<Line<'_>> {
     out
 }
 
-/// spans.go myersMatches.
+/// The matching lines of a and b (Myers); None past MAX_SPAN_D.
 fn myers_matches(a: &[Line], b: &[Line]) -> Option<Vec<(usize, usize)>> {
     let (n, m) = (a.len() as isize, b.len() as isize);
     let max = n + m;
@@ -315,7 +315,7 @@ fn common_ends(a: &[Line], b: &[Line]) -> (usize, usize) {
     (p, s)
 }
 
-/// spans.go ChangedLineSpans.
+/// The changed line spans of after against before.
 pub fn changed_line_spans(before: &[u8], after: &[u8]) -> Vec<LineSpan> {
     if before == after {
         return Vec::new();
@@ -388,7 +388,8 @@ fn trim_right_crlf(l: &[u8]) -> Vec<u8> {
     l[..e].to_vec()
 }
 
-/// spans.go ChangedRuns; None when the edit is too large to match.
+/// The changed runs (removed and added lines at one place); None when the
+/// edit is too large to match.
 pub fn changed_runs(before: &[u8], after: &[u8]) -> Option<Vec<Run>> {
     if before == after {
         return Some(Vec::new());
@@ -415,4 +416,4 @@ pub fn changed_runs(before: &[u8], after: &[u8]) -> Option<Vec<Run>> {
 
 #[cfg(test)]
 #[path = "diff_tests.rs"]
-mod go_tests;
+mod cases;

@@ -1,12 +1,12 @@
-//! Index-driven search's file set: `walk.RepoFiles`'s answer, at query time,
+//! Index-driven search's file set: the walk's answer, at query time,
 //! without walking the repo (docs/port/SPIKE-step2-files.md, "Freshness").
 //!
-//! Go's `files` walks the whole tree on every query, so what it searches is
-//! the file system as it is at that moment; the trigram index only prunes,
-//! and `ContentFilter` re-stats every indexed file so a stale index never
-//! hides a hit. This module answers the same question, "which files would
-//! the walk admit now", from a snapshot of the last walk (`rs-walk.snap` in
-//! the index dir, a Rust-only cache Go never reads), checked per query:
+//! Without this cache, `files` walks the whole tree on every query, so what
+//! it searches is the file system as it is at that moment; the trigram
+//! index only prunes, and the content filter re-stats every indexed file so
+//! a stale index never hides a hit. This module answers the same question,
+//! "which files would the walk admit now", from a snapshot of the last walk
+//! (`rs-walk.snap` in the index dir), checked per query:
 //!
 //! - Every directory the walk entered is recorded with its (dev, ino, ctime,
 //!   mtime), stat'd *before* its readdir, and its eligible files (not
@@ -43,7 +43,7 @@
 //! than `SLACK` behind it). ctime matters because nothing can set it: a tool
 //! that puts a directory's mtime back after changing it (tar does) still
 //! moves its ctime. Where either is unknown, the cache is off and every query
-//! walks, as Go does. The root's file system is checked on every query (one
+//! walks. The root's file system is checked on every query (one
 //! statfs); a file system mounted inside the repo is checked when the walk
 //! first records a directory on it (once per st_dev), and an untrusted one
 //! turns the snapshot off.

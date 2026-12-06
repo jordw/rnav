@@ -1,20 +1,20 @@
-//! `rnav refs`, natively: Go's `dispatch.runRefs` (internal/dispatch/refs.go)
-//! over `refs.Find` (internal/refs/refs.go), with the classifier from the
-//! `refs` crate (crates/refs, classify.go's port), loop tags from
-//! `loops.rs`, and symbols from the parsers crate. docs/port/SPIKE-step3-refs.md.
+//! `rnav refs`: every word-bounded occurrence of a name (`find`), with the
+//! comment/string classifier from the `refs` crate (crates/refs), loop
+//! tags from `loops.rs`, and symbols from the parsers crate.
+//! docs/port/SPIKE-step3-refs.md.
 //!
-//! Byte-identical to Go on stdout, stderr and exit code. Paths go through
-//! gopath.rs (Go's filepath rules for the host OS), so this runs natively on
-//! Linux, macOS and Windows.
+//! Byte-identical to the goldens on stdout, stderr and exit code. Paths go
+//! through gopath.rs (Go's filepath rules for the host OS), so this runs
+//! natively on Linux, macOS and Windows.
 //!
-//! Arguments and paths are `bstr`-encoded Strings (Go's bytes, losslessly),
-//! decoded where Go compares or prints bytes. A symbol starting at line 0
-//! (Go indexes line -1 and panics) ends the run as Go's panic does: its
+//! Arguments and paths are `bstr`-encoded Strings (the raw bytes, losslessly),
+//! decoded where bytes are compared or printed. A symbol starting at line 0
+//! (its line index would be -1) ends the run as a Go runtime panic: its
 //! message on stderr, exit 2. No big-stack thread: `run` returns None.
-//! (No parser produces such a symbol; the case is kept faithful anyway.)
+//! (No parser produces such a symbol; the case is kept anyway.)
 //!
-//! Paths, `--in` and rebasing use files.rs's shared helpers (Go's dispatch
-//! and plan helpers on gopath.rs, as files and orient/focus do). The file
+//! Paths, `--in` and rebasing use files.rs's shared helpers (on gopath.rs,
+//! as files and orient/focus do). The file
 //! set is files.rs's: the walk cache's admitted files (index-driven, as
 //! `files`), or a walk, narrowed by the index's ContentFilter.
 use crate::files::{self, home_rnav_dir, Out};
@@ -28,13 +28,13 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-/// Exit code of an early stop (Go's os.Exit after printing).
+/// Exit code of an early stop (exit after printing).
 struct Exit(i32);
 
-/// A symbol starting at line 0: Go's roler indexes line -1 and panics.
+/// A symbol starting at line 0: its line index would be -1, a panic.
 pub(crate) struct LineZero;
 
-/// Go's runtime message for that panic (it exits 2).
+/// The panic's message, as Go's runtime prints it (exit 2).
 pub(crate) const LINE_ZERO_PANIC: &str = "panic: runtime error: index out of range [-1]\n";
 
 enum Stop {
@@ -50,7 +50,7 @@ impl From<Exit> for Stop {
 
 type R<T> = Result<T, Stop>;
 
-/// `msg` holds `bstr`-encoded paths and arguments among plain text: Go's
+/// `msg` holds `bstr`-encoded paths and arguments among plain text: the raw
 /// bytes go out.
 fn die(o: &mut Out, msg: impl AsRef<str>, code: i32) -> Stop {
     crate::bstr::put(&mut o.stderr, msg.as_ref());
@@ -61,8 +61,8 @@ fn die(o: &mut Out, msg: impl AsRef<str>, code: i32) -> Stop {
 /// can start.
 pub fn run(args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
     let sargs: Vec<String> = args.iter().map(|a| crate::bstr::enc(a)).collect();
-    // The classifier and the parsers recurse per nesting level: Go's stacks
-    // grow to 1 GiB, so the command runs on a thread with that much.
+    // The classifier and the parsers recurse per nesting level, so the
+    // command runs on a thread with a 1 GiB stack.
     let t = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
         let mut o = Out { stdout: Vec::new(), stderr: Vec::new() };
         match run_refs(&sargs, &mut o) {
@@ -80,7 +80,7 @@ pub fn run(args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
 const VALUE_FLAGS: &[&str] = &["--in"];
 const BOOL_FLAGS: &[&str] = &["--ballot", "--json", "--in-loop"];
 
-/// checkCmdFlags("refs", args).
+/// Rejects flags `refs` does not take.
 fn check_flags(args: &[String], o: &mut Out) -> R<()> {
     let mut i = 0;
     while i < args.len() {
@@ -137,16 +137,15 @@ fn take_flag_values(args: Vec<String>, flag: &str) -> (Vec<String>, Vec<String>)
 
 /// One code occurrence with its file.
 pub(crate) struct Hit {
-    /// filepath.Join(root, rel): the path Go's walk yields.
+    /// filepath.Join(root, rel): the path the walk yields.
     pub(crate) abs: String,
-    /// The repo-relative slash path (relPath of abs).
+    /// The repo-relative slash path (rel_path of abs).
     pub(crate) rel: String,
     pub(crate) data: Arc<Vec<u8>>,
     pub(crate) occ: Occurrence,
 }
 
-/// A parsed file's symbols (ondemand.parseFile's result, the fields refs
-/// reads).
+/// A parsed file's symbol (the fields refs reads).
 pub(crate) struct Sym {
     pub(crate) typ: &'static str,
     pub(crate) name: Vec<u8>,
@@ -156,7 +155,7 @@ pub(crate) struct Sym {
     end_byte: u32,
 }
 
-/// GetSymbolsByFile on an absolute path: stat, then (Parseable only) read
+/// The symbols of a file by absolute path: stat, then (parseable only) read
 /// and parse; any error is "no symbols" (nil), as refs ignores it.
 pub(crate) fn parse_file(abs: &str) -> Option<Vec<Sym>> {
     std::fs::metadata(crate::bstr::os(abs)).ok()?;
@@ -179,8 +178,8 @@ pub(crate) fn parse_file(abs: &str) -> Option<Vec<Sym>> {
     )
 }
 
-/// The per-file caches runRefs builds up (roler, loopTagger, the
-/// OnDemand parse cache), keyed by the absolute path.
+/// The per-file caches a refs run builds up (symbols, loops, lines and
+/// definition lines), keyed by the absolute path.
 #[derive(Default)]
 pub(crate) struct Files {
     syms: HashMap<String, Option<Arc<Vec<Sym>>>>,
@@ -194,8 +193,7 @@ impl Files {
         self.syms.entry(abs.to_string()).or_insert_with(|| parse_file(abs).map(Arc::new)).clone()
     }
 
-    /// roler.fileLines: the file split on "\n" (Go re-reads it; the bytes
-    /// the scan read are the same file).
+    /// The file split on "\n" (the bytes the scan read).
     fn file_lines(&mut self, abs: &str, data: &[u8]) -> Arc<Vec<Vec<u8>>> {
         self.lines
             .entry(abs.to_string())
@@ -203,7 +201,8 @@ impl Files {
             .clone()
     }
 
-    /// roler.defLines. Err: a symbol starts at line 0 (Go panics).
+    /// The lines where a symbol named name is defined, with its role. Err: a
+    /// symbol starts at line 0 (a panic).
     pub(crate) fn def_lines(
         &mut self,
         abs: &str,
@@ -258,7 +257,7 @@ impl Files {
         }
     }
 
-    /// loops.Cache.Get.
+    /// The file's loops, analyzed once.
     fn loops(&mut self, abs: &str, rel: &str, data: &[u8]) -> Option<Arc<Vec<Loop>>> {
         self.loops
             .entry(abs.to_string())
@@ -278,7 +277,7 @@ pub(crate) fn slash_base(rel: &str) -> &str {
     }
 }
 
-/// The loop context of one hit (dispatch.loopHit).
+/// The loop context of one hit.
 struct LoopHit {
     kind: String,
     line: i64,
@@ -286,7 +285,7 @@ struct LoopHit {
 }
 
 impl LoopHit {
-    /// loopHit.tag.
+    /// The ` [in loop: …]` annotation.
     fn tag(&self) -> String {
         let mut s = format!("in loop: {} L{}", self.kind, self.line);
         if self.depth > 1 {
@@ -296,9 +295,8 @@ impl LoopHit {
     }
 }
 
-/// dispatch.where on the absolute path Go passes (ToSlash'd): "test",
-/// "view" or "". An ancestor of the repo named test/ or spec/ counts, as
-/// in Go.
+/// Where a hit is, on its absolute path (ToSlash'd): "test", "view" or "".
+/// An ancestor of the repo named test/ or spec/ counts.
 fn where_(abs: &str) -> &'static str {
     let f = OS.to_slash(abs);
     if is_test_file(&f)
@@ -330,7 +328,7 @@ fn slash_ext(f: &str) -> &str {
     ""
 }
 
-/// dispatch.isTestFile.
+/// Whether a path is a test file by its name.
 fn is_test_file(f: &str) -> bool {
     let base = OS.base(f);
     for s in ["_test.rb", "_spec.rb", "_test.go", "_test.py"] {
@@ -408,7 +406,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     }
     let name_b = &*crate::bstr::dec(&name);
 
-    // RepoFiles' one error: the root itself cannot be listed (os.ReadDir).
+    // The walk's one error: the root itself cannot be listed (os.ReadDir).
     if let Err(e) = std::fs::read_dir(crate::bstr::os(&root)) {
         return Err(die(o, format!("rnav refs: open {}: {}\n", root, gopath::errno_text(&e)), 1));
     }
@@ -620,8 +618,8 @@ fn role(files: &mut Files, h: &Hit, name: &[u8]) -> Result<&'static str, LineZer
     Ok("ref")
 }
 
-/// dispatch.enclosingSymbol: the smallest span holding line (uint32 span
-/// arithmetic, as Go's); the first wins ties.
+/// The enclosing symbol: the smallest span holding line (uint32 span
+/// arithmetic); the first wins ties.
 pub(crate) fn enclosing(syms: &[Sym], line: usize) -> Option<&Sym> {
     let mut best: Option<&Sym> = None;
     for s in syms {
@@ -635,16 +633,16 @@ pub(crate) fn enclosing(syms: &[Sym], line: usize) -> Option<&Sym> {
     best
 }
 
-/// refs.Find: every word-bounded occurrence of name in the files the walk
-/// admits (RepoFiles) and the index cannot rule out (ContentFilter), read
-/// unless binary, classified; ordered class, then path, then line (Go's
-/// stable sort over the walk; within one file, byte order). Files are
+/// Every word-bounded occurrence of name in the files the walk admits and
+/// the index cannot rule out (its content filter), read unless binary,
+/// classified; ordered class, then path, then line (a stable sort over the
+/// walk; within one file, byte order). Files are
 /// scanned on a few threads, each with a stack big enough for the
 /// classifier's recursion on a walked (≤ 1 MiB) file.
 pub(crate) fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool + Sync)) -> Vec<Hit> {
     let root_p = crate::bstr::os(root);
-    // `--in` filters Go's hits after Find; filtering the files first gives
-    // the same output and reads less.
+    // Filtering the files by `--in` before the scan gives the same output as
+    // filtering the hits, and reads less.
     let set = files::file_set(&root_p, Some(rnav_dir), keep);
     let tris = index::query_trigrams(&to_lower(name));
     let rels: Vec<String> = index::with_content_filter(rnav_dir, &tris, |pred| {
@@ -753,15 +751,15 @@ fn scan_one(root: &str, rel: &str, name: &[u8], v: &mut Vec<Hit>) {
     }
 }
 
-/// isFile: os.Stat succeeds and is not a directory.
+/// Whether os.Stat succeeds and it is not a directory.
 fn is_file(p: &str) -> bool {
     std::fs::metadata(crate::bstr::os(p)).is_ok_and(|m| !m.is_dir())
 }
 
-// ------------------------------------------------- Go's dispatch helpers
+// --------------------------------------------------------- arg helpers
 // The shared ones (files.rs, on gopath.rs) serve files, orient/focus and refs.
 
-/// takeScope: every --in value, comma-split, trimmed, rebased, joined.
+/// Every --in value, comma-split, trimmed, rebased, joined.
 fn take_scope(root: &str, cwd: &str, args: Vec<String>) -> (Vec<String>, String) {
     let (rest, vals) = take_flag_values(args, "--in");
     let mut scopes: Vec<String> = Vec::new();
@@ -778,10 +776,9 @@ fn take_scope(root: &str, cwd: &str, args: Vec<String>) -> (Vec<String>, String)
 }
 
 #[cfg(test)]
-mod go_tests {
+mod where_cases {
     use super::*;
 
-    /// verify_test.go TestWhere.
     #[test]
     fn where_cases() {
         for (f, want) in [
@@ -797,4 +794,5 @@ mod go_tests {
 }
 
 #[cfg(test)]
-mod gotests;
+#[path = "refscmd/find_cases.rs"]
+mod find_cases;

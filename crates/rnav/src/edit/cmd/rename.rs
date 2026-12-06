@@ -1,8 +1,7 @@
-//! `plan rename` / `commit rename` (internal/dispatch: runPlan's and
-//! runCommit's rename path, parseRenameIntent, renameFlags, renderExpanded,
-//! definitionSites, renameSummary): the ballot, the vote, `--code`'s
-//! one-shot with its refusals, the stale-plan guard, and the report of what
-//! of the old name is left. vote.rs holds the planner and the ballot.
+//! `plan rename` / `commit rename`: the intent, the ballot, `--expand`, the
+//! vote, `--code`'s one-shot with its refusals (definition sites), the
+//! stale-plan guard, and the report of what of the old name is left. vote.rs
+//! holds the planner and the ballot.
 
 use super::vote::{self, VPlan};
 use super::*;
@@ -10,13 +9,13 @@ use crate::bstr::dec;
 use crate::refscmd;
 use std::collections::{HashMap, HashSet};
 
-/// flagSpecs["plan rename"] / ["commit rename"] (`--include-text` hidden).
+/// The flags of `plan rename` / `commit rename` (`--include-text` hidden).
 pub(super) const PLAN_FLAGS: (&[&str], &[&str]) =
     (&["--in", "--round", "--expand", "--to"], &["--substring", "--include-text"]);
 pub(super) const COMMIT_FLAGS: (&[&str], &[&str]) =
     (&["--in", "--round", "--to"], &["--force", "--substring", "--code", "--verify", "--include-text"]);
 
-/// parseRenameIntent: `rename Old --to New` or `rename 'Old->New'`.
+/// The rename intent: `rename Old --to New` or `rename 'Old->New'`.
 fn parse_rename_intent(cmd: &str, args: &[Arg], to_new: &[u8]) -> (String, String) {
     let usage = || -> ! {
         let tail = if cmd == "commit" { " <mask> [--verify]" } else { "" };
@@ -29,7 +28,7 @@ fn parse_rename_intent(cmd: &str, args: &[Arg], to_new: &[u8]) -> (String, Strin
     if !to_new.is_empty() {
         return (s(&args[1]), s(to_new));
     }
-    // plan.ParseRename.
+    // 'Old->New'.
     let arg = &args[1];
     let cut = arg.windows(2).position(|w| w == b"->");
     let (a, b) = match cut {
@@ -43,7 +42,8 @@ fn parse_rename_intent(cmd: &str, args: &[Arg], to_new: &[u8]) -> (String, Strin
     (s(a), s(b))
 }
 
-/// renameFlags.
+/// The scope flags to repeat in printed commands (`--in`, `--round`,
+/// `--substring`).
 fn rename_flags(scope: &str, round: &str, substring: bool) -> String {
     let mut f = String::new();
     if !scope.is_empty() {
@@ -92,7 +92,7 @@ pub(super) fn run_plan(args: &[Arg]) {
     );
 }
 
-/// parseIDs: a comma list of ids, or "all".
+/// A comma list of ids, or "all".
 fn parse_ids(spec: &str, n: usize) -> HashSet<i64> {
     if spec == "all" {
         return (0..n as i64).collect();
@@ -100,7 +100,7 @@ fn parse_ids(spec: &str, n: usize) -> HashSet<i64> {
     spec.split(',').filter_map(|p| atoi(&s(trim_space(p.as_bytes())))).collect()
 }
 
-/// readLineRange: lines lo..hi joined ("" when unreadable or empty).
+/// Lines lo..hi joined ("" when unreadable or empty).
 fn read_line_range(file: &str, lo: i64, hi: i64) -> Vec<u8> {
     let Ok(data) = crate::fsx::read(crate::bstr::os(file)) else { return Vec::new() };
     let lines: Vec<&[u8]> = data.split(|&c| c == b'\n').collect();
@@ -112,10 +112,10 @@ fn read_line_range(file: &str, lo: i64, hi: i64) -> Vec<u8> {
     lines[(lo - 1) as usize..hi as usize].join(&b'\n')
 }
 
-/// renderExpanded: the named hunks with their enclosing symbol's body.
+/// The named hunks with their enclosing symbol's body.
 fn render_expanded(pl: &VPlan, spec: &str, root: &str) {
     let want = parse_ids(spec, pl.hunks.len());
-    let _ = vote::rnav_dir(root); // NewOnDemand(root)
+    let _ = vote::rnav_dir(root); // makes the rnav dir
     let mut parsed: HashMap<String, Option<Vec<refscmd::Sym>>> = HashMap::new();
     for h in &pl.hunks {
         if !want.contains(&(h.id as i64)) {
@@ -140,11 +140,11 @@ fn render_expanded(pl: &VPlan, spec: &str, root: &str) {
     }
 }
 
-/// definitionSites: the code hunks on a definition of name (refs's roles),
-/// one per file stem. A symbol starting at line 0 (Go indexes line -1 and
-/// panics) ends the command as Go's panic does (refscmd::LINE_ZERO_PANIC).
+/// The code hunks on a definition of name (refs's roles), one per file
+/// stem. A symbol starting at line 0 ends the command as a panic
+/// (refscmd::LINE_ZERO_PANIC).
 fn definition_sites(root: &str, name: &[u8], pl: &VPlan) -> Vec<String> {
-    let _ = vote::rnav_dir(root); // NewOnDemand(root)
+    let _ = vote::rnav_dir(root); // makes the rnav dir
     let mut files = refscmd::Files::default();
     let mut seen: HashMap<String, std::sync::Arc<HashMap<usize, &str>>> = HashMap::new();
     let mut defs = Vec::new();
@@ -153,8 +153,8 @@ fn definition_sites(root: &str, name: &[u8], pl: &VPlan) -> Vec<String> {
         if h.class != "code" {
             continue;
         }
-        // roler.defLines, once per file (it reads the file: os.ReadFile,
-        // nil on an error).
+        // The file's definition lines, once per file (an unreadable file
+        // reads as empty).
         let roles = match seen.get(&h.file) {
             Some(r) => r.clone(),
             None => {
@@ -270,13 +270,13 @@ pub(super) fn run_commit(args: &[Arg]) {
     vote::consume(&dir, &key);
     eout!("committed {n}/{} hunks: rename {old}->{new}\n", pl.hunks.len());
     rename_summary(&root, &old, &new, &scope, &mask, &pl, substring);
-    // afterCommit(report=false): a rename's sites are the ballot itself.
+    // No site report: a rename's sites are the ballot itself.
     let changed = changed_files(&before);
     warn_generated(&root, "edited", &changed);
     run_verify(&root, &changed);
 }
 
-/// renameSummary: where the rename landed and what of the old name is left.
+/// Where the rename landed and what of the old name is left.
 fn rename_summary(root: &str, old: &str, new: &str, scope: &str, mask: &[u8], pl: &VPlan, substring: bool) {
     let mut per_file: HashMap<&str, usize> = HashMap::new();
     let mut renamed: HashSet<(&str, usize)> = HashSet::new();
@@ -287,7 +287,7 @@ fn rename_summary(root: &str, old: &str, new: &str, scope: &str, mask: &[u8], pl
         renamed.insert((h.file.as_str(), h.line));
         *per_file.entry(h.file.as_str()).or_default() += 1;
     }
-    // Go's sorted file list: byte order of the paths.
+    // Files in byte order of their paths.
     let mut per_file: Vec<(&str, usize)> = per_file.into_iter().collect();
     per_file.sort_by(|a, b| crate::bstr::cmp(a.0, b.0));
     let mut parts = Vec::new();

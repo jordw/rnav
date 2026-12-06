@@ -1,4 +1,4 @@
-//! Port of parse_csharp.go.
+//! The C# parser.
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT as IC, DEFAULT_IDENT_START as IS};
 use crate::types::RawSym;
 
@@ -88,7 +88,7 @@ fn cs_string_scanner(s: &mut Scanner) -> bool {
                 scan_verbatim_body(s);
                 return true;
             }
-            // Go: unreachable after the `$"` case above (kept for fidelity).
+            // Unreachable after the `$"` case above (kept as it was).
             if s.peek_at(1) == b'"' && s.peek_at(2) == b'"' && s.peek_at(3) == b'"' {
                 s.advance(4);
                 scan_raw_string_body(s);
@@ -610,8 +610,8 @@ impl<'a> CsParser<'a> {
                     self.skip_to_member_end();
                     return;
                 }
-                // Go lists `[` || `]` before the attribute case, so `[` never
-                // reaches SkipBalanced here.
+                // `[` || `]` come before the attribute case, so `[` never
+                // reaches skip_balanced here.
                 b'[' | b']' => self.s.pos += 1,
                 b'.' => self.s.pos += 1,
                 b',' => {

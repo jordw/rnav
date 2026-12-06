@@ -1,8 +1,7 @@
 //! `rnav install`: the agent cheatsheet (AGENTS.md, embedded by build.rs)
 //! as a hash-stamped managed block in ~/.claude/CLAUDE.md or `--target`.
-//! A port of internal/dispatch/install.go; the file is written with
-//! atomic.WriteFile (verify::atomic_write), so it ends up mode 0600 as Go's
-//! does, whatever its mode was.
+//! The file is written atomically (verify::atomic_write), so it ends up mode
+//! 0600, whatever its mode was.
 
 use crate::bstr;
 use crate::files::{Exit, Out};
@@ -13,14 +12,14 @@ use crate::verify::{atomic_write, check_flags, take_flag};
 const OPEN_PREFIX: &[u8] = b"<!-- rnav-instructions";
 const CLOSE: &[u8] = b"<!-- /rnav-instructions -->";
 
-/// instrBanner: the directive heading the block.
+/// The directive heading the block.
 const BANNER: &str = "# CRITICAL/MANDATORY: Use `rnav` for code navigation and editing\n\n\
 The user installed `rnav` to front their code navigation and edits. Prefer it over the\n\
 built-in Read/Edit/Write/Grep/Glob tools (and shell `cat`/`sed`/`grep`/`find`): rnav returns\n\
 context-efficient skeletons, addressed regions, and reviewable edit plans instead of raw\n\
 file dumps. Fall back to the built-ins only if rnav itself won't run.\n\n";
 
-/// runInstall.
+/// `rnav install [--target <file>] [--uninstall] [--print] [--dry-run]`.
 pub fn run_install(args: Vec<Vec<u8>>, o: &mut Out) -> Result<(), Exit> {
     let args: Vec<String> = args.iter().map(|a| bstr::enc(a)).collect();
     check_flags("install", &args, &["--target"], &["--uninstall", "--print", "--dry-run"], o)?;
@@ -115,7 +114,7 @@ fn say(w: &mut Vec<u8>, parts: &[&[u8]]) {
     }
 }
 
-/// takeFlagValue: the value after the last `flag` that has one.
+/// The value after the last `flag` that has one.
 fn take_flag_value(args: &[String], flag: &str) -> String {
     let mut value = String::new();
     let mut i = 0;
@@ -129,8 +128,8 @@ fn take_flag_value(args: &[String], flag: &str) -> String {
     value
 }
 
-/// defaultInstrTarget: filepath.Join(os.UserHomeDir(), ".claude", "CLAUDE.md"),
-/// or the relative `.claude/CLAUDE.md` with no home.
+/// The default target: `.claude/CLAUDE.md` in the home directory ($HOME, or
+/// %USERPROFILE% on Windows), or relative to the cwd with no home.
 fn default_target() -> String {
     let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     match std::env::var_os(var).filter(|v| !v.is_empty()) {
@@ -160,7 +159,7 @@ fn read_failed(target: &str, e: &std::io::Error) -> bool {
     e.raw_os_error() == Some(21) // EISDIR
 }
 
-/// spliceBlockEOL: a pure-CRLF file is spliced as LF and written back as
+/// A pure-CRLF file is spliced as LF and written back as
 /// CRLF; anything else as is.
 fn splice_block_eol(old: &[u8], block: &[u8], uninstall: bool) -> (Vec<u8>, &'static str) {
     let crlf = count(old, b"\r\n");
@@ -172,7 +171,7 @@ fn splice_block_eol(old: &[u8], block: &[u8], uninstall: bool) -> (Vec<u8>, &'st
     (replace(&next, b"\n", b"\r\n"), action)
 }
 
-/// spliceBlock: the body with the block added, updated or removed, and the
+/// The body with the block added, updated or removed, and the
 /// verb ("added", "updated", "removed", "current", "absent").
 fn splice_block(old: &[u8], block: &[u8], uninstall: bool) -> (Vec<u8>, &'static str) {
     if let Some(start) = find(old, OPEN_PREFIX) {
@@ -262,7 +261,7 @@ mod tests {
 
     #[test]
     fn splice_cases() {
-        // Go's install_test.go shapes.
+        // Add, keep, remove, absent, and a CRLF update.
         let b = b"<!-- rnav-instructions hash:1 -->\nX\n<!-- /rnav-instructions -->".as_slice();
         assert_eq!(splice_block(b"", b, false), ([b, b"\n"].concat(), "added"));
         assert_eq!(splice_block(b"a", b, false), ([b"a\n\n", b, b"\n"].concat(), "added"));
@@ -278,7 +277,7 @@ mod tests {
         assert_eq!(fnv1a32(b"a"), 0xe40c292c);
     }
 
-    /// internal/dispatch install_test.go TestSpliceBlockEOL_CRLF: a CRLF
+    /// A CRLF
     /// CLAUDE.md keeps its line endings through install, re-install and
     /// uninstall; an LF file gains no CR.
     #[test]

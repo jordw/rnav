@@ -1,11 +1,5 @@
 //! `plan`/`commit rename` and `drop --match`: the voted, ballot-driven edits,
-//! ported from Go tests that drove them in-process (internal/plan
-//! plan_test.go, dropmatch_test.go, fingerprint_test.go, apply_fuzz_test.go;
-//! internal/plancache; internal/dispatch code_rename_test.go,
-//! guards_test.go, mask_fuzz_test.go, plan_summary_test.go,
-//! recordplan_test.go, report_test.go, ambiguity_test.go, dispatch_test.go,
-//! flags_test.go). They ran against Go too (RNAV_IT_GO=<Go rnav>) before
-//! the native port landed, which is how they were checked.
+//! end to end.
 mod common;
 use common::*;
 
@@ -50,9 +44,8 @@ fn mask_by(b: &[Cand], accept: impl Fn(&Cand) -> bool) -> String {
     b.iter().map(|c| if accept(c) { '1' } else { '0' }).collect()
 }
 
-/// TestRename_ClassificationRanksNotFilters: every occurrence is a votable
-/// candidate, code first; a string mention is a tail hunk, and a code-prefix
-/// mask leaves it untouched.
+/// Every occurrence is a votable candidate, code first; a string mention is a
+/// tail hunk, and a code-prefix mask leaves it untouched.
 #[test]
 fn rename_classification_ranks_not_filters() {
     let src = "package p\nfunc Query() {}\nfunc dispatch(name string) {\n\tif name == \"Query\" { // dynamic dispatch by name\n\t\tQuery()\n\t}\n}\n";
@@ -66,9 +59,8 @@ fn rename_classification_ranks_not_filters() {
     assert!(got.contains("\"Query\"") && !got.contains("func Query()"), "{got}");
 }
 
-/// TestRename_RecallSurvivesMisclassification: a Rust lifetime makes the
-/// classifier read `'a … ` as a string; every textual occurrence still
-/// reaches the ballot.
+/// A Rust lifetime makes the classifier read `'a … ` as a string; every
+/// textual occurrence still reaches the ballot.
 #[test]
 fn rename_recall_survives_misclassification() {
     let src = "fn borrow<'a>(x: &'a Thing) -> &'a Thing { x }\nfn use_thing(t: Thing) -> Thing { t }\n";
@@ -78,8 +70,8 @@ fn rename_recall_survives_misclassification() {
     assert_eq!(b.iter().filter(|c| c.line == 1).count(), 2, "{b:?}");
 }
 
-/// TestRename_DefaultSweepsAllClasses and TestRename_Substring (with
-/// TestCaseVariants: foo, Foo and FOO forms).
+/// The default sweeps every class; --substring also matches inside words,
+/// in the foo, Foo and FOO forms.
 #[test]
 fn rename_sweeps_all_classes_and_substrings() {
     let src = "package p\n// Query is the entry point.\nfunc Query() {}\nfunc dispatch(name string) {\n\tif name == \"Query\" { // string occurrence\n\t\tQuery()\n\t}\n}\n";
@@ -104,8 +96,7 @@ fn rename_sweeps_all_classes_and_substrings() {
     }
 }
 
-/// TestRename_MarksOccurrenceOnLine: two occurrences on one line render
-/// distinguishably.
+/// Two occurrences on one line render distinguishably.
 #[test]
 fn rename_marks_occurrence_on_line() {
     let r = Repo::plain("marks", &[("a.go", "package a\n\nfunc bar() int { return Foo() + Foo() }\n")]);
@@ -114,7 +105,7 @@ fn rename_marks_occurrence_on_line() {
     assert_eq!(texts, vec!["func bar() int { return «Foo»() + Foo() }", "func bar() int { return Foo() + «Foo»() }"]);
 }
 
-/// TestFilterRound: --round tight keeps the modal directory, wide its
+/// --round tight keeps the modal directory, wide its
 /// parent's subtree, widest everything; an unknown round does not narrow.
 #[test]
 fn rename_rounds() {
@@ -135,8 +126,7 @@ fn rename_rounds() {
     assert_eq!(b.len(), 4, "no round: no narrowing");
 }
 
-/// TestPlan_Fingerprint_BindsVoteToBallot (and TestApply_HashGuard): a
-/// stable re-plan commits; once the ballot moves, a vote cast on the old one
+/// A stable re-plan commits; once the ballot moves, a vote cast on the old one
 /// is refused with nothing applied; and a plan is consumed by its commit.
 #[test]
 fn rename_vote_bound_to_ballot() {
@@ -157,8 +147,7 @@ fn rename_vote_bound_to_ballot() {
     assert!(run.stderr.contains("no fresh plan"), "{}", run.stderr);
 }
 
-/// TestFingerprint_MatchesLegacy and TestKey_StableAndDiscriminating, as the
-/// cache shows them: `plan` records sha256("rename\0Old\0New\0scope\0round\0[S]")[:16]
+/// The plan cache's key and fingerprint: `plan` records sha256("rename\0Old\0New\0scope\0round\0[S]")[:16]
 /// holding the plan's fingerprint, sha256 over each hunk's
 /// "file\0offset\0len\0repl\0" [:12] — plan caches from older builds must
 /// still match.
@@ -186,9 +175,8 @@ fn rename_plan_cache_key_and_fingerprint() {
     assert!(dirs[0].join("plans").join(key_s).is_file());
 }
 
-/// plancache_test.go TestLookup_ExpiredEntryIsMiss and
-/// TestWrite_SweepsExpiredSiblings: an entry older than an hour is no plan,
-/// and the next plan sweeps it away.
+/// A plan cache entry older than an hour is no plan, and the next plan sweeps
+/// it away.
 #[cfg(unix)]
 #[test]
 fn rename_plan_cache_expires() {
@@ -209,9 +197,7 @@ fn rename_plan_cache_expires() {
     assert!(!stale.exists(), "a stale sibling survived a sweep");
 }
 
-/// recordplan_test.go TestRecordPlan_WarnsWhenCacheUnwritable (and
-/// plancache TestWrite_ReportsFailure): an unwritable plan cache is said up
-/// front; a writable one stays quiet.
+/// An unwritable plan cache is said up front; a writable one stays quiet.
 #[test]
 fn rename_warns_when_plan_cache_unwritable() {
     let r = Repo::plain("unwritable", &[("a.go", "package p\nfunc Greet() {}\n")]);
@@ -227,7 +213,7 @@ fn rename_warns_when_plan_cache_unwritable() {
     }
 }
 
-/// plan_summary_test.go TestPlanSummary_NoOpaqueHash.
+/// The plan summary names the intent, not an opaque plan hash.
 #[test]
 fn rename_plan_summary_has_no_opaque_hash() {
     let r = Repo::plain("summary", &[("a.go", "package a\n\nfunc Foo() {}\n\nfunc bar() { Foo() }\n")]);
@@ -237,8 +223,7 @@ fn rename_plan_summary_has_no_opaque_hash() {
     assert!(!hashy, "summary still prints a plan hash:\n{}", run.out());
 }
 
-/// dispatch_test.go TestParseRenameIntent: the --to form and the quoted
-/// 'Old->New' form are one intent.
+/// The --to form and the quoted 'Old->New' form are one intent.
 #[test]
 fn rename_intent_forms() {
     let r = Repo::plain("intent", &[("a.go", "package a\n\nfunc Foo() {}\n")]);
@@ -247,7 +232,7 @@ fn rename_intent_forms() {
     assert!(a.contains("rename Foo -> Bar") && b.contains("rename Foo -> Bar"), "{a}\n{b}");
 }
 
-/// dispatch_test.go TestParseIDs, through --expand: "all", a comma list
+/// --expand takes "all", a comma list
 /// (whitespace tolerated, non-numbers skipped), nothing for "".
 #[test]
 fn rename_expand_ids() {
@@ -266,10 +251,9 @@ fn rename_expand_ids() {
     assert_eq!(shown("1,bad,2"), vec!["[1]", "[2]"]);
 }
 
-/// guards_test.go TestCheckMask and mask_fuzz_test.go FuzzMaskProblem: on a
-/// code-first ballot a mask passes exactly when it is empty, or only 0/1/?,
-/// no longer than the ballot and covering every code candidate; and then
-/// apply_fuzz_test.go FuzzApplyMask: exactly the '1' hunks change.
+/// On a code-first ballot a mask passes exactly when it is empty, or only
+/// 0/1/?, no longer than the ballot and covering every code candidate; and
+/// then exactly the '1' hunks change.
 #[test]
 fn rename_mask_rules() {
     // 3 code candidates, then a comment.
@@ -308,7 +292,7 @@ fn rename_mask_rules() {
     }
 }
 
-/// report_test.go TestRenameSummary_ListsWhatIsLeft.
+/// The rename summary lists what of the old name is left.
 #[test]
 fn rename_summary_lists_what_is_left() {
     let r = Repo::plain(
@@ -328,8 +312,8 @@ fn rename_summary_lists_what_is_left() {
     }
 }
 
-/// code_rename_test.go TestCodeRename_ClassifierRepros: names the classifier
-/// once mislabelled are renamed whole by --code, with nothing left.
+/// Names the classifier once mislabelled are renamed whole by --code, with
+/// nothing left.
 #[test]
 fn code_rename_classifier_repros() {
     for (name, file, src, old, new, want) in [
@@ -382,10 +366,9 @@ fn code_rename_classifier_repros() {
     }
 }
 
-/// TestCodeRename_RefusesDoubtfulSplit: a string occurrence on a line with a
-/// code one makes --code refuse (the split may be the classifier's
-/// mistake); the ballot it printed can be voted at once; the string left on
-/// a renamed line is flagged.
+/// A string occurrence on a line with a code one makes --code refuse (the
+/// split may be the classifier's mistake); the ballot it printed can be voted
+/// at once; the string left on a renamed line is flagged.
 #[test]
 fn code_rename_refuses_doubtful_split() {
     let src = "package p\n\nfunc compute() int { return 1 }\n\nfunc g(string, int) int { return 0 }\n\nfunc f() int { return g(\"compute\", compute()) }\n";
@@ -408,7 +391,8 @@ fn code_rename_refuses_doubtful_split() {
     );
 }
 
-/// TestCodeRename_TrailingCommentNotDoubtful and _RefusesUnclosedString.
+/// --code: a trailing comment on a renamed line is no doubtful split; a
+/// string that never closes is refused.
 #[test]
 fn code_rename_trailing_comment_and_unclosed_string() {
     let src = "package p\n\nfunc compute() int { return 1 }\n\nfunc f() int { return compute() } // compute again\n";
@@ -423,7 +407,7 @@ fn code_rename_trailing_comment_and_unclosed_string() {
     assert_eq!(r.read("a.go"), src);
 }
 
-/// ambiguity_test.go TestDefinitionSites_StemsAndAmbiguity: --code refuses a
+/// --code refuses a
 /// name with several definitions, but a header and its source file are one.
 #[test]
 fn code_rename_definition_sites() {
@@ -443,7 +427,7 @@ fn code_rename_definition_sites() {
     assert!(!r.read("foo/Foo.ts").contains("run2"));
 }
 
-/// flags_test.go: `plan rename … --include-text` is retired but still
+/// `plan rename … --include-text` is retired but still
 /// accepted; the rename-only flags help lists are accepted by rename.
 #[test]
 fn rename_flags() {
@@ -460,7 +444,7 @@ fn rename_flags() {
 
 // --------------------------------------------------------------- drop --match
 
-/// dropmatch_test.go TestDropMatch_VotedSweep.
+/// drop --match deletes exactly the voted hunks.
 #[test]
 fn drop_match_voted_sweep() {
     let src = "package p\nfunc a() {\n\tdebugPrint(\"a\")\n\twork()\n\tdebugPrint(\"b\")\n}\n// debugPrint is chatty\n";
@@ -477,8 +461,8 @@ fn drop_match_voted_sweep() {
     );
 }
 
-/// TestDropMatch_ExtendsToStatement, _BracketsInStringsDontExtend,
-/// _MergesOverlappingRegions, and TestExtendStatement's cases.
+/// A hunk extends to the end of its statement; brackets inside strings do
+/// not extend it; overlapping regions merge.
 #[test]
 fn drop_match_statement_extent() {
     let r = Repo::plain(
@@ -502,7 +486,7 @@ fn drop_match_statement_extent() {
     r.rnav(&["commit", "drop", "--match", "probe", "1"]).ok();
     assert_eq!(r.read("a.go"), "package p\n");
 
-    // extendStatement: a balanced line stays one line, a closer-only line
+    // Statement extent: a balanced line stays one line, a closer-only line
     // never extends, an unclosed bracket falls back to its own line.
     for (src, want) in [
         ("balanced(mark)\nnext\n", "next\n"),
@@ -516,7 +500,7 @@ fn drop_match_statement_extent() {
     }
 }
 
-/// TestDropMatch_FingerprintChangesWhenBallotMoves.
+/// A drop vote cast on a ballot that has since moved is refused.
 #[test]
 fn drop_match_vote_bound_to_ballot() {
     let r = Repo::plain("dropfp", &[("a.go", "package p\nvar a = probe(1)\n")]);

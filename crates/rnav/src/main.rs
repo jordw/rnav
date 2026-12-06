@@ -4,7 +4,7 @@
 //! (refscmd.rs), the `plan`/`commit` edits (edit/), `verify` and `changed`
 //! (verify.rs, changed.rs), and the front (front.rs, install.rs): `help`,
 //! `--help`, the usage text, `version`, `install`; plus hidden `__` hooks the
-//! golden harnesses use. How each was ported from Go: docs/port/README.md.
+//! golden harnesses use.
 mod bstr;
 #[allow(dead_code)] // build.rs's; the crate uses version_string (`__buildvcs`, tests)
 mod buildvcs;
@@ -22,8 +22,6 @@ mod golower_table;
 mod gomatch;
 mod gopath;
 mod goregex;
-#[cfg(test)]
-mod gotests_signatures;
 mod index;
 mod install;
 mod isprint_table;
@@ -31,6 +29,8 @@ mod loops;
 mod readcmd;
 mod refscmd;
 mod signature;
+#[cfg(test)]
+mod signatures_cases;
 mod structedit;
 mod symbols;
 mod symstore;
@@ -39,13 +39,13 @@ mod trigram;
 mod verify;
 mod walk;
 mod walkcache;
-// Go test ports of the index/walk side (docs/port/GO-TESTS.md).
+// Tests of the index/walk side.
 #[cfg(test)]
-mod gotests_langs;
+mod langs_cases;
 #[cfg(test)]
-mod gotests_tmp;
+mod tmp_cases;
 #[cfg(test)]
-mod gotests_walk;
+mod walk_cases;
 
 /// `rnav-rs-version:<tag>;` (build.rs): kept in the binary for the release
 /// check (scripts/release-check), never printed (`rnav version` prints
@@ -83,7 +83,7 @@ fn go_arg(a: std::ffi::OsString) -> Vec<u8> {
     bstr::os_bytes(&a).into_owned()
 }
 
-/// A path argument of a test hook, from its Go-style bytes.
+/// A path argument of a test hook, from its raw bytes.
 fn os_path(b: &[u8]) -> std::path::PathBuf {
     bstr::os_from_bytes(b).into()
 }
@@ -112,8 +112,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
         write_out(std::io::stderr(), &o.stderr);
         std::process::exit(code);
     }
-    // plan/commit: the edit commands (edit/cmd.rs) hand what they do not
-    // port to Go themselves.
+    // plan/commit: the edit commands (edit/cmd.rs) exit by themselves.
     if args[0] == "plan" || args[0] == "commit" {
         edit::run(args);
     }
@@ -141,7 +140,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
             o = out;
             c
         }
-        // orient and focus (readcmd.rs); None: a case no port covers.
+        // orient and focus (readcmd.rs); None: the thread could not run.
         b"orient" | b"focus" => {
             let which = if raw[0] == b"orient" { "orient" } else { "focus" };
             match readcmd::run(which, raw[1..].to_vec()) {
@@ -176,7 +175,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
                 None => unsupported(&raw),
             }
         }
-        // refs (refscmd.rs); None: a case no port covers.
+        // refs (refscmd.rs); None: the thread could not run.
         b"refs" => match refscmd::run(raw[1..].to_vec()) {
             Some((out, code)) => {
                 o = out;
@@ -184,13 +183,13 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
             }
             None => unsupported(&raw),
         },
-        // Test hook for the symbol/loop differential (`tools/rsoracle`'s
-        // format): every walked file's symbols and loops, from Rust.
+        // Test hook for the symbol/loop differential: every walked file's
+        // symbols and loops.
         b"__symdump" if raw.len() == 3 => symbols::dump(&os_path(&raw[1]), &os_path(&raw[2])),
-        // Test hook for the structedit differential (tools/setdump's framing).
+        // Test hook for the structedit differential.
         b"__setdump" if raw.len() == 3 => structedit::dump(&os_path(&raw[1]), &os_path(&raw[2])),
         // Test hook for scripts/rsdiff-index: a full trigram-only build into a
-        // scratch dir, as Go's tools/rsoracle -index (no symbols).
+        // scratch dir (no symbols).
         b"__build-index" if raw.len() == 3 => {
             match index::build_full_from_walk(&os_path(&raw[1]), &os_path(&raw[2]), None) {
                 Ok(true) => 0,

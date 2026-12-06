@@ -3,7 +3,7 @@ name = "rnav"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "rnav, Rust front end: native commands plus the hand-off to the Go rnav (docs/port/README.md)"
+description = "rnav: outlines, symbol addresses and all-or-nothing edits for code (docs/port/README.md)"
 
 [[bin]]
 name = "rnav"

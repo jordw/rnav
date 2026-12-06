@@ -1,32 +1,30 @@
-//! internal/structedit: one value of a JSON or YAML document set (or
+//! Structured edits: one value of a JSON or YAML document set (or
 //! deleted, or inserted) by path, as a single splice of that value's bytes.
 //! Both parsers are span trackers, not serializers; everything outside the
 //! splice survives byte for byte.
 //!
-//! A port of Go's package, function by function (names follow it). Text is
-//! bytes throughout, as Go's strings are: keys read from a file need not be
-//! UTF-8, and Go's messages cut at byte offsets. Go's `panic(parseError)` /
-//! `recover` is a `Result` here; Go's own encoding/json pieces the package
-//! leans on (json.Valid, json.Unmarshal into a string, the string encoder)
-//! are ported below with their exact rules.
+//! Text is bytes throughout: keys read from a file need not be UTF-8, and
+//! messages cut at byte offsets. A parse error is a `Result` (`fail`). The
+//! pieces of Go's encoding/json the rules rely on (json.Valid, json.Unmarshal
+//! into a string, the string encoder) are reproduced below exactly.
 
 use crate::gocompat::{decode_rune, json_string as gojson_string, quote, to_lower, trim_space};
 
 // ------------------------------------------------------------------ errors
 
-/// What Set returns on failure: the message Go's `%v` prints.
+/// What `set` returns on failure (`text` is the message).
 #[derive(Debug)]
 pub enum SetError {
     Msg(Vec<u8>),
     NotFound(NotFound),
 }
 
-/// NotFoundError.
+/// A path that does not resolve: how far it matched, and what is there.
 #[derive(Debug, Default)]
 pub struct NotFound {
     pub path: Vec<u8>,
     pub matched: Vec<u8>,
-    #[allow(dead_code)] // Go's field: set, read by nothing outside tests
+    #[allow(dead_code)] // set, read by nothing outside tests
     pub missing: Vec<u8>,
     pub detail: Vec<u8>,
 }
@@ -47,7 +45,7 @@ fn msg(s: impl Into<Vec<u8>>) -> SetError {
     SetError::Msg(s.into())
 }
 
-/// parseError: position and message, raised by `fail`.
+/// A parse failure: position and message, raised by `fail`.
 struct ParseError {
     pos: usize,
     msg: Vec<u8>,
@@ -105,7 +103,8 @@ fn trim_left_of<'a>(s: &'a [u8], cut: &[u8]) -> &'a [u8] {
     &s[i..]
 }
 
-/// parsePath.
+/// Splits a path (`a.b[0]`, `a["k"]`, `steps[name]`, optional leading `$`)
+/// into segments.
 fn parse_path(path: &[u8]) -> Result<Vec<Seg>, SetError> {
     let s = path.strip_prefix(b"$").unwrap_or(path);
     if s.is_empty() || s == b"." {
@@ -189,7 +188,7 @@ fn read_key(s: &[u8], i: usize, segs: &mut Vec<Seg>) -> Option<usize> {
     Some(j)
 }
 
-/// formatPath.
+/// Renders segments back as a path, quoting keys that need it.
 fn format_path(segs: &[Seg]) -> Vec<u8> {
     let mut b = Vec::new();
     for (i, s) in segs.iter().enumerate() {
@@ -223,7 +222,7 @@ fn format_path(segs: &[Seg]) -> Vec<u8> {
 
 // --------------------------------------------------------------- the tree
 
-/// Format: the document syntax.
+/// The document syntax.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Format {
     Json,
@@ -256,7 +255,7 @@ fn ext(name: &str) -> &str {
     ""
 }
 
-/// FormatFor: the extension, else the first significant byte.
+/// The format by the extension, else the first significant byte.
 pub fn format_for(name: &str, src: &[u8]) -> Format {
     match to_lower(ext(name).as_bytes()).as_slice() {
         b".json" | b".jsonc" | b".json5" | b".geojson" | b".webmanifest" => return Format::Json,
@@ -277,7 +276,7 @@ enum Kind {
     Seq,
 }
 
-/// node: one value and its byte span.
+/// One value and its byte span.
 #[derive(Debug)]
 struct Node {
     kind: Kind,
@@ -322,7 +321,7 @@ impl Node {
     }
 }
 
-/// entry: one map member or sequence item.
+/// One map member or sequence item.
 #[derive(Debug)]
 struct Entry {
     key: Vec<u8>,
@@ -354,7 +353,7 @@ fn eq_fold_ascii(k: &[u8], want: &[u8]) -> bool {
     k.len() == want.len() && k.iter().zip(want).all(|(a, b)| a.to_ascii_lowercase() == *b)
 }
 
-/// itemLabel.
+/// A sequence item's label: the scalar value of its `name` or `id` key.
 fn item_label(n: &Node) -> Vec<u8> {
     if n.kind != Kind::Map {
         return Vec::new();
@@ -374,7 +373,7 @@ fn line_of(src: &[u8], pos: usize) -> usize {
     1 + memchr::memchr_iter(b'\n', &src[..pos]).count()
 }
 
-/// parse: the span tree; a YAML document with no content is None.
+/// The span tree; a YAML document with no content is None.
 fn parse(src: &[u8], f: Format) -> Result<Option<Node>, SetError> {
     let r = if f == Format::Yaml {
         YamlParser::new(src).document()
@@ -401,7 +400,7 @@ fn parse(src: &[u8], f: Format) -> Result<Option<Node>, SetError> {
 
 // ------------------------------------------------------- the flow parser
 
-/// flowParser: JSON (with // and /* */ comments and trailing commas), and
+/// The flow parser: JSON (with // and /* */ comments and trailing commas), and
 /// with `yaml` YAML flow collections.
 struct FlowParser<'a> {
     src: &'a [u8],
@@ -545,7 +544,7 @@ impl FlowParser<'_> {
         Ok(n)
     }
 
-    /// literal: a JSON number, true, false or null.
+    /// A JSON number, true, false or null.
     fn literal(&mut self) -> PResult<Node> {
         let src = self.src;
         let start = self.pos;
@@ -565,7 +564,7 @@ impl FlowParser<'_> {
         Ok(Node::scalar(start, self.pos, s.to_vec()))
     }
 
-    /// plain: a YAML plain scalar inside a flow collection.
+    /// A YAML plain scalar inside a flow collection.
     fn plain(&mut self) -> PResult<Node> {
         let src = self.src;
         let start = self.pos;
@@ -594,7 +593,7 @@ impl FlowParser<'_> {
     }
 }
 
-/// unquote: a JSON / YAML double-quoted or YAML single-quoted scalar.
+/// The text of a JSON / YAML double-quoted or YAML single-quoted scalar.
 fn unquote(s: &[u8]) -> Vec<u8> {
     if s.len() < 2 {
         return s.to_vec();
@@ -946,7 +945,7 @@ struct YLine {
     indent: usize,
 }
 
-/// yamlParser: block structure from indentation alone.
+/// The YAML parser: block structure from indentation alone.
 struct YamlParser<'a> {
     src: &'a [u8],
     lines: Vec<YLine>,
@@ -991,7 +990,8 @@ impl<'a> YamlParser<'a> {
         (t.starts_with(b"---") || t.starts_with(b"...")) && (t.len() == 3 || t[3] == b' ' || t[3] == b'\t')
     }
 
-    /// firstDocEnd.
+    /// Where the first YAML document ends (a `...` or second `---` marker), else
+    /// the end of the source.
     fn first_doc_end(&self) -> usize {
         let mut started = false;
         for li in 0..self.lines.len() {
@@ -1138,7 +1138,7 @@ impl<'a> YamlParser<'a> {
         Ok((n, last))
     }
 
-    /// after: the value following a key's ':' or an item's '-' at byte sep.
+    /// The value following a key's ':' or an item's '-' at byte sep.
     fn after(&self, li: usize, sep: usize, owner: i64, same_col_seq: bool) -> PResult<(Node, usize)> {
         let src = self.src;
         let end = self.lines[li].end;
@@ -1180,7 +1180,7 @@ impl<'a> YamlParser<'a> {
         Ok((n, li))
     }
 
-    /// inline: a scalar or flow collection starting at byte v on line li.
+    /// A scalar or flow collection starting at byte v on line li.
     fn inline(&self, li: usize, v: usize, owner: i64) -> PResult<(Node, usize)> {
         let src = self.src;
         let end = self.lines[li].end;
@@ -1240,7 +1240,7 @@ impl<'a> YamlParser<'a> {
         Ok((Node::scalar(v, e, src[v..e].to_vec()), li))
     }
 
-    /// finish: continuation lines past col belong to the entry.
+    /// Continuation lines past col belong to the entry.
     fn finish(&self, e: &mut Entry, last: usize, col: usize) -> usize {
         let ext = self.skip_deeper(last, col);
         if ext > last && e.val.kind == Kind::Scalar && !e.val.is_null() && !e.val.bscalar && e.val.quote == 0 {
@@ -1260,7 +1260,7 @@ impl<'a> YamlParser<'a> {
     }
 }
 
-/// yamlKey: "key: value" split into the key and the offset in t of the
+/// "key: value" split into the key and the offset in t of the
 /// text after the colon; None for anything that is not a block-mapping key.
 fn yaml_key(t: &[u8]) -> Option<(Vec<u8>, usize)> {
     if t.is_empty() {
@@ -1326,7 +1326,7 @@ enum Value {
     Map(Vec<(Vec<u8>, Value)>),
 }
 
-/// literal.
+/// The parsed value argument, with how it was written.
 struct Literal {
     raw: Vec<u8>,
     v: Value,
@@ -1335,7 +1335,8 @@ struct Literal {
     forced: bool,
 }
 
-/// parseLiteral.
+/// Parses the value argument: a flow literal, a multi-line block, or a typed
+/// scalar; with `as_string`, the raw text as a string.
 fn parse_literal(raw: &[u8], as_string: bool) -> Literal {
     if as_string {
         return Literal { raw: raw.to_vec(), v: Value::Str(raw.to_vec()), flow: false, block: false, forced: true };
@@ -1396,7 +1397,7 @@ fn typed_scalar(s: &[u8]) -> Value {
     }
 }
 
-/// encodeJSON / writeJSON.
+/// A value as JSON.
 fn write_json(b: &mut Vec<u8>, v: &Value) {
     match v {
         Value::Null => b.extend_from_slice(b"null"),
@@ -1428,7 +1429,7 @@ fn write_json(b: &mut Vec<u8>, v: &Value) {
     }
 }
 
-/// renderJSON.
+/// The value's text for a JSON document.
 fn render_json(lit: &Literal) -> Result<Vec<u8>, SetError> {
     if lit.forced {
         return Ok(json_string(&lit.raw));
@@ -1444,7 +1445,8 @@ fn render_json(lit: &Literal) -> Result<Vec<u8>, SetError> {
     Ok(b)
 }
 
-/// renderYAML.
+/// The value's text for a YAML document, keeping single quotes when the
+/// old value had them.
 fn render_yaml(lit: &Literal, old_quote: u8) -> Vec<u8> {
     let s: Option<&[u8]> = match &lit.v {
         Value::Str(s) => Some(s),
@@ -1466,7 +1468,7 @@ fn render_yaml(lit: &Literal, old_quote: u8) -> Vec<u8> {
     lit.raw.clone()
 }
 
-/// yamlKeyText.
+/// A key as YAML: plain when safe, else double-quoted.
 fn yaml_key_text(k: &[u8]) -> Vec<u8> {
     if plain_safe(k) {
         k.to_vec()
@@ -1475,7 +1477,7 @@ fn yaml_key_text(k: &[u8]) -> Vec<u8> {
     }
 }
 
-/// plainSafe.
+/// Whether `s` can be written as a YAML plain scalar unchanged.
 fn plain_safe(s: &[u8]) -> bool {
     if s.is_empty() || s != trim_space(s) || contains_any(s, b"\n\r\t") {
         return false;
@@ -1492,7 +1494,8 @@ fn plain_safe(s: &[u8]) -> bool {
     !contains(s, b": ") && !contains(s, b" #") && !s.ends_with(b":")
 }
 
-/// looksTyped.
+/// Whether YAML would read `s` as something other than a string (a bool,
+/// null or number).
 fn looks_typed(s: &[u8]) -> bool {
     match to_lower(s).as_slice() {
         b"true" | b"false" | b"yes" | b"no" | b"on" | b"off" | b"y" | b"n" | b"null" | b"~" | b".inf" | b"-.inf"
@@ -1524,7 +1527,7 @@ fn split_lines(s: &[u8]) -> Vec<&[u8]> {
     s.split(|&c| c == b'\n').collect()
 }
 
-/// indentLines: prefix every line after the first.
+/// Prefixes every line after the first.
 fn indent_lines(s: &[u8], prefix: &[u8]) -> Vec<u8> {
     if !s.contains(&b'\n') {
         return s.to_vec();
@@ -1542,7 +1545,7 @@ fn indent_lines(s: &[u8], prefix: &[u8]) -> Vec<u8> {
     out
 }
 
-/// indentBlock: prefix every non-blank line.
+/// Prefixes every non-blank line.
 fn indent_block(s: &[u8], prefix: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     for (i, l) in split_lines(s).into_iter().enumerate() {
@@ -1557,7 +1560,7 @@ fn indent_block(s: &[u8], prefix: &[u8]) -> Vec<u8> {
     out
 }
 
-/// dedent: drop the indentation common to every non-blank line.
+/// Drops the indentation common to every non-blank line.
 fn dedent(s: &[u8]) -> Vec<u8> {
     let lines = split_lines(s);
     let mut common: i64 = -1;
@@ -1590,7 +1593,7 @@ fn dedent(s: &[u8]) -> Vec<u8> {
 
 // -------------------------------------------------------------- the edit
 
-/// Op: one set (or delete) by path.
+/// One set (or delete) by path.
 pub struct Op {
     pub path: Vec<u8>,
     pub value: Vec<u8>,
@@ -1599,7 +1602,7 @@ pub struct Op {
     pub create: bool,
 }
 
-/// Result: replace src[start..end] with text.
+/// The splice: replace src[start..end] with text.
 #[derive(Debug, Default, Clone)]
 pub struct SetResult {
     pub start: usize,
@@ -1629,7 +1632,7 @@ struct Editor<'a> {
     junit: Vec<u8>,
 }
 
-/// Set: the splice that sets (or deletes) the value at op.path in src.
+/// The splice that sets (or deletes) the value at op.path in src.
 pub fn set(src: &[u8], f: Format, op: &Op) -> Result<SetResult, SetError> {
     if std::str::from_utf8(&op.path).is_err() || std::str::from_utf8(&op.value).is_err() {
         return Err(msg("path and value must be valid UTF-8"));
@@ -1666,7 +1669,7 @@ fn all_keys(segs: &[Seg]) -> bool {
     segs.iter().all(|s| !s.is_index)
 }
 
-/// child: the entry s names in cur (its index).
+/// The entry s names in cur (its index).
 fn child(cur: &Node, s: &Seg) -> Option<usize> {
     match cur.kind {
         Kind::Map => cur.entries.iter().position(|e| e.key == s.key),
@@ -1701,7 +1704,7 @@ fn excerpt(s: &[u8]) -> Vec<u8> {
     s
 }
 
-/// notFound.
+/// The not-found error for segment i, which `cur` does not hold.
 fn not_found(segs: &[Seg], i: usize, cur: &Node, src: &[u8]) -> NotFound {
     let s = &segs[i];
     let mut nf =
@@ -1753,7 +1756,7 @@ fn not_found(segs: &[Seg], i: usize, cur: &Node, src: &[u8]) -> NotFound {
     nf
 }
 
-/// linePrefix: the text from pos's line start to pos, and whether it is
+/// The text from pos's line start to pos, and whether it is
 /// pure indentation.
 fn line_prefix(src: &[u8], pos: usize) -> (&[u8], bool) {
     let mut ls = pos;
@@ -1769,7 +1772,7 @@ fn indent_of(src: &[u8], pos: usize) -> Vec<u8> {
     p[..p.len() - trim_left_of(p, b" \t").len()].to_vec()
 }
 
-/// yamlUnit: the smallest positive indentation of a content line (2 if none).
+/// The smallest positive indentation of a content line (2 if none).
 fn yaml_unit(p: &YamlParser) -> usize {
     let mut unit = 0;
     for (i, l) in p.lines.iter().enumerate() {
@@ -1784,7 +1787,7 @@ fn yaml_unit(p: &YamlParser) -> usize {
     }
 }
 
-/// jsonUnit: the whitespace indenting the first indented line.
+/// The whitespace indenting the first indented line.
 fn json_unit(src: &[u8]) -> Vec<u8> {
     for l in split_lines(src) {
         let t = trim_left_of(l, b" \t");
@@ -1985,7 +1988,7 @@ impl Editor<'_> {
         spaces(self.unit)
     }
 
-    /// flowNested: val wrapped in one object per remaining key.
+    /// `val` wrapped in one object per remaining key.
     fn flow_nested(&self, segs: &[Seg], val: &[u8], inn: &[u8], multi: bool) -> Vec<u8> {
         if segs.is_empty() {
             if multi {
@@ -2017,7 +2020,7 @@ impl Editor<'_> {
         .concat()
     }
 
-    /// yamlEntry: "key: value" (nested per remaining key) for a block map at
+    /// "key: value" (nested per remaining key) for a block map at
     /// column col; the first line carries no indent.
     fn yaml_entry(&self, segs: &[Seg], col: usize) -> Result<Vec<u8>, SetError> {
         let key = yaml_key_text(&segs[0].key);
@@ -2035,8 +2038,11 @@ impl Editor<'_> {
 
 // ----------------------------------------------------- the test hook
 
-/// `rnav __setdump <cases> <out>`: the Rust side of tools/setdump (same
-/// framing, see there): every case through `set`, one framed result each.
+/// `rnav __setdump <cases> <out>`: every case through `set`, one framed
+/// result each. A field is a u32 little-endian length and its bytes; a case
+/// is name, source, path, value, flags (1 string, 2 delete, 4 create); a
+/// result is P (panic), E and the message, or O and start, end, text,
+/// action, old value, path.
 pub fn dump(input: &std::path::Path, output: &std::path::Path) -> i32 {
     let data = match crate::fsx::read(input) {
         Ok(d) => d,
@@ -2147,4 +2153,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "structedit_tests.rs"]
-mod go_tests;
+mod cases;

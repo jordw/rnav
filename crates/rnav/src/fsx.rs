@@ -1,19 +1,17 @@
-//! The filesystem calls whose shape differs by OS, each doing what Go's os,
-//! internal/atomic and codeindex/store do on that OS (docs/port/README.md,
-//! "Platforms"):
+//! The filesystem calls whose shape differs by OS, each doing what Go's os
+//! package does on that OS (docs/port/README.md, "Platforms"):
 //!
 //! - permission bits (`0o600`, `0o700`, `0o644`) on Unix; ignored on Windows,
 //!   as Go ignores them there;
-//! - reading the index: a read-only mmap on Unix (store/mmap_unix.go); a
-//!   plain read on Windows (store/mmap_windows.go), because a mapped section
-//!   would make the writer's rename over the file fail;
+//! - reading the index: a read-only mmap on Unix; a plain read on Windows,
+//!   because a mapped section would make the writer's rename over the file
+//!   fail;
 //! - mtimes as Go's ModTime().UnixNano() (Windows: FILETIME, 100 ns);
 //! - positional reads and writes (pread/pwrite; seek_read/seek_write);
-//! - atomic.Rename: os.Rename as Go makes it (Unix: EEXIST over a directory;
+//! - `rename`: os.Rename as Go makes it (Unix: EEXIST over a directory;
 //!   Windows: MoveFileExW on long-path-prefixed names, not std's POSIX-
 //!   semantics fallback), and on Windows a rename over a file another process
-//!   has open is retried with Go's backoff (rename_windows.go: errors 5, 32,
-//!   33). The index writer and the edit transaction both use it.
+//!   has open is retried with a backoff (errors 5, 32, 33). The index writer and the edit transaction both use it.
 
 use std::fs;
 use std::io;
@@ -124,7 +122,7 @@ impl std::ops::Deref for Mapped {
     }
 }
 
-/// store.mapReadOnly over the whole file.
+/// A read-only view of the whole file (module doc).
 pub fn map_read(f: &fs::File) -> io::Result<Mapped> {
     #[cfg(unix)]
     {
@@ -203,17 +201,17 @@ pub fn write_all_at(f: &fs::File, buf: &[u8], off: u64) -> io::Result<()> {
     }
 }
 
-/// atomic.Rename: os.Rename (`os_rename`), retried on Windows while another
+/// os.Rename (`os_rename`), retried on Windows while another
 /// process holds the target (or source) open without FILE_SHARE_DELETE.
 pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
     let retryable = |e: &io::Error| cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33));
     rename_retry(|| os_rename(from, to), retryable, |ms| std::thread::sleep(std::time::Duration::from_millis(ms)))
 }
 
-/// atomic.renameBackoff: about a second in all.
+/// The rename retries' backoff: about a second in all.
 const RENAME_BACKOFF_MS: [u64; 7] = [10, 20, 40, 80, 150, 300, 400];
 
-/// atomic.renameRetry: `op` until it succeeds, fails for good, or the
+/// Runs `op` until it succeeds, fails for good, or the
 /// backoff runs out (the last error then).
 fn rename_retry<E>(
     mut op: impl FnMut() -> Result<(), E>,
@@ -253,7 +251,7 @@ fn os_rename(from: &Path, to: &Path) -> io::Result<()> {
 /// MOVEFILE_REPLACE_EXISTING on the fixLongPath'd names. Not std's
 /// fs::rename: after ACCESS_DENIED it retries with FileRenameInfoEx (POSIX
 /// semantics), which replaces a read-only target, or one open without
-/// FILE_SHARE_DELETE, that Go's rename refuses (and atomic.Rename retries).
+/// FILE_SHARE_DELETE, that Go's os.Rename refuses (and `rename` retries).
 #[cfg(windows)]
 fn os_rename(from: &Path, to: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
@@ -403,7 +401,7 @@ mod tests {
 
     /// Go's os.Rename refuses what std's POSIX-semantics fallback would do:
     /// replacing a read-only target, or one open without FILE_SHARE_DELETE
-    /// (atomic.Rename retries those for ~1 s, then gives up with the error).
+    /// (`rename` retries those for ~1 s, then gives up with the error).
     /// A name past MAX_PATH renames (the `\\?\` prefix).
     #[cfg(windows)]
     #[test]
@@ -435,7 +433,8 @@ mod tests {
         let _ = fs::remove_dir_all(fix_long_path(&dir));
     }
 
-    /// internal/atomic rename_test.go: TestRenameRetry_*.
+    /// The retry stops on success, on a non-retryable error, or when the
+    /// backoff runs out.
     #[test]
     fn rename_retry_backoff() {
         let (mut calls, mut slept) = (0, 0);
@@ -477,8 +476,8 @@ mod tests {
         assert_eq!((r, calls), (Err("busy"), 1), "a permanent error is not retried");
     }
 
-    /// TestRename_ReplacesOpenTarget: a rename over a file another handle
-    /// holds open (released 50 ms later) succeeds.
+    /// A rename over a file another handle holds open (released 50 ms later)
+    /// succeeds.
     #[test]
     fn rename_replaces_open_target() {
         let dir = std::env::temp_dir().join(format!("rnav-fsx-open-{}", std::process::id()));

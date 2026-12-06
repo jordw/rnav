@@ -1,12 +1,11 @@
-//! Port of `rnav orient` and `rnav focus` (internal/dispatch/dispatch.go:
-//! runOrient, resolveAddress, runFocus, focusTarget, focusOutline and the
-//! helpers they call), on the ondemand port (symstore.rs) and the shared
-//! index. Names follow the Go code so the two read side by side.
+//! `rnav orient` and `rnav focus`, on the symbol store (symstore.rs) and the
+//! shared index.
 //!
-//! Byte-identical to Go (stdout, stderr, exit code); harness/orient-focus*
-//! and scripts/rs-ci-diff check it. Arguments and paths are `bstr`-encoded
-//! Strings: compared with symbol names and printed as Go's bytes (`gw!`,
-//! `die`). A host where no big-stack thread can start gets an error (exit 2).
+//! Stdout, stderr and exit code are byte-identical to the goldens;
+//! harness/orient-focus* and scripts/rs-ci-diff check it. Arguments and
+//! paths are `bstr`-encoded Strings: compared with symbol names and printed
+//! as their raw bytes (`gw!`, `die`). A host where no big-stack thread can
+//! start gets an error (exit 2).
 
 use crate::files::{self, home_rnav_dir, rel_path, Exit, Out};
 use crate::gocompat::{atoi, quote, to_lower};
@@ -18,28 +17,28 @@ use std::io::Write as _;
 
 type R<T> = Result<T, Exit>;
 
-/// `msg` holds `bstr`-encoded paths and arguments among plain text: Go's
-/// bytes go out.
+/// `msg` holds `bstr`-encoded paths and arguments among plain text: their
+/// raw bytes go out.
 fn die(o: &mut Out, msg: impl AsRef<str>, code: i32) -> Exit {
     crate::bstr::put(&mut o.stderr, msg.as_ref());
     Exit(code)
 }
 
-/// write! of text holding `bstr`-encoded paths: Go's bytes go out.
+/// write! of text holding `bstr`-encoded paths: their raw bytes go out.
 macro_rules! gw {
     ($o:expr, $($t:tt)*) => {
         crate::bstr::put(&mut $o, &format!($($t)*))
     };
 }
 
-/// An argument's (or path's) Go bytes.
+/// An argument's (or path's) raw bytes.
 fn b(s: &str) -> std::borrow::Cow<'_, [u8]> {
     crate::bstr::dec(s)
 }
 
 /// Runs orient or focus (`which`) on a big-stack thread (the parsers recurse
 /// per nesting level, as in the index writer: extract::PATCH_STACK) and
-/// returns its output and exit code. None: hand the command to Go.
+/// returns its output and exit code. None: the thread could not run.
 pub fn run(which: &'static str, args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
     let args: Vec<String> = args.iter().map(|a| crate::bstr::enc(a)).collect();
     let h = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
@@ -60,7 +59,8 @@ pub fn run(which: &'static str, args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
 
 // ------------------------------------------------------------ arg helpers
 
-/// checkFlagsIn(cmd, args, values, bools, false).
+/// Rejects an unknown flag (exit 2): `values` take a value, `bools` none;
+/// checking stops at `--`.
 fn check_flags(cmd: &str, args: &[String], values: &[&str], bools: &[&str], o: &mut Out) -> R<()> {
     let mut i = 0;
     while i < args.len() {
@@ -83,7 +83,7 @@ fn check_flags(cmd: &str, args: &[String], values: &[&str], bools: &[&str], o: &
     Ok(())
 }
 
-/// takeFlagValues.
+/// Splits off every `flag <value>` pair: (the other args, the values).
 fn take_flag_values(args: &[String], flag: &str) -> (Vec<String>, Vec<String>) {
     let (mut rest, mut vals) = (Vec::new(), Vec::new());
     let mut i = 0;
@@ -99,12 +99,13 @@ fn take_flag_values(args: &[String], flag: &str) -> (Vec<String>, Vec<String>) {
     (rest, vals)
 }
 
-/// os.Getwd (gopath::getwd), `bstr`-encoded.
+/// The working directory as os.Getwd reports it (gopath::getwd),
+/// `bstr`-encoded.
 fn getwd() -> std::io::Result<String> {
     Ok(gopath::path_string(&files::getwd()?))
 }
 
-/// mustWd.
+/// (repo root, working directory), or exit 1 when the cwd is unreadable.
 fn must_wd(cmd: &str, o: &mut Out) -> R<(String, String)> {
     match getwd() {
         Ok(c) => Ok((files::repo_root_str(&c), c)),
@@ -112,7 +113,7 @@ fn must_wd(cmd: &str, o: &mut Out) -> R<(String, String)> {
     }
 }
 
-/// cutAddr: split at the colon ending the file part, stepping over a
+/// Splits an address at the colon ending the file part, stepping over a
 /// drive letter.
 fn cut_addr(s: &str) -> (&str, &str, bool) {
     match files::cut_addr(s) {
@@ -121,7 +122,8 @@ fn cut_addr(s: &str) -> (&str, &str, bool) {
     }
 }
 
-/// rebaseArg (os.Getwd each time, as Go).
+/// Rebases a path argument from the cwd onto `root` (reading the cwd each
+/// time).
 fn rebase_arg(root: &str, arg: &str) -> String {
     if arg.is_empty() {
         return String::new();
@@ -137,17 +139,17 @@ fn chdir_root(cmd: &str, root: &str, o: &mut Out) -> R<()> {
         .map_err(|e| die(o, format!("rnav {cmd}: {}\n", symstore::path_error("chdir", root, &e)), 1))
 }
 
-/// plan.InScope for a symbol's file: `norms` is `files::scope_norms`.
+/// Whether a symbol's file is in `scope`: `norms` is `files::scope_norms`.
 fn in_scope(file: &str, root: &str, scope: &str, norms: &std::collections::HashMap<String, String>) -> bool {
     files::in_scope(&rel_path(file, root), scope, norms)
 }
 
-/// search.MatchGlob.
+/// Whether `r` matches the glob `pattern`.
 fn match_glob(pattern: &str, r: &str) -> bool {
     files::match_glob(&b(pattern), r)
 }
 
-/// displayName: Receiver.Name, or Name.
+/// `receiver.name`, or `name`.
 fn display_name(s: &SymbolInfo) -> Vec<u8> {
     if s.receiver.is_empty() {
         return s.name.clone();
@@ -155,7 +157,7 @@ fn display_name(s: &SymbolInfo) -> Vec<u8> {
     [&s.receiver[..], b".", &s.name[..]].concat()
 }
 
-/// shellAddr: file:name as one shell word.
+/// file:name as one shell word.
 fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
     let addr = [&b(file)[..], b":", name].concat();
     let plain = addr.iter().all(|&c| {
@@ -176,12 +178,12 @@ fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
     q
 }
 
-/// ondemand.NormalizeRoot (files::normalize_root), as a String.
+/// files::normalize_root, as a String.
 fn normalize_root(root: &str) -> String {
     gopath::path_string(&files::normalize_root(&crate::bstr::os(root)))
 }
 
-/// NewOnDemand(root) + ensureIndex(od, root).
+/// The symbol store for `root`, its index brought up to date first.
 fn open_store(root: &str) -> Store {
     let od_root = normalize_root(root);
     let rnav_dir = home_rnav_dir(&crate::bstr::os(&od_root));
@@ -194,7 +196,7 @@ fn open_store(root: &str) -> Store {
 const ORIENT_VALUES: &[&str] = &["--grep", "--glob", "--in", "--lang", "--kind"];
 const ORIENT_BOOLS: &[&str] = &["--address", "--ballot"];
 
-/// isTestish.
+/// Whether a symbol is test code, by its name or its file's path.
 fn is_testish(s: &SymbolInfo) -> bool {
     let n = &s.name;
     if n.starts_with(b"Test") || n.starts_with(b"Benchmark") || n.starts_with(b"Example") || n.starts_with(b"test") {
@@ -208,7 +210,7 @@ fn is_testish(s: &SymbolInfo) -> bool {
         || s.file.contains("/tests/")
 }
 
-/// filepath.Base.
+/// The last element of a path, as filepath.Base.
 fn path_base_file(p: &str) -> String {
     OS.base(p)
 }
@@ -275,7 +277,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
         name_re.is_some() || !kind.is_empty() || !lang.is_empty() || !glob.is_empty() || !scope_args.is_empty();
 
     let (root, _) = must_wd("orient", o)?;
-    // takeScope: repeatable --in, each a comma list, rebased.
+    // Scope: repeatable --in, each a comma list, rebased.
     let (_, vals) = take_flag_values(&scope_args, "--in");
     let mut scopes = Vec::new();
     for v in vals {
@@ -343,7 +345,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
             if ta != tb {
                 return if ta { Ordering::Greater } else { Ordering::Less };
             }
-            // uint32 spans, as Go subtracts them.
+            // Spans as wrapping uint32 differences.
             let sa = a.end_line.wrapping_sub(a.start_line);
             let sb = b.end_line.wrapping_sub(b.start_line);
             if sa != sb {
@@ -369,7 +371,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
     Ok(())
 }
 
-/// resolveAddress.
+/// `orient --address`: the address of `target`, or the candidates.
 fn resolve_address(od: &Store, root: &str, target: &str, o: &mut Out) -> R<()> {
     use std::collections::HashMap;
     let all = od.all_symbols();
@@ -479,7 +481,7 @@ fn is_regular_or_other(p: &str) -> Option<bool> {
     std::fs::metadata(crate::bstr::os(p)).ok().map(|m| m.is_dir())
 }
 
-/// strconv.Atoi(s) succeeds (isLineRange's halves).
+/// strconv.Atoi(s) succeeds (a line range's halves).
 fn atoi_ok(s: &str) -> bool {
     atoi(s).is_some()
 }
@@ -495,13 +497,13 @@ fn is_line_range(s: &str) -> bool {
     }
 }
 
-/// parseLineRange (already validated).
+/// A line range `a-b` (already validated).
 fn parse_line_range(s: &str) -> (i64, i64) {
     let (a, b) = s.split_once('-').unwrap_or((s, ""));
     (atoi(a).unwrap_or(0), atoi(b).unwrap_or(0))
 }
 
-/// padSpan.
+/// Widens lo..hi by `n` lines each way, lo at least 1.
 fn pad_span(lo: i64, hi: i64, n: i64) -> (i64, i64) {
     let lo = lo.wrapping_sub(n).max(1);
     (lo, hi.wrapping_add(n))
@@ -518,8 +520,8 @@ fn ambiguity_ballot(err: &Error, root: &str) -> Option<Vec<u8>> {
     Some(b)
 }
 
-/// focusTarget: Ok(false) when the target did not resolve; Err for Go's
-/// os.Exit inside a target (a file read failing mid-render).
+/// Focuses one target. Ok(false) when the target did not resolve; Err for
+/// an immediate exit inside a target (a file read failing mid-render).
 fn focus_target(od: &Store, root: &str, target: &str, pad: i64, o: &mut Out) -> R<bool> {
     let (file, rest, has_colon) = cut_addr(target);
     if !has_colon {
@@ -645,7 +647,7 @@ fn focus_target(od: &Store, root: &str, target: &str, pad: i64, o: &mut Out) -> 
     Ok(false)
 }
 
-/// enclosingSymbol: the smallest symbol of file around line.
+/// The smallest symbol of file around line.
 fn enclosing_symbol(od: &Store, file: &str, line: i64) -> Option<SymbolInfo> {
     let syms = od.symbols_by_file(file).ok()?;
     let mut best: Option<&SymbolInfo> = None;
@@ -660,7 +662,8 @@ fn enclosing_symbol(od: &Store, file: &str, line: i64) -> Option<SymbolInfo> {
     best.cloned()
 }
 
-/// memberSymbol.
+/// The member `member` of `parent`: the smallest one in its file with
+/// `parent` as receiver or inside its span, else a search by name.
 fn member_symbol(od: &Store, parent: &SymbolInfo, member: &[u8]) -> Option<SymbolInfo> {
     let mut best: Option<SymbolInfo> = None;
     let better = |s: &SymbolInfo, best: &mut Option<SymbolInfo>| {
@@ -690,7 +693,7 @@ fn member_symbol(od: &Store, parent: &SymbolInfo, member: &[u8]) -> Option<Symbo
     best
 }
 
-/// pathSymbols: a partial address inside a file-scoped outline.
+/// A partial address inside a file-scoped outline.
 fn path_symbols(od: &Store, file: &str, want: &str) -> Vec<SymbolInfo> {
     let Ok(syms) = od.symbols_by_file(file) else { return Vec::new() };
     if want.is_empty() {
@@ -720,7 +723,7 @@ fn path_symbols(od: &Store, file: &str, want: &str) -> Vec<SymbolInfo> {
     }
 }
 
-/// unquoteLabels: ["label"] and ['label'] become [label].
+/// ["label"] and ['label'] become [label].
 fn unquote_labels(mut s: &str) -> String {
     let mut b = String::new();
     loop {
@@ -746,7 +749,7 @@ fn unquote_labels(mut s: &str) -> String {
     }
 }
 
-/// printSymbol.
+/// Prints a symbol's header and source (padded by `pad` lines).
 fn print_symbol(s: &SymbolInfo, root: &str, pad: i64, o: &mut Out) -> R<()> {
     let r = rel_path(&s.file, root);
     if pad > 0 {
@@ -780,7 +783,7 @@ fn print_symbol(s: &SymbolInfo, root: &str, pad: i64, o: &mut Out) -> R<()> {
     Ok(())
 }
 
-/// readLineRange: lines lo..hi joined, "" on any failure.
+/// Lines lo..hi joined, "" on any failure.
 fn read_line_range(file: &str, lo: i64, hi: i64) -> Vec<u8> {
     let Ok(data) = crate::fsx::read(crate::bstr::os(file)) else { return Vec::new() };
     let lines: Vec<&[u8]> = data.split(|&c| c == b'\n').collect();
@@ -792,8 +795,8 @@ fn read_line_range(file: &str, lo: i64, hi: i64) -> Vec<u8> {
     lines[(lo - 1) as usize..hi as usize].join(&b'\n')
 }
 
-/// focusLines: numbered lines lo..hi (clamped), CR dropped; a read error
-/// exits 1 at once, as Go's os.Exit.
+/// Numbered lines lo..hi (clamped), CR dropped; a read error exits 1 at
+/// once.
 fn focus_lines(file: &str, lo: i64, hi: i64, o: &mut Out) -> R<()> {
     let data = match symstore::read_file(file) {
         Ok(d) => d,
@@ -814,7 +817,7 @@ fn focus_lines(file: &str, lo: i64, hi: i64, o: &mut Out) -> R<()> {
     Ok(())
 }
 
-/// focusRangeHint.
+/// The stderr hint naming the symbol a line range is inside.
 fn focus_range_hint(od: &Store, root: &str, file: &str, lo: i64, o: &mut Out) {
     let Some(sym) = enclosing_symbol(od, file, lo) else { return };
     let _ = write!(o.stderr, "hint: these lines are inside {} ", sym.typ);
@@ -824,7 +827,7 @@ fn focus_range_hint(od: &Store, root: &str, file: &str, lo: i64, o: &mut Out) {
     o.stderr.extend_from_slice(b" to survive edits (line numbers drift)\n");
 }
 
-/// lineCount: real lines (a trailing newline adds none); None if unreadable
+/// Real lines (a trailing newline adds none); None if unreadable
 /// or empty.
 fn line_count(file: &str) -> Option<i64> {
     let data = crate::fsx::read(crate::bstr::os(file)).ok()?;
@@ -838,7 +841,7 @@ fn line_count(file: &str) -> Option<i64> {
     Some(n)
 }
 
-/// focusOutline.
+/// A file's outline (or its source, if short or symbol-less).
 fn focus_outline(od: &Store, file: &str, o: &mut Out) -> R<()> {
     let syms = match od.symbols_by_file(file) {
         Ok(s) => s,
@@ -867,7 +870,7 @@ fn focus_outline(od: &Store, file: &str, o: &mut Out) -> R<()> {
         }
     }
     let scoped = symstore::file_scoped(file);
-    // ExtractSignatureCtx reads the file per symbol; one read serves all.
+    // One read of the file serves every symbol's signature.
     let src = if scoped { None } else { syms.first().map(|s| crate::fsx::read(crate::bstr::os(&s.file))) };
     let mut tw = TabWriter::new();
     for s in syms.iter() {
@@ -911,7 +914,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod go_tests {
+mod cases {
     use super::*;
 
     fn sym(name: &str, file: &str) -> SymbolInfo {
@@ -927,7 +930,6 @@ mod go_tests {
         }
     }
 
-    /// dispatch_test.go TestIsTestish.
     #[test]
     fn is_testish_cases() {
         for (n, f) in [
@@ -947,7 +949,6 @@ mod go_tests {
         }
     }
 
-    /// TestPadSpan, TestParseLineRange, TestIsLineRange.
     #[test]
     fn pad_span_and_ranges() {
         assert_eq!(pad_span(10, 20, 0), (10, 20));
@@ -962,7 +963,6 @@ mod go_tests {
         }
     }
 
-    /// ambiguity_test.go TestAmbiguityBallot.
     #[test]
     fn ambiguity_ballot_lists_candidates() {
         let mut c1 = sym("Balancer", "/repo/balancer.c");

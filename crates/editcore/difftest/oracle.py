@@ -700,8 +700,8 @@ def mask_for(rng, n_guess, ballot=None):
 
 
 def probe_ballot(go, base, argv, scratch):
-    """The ballot `plan` prints for argv on the base tree (Go, a throwaway
-    RNAV_HOME): (candidates, code candidates), or None."""
+    """The ballot `plan` prints for argv on the base tree (the given binary,
+    a throwaway RNAV_HOME): (candidates, code candidates), or None."""
     home = os.path.join(scratch, "probe-home")
     fresh(home)
     av = [a.replace("/ABS/", base + "/") for a in argv]
@@ -895,7 +895,7 @@ def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env, ven
 
 # A temp file's random part (a decimal uint32): random per run.
 TEMPNAME = re.compile(rb"(\.rnav-backup-|\.rnav-edit-)[0-9]+|\.[0-9]+\.tmp")
-# go test's run time, or "(cached)".
+# A `go test` run's time (a Go project's verify check), or "(cached)".
 GOTEST_TIME = re.compile(rb"\t(?:[0-9.]+s|\(cached\))")
 
 
@@ -1142,7 +1142,7 @@ def oracle_tree(corpus):
 def oracle_steps(args):
     """Golden cases: as main()'s, vote sequences included. A vote's mask is
     sized from the ballot the recording binary prints for it on the case's
-    tree (scratch/base, thawed before its cases), as main() probes with Go;
+    tree (scratch/base, thawed before its cases), as main() probes;
     the steps are stored, so check never probes."""
     binary = os.path.abspath(args.rust)
     base = os.path.join(os.path.abspath(args.scratch), "base")

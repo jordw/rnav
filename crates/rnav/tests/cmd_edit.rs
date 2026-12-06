@@ -1,14 +1,11 @@
-//! The edit commands end to end, ported from internal/dispatch's Go tests
-//! that ran `rnav commit` in a subprocess or captured a command's output
-//! (replace_target_test.go, symdoc_test.go, report_test.go, flags_test.go,
-//! guards_test.go, dispatch_test.go, addr_test.go). docs/port/GO-TESTS.md maps
-//! each Go test to its port.
+//! The edit commands end to end: `rnav commit` run in a subprocess, its
+//! output and the files it leaves checked.
 mod common;
 use common::*;
 
 const TARGET_SRC: &str = "package p\n\nfunc keep() int { return 1 }\n\nfunc f() int {\n\tx := keep()\n\treturn x\n}\n";
 
-/// TestReplaceSymbolTarget_BlocksOnStdin: `replace --in file:Symbol` with
+/// `replace --in file:Symbol` with
 /// edit blocks on stdin and no --new edits inside the symbol (it once read
 /// the missing --new as "" and deleted the symbol).
 #[test]
@@ -19,7 +16,8 @@ fn replace_symbol_target_blocks_on_stdin() {
     assert_eq!(r.read("a.go"), TARGET_SRC.replacen("\treturn x\n", "\treturn x + 1\n", 1));
 }
 
-/// TestReplaceTarget_NoNewRefuses.
+/// `replace --in` a symbol or a line range with no --new refuses (exit 2)
+/// and writes nothing.
 #[test]
 fn replace_target_no_new_refuses() {
     for target in ["a.go:f", "a.go:5-8"] {
@@ -31,7 +29,7 @@ fn replace_target_no_new_refuses() {
     }
 }
 
-/// TestReplaceSymbolTarget_ExplicitEmptyNewDeletes.
+/// `replace --in file:Symbol --new ""` deletes the symbol.
 #[test]
 fn replace_symbol_target_explicit_empty_new_deletes() {
     let r = Repo::plain("emptynew", &[("a.go", TARGET_SRC)]);
@@ -39,7 +37,8 @@ fn replace_symbol_target_explicit_empty_new_deletes() {
     assert!(!r.read("a.go").contains("func f()"), "symbol not deleted:\n{}", r.read("a.go"));
 }
 
-/// symdoc_test.go TestReplaceSymbol_DocComment.
+/// Replacing a symbol keeps its doc comment unless the new text brings its
+/// own.
 #[test]
 fn replace_symbol_doc_comment() {
     let src = "package p\n\n// F does a thing.\n//go:noinline\nfunc F() int { return 1 }\n\n// G stays.\nfunc G() {}\n";
@@ -67,7 +66,7 @@ fn replace_symbol_doc_comment() {
     }
 }
 
-/// TestLoadArg's exiting path: a missing @file exits 2 and says so.
+/// A missing @file exits 2 and says so.
 #[test]
 fn load_arg_missing_file_exits_2() {
     let r = Repo::plain("loadarg", &[("a.go", TARGET_SRC)]);
@@ -86,8 +85,7 @@ fn five_funcs(body: [&str; 5]) -> String {
     b
 }
 
-/// report_test.go TestReportTouched_SeparateEdits and
-/// TestShowChanges_HeadsEachRunAtItsLine: two edits far apart name their own
+/// Two edits far apart name their own
 /// symbols, and the diff after the commit shows only the changed lines, each
 /// run headed by its own file:line.
 #[test]
@@ -115,7 +113,7 @@ fn commit_reports_touched_symbols_and_runs() {
     assert!(!out.contains("return 3"), "context lines leaked into the diff:\n{out}");
 }
 
-/// TestReportTouched_SaysWhatItOmits: past the per-file cap the report
+/// Past the per-file cap the report
 /// says how many symbols it left out.
 #[test]
 fn commit_report_says_what_it_omits() {
@@ -129,9 +127,7 @@ fn commit_report_says_what_it_omits() {
     assert!(run.out().contains("3 more edited symbol(s)"), "want an omitted count:\n{}", run.out());
 }
 
-/// flags_test.go TestCheckCmdFlags (the cases of the commands this build
-/// runs natively; the rename case is in cmd_rename.rs) and guards_test.go
-/// TestCheckFlags: a flag a command does not take exits 2 naming it; every
+/// A flag a command does not take exits 2 naming it; every
 /// accepted spelling gets past the flag check.
 #[test]
 fn check_cmd_flags_exit_codes() {
@@ -202,13 +198,12 @@ fn accepted(r: &Repo, args: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// flags_test.go TestHelpFlagsMatchAcceptedFlags: what `rnav help <command>`
+/// What `rnav help <command>`
 /// advertises and what the command accepts are one set: every flag a
 /// subcommand accepts is advertised, and every advertised flag passes the
-/// check of some subcommand (plan/commit: across their subcommands). rename
-/// and drop --match are the Go side's until fair-gull's port: their flags
-/// (--to, --code, --round, --substring, --match …) are checked in
-/// cmd_rename.rs.
+/// check of some subcommand (plan/commit: across their subcommands). The
+/// flags of rename and drop --match (--to, --code, --round, --substring,
+/// --match …) are checked in cmd_rename.rs.
 #[test]
 fn help_flags_match_accepted_flags() {
     let r = Repo::plain("helpflags", &[("a.go", "package p\n"), ("a.json", "{}\n")]);
@@ -255,8 +250,7 @@ fn help_flags_match_accepted_flags() {
     }
 }
 
-/// guards_test.go TestRepoRootAndRebase, the rebase half (and
-/// TestTakeScope_Several): arguments typed from a subdirectory are
+/// Arguments typed from a subdirectory are
 /// cwd-relative; a symbol and a path not under the cwd stay as typed; --in
 /// repeats and takes comma lists.
 #[test]
@@ -293,7 +287,7 @@ fn args_rebased_from_subdirectory() {
     assert!(!out.contains("d/x.go"), "scope has d/x.go:\n{out}");
 }
 
-/// addr_test.go TestAbsoluteAddrOutsideRepo, the edit half: an absolute
+/// An absolute
 /// path outside the repository addresses a symbol (and a line) like any
 /// other path.
 #[test]

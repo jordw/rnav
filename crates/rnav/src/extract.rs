@@ -1,18 +1,17 @@
-//! The index's symbol extractor: Go's `indexExtractor` (internal/dispatch)
-//! with `ondemand.Parse`'s `safeParse`, on the parsers crate.
+//! The index's symbol extractor, on the parsers crate.
 //!
-//! - YAML and ERB are file-scoped (`ondemand.FileScoped`): no index symbols.
-//! - `Parse`, not `ParseBytes`: no receiver resolution, so a parser's
-//!   "function" stays a function in the index, as in Go.
-//! - The kind byte is `store.ParseKind(type)`: unknown types are functions.
-//! - A parser panic yields no symbols for that one file (`safeParse`). The
-//!   release profile unwinds (panic = "unwind") so `catch_unwind` works; the
-//!   panic hook (`install_panic_hook`) keeps such a panic silent unless
-//!   RNAV_DEBUG is set, and then prints Go's line for it.
+//! - YAML and ERB are file-scoped: no index symbols.
+//! - No receiver resolution, so a parser's "function" stays a function in
+//!   the index.
+//! - The kind byte is `kind(type)`: unknown types are functions.
+//! - A parser panic yields no symbols for that one file. The release
+//!   profile unwinds (panic = "unwind") so `catch_unwind` works; the panic
+//!   hook (`install_panic_hook`) keeps such a panic silent unless
+//!   RNAV_DEBUG is set, and then prints a line for it.
 //! - Parsers recurse per nesting level (TS templates, Ruby and Kotlin
-//!   interpolation, ...): Go's goroutine stacks grow to 1 GiB, a Rust thread's
-//!   does not, so every extraction runs on a thread with a big stack
-//!   (`PARSE_STACK`, `PATCH_STACK`; `index.rs` spawns them).
+//!   interpolation, ...) and a thread's stack does not grow, so every
+//!   extraction runs on a thread with a big stack (`PARSE_STACK`,
+//!   `PATCH_STACK`; `index.rs` spawns them).
 use std::cell::RefCell;
 use std::sync::OnceLock;
 
@@ -24,11 +23,11 @@ use std::sync::OnceLock;
 pub const PARSE_STACK: usize = 256 << 20;
 
 /// Stack size of the patch's parser thread: a modified file is re-read
-/// whatever its size (Go's collectPatches has no cap), so this one gets Go's
-/// own goroutine limit, 1 GiB. One thread, reserved like the above.
+/// whatever its size (the patch has no cap), so this one gets 1 GiB. One
+/// thread, reserved like the above.
 pub const PATCH_STACK: usize = 1 << 30;
 
-/// store.SymbolEntry without its FileID (the build assigns it).
+/// An index symbol entry without its file id (the build assigns it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sym {
     pub name: Vec<u8>,
@@ -39,7 +38,7 @@ pub struct Sym {
     pub end_byte: u32,
 }
 
-/// store.ParseKind.
+/// The index's kind byte for a symbol type; unknown types are functions.
 pub fn kind(t: &str) -> u8 {
     match t {
         "function" => 0,
@@ -67,7 +66,7 @@ thread_local! {
 
 /// Test hook, never set in use: a path ending in this value panics inside the
 /// extractor, as a parser bug would (scripts/rs-writer-test checks that the
-/// release binary degrades it like Go's safeParse). Read once. The value is a
+/// release binary degrades it to no symbols). Read once. The value is a
 /// repo-relative slash path; `path` is absolute in OS separators.
 fn injected_panic(path: &str) -> bool {
     static V: OnceLock<Option<String>> = OnceLock::new();
@@ -81,8 +80,8 @@ fn injected_panic(path: &str) -> bool {
     .is_some_and(|v| if cfg!(windows) { path.replace('\\', "/").ends_with(v) } else { path.ends_with(v) })
 }
 
-/// indexExtractor(path, data): `path` is the absolute path (Go passes
-/// `pi.abs`); only its extension matters.
+/// The index symbols of one file: `path` is the absolute path; only its
+/// extension matters.
 pub fn index_extract(path: &str, data: &[u8]) -> Vec<Sym> {
     use parsers::types::{lang_for_path, parse_lang, Lang};
     let Some(lang) = lang_for_path(path) else { return Vec::new() };
@@ -110,17 +109,17 @@ pub fn index_extract(path: &str, data: &[u8]) -> Vec<Sym> {
         .collect()
 }
 
-/// ondemand.Parse + resolveReceivers (parseFile) for `orient`/`focus`: every
+/// A file's symbols, receivers resolved, for `orient`/`focus`: every
 /// parseable language, YAML and ERB included, a panic degraded to no
-/// symbols as in Go's safeParse. Call it on a big-stack thread
-/// (`PATCH_STACK`). `path` is the absolute path, as Go passes it.
+/// symbols. Call it on a big-stack thread (`PATCH_STACK`). `path` is the
+/// absolute path.
 pub fn parse_symbols(path: &str, data: &[u8]) -> Vec<parsers::SymbolInfo> {
     parsing(path, || std::panic::catch_unwind(|| parsers::parse_bytes(path, data)).unwrap_or_default())
 }
 
 /// Runs `f` (a parse of `path`, which catches its own panics) marked as
-/// parsing `path`, so the panic hook treats a parser panic as Go's
-/// `safeParse` does (ondemand.Parse, as `files` reaches it).
+/// parsing `path`, so the panic hook treats a parser panic as a parser's
+/// (as `files` reaches the parsers).
 pub fn parsing<T>(path: &str, f: impl FnOnce() -> T) -> T {
     PARSING.with(|p| *p.borrow_mut() = Some(path.to_string()));
     let r = f();
@@ -129,7 +128,7 @@ pub fn parsing<T>(path: &str, f: impl FnOnce() -> T) -> T {
 }
 
 /// A panic while a parser runs is caught per file (above): print nothing,
-/// or with RNAV_DEBUG Go's `rnav: parser panic on <path>: <value>`. Any
+/// or with RNAV_DEBUG `rnav: parser panic on <path>: <value>`. Any
 /// other panic goes to the default hook.
 pub fn install_panic_hook() {
     let default = std::panic::take_hook();
@@ -143,7 +142,7 @@ pub fn install_panic_hook() {
                 .map(|s| s.to_string())
                 .or_else(|| p.downcast_ref::<String>().cloned())
                 .unwrap_or_default();
-            // `path` is bstr-encoded: Go prints its bytes.
+            // `path` is bstr-encoded: its raw bytes are printed.
             let mut line = b"rnav: parser panic on ".to_vec();
             crate::bstr::put(&mut line, &path);
             line.extend_from_slice(format!(": {msg}\n").as_bytes());
@@ -156,8 +155,8 @@ pub fn install_panic_hook() {
 mod tests {
     use super::*;
 
-    /// kind() is store.ParseKind: every kind, in the index format's numbering
-    /// (frozen from Go's store.SymbolKind at the cutover).
+    /// kind(): every kind, in the index format's numbering (frozen: the
+    /// index format depends on it).
     #[test]
     fn kinds_are_frozen() {
         let want = [

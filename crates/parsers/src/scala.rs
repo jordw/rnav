@@ -1,4 +1,4 @@
-//! Port of parse_scala.go.
+//! The Scala parser.
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT as IC, DEFAULT_IDENT_START as IS};
 use crate::types::RawSym;
 
@@ -31,8 +31,6 @@ fn ssym(typ: &'static str, name: &[u8], start: i64, end: i64, parent: i64) -> Ra
     RawSym { typ, name: name.to_vec(), start_line: start, end_line: end, parent, receiver: Vec::new() }
 }
 
-// Go's scalaParser also keeps a memberStart flag; it is written but never
-// read, so the port drops it. (scalaObject is likewise never used.)
 pub fn parse_scala(src: &[u8]) -> ScalaResult {
     let mut p = ScalaParser {
         s: Scanner::new(src),

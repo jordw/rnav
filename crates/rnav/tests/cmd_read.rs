@@ -1,13 +1,9 @@
-//! The read commands end to end, ported from internal/dispatch's Go tests
-//! that called focusTarget, focusOutline, runFiles, runRefs or runChanged
-//! in-process (crlf_display_test.go, addr_test.go, scoped_test.go,
-//! member_test.go, dispatch_test.go, looptag_test.go, report_test.go,
-//! json_schema_test.go, ambiguity_test.go). docs/port/GO-TESTS.md maps each.
+//! The read commands (focus, orient, files) end to end.
 mod common;
 use common::*;
 
-/// crlf_display_test.go TestFocus_CRLFDisplay: focus shows a CRLF file's
-/// lines without their \r, and leaves the file as it is.
+/// Focus shows a CRLF file's lines without their \r, and leaves the file as
+/// it is.
 #[test]
 fn focus_crlf_display() {
     let src = "package p\r\n\r\n// F doc.\r\nfunc F() int {\r\n\treturn 1\r\n}\r\n";
@@ -21,7 +17,7 @@ fn focus_crlf_display() {
     assert_eq!(r.read("a.go"), src, "display changed the file");
 }
 
-/// addr_test.go TestAbsoluteAddrOutsideRepo, the focus half.
+/// Focus on an absolute address outside the repo.
 #[test]
 fn focus_absolute_addr_outside_repo() {
     let r = Repo::plain("absfocus", &[("in.go", "package p\n")]);
@@ -53,9 +49,9 @@ jobs:
         run: echo done
 ";
 
-/// scoped_test.go TestFocusYAMLAddresses: a workflow step by its qualified
-/// path, its quoted forms, a unique trailing path; the region is the step's
-/// block; a unique leaf resolves, a shared one ballots.
+/// A workflow step by its qualified path, its quoted forms, a unique trailing
+/// path; the region is the step's block; a unique leaf resolves, a shared one
+/// ballots.
 #[test]
 fn focus_yaml_addresses() {
     let wf = ".github/workflows/deploy.yml";
@@ -88,8 +84,8 @@ fn focus_yaml_addresses() {
     );
 }
 
-/// TestFocusYAMLOutline: a short workflow shows its source and lists the
-/// addresses; a long one prints the outline, one qualified name per row.
+/// A short workflow shows its source and lists the addresses; a long one
+/// prints the outline, one qualified name per row.
 #[test]
 fn focus_yaml_outline() {
     let wf = "deploy.yml";
@@ -114,7 +110,7 @@ fn focus_yaml_outline() {
     assert!(!run.stdout.contains("kubectl"), "long-file outline should not render source:\n{}", run.stdout);
 }
 
-/// TestFocusERBAddresses.
+/// ERB sections and renders resolve as addresses.
 #[test]
 fn focus_erb_addresses() {
     let view = "app/views/products/show.html.erb";
@@ -132,8 +128,8 @@ fn focus_erb_addresses() {
     }
 }
 
-/// TestIndexExtractorSkipsFileScoped: a YAML key never competes with code
-/// symbols in bare-name resolution (it is not in the repo-wide index).
+/// A YAML key never competes with code symbols in bare-name resolution (it is
+/// not in the repo-wide index).
 #[test]
 fn orient_skips_file_scoped_names() {
     let r = Repo::plain("filescoped", &[("deploy.yml", WORKFLOW_YAML), ("x.go", "package p\n\nfunc F() {}\n")]);
@@ -143,9 +139,9 @@ fn orient_skips_file_scoped_names() {
     assert!(run.stdout.contains("x.go"), "{}", run.out());
 }
 
-/// member_test.go TestMemberSymbol: Container:member resolves a lexically
-/// nested member (Ruby) and a receiver-declared one outside the type's span
-/// (Go), not a same-named free function; a non-member resolves to nothing.
+/// Container:member resolves a lexically nested member (Ruby) and a
+/// receiver-declared one outside the type's span (Go), not a same-named free
+/// function; a non-member resolves to nothing.
 #[test]
 fn focus_container_member() {
     let ruby = "class TemperatureDecisionService\n  def decision\n    :idle\n  end\nend\n";
@@ -165,8 +161,8 @@ fn focus_container_member() {
     assert_ne!(run.code, 0, "Plan:decision resolved: {}", run.out());
 }
 
-/// dispatch_test.go TestSymbolRange: Sym1-Sym2 spans, reversed input
-/// normalised to file order; a half that does not resolve is not a range.
+/// Sym1-Sym2 spans, reversed input normalised to file order; a half that does
+/// not resolve is not a range.
 #[test]
 fn focus_symbol_range() {
     let r = Repo::plain("symrange", &[("x.go", "package p\n\nfunc alpha() {}\n\nfunc beta() {}\n\nfunc gamma() {}\n")]);
@@ -180,8 +176,7 @@ fn focus_symbol_range() {
     }
 }
 
-/// TestHitSymbolNamesFreeFunction and TestSpanSymbols/TestMergeWindows: a
-/// hit names its enclosing symbol, free functions included; the package
+/// A hit names its enclosing symbol, free functions included; the package
 /// clause has none; a context region lists the symbols it spans, and nearby
 /// hits merge into one region.
 #[test]
@@ -209,7 +204,7 @@ fn files_hit_symbols_and_regions() {
     assert!(run.stdout.contains("[alpha, beta, gamma]") && run.out().contains("1 regions"), "{}", run.out());
 }
 
-/// report_test.go TestFiles_InScope: --in narrows fulltext hits.
+/// --in narrows fulltext hits.
 #[test]
 fn files_in_scope() {
     let r = Repo::plain(
@@ -224,7 +219,7 @@ fn files_in_scope() {
     assert!(!out.contains("a/x.go") && out.contains("b/y.go") && out.contains("b/sub/z.go"), "files --in b:\n{out}");
 }
 
-/// files_test.go TestWordOnly, end to end: --word wants '->D', not '->Data'.
+/// --word wants '->D', not '->Data'.
 #[test]
 fn files_word() {
     let r = Repo::plain("word", &[("a.c", "x->D = 1;\n"), ("b.c", "x->Data = 1;\n")]);
@@ -232,8 +227,8 @@ fn files_word() {
     assert!(out.contains("a.c:1") && !out.contains("b.c"), "{out}");
 }
 
-/// looptag_test.go TestLoopTagger: an ERB loop tags its body; the receiver
-/// line and framework iteration (collection renders) stay untagged.
+/// An ERB loop tags its body; the receiver line and framework iteration
+/// (collection renders) stay untagged.
 #[test]
 fn files_erb_loop_tags() {
     let r = Repo::bare("looptag");
@@ -258,8 +253,8 @@ fn files_erb_loop_tags() {
     }
 }
 
-/// ambiguity_test.go TestAmbiguityBallot, end to end: a bare name with two
-/// definitions prints a ballot of addresses instead of guessing.
+/// A bare name with two definitions prints a ballot of addresses instead of
+/// guessing.
 #[test]
 fn focus_ambiguous_name_ballots() {
     let r = Repo::plain(
@@ -292,9 +287,8 @@ fn json_files(line: &str) -> Vec<String> {
     v
 }
 
-/// json_schema_test.go TestJSONOutputs_SchemaAndRelativePaths: every --json
-/// output carries schema 1, and its paths are repo-relative slash form even
-/// when rnav runs from a subdirectory.
+/// Every --json output carries schema 1, and its paths are repo-relative
+/// slash form even when rnav runs from a subdirectory.
 #[test]
 fn json_outputs_schema_and_relative_paths() {
     let r = Repo::git_repo("json", &[("a.go", "package a\n\nfunc Baz() {}\n")]);

@@ -1,13 +1,13 @@
-//! `--verify` and `rnav verify`: port of internal/dispatch/verify.go,
-//! verify_shell*.go, verify_effects.go and verify_failures.go.
+//! `--verify` and `rnav verify`: the check command, the shell it runs in,
+//! the side effects it leaves and the failures it reports.
 //!
 //! # The seam for the commit paths
 //!
-//! A native commit (replace, insert, drop, create, set, rename) does what Go's
-//! does with these, in this order:
+//! A commit (replace, insert, drop, create, set, rename) uses these in this
+//! order:
 //!
 //! ```ignore
-//! let (args, mode) = verify::take_verify(&args, o)?;     // first, like Go's takeVerify
+//! let (args, mode) = verify::take_verify(&args, o)?;     // first
 //! // ... plan, warn_generated(root, "edited", &files, o), apply the edit ...
 //! verify::run_verify(&root, mode, &changed, o)?;          // last
 //! ```
@@ -15,16 +15,16 @@
 //! - `take_verify` strips `--verify`, `--verify=all`, `--verify=related` and
 //!   refuses any other `--verify=…` (exit 2).
 //! - `run_verify(root, mode, changed, o)`: `root` is the repo root the command
-//!   works against (mustWd's), `changed` the files the edit touched (absolute
-//!   or root-relative, as Go's callers pass them). With `Mode::Off` it does
+//!   works against (`must_wd`'s), `changed` the files the edit touched
+//!   (absolute or root-relative). With `Mode::Off` it does
 //!   nothing. Otherwise it **writes `o`'s buffered stdout and stderr out
-//!   first** (Go printed them before the check started; a check can run for
+//!   first** (they appear before the check starts; a check can run for
 //!   minutes), then runs the check and appends its report to `o.stderr`. It
 //!   returns `Err(Exit(3))` when no check is configured (the edit stays
 //!   applied), `Err(Exit(1))` when the check failed, `Ok(())` when it passed.
-//!   The caller exits with that code, as Go's os.Exit did.
-//! - `warn_generated(root, verb, files, o)` is Go's warnGenerated ("plan
-//!   touches" / "edited").
+//!   The caller exits with that code.
+//! - `warn_generated(root, verb, files, o)` warns about generated files
+//!   ("plan touches" / "edited").
 //!
 //! Strings are `bstr` strings: a path or an output that is not UTF-8 is kept
 //! byte for byte.
@@ -52,7 +52,7 @@ fn emit(o: &mut Out, s: &str) {
     o.stderr.extend_from_slice(&bstr::dec(s));
 }
 
-/// takeVerify: strips --verify / --verify=all / --verify=related.
+/// Strips --verify / --verify=all / --verify=related.
 pub fn take_verify<T: AsRef<[u8]> + Clone>(args: &[T], o: &mut Out) -> Result<(Vec<T>, Mode), Exit> {
     let mut mode = Mode::Off;
     let mut rest = Vec::new();
@@ -81,12 +81,13 @@ fn is_file(p: &str) -> bool {
     fs::metadata(bstr::os(p)).is_ok_and(|m| !m.is_dir())
 }
 
-/// relPath: rpath.Rel(root, path), else path.
+/// `path` relative to `root`, else `path` itself.
 pub fn rel_path(path: &str, root: &str) -> String {
     OS.rpath_rel(root, path).unwrap_or_else(|| path.to_string())
 }
 
-/// verifyCommand: (argv, label).
+/// The configured check as (argv, label): .rnav/verify, else
+/// $RNAV_VERIFY_CMD, else `go vet ./...` in a Go module.
 fn verify_command(root: &str) -> Option<(Vec<String>, String)> {
     let hook = OS.join(&[root, ".rnav", "verify"]);
     if is_file(&hook) {
@@ -114,7 +115,7 @@ enum Step {
 
 type LookPath = Box<dyn Fn(&str) -> Option<String>>;
 
-/// shellProbe, the system's answers for findShell.
+/// The system's answers for `find_shell`.
 struct ShellProbe {
     windows: bool,
     look_path: LookPath,
@@ -140,7 +141,8 @@ fn system_shell_probe() -> ShellProbe {
     }
 }
 
-/// findShell.
+/// The `sh` to run shell lines with: on PATH, else (Windows) the one
+/// shipped with Git for Windows; "" when there is none.
 fn find_shell(p: &ShellProbe) -> String {
     if let Some(sh) = (p.look_path)("sh") {
         return sh;
@@ -168,7 +170,9 @@ fn find_shell(p: &ShellProbe) -> String {
     String::new()
 }
 
-/// platformArgv.
+/// The step that runs `argv` on this platform: on Windows, the hook and
+/// `sh -c` lines go through `find_shell`'s sh, else a shell line goes to
+/// cmd.exe.
 fn platform_argv(argv: &[String], hook: bool, p: &ShellProbe) -> Result<Step, String> {
     if !p.windows {
         return Ok(Step::Argv(argv.to_vec()));
@@ -192,19 +196,19 @@ fn platform_argv(argv: &[String], hook: bool, p: &ShellProbe) -> Result<Step, St
     }
 }
 
-/// cmdExeLine, less the program: what follows `cmd.exe ` on the command line.
+/// What follows `cmd.exe ` on the command line.
 fn cmd_exe_tail(line: &str) -> String {
     format!("/d /s /c \"{line}\"")
 }
 
-/// runSteps: each step in turn in dir, stopping at the first failure; their
+/// Runs each step in turn in dir, stopping at the first failure; their
 /// combined output.
 fn run_steps(dir: &str, env: &[(String, String)], steps: &[Step]) -> (Vec<u8>, bool) {
     let mut all = Vec::new();
     for st in steps {
         let (out, err) = match st {
             Step::Argv(argv) => {
-                // checkCmd: ["cmd", "/c", line] goes to cmd.exe verbatim.
+                // ["cmd", "/c", line] goes to cmd.exe verbatim.
                 if cfg!(windows) && argv.len() == 3 && argv[0] == "cmd" && argv[1] == "/c" {
                     run_cmd_exe(dir, env, &argv[2])
                 } else {
@@ -223,7 +227,7 @@ fn run_steps(dir: &str, env: &[(String, String)], steps: &[Step]) -> (Vec<u8>, b
 
 fn run_cmd_exe(dir: &str, env: &[(String, String)], line: &str) -> (Vec<u8>, Option<String>) {
     if !cfg!(windows) {
-        // cmdExeCommand off Windows: the line through sh (never reached).
+        // Off Windows: the line through sh (never reached).
         let argv = vec!["sh".to_string(), "-c".to_string(), line.to_string()];
         return goexec::combined_output(&goexec::Spec {
             argv: &argv,
@@ -238,10 +242,10 @@ fn run_cmd_exe(dir: &str, env: &[(String, String)], line: &str) -> (Vec<u8>, Opt
     goexec::combined_output(&goexec::Spec { argv: &argv, dir, env: Some(env), raw_tail: Some(&tail), stdin: None })
 }
 
-// ------------------------------------------------------------ runVerify
+// ------------------------------------------------------------ run_verify
 
-/// Writes what the command has buffered so far, as Go had printed it before
-/// the check started.
+/// Writes what the command has buffered so far, so it appears before the
+/// check starts.
 fn flush(o: &mut Out) {
     crate::write_out(std::io::stdout(), &o.stdout);
     crate::write_out(std::io::stderr(), &o.stderr);
@@ -249,7 +253,7 @@ fn flush(o: &mut Out) {
     o.stderr.clear();
 }
 
-/// runVerify (module doc: the seam).
+/// Runs the check after an edit (module doc: the seam).
 pub fn run_verify(root: &str, mode: Mode, changed: &[String], o: &mut Out) -> Result<(), Exit> {
     if mode == Mode::Off {
         return Ok(());
@@ -327,7 +331,7 @@ struct Detected {
     why: String,
 }
 
-/// detectVerify.
+/// The check this project's files suggest, for `rnav verify --detect`.
 fn detect_verify(root: &str) -> Option<Detected> {
     let has = |p: &str| exists(&OS.join(&[root, p]));
     let d = |c: &str, w: &str| Some(Detected { cmd: c.to_string(), why: w.to_string() });
@@ -377,7 +381,8 @@ fn read(p: &str) -> Option<Vec<u8>> {
     crate::fsx::read(bstr::os(p)).ok()
 }
 
-/// composeService.
+/// The compose service (`web` or `app`) a Rails test run goes through, ""
+/// when no compose file defines one.
 fn compose_service(root: &str) -> String {
     for f in ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"] {
         let Some(data) = read(&OS.join(&[root, f])) else { continue };
@@ -397,7 +402,7 @@ fn compose_service(root: &str) -> String {
     String::new()
 }
 
-/// npmTestScript: package.json's scripts.test as json.Unmarshal reads it
+/// package.json's scripts.test as json.Unmarshal reads it
 /// into struct{ Scripts map[string]string }.
 fn npm_test_script(root: &str) -> String {
     let Some(data) = read(&OS.join(&[root, "package.json"])) else { return String::new() };
@@ -428,7 +433,7 @@ fn slash_ext(p: &str) -> &str {
     ""
 }
 
-/// relatedTests.
+/// The existing test files related to the changed files, sorted.
 fn related_tests(root: &str, changed: &[String]) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     let mut out: Vec<String> = Vec::new();
@@ -505,7 +510,7 @@ fn is_test_file(f: &str) -> bool {
     base.contains(".test.") || base.contains(".spec.")
 }
 
-/// goPackages.
+/// The Go packages (`./dir`) of the changed .go files, sorted.
 fn go_packages(changed: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for f in changed {
@@ -526,7 +531,7 @@ fn go_packages(changed: &[String]) -> Vec<String> {
 
 // --------------------------------------------------------------- effects
 
-/// treeState: dirty/untracked path → content hash ("" when gone), tracked.
+/// Dirty/untracked path → content hash ("" when gone), tracked.
 struct TreeState {
     hash: std::collections::HashMap<String, String>,
     tracked: std::collections::HashMap<String, bool>,
@@ -542,7 +547,7 @@ fn git_plain(root: &str, args: &[&str]) -> Option<Vec<u8>> {
     Some(d.stdout)
 }
 
-/// gitTreeState; None outside a git repo.
+/// The work tree's state from `git status`; None outside a git repo.
 fn git_tree_state(root: &str) -> Option<TreeState> {
     let out = git_plain(root, &["status", "--porcelain=v1", "-z", "--untracked-files=all"])?;
     let top = git_top_level(root);
@@ -589,7 +594,7 @@ struct SideEffect {
     tracked: bool,
 }
 
-/// diffTreeState.
+/// What changed between two tree states.
 fn diff_tree_state(before: &TreeState, after: &TreeState) -> Vec<SideEffect> {
     let mut fx = Vec::new();
     for (p, h) in &after.hash {
@@ -615,7 +620,7 @@ fn diff_tree_state(before: &TreeState, after: &TreeState) -> Vec<SideEffect> {
     fx
 }
 
-/// reportSideEffects.
+/// Reports the files the check itself changed.
 fn report_side_effects(root: &str, fx: &[SideEffect], o: &mut Out) {
     if fx.is_empty() {
         return;
@@ -669,7 +674,7 @@ const GENERATED_NAMES: &[(&str, &str)] = &[
     ("flake.lock", "lock file — change via nix flake"),
 ];
 
-/// generatedWhy: why a file looks generated, "" if it does not.
+/// Why a file looks generated, "" if it does not.
 pub fn generated_why(path: &str) -> String {
     let base = OS.base(path);
     if let Some((_, why)) = GENERATED_NAMES.iter().find(|(n, _)| *n == base) {
@@ -681,7 +686,7 @@ pub fn generated_why(path: &str) -> String {
         }
     }
     let Ok(mut f) = crate::fsx::open(bstr::os(path)) else { return String::new() };
-    // f.Read once into a 1024-byte buffer, as Go does.
+    // One read into a 1024-byte buffer.
     let mut head = [0u8; 1024];
     let n = f.read(&mut head).unwrap_or(0);
     let head = &head[..n];
@@ -701,7 +706,7 @@ fn generated_suffix(root: &str, rel: &str) -> String {
     }
 }
 
-/// warnGenerated: one line per generated file in files (absolute or
+/// One line per generated file in files (absolute or
 /// root-relative); verb is "plan touches" or "edited".
 pub fn warn_generated(root: &str, verb: &str, files: &[String], o: &mut Out) {
     let mut seen = std::collections::HashSet::new();
@@ -738,8 +743,8 @@ struct Regexes {
     py_node: regex::bytes::Regex,
 }
 
-/// verify_failures.go's patterns in Go's RE2 meaning: ASCII \w and \d
-/// ((?-u)), and \s spelled out as Go's [\t\n\f\r ] (Rust's adds \v).
+/// The failure patterns in Go's RE2 meaning: ASCII \w and \d ((?-u)), and
+/// \s spelled out as Go's [\t\n\f\r ] (Rust's adds \v).
 fn regexes() -> Regexes {
     let c = |p: &str| regex::bytes::Regex::new(p).unwrap();
     Regexes {
@@ -753,7 +758,7 @@ fn regexes() -> Regexes {
 }
 
 /// strconv.Atoi on \d+: out of range saturates (ParseInt's value with
-/// ErrRange, which Go ignores here).
+/// ErrRange, the error ignored).
 fn atoi_digits(b: &[u8]) -> i64 {
     let mut v: i64 = 0;
     for &c in b {
@@ -785,7 +790,7 @@ fn scan_lines(out: &[u8]) -> Vec<&[u8]> {
     lines
 }
 
-/// parseFailures.
+/// The first-party failure locations in a check's output, deduplicated.
 fn parse_failures(out: &[u8], resolve: &mut FailureResolver) -> Vec<Failure> {
     let re = regexes();
     let mut fs = Vec::new();
@@ -832,7 +837,7 @@ fn parse_failures(out: &[u8], resolve: &mut FailureResolver) -> Vec<Failure> {
     fs
 }
 
-/// failureResolver: printed path → repo-relative path, "" when not ours.
+/// Printed path → repo-relative path, "" when not ours.
 struct FailureResolver<'a> {
     root: &'a str,
     changed: &'a [String],
@@ -854,7 +859,9 @@ impl<'a> FailureResolver<'a> {
         r
     }
 
-    /// resolveFailurePath.
+    /// A printed path as a repo-relative path: a file under the root, else
+    /// the one tracked file it is a suffix of (ties broken by the changed
+    /// files' dirs); "" when third-party or not found.
     fn resolve_path(&mut self, p: &str) -> String {
         let root = self.root;
         let p = p.strip_prefix("./").unwrap_or(p);
@@ -894,7 +901,7 @@ fn third_party(rel: &str) -> bool {
         .any(|d| rel.starts_with(d) || rel.contains(&format!("/{d}")))
 }
 
-/// gitLsFiles: `git ls-files` lines (quoted as git quotes them), nil on error.
+/// `git ls-files` lines (quoted as git quotes them), empty on error.
 fn git_ls_files(root: &str) -> Vec<String> {
     match git_plain(root, &["ls-files"]) {
         Some(out) => trim_space(&out).split(|&c| c == b'\n').map(bstr::enc).collect(),
@@ -902,7 +909,7 @@ fn git_ls_files(root: &str) -> Vec<String> {
     }
 }
 
-/// shellAddr.
+/// `file:name`, shell-quoted unless it is made of safe characters only.
 pub fn shell_addr(file: &str, name: &str) -> String {
     let addr = format!("{file}:{name}");
     let plain = bstr::dec(&addr)
@@ -914,15 +921,15 @@ pub fn shell_addr(file: &str, name: &str) -> String {
     format!("'{}'", addr.replace('\'', r"'\''"))
 }
 
-/// enclosingSymbol over GetSymbolsByFile(abs): the smallest symbol whose
-/// lines contain `line` (the first of equal spans). (name, ok).
+/// The smallest symbol of `abs` whose lines contain `line` (the first of
+/// equal spans).
 fn enclosing_symbol(abs: &str, line: i64) -> Option<Vec<u8>> {
-    // parseFile: Stat, Parseable, ReadFile, Parse + resolveReceivers.
+    // Stat, a known language, read, parse.
     fs::metadata(bstr::os(abs)).ok()?;
     parsers::types::lang_for_path(abs)?;
     let src = crate::fsx::read(bstr::os(abs)).ok()?;
     let abs_s = abs.to_string();
-    // Parsers recurse: run on a big stack, as Go's goroutines grow theirs.
+    // Parsers recurse: run on a big stack.
     let syms = std::thread::Builder::new()
         .stack_size(crate::extract::PATCH_STACK)
         .spawn(move || crate::extract::parse_symbols(&abs_s, &src))
@@ -941,7 +948,7 @@ fn enclosing_symbol(abs: &str, line: i64) -> Option<Vec<u8>> {
     best.map(|s| s.name.clone())
 }
 
-/// readLineRange(file, n, n) through strings.TrimSpace.
+/// Line `n` of the file, trimmed (strings.TrimSpace).
 fn read_line(abs: &str, n: i64) -> Vec<u8> {
     let Ok(data) = crate::fsx::read(bstr::os(abs)) else { return Vec::new() };
     let lines: Vec<&[u8]> = data.split(|&c| c == b'\n').collect();
@@ -953,13 +960,13 @@ fn read_line(abs: &str, n: i64) -> Vec<u8> {
     trim_space(lines[(lo - 1) as usize]).to_vec()
 }
 
-/// reportFailures.
+/// Reports the failure locations as addresses to focus on.
 fn report_failures(root: &str, fs: &[Failure], o: &mut Out) {
     if fs.is_empty() {
         return;
     }
     const MAX: usize = 12;
-    // ondemand.NewOnDemand(root): HomeRnavDir creates the per-repo dir.
+    // The per-repo rnav dir is created here.
     let _ = crate::files::home_rnav_dir(&bstr::os(root));
     emit(o, &format!("verify: failures point at ({} location(s), first-party only):\n", fs.len()));
     let mut first = String::new();
@@ -999,7 +1006,8 @@ fn report_failures(root: &str, fs: &[Failure], o: &mut Out) {
     emit(o, &format!("  next: rnav focus {first}\n"));
 }
 
-/// logTail.
+/// The last `n` lines of the output, after a note of how many were left
+/// out and where the full log is.
 fn log_tail(out: &[u8], n: usize, saved: &str) -> Vec<u8> {
     let mut lines: Vec<&[u8]> = out.split_inclusive(|&c| c == b'\n').collect();
     if lines.last().is_some_and(|l| l.is_empty()) {
@@ -1016,7 +1024,7 @@ fn log_tail(out: &[u8], n: usize, saved: &str) -> Vec<u8> {
     b
 }
 
-/// saveVerifyLog: the full output under the per-repo rnav dir.
+/// Saves the full output under the per-repo rnav dir.
 fn save_verify_log(root: &str, out: &[u8]) -> String {
     let dir = crate::files::home_rnav_dir(&bstr::os(root));
     let p = dir.join("last-verify.log");
@@ -1030,7 +1038,7 @@ fn save_verify_log(root: &str, out: &[u8]) -> String {
 
 // ------------------------------------------------------------ rnav verify
 
-/// repoRoot over a bstr path.
+/// The nearest dir at or above `dir` holding .git, else `dir`.
 fn repo_root(dir: &str) -> String {
     let mut d = dir.to_string();
     loop {
@@ -1045,7 +1053,7 @@ fn repo_root(dir: &str) -> String {
     }
 }
 
-/// mustWd: the repo root around the working directory.
+/// The repo root around the working directory.
 pub fn must_wd(cmd: &str, o: &mut Out) -> Result<String, Exit> {
     match gopath::getwd() {
         Ok(p) => Ok(repo_root(&bstr::from_os(p.as_os_str()))),
@@ -1056,7 +1064,7 @@ pub fn must_wd(cmd: &str, o: &mut Out) -> Result<String, Exit> {
     }
 }
 
-/// checkFlagsIn for a command's value and bool flags.
+/// Refuses an unknown flag (exit 2), given a command's value and bool flags.
 pub fn check_flags(cmd: &str, args: &[String], values: &[&str], bools: &[&str], o: &mut Out) -> Result<(), Exit> {
     let mut i = 0;
     while i < args.len() {
@@ -1079,7 +1087,7 @@ pub fn check_flags(cmd: &str, args: &[String], values: &[&str], bools: &[&str], 
     Ok(())
 }
 
-/// takeFlag.
+/// `args` without `flag`, and whether it was there.
 pub fn take_flag(args: Vec<String>, flag: &str) -> (Vec<String>, bool) {
     let n = args.len();
     let rest: Vec<String> = args.into_iter().filter(|a| a != flag).collect();
@@ -1153,7 +1161,7 @@ fn chmod(p: &str, mode: u32) -> Result<(), String> {
     }
     #[cfg(not(unix))]
     {
-        // Go on Windows: only the read-only bit (0200 set: writable).
+        // os.Chmod on Windows: only the read-only bit (0200 set: writable).
         let path = bstr::os(p);
         let md = fs::metadata(&path).map_err(|e| format!("chmod {p}: {}", goexec::errno_text(&e)))?;
         let mut perm = md.permissions();
@@ -1231,7 +1239,7 @@ pub fn atomic_write(path: &str, body: &[u8]) -> Result<(), String> {
         return fail(format!("atomic: sync {tmp}: sync {tmp}: {}", goexec::errno_text(&e)));
     }
     drop(f);
-    // Go's os.Rename on Unix refuses a directory as the new name with
+    // os.Rename on Unix refuses a directory as the new name with
     // EEXIST before calling rename(2) (which would say ENOTDIR or EISDIR).
     #[cfg(unix)]
     if fs::symlink_metadata(bstr::os(path)).is_ok_and(|m| m.is_dir()) {
@@ -1560,8 +1568,8 @@ mod tests {
         }
     }
 
-    /// TestFindShell and TestPlatformArgv (verify_shell_test.go), the
-    /// Windows cases with Go's Windows path rules on any host.
+    /// Shell lookup and the argv per platform, the Windows cases with
+    /// Windows path rules on any host.
     #[test]
     fn find_shell_and_platform_argv() {
         let g = "/c/Program Files/Git";
@@ -1616,7 +1624,7 @@ mod tests {
         assert!(t.starts_with("… (10 earlier line(s) omitted; full log: X)\nl10\n".as_bytes()));
     }
 
-    /// The seam for the commit paths: takeVerify and warnGenerated.
+    /// The seam for the commit paths: take_verify and warn_generated.
     #[test]
     fn take_verify_and_warn_generated() {
         let mut o = Out { stdout: Vec::new(), stderr: Vec::new() };
@@ -1656,10 +1664,9 @@ mod tests {
         assert_eq!(shell_addr("a.yml", "jobs.x[it's]"), r"'a.yml:jobs.x[it'\''s]'");
     }
 
-    /// internal/atomic atomic_test.go (WriteFile): the body lands, a missing
+    /// atomic_write: the body lands, a missing
     /// parent is created, nothing but the target is left beside it, a name
-    /// with spaces works, and concurrent writers never interleave. (WriteVia,
-    /// the streaming form, has no Rust twin: every caller writes a body.)
+    /// with spaces works, and concurrent writers never interleave.
     #[test]
     fn atomic_write_like_go() {
         let dir = std::env::temp_dir().join(format!("rnav-atomic-{}", std::process::id()));
@@ -1702,4 +1709,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "verify_tests.rs"]
-mod go_tests;
+mod cases;

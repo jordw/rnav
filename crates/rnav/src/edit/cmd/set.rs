@@ -1,7 +1,7 @@
-//! `plan set` / `commit set` (internal/dispatch/set.go, internal/plan/set.go):
+//! `plan set` / `commit set`:
 //! one JSON or YAML value set, inserted or deleted by path, as a one-hunk
 //! plan through the same hash-guarded transaction as every other edit.
-//! A child of `cmd` so it shares its helpers (flags, loadArg, the commit
+//! A child of `cmd` so it shares its helpers (flags, load_arg, the commit
 //! tail) without widening their visibility.
 
 use super::*;
@@ -14,7 +14,7 @@ fn usage(cmd: &str) -> String {
     SET_USAGE.replace("{}", &format!("rnav {cmd}"))
 }
 
-/// checkCmdFlags for "plan set" / "commit set" (dashArgs: a lone "-x" is a
+/// check_cmd_flags for "plan set" / "commit set" (a lone "-x" is a
 /// positional, set's value may be "-5"; only "--x" is checked).
 fn check_set_flags(cmd: &str, args: &[Arg]) {
     let values: &[&str] = &["--value"];
@@ -32,7 +32,7 @@ fn check_set_flags(cmd: &str, args: &[Arg]) {
         } else if isin(a, values) {
             i += 1;
         } else if isin(a, bools) || (a.starts_with(b"--verify=") && isin(b"--verify", bools)) || !a.starts_with(b"--")
-        // dashArgs: "-5" is a value
+        // "-5" is a value
         {
         } else if a.len() > 1 && a[0] == b'-' {
             let known: Vec<&str> = values.iter().chain(bools.iter()).copied().collect();
@@ -43,10 +43,10 @@ fn check_set_flags(cmd: &str, args: &[Arg]) {
     }
 }
 
-/// runSet: `plan set` (apply false: print the diff) and `commit set`.
+/// `plan set` (apply false: print the diff) and `commit set`.
 pub(super) fn run_set(cmd: &str, args: &[Arg], apply: bool) {
     check_set_flags(cmd, args);
-    // takeVerify (cmd.rs): strips the --verify spellings and records the mode
+    // take_verify (cmd.rs): strips the --verify spellings and records the mode
     // that after_commit's run_verify uses; an unknown --verify=… exits 2.
     let args = super::take_verify(args);
     let has_value_flag = args.iter().any(|a| a == b"--value");
@@ -139,7 +139,7 @@ pub(super) fn run_set(cmd: &str, args: &[Arg], apply: bool) {
     after_commit(&root, &before);
 }
 
-/// plan.Set: the set compiled into a one-hunk plan, with its diff preview.
+/// The set compiled into a one-hunk plan, with its diff preview.
 fn plan_set(root: &str, file: &str, op: &Op) -> Result<(Plan, SetResult), Vec<u8>> {
     let data = plan::read_source(file).map_err(|e| crate::bstr::dec(&e).into_owned())?;
     let fh = txn::hash_bytes(&data);
@@ -160,7 +160,7 @@ fn plan_set(root: &str, file: &str, op: &Op) -> Result<(Plan, SetResult), Vec<u8
     Ok((pl, r))
 }
 
-/// setValue: an @file / @- value loses the one trailing newline a heredoc
+/// An @file / @- value loses the one trailing newline a heredoc
 /// or editor adds.
 fn set_value(cmd: &str, flag: &str, v: &[u8]) -> Vec<u8> {
     let mut out = load_arg(cmd, flag, v);
@@ -210,7 +210,7 @@ fn fields(s: &[u8]) -> Vec<&[u8]> {
     out
 }
 
-/// setExcerpt: a value's text on one line, capped at 60 bytes.
+/// A value's text on one line, capped at 60 bytes.
 fn set_excerpt(s: &[u8]) -> Vec<u8> {
     let mut s = fields(s).join(b" ".as_slice());
     if s.len() > 60 {
@@ -236,10 +236,10 @@ mod tests {
         assert_eq!(set_excerpt(&[b'x'; 70]), [vec![b'x'; 57], "…".as_bytes().to_vec()].concat());
     }
 
-    /// internal/plan set_test.go: TestSetPlanAndApply and TestSetPlanHashGuard.
+    /// A set plan applies, and is refused once the file has moved.
     #[test]
     fn set_plan_apply_and_hash_guard() {
-        let s = txn::go_tests::Scratch::new("set");
+        let s = txn::cases::Scratch::new("set");
         let file = s.file("deploy.yml", b"on:\n  push:\n    branches: [main]  # keep\n");
         let op = Op {
             path: b"on.push.branches".to_vec(),

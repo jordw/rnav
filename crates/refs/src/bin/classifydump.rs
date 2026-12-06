@@ -1,5 +1,5 @@
-//! Rust twin of internal/refs/cmd/classifydump (the Go oracle): the same
-//! input (paths on stdin), flags and output bytes. Runs on a 1 GiB-stack
+//! The classifier dump: classified ranges and occurrences of the files named
+//! on stdin, in the classifier goldens' format. Runs on a 1 GiB-stack
 //! thread, as the classifier recurses as deep as its input nests.
 use std::io::{BufRead, Write};
 

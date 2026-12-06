@@ -3,12 +3,12 @@
 // - RNAV_RELEASE_STAMP, `rnav-rs-version:<tag>;` from RNAV_VERSION (set by
 //   scripts/release-build), kept in the binary for scripts/release-check.
 // - RNAV_VERSION_STRING, what `rnav version` prints: `rnav <RNAV_VERSION>`
-//   in a release (Go's -X main.version), else what `go build` would stamp
-//   from this git checkout (src/buildvcs.rs).
+//   in a release, else a version derived from this git checkout the way
+//   the Go toolchain stamps VCS info (src/buildvcs.rs).
 // - $OUT_DIR/embedded.rs: AGENTS.md and every help/*.md, include_str!'d from
-//   the repo root, so the Rust binary embeds the very files Go's //go:embed
-//   does (one copy of the text). The topic list is the directory's, sorted
-//   as Go's sort.Strings sorts it.
+//   the repo root, so the binary embeds the files themselves (one copy of
+//   the text). The topic list is the directory's, sorted as Go's
+//   sort.Strings sorts it.
 #[path = "src/buildvcs.rs"]
 #[allow(dead_code)]
 mod buildvcs;

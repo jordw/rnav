@@ -1,6 +1,5 @@
-//! internal/edit's transaction tests, ported (transaction_test.go, eol_test.go,
-//! edit_test.go, filelock_unix_test.go, splice_test.go and the properties of
-//! transaction_fuzz_test.go's FuzzTransactionSplice, as fixed-seed loops).
+//! The edit transaction's tests: file reads, line endings, commits, the
+//! file lock, the splice, and the splice's properties as fixed-seed loops.
 use super::*;
 use std::fs;
 
@@ -40,7 +39,7 @@ fn tmp_file(content: &str) -> (Scratch, String) {
     (s, p)
 }
 
-// ------------------------------------------------------------ edit_test.go
+// ------------------------------------------------------------ reads
 
 #[test]
 fn file_hash_is_sha256_prefix() {
@@ -54,7 +53,7 @@ fn file_hash_is_sha256_prefix() {
     assert!(read_file("/nonexistent/file.go").is_err());
 }
 
-// ------------------------------------------------------------- eol_test.go
+// ------------------------------------------------------------- line endings
 
 #[test]
 fn line_ending_cases() {
@@ -113,7 +112,7 @@ fn add_delete_closes_crlf_gap() {
     }
 }
 
-// ----------------------------------------------------- transaction_test.go
+// ----------------------------------------------------- transactions
 
 #[test]
 fn single_and_multiple_edits() {
@@ -268,7 +267,7 @@ fn restore_backups_tries_every_file() {
     assert_eq!(restore_backups(cause.clone(), &[]), cause);
 }
 
-// ------------------------------------------------- filelock_unix_test.go
+// ------------------------------------------------- file lock (Unix)
 
 #[cfg(unix)]
 #[test]
@@ -300,7 +299,7 @@ fn read_locked_holds_commit_lock() {
     assert!(held, "the read ran without the commit lock on the file's real path");
 }
 
-// ------------------------------------------------------- splice_test.go
+// ------------------------------------------------------- splice
 
 #[derive(Clone, Debug)]
 struct Pend {
@@ -310,9 +309,9 @@ struct Pend {
     close_gap: bool,
 }
 
-/// spliceLegacy: the Go loop the generated splice replaced (reverse, stable
-/// sort by descending start, a closing deletion's gap stopping at the next
-/// edit), kept to check the generated splice against.
+/// The plain loop the generated splice replaced (reverse, stable sort by
+/// descending start, a closing deletion's gap stopping at the next edit),
+/// kept to check the generated splice against.
 fn splice_legacy(file: &str, data: &[u8], edits: &[Pend]) -> Result<Vec<u8>, String> {
     let mut edits: Vec<Pend> = edits.to_vec();
     edits.reverse();
@@ -359,8 +358,7 @@ fn splice_legacy(file: &str, data: &[u8], edits: &[Pend]) -> Result<Vec<u8>, Str
     Ok(data)
 }
 
-/// Go's math/rand is not reproducible here; any fixed-seed generator covers
-/// the same corners (counted below, as in Go).
+/// A fixed-seed generator (xorshift): it covers the corners counted below.
 pub(crate) struct Rng(pub u64);
 impl Rng {
     pub fn next(&mut self) -> u64 {
@@ -374,7 +372,7 @@ impl Rng {
     }
 }
 
-/// randomCase.
+/// A random file and edit list.
 fn random_case(r: &mut Rng) -> (Vec<u8>, Vec<Pend>) {
     let alpha: &[u8] = if r.n(2) == 0 { b"ab\n\n\n" } else { b"a\r\n\n\r\n\r" };
     let data: Vec<u8> = (0..r.n(40)).map(|_| alpha[r.n(alpha.len())]).collect();
@@ -450,8 +448,8 @@ fn corners(data: &[u8], edits: &[Pend]) -> (usize, usize) {
     (stopped, ordered)
 }
 
-/// TestSplice_MatchesLegacyLoop: the generated splice (what Transaction.Commit
-/// runs) against the Go loop on random inputs: the same bytes or the same error.
+/// The generated splice (what a transaction's commit runs) against the plain
+/// loop on random inputs: the same bytes or the same error.
 #[test]
 fn splice_matches_legacy_loop() {
     let mut r = Rng(1);
@@ -476,7 +474,7 @@ fn splice_matches_legacy_loop() {
     assert!(stopped >= 2000 && ordered >= 2000, "too few corners: {stopped} stopped, {ordered} ordered");
 }
 
-// ----------------------------------------- transaction_fuzz_test.go
+// ----------------------------------------- splice properties
 
 #[derive(Clone, Debug)]
 struct FHunk {
@@ -486,7 +484,7 @@ struct FHunk {
     order: usize,
 }
 
-/// fuzzHunks: four plan bytes per hunk (start, length, replacement, kind).
+/// Hunks from a plan: four plan bytes per hunk (start, length, replacement, kind).
 fn fuzz_hunks(plan: &[u8], n: usize) -> Vec<FHunk> {
     let pieces: [&str; 8] = ["", "x", "YY", "\n", "z\n", "\r\n", "q\r\nr", "é"];
     let mut hs = Vec::new();
@@ -512,7 +510,7 @@ fn overlaps(a: &FHunk, b: &FHunk) -> bool {
     a.start == b.start && (a.end > a.start || b.end > b.start)
 }
 
-/// spliceModel: non-overlapping hunks front to back, insertions at one offset
+/// The splice's model: non-overlapping hunks front to back, insertions at one offset
 /// in Add order (before a span starting there), each replacement taking eol.
 fn splice_model(data: &[u8], hs: &[FHunk], eol: &[u8]) -> Vec<u8> {
     let mut sorted = hs.to_vec();
@@ -533,7 +531,7 @@ fn splice_model(data: &[u8], hs: &[FHunk], eol: &[u8]) -> Vec<u8> {
     out
 }
 
-/// One FuzzTransactionSplice input.
+/// One (data, plan) input of the splice property checks.
 fn fuzz_splice_one(data: &[u8], plan: &[u8]) {
     let data = &data[..data.len().min(2048)];
     let hs = fuzz_hunks(plan, data.len());

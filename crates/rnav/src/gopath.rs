@@ -1,7 +1,7 @@
-//! Go's path handling, ported for both flavours: `path/filepath` (Clean, Join,
-//! Rel, Dir, Base, IsAbs, VolumeName, ToSlash, FromSlash, EvalSymlinks, Abs),
-//! `os.Getwd`, `os.UserHomeDir` and rnav's `internal/rpath` (docs/port/README.md,
-//! "Platforms").
+//! Path handling as Go's standard library does it, for both flavours:
+//! `path/filepath` (Clean, Join, Rel, Dir, Base, IsAbs, VolumeName, ToSlash,
+//! FromSlash, EvalSymlinks, Abs), `os.Getwd`, `os.UserHomeDir`, and rnav's
+//! repo-relative path helpers (`rpath_*`; docs/port/README.md, "Platforms").
 //!
 //! The string algorithms take a [`Flavor`], so the Windows rules (drive
 //! letters, UNC volumes, `\` and `/` both separators, case-insensitive
@@ -9,13 +9,13 @@
 //! filesystem calls (`getwd`, `eval_symlinks`, `abs`) use [`OS`], the
 //! flavour of the build target, exactly where Go's runtime.GOOS decides.
 //!
-//! Paths are `String`s holding Go's bytes in `bstr`'s lossless encoding:
+//! Paths are `String`s holding the raw path bytes in `bstr`'s lossless encoding:
 //! the raw bytes on Unix, WTF-8 on Windows (WTF-16 decoded as Go's syscall
 //! package does, unpaired surrogates kept). The string algorithms only look
 //! at ASCII, so they run on the encoded form; the filesystem calls decode
 //! (`bstr::os`).
 
-// Go's names (FromSlash, FromUser) on a flavour value.
+// from_slash, from_user, … take the flavour by value.
 #![allow(clippy::wrong_self_convention)]
 
 use std::path::{Path, PathBuf};
@@ -423,7 +423,8 @@ impl Flavor {
         p.to_string()
     }
 
-    /// rpath.FromUser: on Windows `a\b` and `a/b` are the same path.
+    /// A path as the user typed it, slash form: on Windows `a\b` and `a/b`
+    /// are the same path.
     pub fn from_user(self, p: &str) -> String {
         if self.windows {
             p.replace('\\', "/")
@@ -432,12 +433,12 @@ impl Flavor {
         }
     }
 
-    /// rpath.Rel: filepath.Rel in slash form.
+    /// filepath.Rel in slash form.
     pub fn rpath_rel(self, root: &str, target: &str) -> Option<String> {
         self.rel(root, target).map(|r| self.to_slash(&r))
     }
 
-    /// rpath.Abs: a repo-relative slash path joined onto root, OS form.
+    /// A repo-relative slash path joined onto root, OS form.
     pub fn rpath_abs(self, root: &str, rel: &str) -> String {
         self.join(&[root, &self.from_slash(rel)])
     }
@@ -1187,8 +1188,8 @@ mod tests {
         }
     }
 
-    /// Every case of testdata/winpath.in against Go's own Windows code
-    /// (tools/winpathdump, run on any host): Clean, Join, Rel, Dir, Base,
+    /// Every case of testdata/winpath.in against the goldens recorded from
+    /// Go's own Windows path/filepath code: Clean, Join, Rel, Dir, Base,
     /// IsAbs, VolumeName and toNorm (normBase stubbed to upper-case the last
     /// element, as Go's TestToNorm does).
     #[test]
@@ -1224,7 +1225,7 @@ mod tests {
     }
 
     /// The same corpus against the real path/filepath of a Unix host
-    /// (`winpathdump -unix`).
+    /// (the unixpath goldens).
     #[test]
     fn unix_flavor_matches_go_filepath() {
         let golden = include_str!("../testdata/unixpath.golden");
@@ -1256,8 +1257,8 @@ mod tests {
     }
 
     /// Go 1.24's Rel never returns for a UNC share root against a path that
-    /// climbs out of it (winpathdump prints `!hang`); the port loops the same
-    /// way. Matched, not fixed (SPIKE-step2-platforms.md, Go bugs).
+    /// climbs out of it (the goldens say `!hang`); rel loops the same way.
+    /// Matched, not fixed (SPIKE-step2-platforms.md, Go bugs).
     #[test]
     fn rel_unc_hang_matches_go() {
         let (tx, rx) = std::sync::mpsc::channel();
@@ -1307,7 +1308,7 @@ mod tests {
         assert!(equal_fold("\u{212A}elvin", "kelvin"));
     }
 
-    /// internal/rpath rpath_test.go: Rel, Abs, FromUser.
+    /// The repo-relative path helpers: Rel, Abs, FromUser.
     #[test]
     fn rpath_helpers() {
         let root = OS.join(&["r", "repo"]);

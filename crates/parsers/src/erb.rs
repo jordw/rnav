@@ -1,5 +1,5 @@
-//! Port of internal/codeindex/ondemand/parse_erb.go (ParseERB, the ERB
-//! template outliner). Go is the oracle; quirks are kept as they are.
+//! The ERB template outliner. The goldens are the oracle; quirks are kept
+//! as they are.
 
 use crate::go::trim_space;
 

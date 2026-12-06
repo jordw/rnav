@@ -13,7 +13,7 @@ const MAGIC: &[u8; 16] = b"rnav-rs-walk 03\n";
 /// A directory or `.gitignore` changed less than this long before it was
 /// observed is re-checked by content (re-listed, or a full walk): covers
 /// coarse file-system timestamps (1-2 s on some) and the kernel's coarse
-/// clock. Go's tick uses 2 s for the same purpose (DIR_MTIME_SLACK).
+/// clock. The index's tick uses 2 s for the same purpose (DIR_MTIME_SLACK).
 const SLACK: i64 = 3_000_000_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -154,7 +154,7 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// walkDir over an entered directory whose stat `st` was taken before
+    /// The walk of an entered directory whose stat `st` was taken before
     /// this readdir; records it and every directory below it.
     fn subtree(&self, rel: &str, st: Stat, out: &mut Vec<Rec>) -> Result<(), Unsafe> {
         let (rec, dirs) = self.list(rel, st)?;
@@ -480,9 +480,9 @@ fn write_snap(rnav_dir: &Path, body: &[u8]) {
     }
 }
 
-/// Every file `walk.RepoFiles(root)` would admit now, with its lstat, in no
-/// particular order; `keep` filters by path before any file is stat'd. None
-/// when no snapshot can be used (the caller walks).
+/// Every file the repo walk (`walk::Walker`) would admit now, with its
+/// lstat, in no particular order; `keep` filters by path before any file is
+/// stat'd. None when no snapshot can be used (the caller walks).
 pub fn admitted(root: &Path, rnav_dir: &Path, keep: &(dyn Fn(&str) -> bool + Sync)) -> Option<Vec<Admitted>> {
     // The root's file system, checked on every query (one statfs): a repo on
     // a file system not known to keep directory times walks, whatever an

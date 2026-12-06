@@ -1,7 +1,6 @@
 //! Everything rnav prints that is not a command's work: the usage text (no
 //! arguments, `-h`, `--help`, an unknown command), `rnav help [topic]`,
-//! `rnav <command> --help|-h`, and `rnav version`. A port of main.go's main,
-//! runHelp, printCommandHelp, printSurface and versionString.
+//! `rnav <command> --help|-h`, and `rnav version`.
 //!
 //! main.rs asks [`native_key`] which entry an invocation falls under: `help`
 //! (the usage text, `help`, `<x> --help`, an unknown command), `version`, a
@@ -16,17 +15,17 @@ mod embedded {
     include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
 }
 
-/// AGENTS.md, as Go's `//go:embed AGENTS.md` (install.rs writes it).
+/// AGENTS.md, embedded at build time (install.rs writes it).
 pub const AGENT_DOC: &str = embedded::AGENT_DOC;
 
 /// `rnav version` (build.rs; buildvcs.rs says how it is made).
 pub const VERSION: &str = env!("RNAV_VERSION_STRING");
 
-/// The entry argv falls under, in the order Go's main tested them: `help` for
+/// The entry argv falls under, tested in this order: `help` for
 /// no arguments, `-h`/`--help`, `help`, `<x> --help|-h` and an unknown
 /// command (the usage on stderr); `version` for `version` and `--version`;
 /// one of the hidden `__` hooks when `hooks` (RNAV_HOOKS=1: the golden
-/// harnesses) — otherwise a hook is an unknown command, as it was to Go;
+/// harnesses) — otherwise a hook is an unknown command;
 /// otherwise argv[1], a command.
 pub fn native_key(args: &[Vec<u8>], hooks: bool) -> String {
     let Some(a0) = args.first() else { return "help".into() };
@@ -75,7 +74,7 @@ pub fn run_version(o: &mut Out) -> i32 {
     0
 }
 
-/// helpAliases: the names an agent reaches for, onto the topic covering them.
+/// The names an agent reaches for, onto the topic covering them.
 const ALIASES: &[(&str, &str)] = &[
     ("orient", "focus"),
     ("read", "focus"),
@@ -103,7 +102,7 @@ fn topic_list() -> String {
     embedded::HELP_TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")
 }
 
-/// runHelp: `rnav help` (the surface and the topic list), `rnav help
+/// `rnav help` (the surface and the topic list), `rnav help
 /// <topic|alias|command>`, `rnav help all`.
 fn run_help(args: &[Vec<u8>], o: &mut Out) -> i32 {
     let out = &mut o.stdout;
@@ -150,7 +149,7 @@ fn run_help(args: &[Vec<u8>], o: &mut Out) -> i32 {
     0
 }
 
-/// printCommandHelp: usage, summary, and the flags table.
+/// A command's help: usage, summary, and the flags table.
 fn command_help(out: &mut Vec<u8>, cmd: &Command) {
     let mut usage = format!("rnav {}", cmd.name);
     if !cmd.args.is_empty() {
@@ -174,7 +173,7 @@ fn command_help(out: &mut Vec<u8>, cmd: &Command) {
     out.extend_from_slice(&tw.finish());
 }
 
-/// printSurface: the usage text, by category.
+/// The usage text, by category.
 pub fn surface() -> Vec<u8> {
     let mut out =
         b"rnav \xe2\x80\x94 agent-first code navigation and editing\n\nUsage: rnav <command> [args] [flags]\n".to_vec();
@@ -242,7 +241,7 @@ mod tests {
         assert_eq!(got, want);
     }
 
-    /// main_test.go TestHelpTopicsMatchCheatsheet: every topic is named in the
+    /// Every topic is named in the
     /// installed cheatsheet, every alias lands on a topic and shadows none,
     /// and the cheatsheet's topic list names only real topics.
     #[test]
@@ -265,7 +264,7 @@ mod tests {
         }
     }
 
-    /// TestCheatsheetCoversSurface: every read and edit command, verify, and
+    /// Every read and edit command, verify, and
     /// every commit intent appear in the cheatsheet.
     #[test]
     fn cheatsheet_covers_surface() {
@@ -283,7 +282,7 @@ mod tests {
         }
     }
 
-    /// TestCommandHelpListsFlags.
+    /// A command's help lists every flag it accepts.
     #[test]
     fn command_help_lists_flags() {
         for c in cmdspec::REGISTRY {

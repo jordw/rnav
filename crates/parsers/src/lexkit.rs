@@ -1,5 +1,5 @@
-//! Port of internal/lexkit: a byte cursor with line tracking plus the shared
-//! string/comment/balanced-delimiter scanners. Line is i64 to mirror Go's int.
+//! A byte cursor with line tracking plus the shared
+//! string/comment/balanced-delimiter scanners. Lines are i64.
 
 pub struct Scanner<'a> {
     pub src: &'a [u8],
@@ -164,7 +164,8 @@ impl<'a> Scanner<'a> {
             break;
         }
     }
-    /// ScanIdentTable: returns (start, end) of the identifier, or None.
+    /// Scans the identifier at the cursor (first byte from `start`, the rest
+    /// from `cont`) and returns it; empty when none starts here.
     #[inline]
     pub fn scan_ident_table(&mut self, start: &[bool; 256], cont: &[bool; 256]) -> &'a [u8] {
         if self.pos >= self.src.len() || !start[self.src[self.pos] as usize] {
@@ -333,7 +334,7 @@ pub fn is_ascii_digit(c: u8) -> bool {
     c.is_ascii_digit()
 }
 
-/// Scope / ScopeStack from lexkit/scope.go.
+/// An open scope and the stack of them.
 #[derive(Clone, Copy)]
 pub struct Scope<T: Copy> {
     pub data: T,

@@ -1,6 +1,5 @@
-//! `rnav changed` end to end, ported from internal/dispatch changed_test.go
-//! (which called parseChangedSpec/collectChanges in-process): the symbol
-//! changes per file are read back from the command's text output.
+//! `rnav changed` end to end: the symbol changes per file are read back from
+//! the command's text output.
 mod common;
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,7 +10,7 @@ const A_GO_V3: &str = "package a\n\nfunc Foo() int {\n\tx := 1\n\treturn x + 1\n
 const PHOTO_V1: &str = "class Photo:\n    def thumbnail_url(self):\n        return \"/t/\" + self.id\n\n    def size(self):\n        return 3\n";
 const PHOTO_V2: &str = "class Photo:\n    def size(self):\n        return 3\n";
 
-/// changedRepo: c1 (a.go, photo.py, old.go, notes.txt); c2 (Bar deleted,
+/// The fixture repo: c1 (a.go, photo.py, old.go, notes.txt); c2 (Bar deleted,
 /// Foo edited, Baz inserted above Start, thumbnail_url deleted, old.go
 /// renamed to moved.go, notes.txt edited); work tree (Start edited,
 /// untracked fresh.go).
@@ -69,7 +68,7 @@ fn set(v: &[&str]) -> BTreeSet<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
 
-/// TestChangedSingleCommit (and TestChangedCommandOutput's text checks).
+/// One commit's changes, and the text output's details.
 #[test]
 fn changed_single_commit() {
     let c = changed_repo();
@@ -94,7 +93,7 @@ fn changed_single_commit() {
     assert_eq!(parse(&rng.stdout)["a.go"].1, files["a.go"].1);
 }
 
-/// TestChangedSinceIncludesWorktree.
+/// --since includes the work tree's uncommitted and untracked changes.
 #[test]
 fn changed_since_includes_worktree() {
     let c = changed_repo();
@@ -107,7 +106,7 @@ fn changed_since_includes_worktree() {
     assert_eq!(files["fresh.go"].1, set(&["+ function Fresh"]));
 }
 
-/// TestChangedDefaultIsWorktreeVsHEAD.
+/// With no revision: the work tree against HEAD.
 #[test]
 fn changed_default_is_worktree_vs_head() {
     let c = changed_repo();
@@ -116,7 +115,7 @@ fn changed_default_is_worktree_vs_head() {
     assert_eq!(files["a.go"].1, set(&["~ method Server.Start"]));
 }
 
-/// TestChangedRootCommit.
+/// A root commit: every symbol added.
 #[test]
 fn changed_root_commit() {
     let c = changed_repo();
@@ -124,7 +123,7 @@ fn changed_root_commit() {
     assert_eq!(files["a.go"].1, set(&["+ function Foo", "+ function Bar", "+ struct Server", "+ method Server.Start"]));
 }
 
-/// TestChangedBadRevision.
+/// An unknown revision fails, naming it.
 #[test]
 fn changed_bad_revision() {
     let c = changed_repo();
@@ -133,7 +132,7 @@ fn changed_bad_revision() {
     assert!(run.stderr.contains("nope"), "{}", run.stderr);
 }
 
-/// TestChangedCommandOutput's --in and --json checks.
+/// --in and --json.
 #[test]
 fn changed_in_and_json() {
     let c = changed_repo();
@@ -148,7 +147,7 @@ fn changed_in_and_json() {
     assert!(out.lines().all(|l| l.starts_with("{\"schema\":1,") && l.ends_with('}')), "{out}");
 }
 
-/// TestChangedMoveAcrossFiles: a symbol moved to another file is linked as
+/// A symbol moved to another file is linked as
 /// moved on both sides.
 #[test]
 fn changed_move_across_files() {
@@ -162,7 +161,7 @@ fn changed_move_across_files() {
     assert_eq!(moved, 2, "Baz should be linked as moved on both sides:\n{out}");
 }
 
-/// TestChanged_CRLF: in a CRLF repo (committed CRLF, or checked out CRLF from
+/// In a CRLF repo (committed CRLF, or checked out CRLF from
 /// LF blobs) one changed symbol is reported alone.
 #[test]
 fn changed_crlf() {

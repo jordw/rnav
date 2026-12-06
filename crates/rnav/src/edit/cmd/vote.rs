@@ -1,20 +1,20 @@
 //! The voted edits' shared half (docs/port/SPIKE-step4c-rename.md): the planners
-//! of internal/plan (Rename, renameSubstring, DropMatch with extendStatement,
-//! filterRound, sortHunksCodeFirst, Fingerprint, Apply under a mask), the
-//! plan cache (internal/plancache) and dispatch's ballot helpers
-//! (renderBallot, checkMask/maskProblem, doubtfulTail, recordPlan).
+//! (rename, substring rename, drop --match with its statement extension, the
+//! round filter, code-first ordering, the fingerprint, apply under a mask),
+//! the plan cache and the ballot helpers (render, mask check, doubtful tail,
+//! plan record).
 //!
 //! The mask rules, the vote (`accepted`) and the fingerprint's preimage are
 //! the leanto-generated, proved core (spec/RnavCore/Mask.lean,
-//! Fingerprint.lean), as in Go. Occurrences come from the classifier crate
-//! (`refs`) through refscmd.rs's `find` (Go's refs.Find: the walk cache or a
-//! walk, narrowed by the index's ContentFilter) or, for substrings, a walk
-//! (refs.FindSubstring reads every walked file).
+//! Fingerprint.lean). Occurrences come from the classifier crate (`refs`)
+//! through refscmd.rs's `find` (the walk cache or a walk, narrowed by the
+//! index's content filter) or, for substrings, a walk (`find_substring`
+//! reads every walked file).
 //!
-//! TOCTOU, as Go: an occurrence's offset comes from the scan's reading of a
-//! file; the planner reads the file again (readSource), hashes those bytes
+//! TOCTOU: an occurrence's offset comes from the scan's reading of a file;
+//! the planner reads the file again (`plan::read_source`), hashes those bytes
 //! (the commit's guard) and keeps the occurrence only if that reading still
-//! holds the text at the offset (holdsAt).
+//! holds the text at the offset (`holds_at`).
 
 use super::*;
 use crate::refscmd::{self, Hit};
@@ -24,7 +24,7 @@ use rnav_core::rt::{List, Nat};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// plan.Hunk with the fields a ballot reads.
+/// A planned hunk with the fields a ballot reads.
 #[derive(Clone, Debug)]
 pub(super) struct VHunk {
     pub id: usize,
@@ -40,7 +40,7 @@ pub(super) struct VHunk {
     pub close_gap: bool,
 }
 
-/// plan.Plan for a ballot: the hunks and Total (before round filtering).
+/// A plan for a ballot: the hunks and Total (before round filtering).
 pub(super) struct VPlan {
     pub hunks: Vec<VHunk>,
     pub total: usize,
@@ -50,7 +50,7 @@ fn class_label(c: Class) -> &'static str {
     c.as_str()
 }
 
-/// classRank: code, comment, then string.
+/// Ballot order of the classes: code, comment, then string.
 fn class_rank(label: &str) -> u8 {
     match label {
         "code" => 0,
@@ -59,7 +59,7 @@ fn class_rank(label: &str) -> u8 {
     }
 }
 
-/// sortHunksCodeFirst: (class, file, offset), stable.
+/// Sorts by (class, file, offset), stable.
 fn sort_code_first(hunks: &mut [VHunk]) {
     hunks.sort_by(|a, b| {
         class_rank(a.class)
@@ -75,12 +75,12 @@ fn number(hunks: &mut [VHunk]) {
     }
 }
 
-/// holdsAt.
+/// Whether `data` holds `s` at `off`.
 fn holds_at(data: &[u8], off: usize, s: &[u8]) -> bool {
     off.checked_add(s.len()).is_some_and(|end| end <= data.len()) && &data[off..off + s.len()] == s
 }
 
-/// markedLine: the line holding [off, off+n) with the occurrence in «».
+/// The line holding [off, off+n) with the occurrence in «».
 fn marked_line(data: &[u8], off: usize, n: usize) -> Vec<u8> {
     if off + n > data.len() {
         return Vec::new();
@@ -91,7 +91,7 @@ fn marked_line(data: &[u8], off: usize, n: usize) -> Vec<u8> {
     trim_space(&line).to_vec()
 }
 
-/// plan.fileCache: one read per file, hashed; a failed read is remembered.
+/// One read per file, hashed; a failed read is remembered.
 #[derive(Default)]
 struct FileCache(HashMap<String, Option<Loaded>>);
 
@@ -112,13 +112,14 @@ impl FileCache {
     }
 }
 
-/// A `keep` for refscmd::find: plan.inScope on the walked file's path.
+/// A `keep` for refscmd::find: the walked file's path is in `scope`.
 fn scope_keep<'a>(root: &'a str, scope: &'a str) -> impl Fn(&str) -> bool + Sync + 'a {
     let sc = Mutex::new(plan::ScopeCache::new(root));
     move |rel: &str| scope.is_empty() || sc.lock().unwrap().in_scope(&OS.join(&[root, &OS.from_slash(rel)]), scope)
 }
 
-/// plan.Rename (substring false: refs.Find, then filterRound).
+/// Plans a rename (substring false: the word-bounded occurrences, then the
+/// round filter).
 pub(super) fn rename(
     root: &str,
     old: &[u8],
@@ -130,8 +131,7 @@ pub(super) fn rename(
     if substring {
         return rename_substring(root, old, new, scope);
     }
-    // refs.Find: HomeRnavDir(root) (makes the dir, as Go), ContentFilter,
-    // then RepoFiles.
+    // The per-repo rnav dir (made here), then the content-filtered walk.
     let rnav_dir = crate::files::home_rnav_dir(&crate::bstr::os(root));
     root_listable(root)?;
     let keep = scope_keep(root, scope);
@@ -164,7 +164,7 @@ pub(super) fn rename(
     Ok(VPlan { hunks, total })
 }
 
-/// RepoFiles' one error: the root itself cannot be listed (os.ReadDir).
+/// The walk's one error: the root itself cannot be listed (os.ReadDir).
 fn root_listable(root: &str) -> Result<(), String> {
     match std::fs::read_dir(crate::bstr::os(root)) {
         Ok(_) => Ok(()),
@@ -186,7 +186,7 @@ fn first_seg(dir: &str) -> &str {
     dir.split('/').next().unwrap_or(dir)
 }
 
-/// filterRound: tight (the modal dir), wide (its top segment), else all.
+/// The round filter: tight (the modal dir), wide (its top segment), else all.
 fn filter_round(hunks: Vec<VHunk>, root: &str, round: &str) -> Vec<VHunk> {
     if (round != "tight" && round != "wide") || hunks.is_empty() {
         return hunks;
@@ -196,7 +196,7 @@ fn filter_round(hunks: Vec<VHunk>, root: &str, round: &str) -> Vec<VHunk> {
     for d in &dirs {
         *count.entry(d.as_str()).or_default() += 1;
     }
-    // The most hunks; the smallest dir among ties (Go's tie-break).
+    // The most hunks; the smallest dir among ties.
     let center = count
         .iter()
         .max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.as_bytes().cmp(a.0.as_bytes())))
@@ -211,7 +211,7 @@ fn filter_round(hunks: Vec<VHunk>, root: &str, round: &str) -> Vec<VHunk> {
         .collect()
 }
 
-/// unicode.ToUpper on Go's tables (goupper_table.rs, tools/goupperdump).
+/// unicode.ToUpper on Go's Unicode tables (goupper_table.rs).
 fn go_upper_rune(c: char) -> char {
     if c.is_ascii() {
         return c.to_ascii_uppercase();
@@ -240,8 +240,8 @@ fn to_upper(s: &[u8]) -> Vec<u8> {
     out
 }
 
-/// caseVariants: lower, Title (the first *byte* upper-cased, as Go's
-/// `strings.ToUpper(s[:1]) + s[1:]`) and UPPER, deduplicated by old.
+/// The case variants: lower, Title (the first *byte* upper-cased, the rest
+/// kept) and UPPER, deduplicated by old.
 fn case_variants(old: &[u8], new: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
     let lo = crate::gocompat::to_lower(old);
     let ln = crate::gocompat::to_lower(new);
@@ -262,8 +262,7 @@ fn case_variants(old: &[u8], new: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
     out
 }
 
-/// refs.FindSubstring for each pattern over one walk (Go walks once per
-/// pattern; a quiet tree gives the same files): every walked file, read
+/// The raw occurrences of each pattern over one walk: every walked file, read
 /// unless binary, scanned for raw occurrences, classified; each pattern's
 /// hits ordered class, path, line (then byte, the scan's order).
 pub(super) fn find_substring(root: &str, pats: &[Vec<u8>]) -> Vec<Vec<Hit>> {
@@ -304,7 +303,7 @@ pub(super) fn find_substring(root: &str, pats: &[Vec<u8>]) -> Vec<Vec<Hit>> {
     out
 }
 
-/// renameSubstring: each case variant's raw occurrences; a position is
+/// Plans a substring rename: each case variant's raw occurrences; a position is
 /// claimed by the first variant that finds it.
 fn rename_substring(root: &str, old: &[u8], new: &[u8], scope: &str) -> Result<VPlan, String> {
     root_listable(root)?;
@@ -350,12 +349,12 @@ fn rename_substring(root: &str, old: &[u8], new: &[u8], scope: &str) -> Result<V
 
 // ------------------------------------------------------------- drop --match
 
-/// maxStatementLines.
+/// The most lines a dropped statement extends over.
 const MAX_STATEMENT_LINES: usize = 120;
 
 /// A file's line starts: starts[0] = 0, starts[k] = just past the k-th '\n'.
-/// plan.rangeSpan / lineAt answer from it in O(log n) where Go scans the
-/// file per call (same answers; DropMatch asks twice per occurrence).
+/// `range_span` / `line_at` answer from it in O(log n), with the answers of
+/// `plan::range_span` (drop --match asks twice per occurrence).
 struct Lines {
     starts: Vec<usize>,
     len: usize,
@@ -372,7 +371,7 @@ impl Lines {
         self.starts.len() - 1
     }
 
-    /// rangeSpan.
+    /// The byte span of lines lo..=hi (1-based), None when lo is past the end.
     fn range_span(&self, lo: usize, hi: usize) -> Option<(usize, usize)> {
         let start = if lo == 1 {
             Some(0)
@@ -386,13 +385,13 @@ impl Lines {
         Some((start, end))
     }
 
-    /// lineAt: 1 + the newlines before pos.
+    /// 1 + the newlines before pos.
     fn line_at(&self, pos: usize) -> usize {
         self.starts.partition_point(|&s| s <= pos)
     }
 }
 
-/// extendStatement: the last line of the statement opening on line lo.
+/// The last line of the statement opening on line lo.
 fn extend_statement(data: &[u8], lines: &Lines, lo: usize) -> usize {
     let Some((start, _)) = lines.range_span(lo, lo) else { return lo };
     let mut s = parsers::lexkit::Scanner::new(&data[start..]);
@@ -424,7 +423,8 @@ fn extend_statement(data: &[u8], lines: &Lines, lo: usize) -> usize {
     }
 }
 
-/// plan.DropMatch.
+/// Plans a drop --match: each occurrence's statement, overlapping spans
+/// merged.
 pub(super) fn drop_match(root: &str, m: &[u8], scope: &str) -> Result<VPlan, String> {
     if m.is_empty() {
         return Err("drop: --match must be non-empty".into());
@@ -447,7 +447,7 @@ pub(super) fn drop_match(root: &str, m: &[u8], scope: &str) -> Result<VPlan, Str
             continue;
         }
         if !contents.contains_key(&o.abs) {
-            // A failed read is not remembered (Go retries it per occurrence).
+            // A failed read is not remembered (it is retried per occurrence).
             let Ok(d) = plan::read_source(&o.abs) else { continue };
             let l = Lines::new(&d);
             contents.insert(o.abs.clone(), (d, l));
@@ -471,8 +471,8 @@ pub(super) fn drop_match(root: &str, m: &[u8], scope: &str) -> Result<VPlan, Str
     let mut hunks = Vec::new();
     for (path, mut spans) in by_file {
         // Equal starts are one line's occurrences: identical spans but for
-        // the class, and the merge keeps the best class, so Go's unstable
-        // sort.Slice and this stable sort merge to the same regions.
+        // the class, and the merge keeps the best class, so any sort by
+        // start (stable or not) merges to the same regions.
         spans.sort_by_key(|s| s.start);
         let mut merged: Vec<Span> = Vec::new();
         for sp in spans {
@@ -521,7 +521,7 @@ pub(super) fn drop_match(root: &str, m: &[u8], scope: &str) -> Result<VPlan, Str
 // ------------------------------------------------- fingerprint, mask, apply
 
 impl VPlan {
-    /// Plan.Fingerprint: sha256 of the generated preimage, 12 hex digits.
+    /// The plan's fingerprint: sha256 of the generated preimage, 12 hex digits.
     pub fn fingerprint(&self) -> String {
         if self.hunks.is_empty() {
             return String::new();
@@ -541,7 +541,7 @@ impl VPlan {
         txn::hex(&sha2::Sha256::digest(&pre))[..12].to_string()
     }
 
-    /// Plan.Apply(mask): the accepted hunks through the hash-guarded
+    /// Applies the hunks the mask accepts through the hash-guarded
     /// transaction.
     pub fn apply(&self, mask: &[u8]) -> Result<usize, String> {
         let m = List::from(mask.to_vec());
@@ -569,7 +569,7 @@ impl VPlan {
         self.hunks.iter().map(|h| h.file.clone()).collect()
     }
 
-    /// snapshot.
+    /// The current bytes of each file the plan touches.
     pub fn snapshot(&self) -> Snapshot {
         let mut m = Snapshot::new();
         for h in &self.hunks {
@@ -597,7 +597,7 @@ fn quote_rune(c: char) -> String {
     }
 }
 
-/// maskProblem: "" when the mask may be applied (votemask.CheckMask, the
+/// "" when the mask may be applied (votemask's check_mask, the
 /// generated rules), else why not.
 fn mask_problem(mask: &[u8], pl: &VPlan) -> Option<String> {
     let classes: List<String> = pl.hunks.iter().map(|h| h.class.to_string()).collect();
@@ -621,7 +621,7 @@ fn mask_problem(mask: &[u8], pl: &VPlan) -> Option<String> {
     })
 }
 
-/// checkMask: exit 2 on a refused mask.
+/// Exits 2 on a refused mask.
 pub(super) fn check_mask(cmd: &str, mask: &[u8], pl: &VPlan) {
     if let Some(msg) = mask_problem(mask, pl) {
         eout!("rnav {cmd}: {msg}\n");
@@ -631,7 +631,7 @@ pub(super) fn check_mask(cmd: &str, mask: &[u8], pl: &VPlan) {
 
 // ------------------------------------------------------------------ ballot
 
-/// renderBallot: code candidates, then the comment/string tail.
+/// Prints the ballot: code candidates, then the comment/string tail.
 pub(super) fn render_ballot(pl: &VPlan, root: &str) {
     let mut tw = TabWriter::new();
     let mut tail = false;
@@ -652,7 +652,7 @@ pub(super) fn render_ballot(pl: &VPlan, root: &str) {
     out(&tw.finish());
 }
 
-/// doubtfulTail: comment/string hunks the classifier may have got wrong.
+/// The comment/string hunks the classifier may have got wrong.
 pub(super) fn doubtful_tail(pl: &VPlan) -> Vec<&VHunk> {
     let mut last_code: HashMap<(&str, usize), usize> = HashMap::new();
     for h in &pl.hunks {
@@ -680,7 +680,7 @@ pub(super) fn doubtful_tail(pl: &VPlan) -> Vec<&VHunk> {
         .collect()
 }
 
-/// doubtSummary.
+/// The doubtful hunks' count and ids (at most 8), for the ballot's note.
 pub(super) fn doubt_summary(doubt: &[&VHunk]) -> String {
     let mut ids = Vec::new();
     for (i, h) in doubt.iter().enumerate() {
@@ -694,7 +694,7 @@ pub(super) fn doubt_summary(doubt: &[&VHunk]) -> String {
     format!("{} comment/string {noun}, {},", doubt.len(), ids.join(" "))
 }
 
-/// doubtReason.
+/// Why the doubtful hunks are doubtful.
 pub(super) fn doubt_reason(doubt: &[&VHunk]) -> &'static str {
     let open = doubt.iter().any(|h| h.suspect);
     let shared = doubt.iter().any(|h| !h.suspect);
@@ -707,10 +707,10 @@ pub(super) fn doubt_reason(doubt: &[&VHunk]) -> &'static str {
 
 // -------------------------------------------------------------- plan cache
 
-/// plancache.TTL.
+/// How long a recorded plan stays fresh.
 const TTL: std::time::Duration = std::time::Duration::from_secs(3600);
 
-/// plancache.Key.
+/// The plan cache key: a hash of the plan's inputs.
 pub(super) fn key(kind: &str, old: &[u8], new: &[u8], scope: &str, round: &str, substring: bool) -> String {
     let mut b = Vec::new();
     for f in [kind.as_bytes(), old, new, &crate::bstr::dec(scope), round.as_bytes()] {
@@ -724,7 +724,7 @@ pub(super) fn key(kind: &str, old: &[u8], new: &[u8], scope: &str, round: &str, 
     txn::hex(&sha2::Sha256::digest(&b))[..16].to_string()
 }
 
-/// HomeRnavDir(root) as a path string (it makes the dir, as Go's does).
+/// The per-repo rnav dir as a path string (it makes the dir).
 pub(super) fn rnav_dir(root: &str) -> String {
     gopath::path_string(&crate::files::home_rnav_dir(&crate::bstr::os(root)))
 }
@@ -737,14 +737,14 @@ fn expired(md: &fs::Metadata) -> bool {
     md.modified().ok().and_then(|t| std::time::SystemTime::now().duration_since(t).ok()).is_some_and(|d| d > TTL)
 }
 
-/// plancache.Write (atomic.WriteFile, then the sweep).
+/// Records a fingerprint (an atomic write, then the sweep).
 fn cache_write(dir: &str, key: &str, fp: &str) -> Result<(), String> {
     let r = txn::write_file(&OS.join(&[&plans_dir(dir), key]), fp.as_bytes());
     sweep(dir);
     r
 }
 
-/// plancache.Lookup.
+/// Looks up a recorded fingerprint; an expired entry is removed.
 pub(super) fn lookup(dir: &str, key: &str) -> Option<String> {
     let p = OS.join(&[&plans_dir(dir), key]);
     let md = fs::metadata(&p).ok()?;
@@ -756,12 +756,12 @@ pub(super) fn lookup(dir: &str, key: &str) -> Option<String> {
     Some(String::from_utf8_lossy(trim_space(&d)).into_owned())
 }
 
-/// plancache.Consume.
+/// Removes a recorded fingerprint.
 pub(super) fn consume(dir: &str, key: &str) {
     let _ = fs::remove_file(&OS.join(&[&plans_dir(dir), key]));
 }
 
-/// plancache.sweep: entries older than the TTL.
+/// Removes entries older than the TTL.
 fn sweep(dir: &str) {
     let pd = plans_dir(dir);
     let Ok(rd) = std::fs::read_dir(crate::bstr::os(&pd)) else { return };
@@ -776,7 +776,7 @@ fn sweep(dir: &str) {
     }
 }
 
-/// recordPlan: cache the ballot's fingerprint; say so if it can't be.
+/// Caches the ballot's fingerprint; say so if it can't be.
 pub(super) fn record_plan(root: &str, key: &str, pl: &VPlan) {
     let fp = pl.fingerprint();
     if fp.is_empty() {
@@ -804,7 +804,7 @@ pub(super) fn require_fresh(dir: &str, key: &str, pl: &VPlan, what: &str, replan
     }
 }
 
-/// Plan.Apply under the commit's write guard; exit 1 on a failed splice.
+/// `apply` under the commit's write guard; exit 1 on a failed splice.
 pub(super) fn apply_or_exit(pl: &VPlan, mask: &[u8]) -> usize {
     match pl.apply(mask) {
         Ok(n) => n,

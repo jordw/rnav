@@ -1,8 +1,8 @@
 //! The edit engine and the single-file edit commands (docs/port/SPIKE-step4-edit.md):
 //! `plan`/`commit replace`, `commit insert`, `plan`/`commit drop --in a range`
-//! and `commit create`, byte-identical to Go's internal/dispatch, internal/plan,
-//! internal/edit and internal/atomic. The splice is the leanto-generated core
-//! (crates/editcore/leanto), the same Lean model Go's internal/editcore comes from.
+//! and `commit create`, byte-identical to the goldens. The splice is the
+//! leanto-generated core (crates/editcore/leanto), generated from the Lean
+//! model in spec/RnavCore.
 //!
 //! - `txn`: the transaction, commit locks, EOL handling, atomic writes.
 //! - `plan`: the planners (Replace, ReplaceBatch, ranges, Insert).

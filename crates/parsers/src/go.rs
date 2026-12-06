@@ -1,4 +1,4 @@
-//! Port of parse_go.go.
+//! The Go parser.
 use crate::lexkit::{Scanner, DEFAULT_IDENT_CONT as IC, DEFAULT_IDENT_START as IS};
 use crate::types::RawSym;
 
@@ -24,7 +24,8 @@ struct GoParser<'a> {
     result: GoResult,
 }
 
-/// goStringScanner: strings, raw strings and comments.
+/// Skips a Go string, rune, raw string or comment at the cursor (true when
+/// it did).
 pub fn go_string_scanner(s: &mut Scanner) -> bool {
     match s.peek() {
         b'"' => {
@@ -427,7 +428,7 @@ impl<'a> GoParser<'a> {
     }
 }
 
-/// extractReceiverType: "(r *Type[T])" -> "Type".
+/// The receiver's type name: "(r *Type[T])" -> "Type".
 fn extract_receiver_type(b: &[u8]) -> Vec<u8> {
     let mut s = trim_space(b);
     if s.first() == Some(&b'(') {

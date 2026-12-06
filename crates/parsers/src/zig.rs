@@ -1,4 +1,4 @@
-//! Port of parse_zig.go.
+//! The Zig parser.
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT as IC, DEFAULT_IDENT_START as IS};
 use crate::types::RawSym;
 
@@ -42,7 +42,7 @@ struct ZigParser<'a> {
     stack: ScopeStack<K>,
     result: ZigResult,
     pending_scope: Option<Scope<K>>,
-    // Written as in Go, never read back there either.
+    // Written, never read back.
     #[allow(dead_code)]
     member_start: bool,
     #[allow(dead_code)]
@@ -381,8 +381,8 @@ impl<'a> ZigParser<'a> {
         let parent = self.stack.nearest_sym();
         let idx = self.push_sym("constant", name, start_line, 0, parent);
         self.skip_to_semicolon();
-        // Go indexes the last symbol, which handle_builtin cannot have
-        // added to (it only records imports): idx is that symbol.
+        // The end line goes on the last symbol, which handle_builtin cannot
+        // have added to (it only records imports): idx is that symbol.
         if !self.s.eof() && self.result.symbols[idx].end_line == 0 {
             self.result.symbols[idx].end_line = self.s.line;
         }

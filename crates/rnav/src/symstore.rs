@@ -1,21 +1,19 @@
-//! Port of internal/codeindex/ondemand's OnDemand (ondemand.go) as `orient`
-//! and `focus` use it, on the shared index (store/symbols.go,
-//! LoadSymbolIndex) and the parsers crate:
+//! The symbol store `orient` and `focus` use, on the shared index's symbol
+//! table and the parsers crate:
 //!
 //! - `symbols_with_dirty`: the index's symbols (ghosts filtered, files in
 //!   the dirty tracker skipped) plus a fresh parse of every dirty file;
-//!   SearchSymbols and AllSymbols.
+//!   `search_symbols` and `all_symbols`.
 //! - `resolve_symbol`: the name-posting lookup, else `parse_candidate_files`.
-//! - `get_symbol`, `get_symbols_by_file`: a live parse of one file (Parse +
-//!   resolveReceivers, as parseFile), cached per process.
+//! - `get_symbol`, `symbols_by_file`: a live parse of one file (symbols with
+//!   their receivers resolved), cached per process.
 //!
-//! Paths are `bstr`-encoded Strings (Go's bytes, losslessly); messages that
-//! hold one are decoded to Go's bytes where they are rendered.
+//! Paths are `bstr`-encoded Strings (the raw bytes, losslessly); messages
+//! that hold one are decoded to the raw bytes where they are rendered.
 //!
-//! Where Go iterates a map (parseCandidateFiles's and parseAll's results),
-//! its order is random; this port takes files in path order. Only an
-//! ambiguity among names found by a live parse in more than one file shows
-//! the difference (docs/port/SPIKE-step2-orient-focus.md).
+//! Files parsed live (`parse_candidate_files`, `parse_all`) are taken in
+//! path order, which decides the order of an ambiguity among names found in
+//! more than one file (docs/port/SPIKE-step2-orient-focus.md).
 
 use crate::gocompat::{decode_rune, go_lower_rune, quote, to_lower, trim_space};
 use crate::index;
@@ -26,7 +24,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-/// ondemand.SymbolInfo (Body and ParentIndex are never read by orient/focus).
+/// One symbol as orient and focus read it.
 #[derive(Clone, Debug)]
 pub struct SymbolInfo {
     pub typ: &'static str,
@@ -39,7 +37,7 @@ pub struct SymbolInfo {
     pub receiver: Vec<u8>,
 }
 
-/// store.SymbolKind.String().
+/// A symbol kind's name, by its index code.
 pub fn kind_string(k: u8) -> &'static str {
     match k {
         0 => "function",
@@ -59,9 +57,9 @@ pub fn kind_string(k: u8) -> &'static str {
     }
 }
 
-/// A Go error as `err.Error()` prints it.
+/// A symbol lookup failure.
 pub enum Error {
-    /// AmbiguousSymbolError (rendered by the caller's ballot).
+    /// Several definitions (rendered by the caller's ballot).
     Ambiguous {
         name: Vec<u8>,
         candidates: Vec<SymbolInfo>,
@@ -74,7 +72,6 @@ impl Error {
         match self {
             Error::Msg(m) => m.clone(),
             Error::Ambiguous { name, candidates } => {
-                // AmbiguousSymbolError.Error()
                 let parts: Vec<String> = candidates
                     .iter()
                     .map(|c| {
@@ -122,7 +119,7 @@ fn lower_ext(path: &str) -> Vec<u8> {
 }
 
 fn lang_of(path: &str) -> Option<(&'static str, bool)> {
-    // (langForFile's id, fileScoped)
+    // (language id, file-scoped)
     let e = lower_ext(path);
     let id = match e.as_slice() {
         b".go" => "go",
@@ -148,22 +145,23 @@ fn lang_of(path: &str) -> Option<(&'static str, bool)> {
     Some((id, false))
 }
 
-/// ondemand.Supported.
+/// A language whose symbols are indexed repo-wide.
 pub fn supported(path: &str) -> bool {
     matches!(lang_of(path), Some((_, false)))
 }
 
-/// ondemand.Parseable.
+/// A language rnav parses at all (file-scoped ones included).
 pub fn parseable(path: &str) -> bool {
     lang_of(path).is_some()
 }
 
-/// ondemand.FileScoped.
+/// A language whose symbols are addressed only within their file (YAML,
+/// ERB).
 pub fn file_scoped(path: &str) -> bool {
     matches!(lang_of(path), Some((_, true)))
 }
 
-/// langspec.ByPath(file) matched by ID or display name, strings.EqualFold.
+/// The file's language matched by ID or display name, as strings.EqualFold.
 pub fn lang_is(file: &str, id: &[u8]) -> bool {
     let e = lower_ext(file);
     let (lid, disp): (&str, &str) = match e.as_slice() {
@@ -253,7 +251,7 @@ struct IdxSym {
     end_byte: u32,
 }
 
-/// store.LoadSymbolIndex, ghost-filtered as loadSymbolIndexCached.
+/// The index's symbol table, ghost-filtered.
 struct SymIndex {
     data: crate::fsx::Mapped,
     files: Vec<String>,
@@ -273,7 +271,7 @@ fn u64le(d: &[u8], o: usize) -> u64 {
 
 impl SymIndex {
     fn load(rnav_dir: &Path) -> Option<SymIndex> {
-        // HasSymbolIndex: a valid header with symbols.
+        // A valid header with symbols.
         let h = index::read_header(rnav_dir)?;
         if h.num_symbols == 0 {
             return None;
@@ -331,7 +329,7 @@ impl SymIndex {
                 end_byte: u32le(tail, o + 13),
             };
             sp += nl + 17;
-            // Ghosts: offsets past their file's size (loadSymbolIndexCached).
+            // Ghosts: offsets past their file's size.
             if (s.file_id as usize) < files.len() && s.end_byte as i64 <= sizes[s.file_id as usize] {
                 syms.push(s);
             }
@@ -376,8 +374,8 @@ impl SymIndex {
         }
     }
 
-    /// QuerySymbolsWithIDs: the posting list of name's hash, names compared
-    /// lower-cased. Posting IDs index the ghost-filtered table, as in Go.
+    /// The posting list of name's hash, names compared lower-cased. Posting
+    /// IDs index the ghost-filtered table.
     fn query(&self, name: &[u8]) -> Vec<&IdxSym> {
         if self.name_posts.is_empty() {
             return Vec::new();
@@ -411,7 +409,7 @@ pub fn join(root: &str, rel: &str) -> String {
     crate::gopath::OS.join(&[root, rel])
 }
 
-/// staleness.Tracker.Dirty: the dirty list, trimmed, deduplicated, sorted.
+/// The dirty tracker's list, trimmed, deduplicated, sorted.
 fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
     let Ok(data) = crate::fsx::read(rnav_dir.join("trigram.dirty")) else { return Vec::new() };
     let mut set = Vec::new();
@@ -432,9 +430,9 @@ fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
 
 type Parsed = Result<Rc<Vec<SymbolInfo>>, String>;
 
-/// ondemand.OnDemand for one command.
+/// The symbol store for one command.
 pub struct Store {
-    /// The normalized root (NormalizeRoot): symbols' File paths hang off it.
+    /// The normalized root: symbols' file paths hang off it.
     pub root: String,
     pub rnav_dir: PathBuf,
     cache: RefCell<HashMap<String, Parsed>>,
@@ -461,7 +459,7 @@ impl Store {
         self.dirty.get_or_init(|| tracker_dirty(&self.rnav_dir))
     }
 
-    /// o.absPath.
+    /// `p` made absolute against the root.
     pub fn abs_path(&self, p: &str) -> String {
         if crate::gopath::OS.is_abs(p) {
             p.to_string()
@@ -470,7 +468,7 @@ impl Store {
         }
     }
 
-    /// parseFile: Stat, then (Parseable only) read, Parse, resolveReceivers.
+    /// Stat, then (parseable files only) read and parse, receivers resolved.
     pub fn parse_file(&self, abs: &str) -> Parsed {
         if let Some(p) = self.cache.borrow().get(abs) {
             return p.clone();
@@ -501,12 +499,12 @@ impl Store {
         r
     }
 
-    /// GetSymbolsByFile.
+    /// The symbols of one file, parsed live.
     pub fn symbols_by_file(&self, file: &str) -> Parsed {
         self.parse_file(&self.abs_path(file))
     }
 
-    /// GetSymbol: definitions over implementations, then the largest span;
+    /// One file's symbol by name: definitions over implementations, then the largest span;
     /// symbols without a valid span are skipped.
     pub fn get_symbol(&self, file: &str, name: &[u8]) -> Result<SymbolInfo, Error> {
         let syms = self.parse_file(&self.abs_path(file)).map_err(|e| Error::Msg(crate::bstr::dec(&e).into_owned()))?;
@@ -530,7 +528,7 @@ impl Store {
         }
     }
 
-    /// symbolNotFoundError.
+    /// The message for a symbol not found in `file`.
     fn not_found_error(&self, name: &[u8], file: &str) -> Vec<u8> {
         let q = quote(name);
         let syms = match self.parse_file(&self.abs_path(file)) {
@@ -574,7 +572,8 @@ impl Store {
         }
     }
 
-    /// symbolsWithDirty: None when there is no symbol index to read.
+    /// The index's symbols matching `m` plus those of dirty files; None when
+    /// there is no symbol index to read.
     fn symbols_with_dirty(&self, m: &dyn Fn(&[u8]) -> bool, limit: usize) -> Option<Vec<SymbolInfo>> {
         let idx = self.idx()?;
         let dirty = self.dirty();
@@ -612,7 +611,7 @@ impl Store {
         Some(out)
     }
 
-    /// SearchSymbols(pattern, limit): case-insensitive substring of the name.
+    /// Up to `limit` symbols whose name holds `pattern`, case-insensitive.
     pub fn search_symbols(&self, pattern: &[u8], limit: usize) -> Vec<SymbolInfo> {
         let lp = to_lower(pattern);
         let m = |n: &[u8]| contains(&to_lower(n), &lp);
@@ -633,7 +632,7 @@ impl Store {
         out
     }
 
-    /// AllSymbols.
+    /// Every symbol.
     pub fn all_symbols(&self) -> Vec<SymbolInfo> {
         if let Some(r) = self.symbols_with_dirty(&|_| true, 0) {
             return r;
@@ -645,7 +644,8 @@ impl Store {
         out
     }
 
-    /// ResolveSymbol.
+    /// A bare name's one definition: the index's postings, else a live parse
+    /// of the candidate files; exact case is preferred.
     pub fn resolve_symbol(&self, name: &[u8]) -> Result<SymbolInfo, Error> {
         if let Some(idx) = self.idx() {
             let entries = idx.query(name);
@@ -684,8 +684,7 @@ impl Store {
         }
     }
 
-    /// parseAll: every Supported file of the walk, parsed (in path order;
-    /// Go's map order is random).
+    /// Every supported file of the walk, parsed, in path order.
     fn parse_all(&self) -> BTreeMap<String, Rc<Vec<SymbolInfo>>> {
         let root = crate::bstr::os(&self.root);
         let mut out = BTreeMap::new();
@@ -701,7 +700,7 @@ impl Store {
         out
     }
 
-    /// parseCandidateFiles: files the trigram index says may hold `text`
+    /// Files the trigram index says may hold `text`
     /// (content-checked), plus dirty files that do; everything when there
     /// is no index or no trigram to ask with.
     fn parse_candidate_files(&self, text: &[u8]) -> BTreeMap<String, Rc<Vec<SymbolInfo>>> {
@@ -761,7 +760,7 @@ impl Store {
     }
 }
 
-/// preferExactCase.
+/// The exact-case matches when there are any, else all candidates.
 fn prefer_exact_case(name: &[u8], cands: Vec<SymbolInfo>) -> Vec<SymbolInfo> {
     if cands.iter().any(|c| c.name == name) {
         return cands.into_iter().filter(|c| c.name == name).collect();
@@ -795,8 +794,8 @@ fn levenshtein(a: &[u8], b: &[u8]) -> usize {
 }
 
 #[cfg(test)]
-#[path = "symstore/gotests_symbols.rs"]
-mod gotests_symbols;
+#[path = "symstore/symbols_cases.rs"]
+mod symbols_cases;
 
 #[cfg(test)]
 mod tests {
@@ -811,7 +810,7 @@ mod tests {
         assert!(!equal_fold(b"i", "\u{130}".as_bytes()));
         assert!(equal_fold("\u{3C2}".as_bytes(), "\u{3A3}".as_bytes()));
         assert!(!equal_fold(b"i", "\u{131}".as_bytes()));
-        // Go: both bytes are RuneError, which equals itself.
+        // As strings.EqualFold: both bytes are RuneError, which equals itself.
         assert!(equal_fold(b"a\xff", b"a\xfe"));
     }
 
@@ -828,7 +827,6 @@ mod tests {
     }
 }
 
-// Go test port (docs/port/GO-TESTS.md).
 #[cfg(test)]
-#[path = "gotests_symstore.rs"]
-mod gotests_symstore;
+#[path = "symstore_cases.rs"]
+mod symstore_cases;

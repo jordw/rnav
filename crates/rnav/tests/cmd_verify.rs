@@ -1,6 +1,5 @@
-//! `commit … --verify` choosing its check, ported from internal/dispatch
-//! dispatch_test.go TestVerifyCommand_Priority (verifyCommand with an
-//! injected environment; here the real one, end to end).
+//! `commit … --verify` choosing its check, end to end: the project hook,
+//! then $RNAV_VERIFY_CMD, then `go vet` for a Go module, else none.
 mod common;
 use common::*;
 

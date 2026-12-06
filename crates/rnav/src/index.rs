@@ -1,9 +1,9 @@
-//! rnav's on-disk index (a port of Go's internal/codeindex/store, staleness
-//! and the EnsureFreshTrigram facade, byte for byte; frozen in the goldens:
+//! rnav's on-disk index (the store, staleness and the ensure-fresh entry
+//! point, byte for byte as frozen in the goldens:
 //! rsdiff-index, rs-writer-ticks): trigrams and every file's symbols, format
 //! 4, the `extractor-version` stamp (`index_stamp`), the trust rule (stamp
 //! matches and the header's FlagSymbolsComplete), the tick lock, full builds,
-//! ticks, patches and the dirty tracker. docs/port/SPIKE-writer.md has the port.
+//! ticks, patches and the dirty tracker. docs/port/SPIKE-writer.md has the design.
 
 use crate::extract::{Sym, PARSE_STACK, PATCH_STACK};
 use crate::trigram::extract_trigrams;
@@ -19,20 +19,19 @@ const MAGIC: &[u8; 8] = b"RNAVTRI\0";
 const CURRENT_VERSION: u32 = 4;
 const V2_HEADER: usize = 44;
 const HEADER: usize = 72;
-/// Go's store.FlagSymbolsComplete: the symbol table covers every file (the
-/// extractor ran over all of them), even when it is empty. Never set by this
-/// trigram-only writer, as by Go's extractor-less builds.
+/// Header flag: the symbol table covers every file (the extractor ran over
+/// all of them), even when it is empty. Never set by a trigram-only build
+/// (no extractor).
 pub const FLAG_SYMBOLS_COMPLETE: u32 = 1;
-/// Go's codeindex.ExtractorVersion: the symbol extractors that filled an
-/// index. Shared, not Rust's own: a Rust-written index must be one Go trusts
-/// (tests::stamp_matches_go checks it against the Go source).
+/// The version of the symbol extractors that filled an index (part of the
+/// on-disk format: index_format_is_frozen pins it).
 pub const EXTRACTOR_VERSION: &str = "3";
-/// Go's indexStamp(): "format <store.FormatVersion> extractor <ExtractorVersion>\n".
+/// The stamp file's content: "format <format version> extractor <ExtractorVersion>\n".
 pub fn index_stamp() -> String {
     format!("format {CURRENT_VERSION} extractor {EXTRACTOR_VERSION}\n")
 }
 const STAMP_FILE: &str = "extractor-version";
-/// Go's store.TickLockFile: every index writer holds it (try-lock for a
+/// The tick lock file: every index writer holds it (try-lock for a
 /// tick, blocking for a full build).
 pub const TICK_LOCK_FILE: &str = ".tick.lock";
 const WALK_STAMP_FILE: &str = ".walk.stamp";
@@ -74,7 +73,7 @@ pub fn mtime_nanos(md: &fs::Metadata) -> i64 {
     crate::fsx::mtime_nanos(md)
 }
 
-/// ReadHeaderBytes + validateHeaderLayout.
+/// The header of an index file's bytes, validated (magic, version, layout).
 pub fn read_header_bytes(data: &[u8]) -> Option<Header> {
     if data.len() < V2_HEADER || &data[..8] != MAGIC || u32le(data, 8) != CURRENT_VERSION {
         return None;
@@ -129,7 +128,7 @@ fn validate(h: &Header, size: u64) -> bool {
     true
 }
 
-/// ReadHeader: reads just the header (with a stat for validation).
+/// Reads just the header (with a stat for validation).
 pub fn read_header(rnav_dir: &Path) -> Option<Header> {
     let mut f = fs::File::open(rnav_dir.join(TRIGRAM_FILE)).ok()?;
     let size = f.metadata().ok()?.len();
@@ -189,7 +188,7 @@ fn parse_file_table(ft: &[u8], num_files: u32) -> Vec<FileEntry> {
     files
 }
 
-/// LoadFileTable.
+/// The index's file table.
 #[allow(dead_code)] // files reads it via with_content_filter; kept for other readers
 pub fn load_file_table(rnav_dir: &Path) -> Option<Vec<FileEntry>> {
     let mut f = fs::File::open(rnav_dir.join(TRIGRAM_FILE)).ok()?;
@@ -209,7 +208,7 @@ pub fn load_file_table(rnav_dir: &Path) -> Option<Vec<FileEntry>> {
     let num_files = u32le(&hdr, 12);
     let fto = u64le(&hdr, 28);
     let po = u64le(&hdr, 36);
-    // Go validates with only these two offsets set (others zero).
+    // Validated with only these two offsets set (others zero).
     let h = Header {
         num_files,
         num_trigrams: 0,
@@ -302,7 +301,7 @@ impl std::hash::Hasher for IntHasher {
 
 pub type IntMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<IntHasher>>;
 
-/// BuildPostings: Go's map inversion (the faithful algorithm).
+/// Builds the postings by inverting the trigram map.
 pub fn build_postings(mut tri_map: IntMap<u32, Vec<u32>>) -> (Vec<u8>, Vec<TrigramEntry>) {
     let mut tris: Vec<u32> = tri_map.keys().copied().collect();
     tris.sort_unstable();
@@ -323,14 +322,14 @@ pub fn build_postings(mut tri_map: IntMap<u32, Vec<u32>>) -> (Vec<u8>, Vec<Trigr
     (post, entries)
 }
 
-/// store.SymbolEntry.
+/// One symbol table entry: its file's id and the symbol.
 #[derive(Clone, Debug)]
 pub struct SymEntry {
     pub file_id: u32,
     pub sym: Sym,
 }
 
-/// store.NameHash: FNV-1a 64 of strings.ToLower(name) (Go's lowering).
+/// FNV-1a 64 of strings.ToLower(name) (Go's lowering).
 pub fn name_hash(name: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in crate::gocompat::to_lower(name) {
@@ -340,7 +339,7 @@ pub fn name_hash(name: &[u8]) -> u64 {
     h
 }
 
-/// store.BuildNamePostings: symbol IDs grouped by name hash, hashes sorted,
+/// Name postings: symbol IDs grouped by name hash, hashes sorted,
 /// IDs ascending, delta-varint encoded. Entries are (hash, count, offset).
 pub fn build_name_postings(symbols: &[SymEntry]) -> (Vec<u8>, Vec<(u64, u32, u64)>) {
     let mut by_hash: IntMap<u64, Vec<u32>> = IntMap::default();
@@ -373,7 +372,7 @@ struct SymTables<'a> {
     flags: u32,
 }
 
-/// Snapshot.Marshal, byte for byte (lengths are Go's uint16 truncations).
+/// Serializes a snapshot in the index format (lengths truncated to uint16).
 fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[TrigramEntry], st: &SymTables) -> Vec<u8> {
     let ft_len: usize = files.iter().map(|f| 2 + crate::bstr::dec(&f.path).len() + 16).sum();
     let sym_len: usize = st.symbols.iter().map(|s| 23 + s.sym.name.len()).sum();
@@ -439,7 +438,7 @@ fn marshal(files: &[FileEntry], git_mtime: i64, postings: &[u8], entries: &[Trig
     b
 }
 
-/// atomic.WriteFile: temp file in the same dir, fsync, rename.
+/// Atomic write: temp file in the same dir, fsync, rename.
 fn atomic_write(path: &Path, body: &[u8]) -> std::io::Result<()> {
     let dir = path.parent().unwrap();
     crate::fsx::mkdir_all_private(dir)?;
@@ -521,16 +520,16 @@ fn tracker_mark(rnav_dir: &Path, paths: &[String]) {
     }
 }
 
-/// A symbol extractor: Go's SymbolExtractFn (`extract::index_extract` in
+/// A symbol extractor (`extract::index_extract` in
 /// use; tests inject others).
 pub type Extract = fn(&str, &[u8]) -> Vec<Sym>;
 
 /// One file's fresh (or reused) entry, trigrams and symbols.
 type FileData = (FileEntry, Vec<u32>, Vec<Sym>);
 
-/// filepath.Join(root, rel) as the extractor's path argument (Go passes
-/// pi.abs; the extractor reads only its extension, but a parser panic prints
-/// it under RNAV_DEBUG, so it must be spelled as Go spells it on every OS).
+/// filepath.Join(root, rel) as the extractor's path argument (the absolute
+/// path; the extractor reads only its extension, but a parser panic prints
+/// it under RNAV_DEBUG, so it is spelled with the OS's separators).
 fn abs_str(root: &Path, rel: &str) -> String {
     crate::gopath::OS.join(&[&crate::gopath::path_string(root), rel])
 }
@@ -554,9 +553,9 @@ where
     started
 }
 
-/// BuildFullFromWalk: Ok(true) where Go returns nil, Ok(false) on Go's
-/// errors (lock, write). `extract` None is Go's nil extractor (trigram-only,
-/// as `tools/rsoracle -index` builds; never a shared index).
+/// A full build from a walk of root: Ok(true) when it was written, Ok(false)
+/// when the lock or a write failed. `extract` None builds trigrams only
+/// (never a shared index).
 pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> Result<bool, WriteBlocked> {
     let Some(_lock) = lock_file(rnav_dir, true) else { return Ok(false) };
     let paths = Walker::new(root).collect();
@@ -697,9 +696,9 @@ pub enum WriteBlocked {
     NoStack,
 }
 
-/// loadIndex (`Unmarshal`) with `with_symbols`, else loadIndexTrigrams
-/// (`UnmarshalTrigrams`): the same checks, the same errors (None), in the
-/// same order. Paths are `bstr`-encoded.
+/// Loads the whole index with `with_symbols`, else everything but the
+/// symbol table: the same checks, the same errors (None), in the same
+/// order. Paths are `bstr`-encoded.
 fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, WriteBlocked> {
     let Ok(data) = crate::fsx::read(rnav_dir.join(TRIGRAM_FILE)) else { return Ok(None) };
     let Some(h) = read_header_bytes(&data) else { return Ok(None) };
@@ -745,7 +744,7 @@ fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, Wri
     }
     let mut symbols = Vec::new();
     if with_symbols && h.num_symbols > 0 && h.symbol_off > 0 {
-        // unmarshalSymbols: stops (no error) at the first truncated entry.
+        // The symbol table: stops (no error) at the first truncated entry.
         symbols.reserve((h.num_symbols as usize).min(data.len() / 23));
         let mut sp = h.symbol_off;
         for _ in 0..h.num_symbols {
@@ -778,13 +777,13 @@ fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, Wri
     Ok(Some(Loaded { header: h, files, trigrams, postings, symbols }))
 }
 
-/// store.IndexedPaths(rnavDir) != nil: the whole index loads (Go's
-/// `Unmarshal`).
+/// Whether the whole index loads (header, file table, trigrams, postings and
+/// symbols).
 pub fn index_loads(rnav_dir: &Path) -> bool {
     matches!(load_index(rnav_dir, true), Ok(Some(_)))
 }
 
-/// store.QueryTrigrams over an (already lowercased) query.
+/// The trigrams of an (already lowercased) query.
 pub fn query_trigrams(q: &[u8]) -> Vec<u32> {
     if q.len() < 3 {
         return Vec::new();
@@ -812,7 +811,7 @@ fn intersect(a: &[u32], b: &[u32]) -> Vec<u32> {
     out
 }
 
-/// store.Query: candidate paths (sorted), or None when there is no index.
+/// Candidate paths (sorted), or None when there is no index.
 #[allow(dead_code)] // files reads it via with_content_filter; kept for other readers
 pub fn query(rnav_dir: &Path, tris: &[u32]) -> Option<Vec<String>> {
     if tris.is_empty() {
@@ -935,12 +934,11 @@ impl PathHasher {
 /// Indexed path -> (mtime, size, is a trigram candidate).
 pub type ContentMap<'a> = HashMap<&'a [u8], (i64, i64, bool), std::hash::BuildHasherDefault<PathHasher>>;
 
-/// codeindex.ContentFilter's data (Query's candidates and LoadFileTable's
+/// The content filter's data (query's candidates and the file table's
 /// entries) from one map of the index, keyed by the path's bytes: `f` gets
-/// None where Go's ContentFilter has no filter (the index is missing or
-/// invalid, or no trigram matches the query's shape). A path listed twice
-/// takes the last entry's stat and is a candidate if any entry is, as Go's
-/// two maps do.
+/// None where there is no filter (the index is missing or invalid, or no
+/// trigram matches the query's shape). A path listed twice takes the last
+/// entry's stat and is a candidate if any entry is.
 pub fn with_content_filter<R>(rnav_dir: &Path, tris: &[u32], f: impl FnOnce(Option<&ContentMap>) -> R) -> R {
     let map = (|| {
         if tris.is_empty() {
@@ -983,7 +981,7 @@ pub fn with_content_filter<R>(rnav_dir: &Path, tris: &[u32], f: impl FnOnce(Opti
 
 // ---------------------------------------------------------------- tick
 
-/// Go's store.Staleness.
+/// Whether the index is stale against the tree (the read-only fast path).
 pub fn staleness_pub(root: &Path, rnav_dir: &Path) -> bool {
     staleness(root, rnav_dir)
 }
@@ -1053,7 +1051,8 @@ struct Diff {
     deleted: Vec<String>,
 }
 
-/// statChanges + staleness.CheckWithDirMtimes.
+/// The indexed files' changes against the tree (stat'd), plus files added
+/// in directories whose mtime moved; also the directories to watch.
 fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
     let files = {
         let f = fs::File::open(rnav_dir.join(TRIGRAM_FILE)).ok()?;
@@ -1068,7 +1067,7 @@ fn stat_changes(root: &Path, rnav_dir: &Path) -> Option<(Diff, Vec<String>)> {
     if files.is_empty() {
         return None;
     }
-    // snapshot is a map keyed by path: dedupe like Go's map would.
+    // snapshot is a map keyed by path: a later entry replaces an earlier one.
     let mut snap: HashMap<String, FileEntry> = HashMap::with_capacity(files.len());
     for f in files {
         snap.insert(f.path.clone(), f);
@@ -1221,7 +1220,7 @@ fn scan_new_dir(
             continue;
         }
         if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-            // opts.SkipDir is set (IgnoreFilter.SkipsDir); skip() also re-checks IsIgnored, harmless.
+            // Ignored directories are skipped; skip() also re-checks is_ignored, harmless.
             if skip(&rel) {
                 continue;
             }
@@ -1234,7 +1233,7 @@ fn scan_new_dir(
     }
 }
 
-/// collectPatches: stat + read + re-extract each dirty file, in order.
+/// Stat + read + re-extract each dirty file, in order.
 /// Missing files land in the deleted set; unreadable ones keep their old
 /// entry (skipped here).
 fn collect_patches(root: &Path, dirty: &[String], extract: Option<Extract>) -> (Vec<FileData>, HashSet<String>) {
@@ -1260,9 +1259,9 @@ fn collect_patches(root: &Path, dirty: &[String], extract: Option<Extract>) -> (
     (patches, deleted)
 }
 
-/// PatchDirtyFiles: re-index only the dirty files and patch them into the
-/// index (drop deleted ones, replace or append the rest), carrying the
-/// symbol table over (rebuildSymbolTable).
+/// Re-indexes only the dirty files and patches them into the index (drop
+/// deleted ones, replace or append the rest), carrying the symbol table
+/// over.
 fn patch_dirty_files(
     root: &Path,
     rnav_dir: &Path,
@@ -1284,7 +1283,7 @@ fn patch_dirty_files(
     } else {
         collect_patches(root, dirty, None)
     };
-    // rebuildFileTable
+    // The file table.
     let mut files: Vec<FileEntry> = Vec::new();
     let mut old_to_new: HashMap<u32, u32> = HashMap::new();
     for (i, f) in old.files.iter().enumerate() {
@@ -1303,7 +1302,7 @@ fn patch_dirty_files(
             files.push(fe.clone());
         }
     }
-    // rebuildTrigramMap
+    // The trigram map.
     let mut tri_map: IntMap<u32, Vec<u32>> = IntMap::default();
     for te in &old.trigrams {
         let mut kept = Vec::new();
@@ -1329,7 +1328,7 @@ fn patch_dirty_files(
         }
     }
     let (post, entries) = build_postings(tri_map);
-    // rebuildSymbolTable: (symbols, kept). Not kept when the old table can't
+    // The symbol table: (symbols, kept). Not kept when the old table can't
     // be carried over: unloadable, or no symbols and not complete (a tick
     // never starts a symbol table).
     let (symbols, kept): (Vec<SymEntry>, bool) = 'sym: {
@@ -1339,7 +1338,7 @@ fn patch_dirty_files(
                 Some(f) if !f.symbols.is_empty() => f,
                 _ => break 'sym (Vec::new(), false),
             };
-            // remapSymbols(full.Symbols, full.Files, files, dirtySet)
+            // Old symbols onto the new file ids, dirty files' dropped.
             let new_id: HashMap<&str, u32> =
                 files.iter().enumerate().map(|(i, f)| (f.path.as_str(), i as u32)).collect();
             for s in full.symbols {
@@ -1385,7 +1384,7 @@ fn patch_dirty_files(
 #[cfg(test)]
 thread_local! {
     /// Tests' override of (DEFER_PATCH_MIN_BYTES, DEFER_PATCH_MAX_FILES) on
-    /// this thread (Go's tests assign the package variables).
+    /// this thread.
     pub static DEFER_LIMITS: std::cell::Cell<Option<(u64, usize)>> = const { std::cell::Cell::new(None) };
 }
 
@@ -1402,7 +1401,8 @@ fn defer_patch(rnav_dir: &Path, n: usize) -> bool {
     fs::metadata(rnav_dir.join(TRIGRAM_FILE)).map(|m| m.len() >= min_bytes).unwrap_or(false)
 }
 
-/// IncrementalTick. Err(WriteBlocked) only before anything was written.
+/// A tick: patch what changed since the last one. Err(WriteBlocked) only
+/// before anything was written.
 fn incremental_tick(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> Result<(), WriteBlocked> {
     if !staleness(root, rnav_dir) {
         return Ok(());
@@ -1447,26 +1447,24 @@ fn incremental_tick(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> R
     Ok(())
 }
 
-/// store.HasCompleteSymbols: a valid header with FlagSymbolsComplete, however
+/// A valid header with FlagSymbolsComplete, however
 /// many symbols (none, in a repo of only text).
 pub fn has_complete_symbols(rnav_dir: &Path) -> bool {
     read_header(rnav_dir).is_some_and(|h| h.flags & FLAG_SYMBOLS_COMPLETE != 0)
 }
 
-/// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
+/// Whether ensure_fresh trusts this index as it is (and only
 /// tick it) rather than rebuild it.
 pub fn trusted(rnav_dir: &Path) -> bool {
     crate::fsx::read(rnav_dir.join(STAMP_FILE)).is_ok_and(|got| got == index_stamp().as_bytes())
         && has_complete_symbols(rnav_dir)
 }
 
-/// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
-/// and the read-only Staleness fast path says nothing moved (Go's
-/// IncrementalTick returns at the same point, before any lock or write);
-/// otherwise a full build or a tick, with Go's rule, locks and bytes. A
-/// build that could not start (no big-stack parser thread: `WriteBlocked::NoStack`)
-/// is not an error, as with Go's ensureIndex: search stays correct on a stale
-/// or missing index.
+/// Brings the index up to date: nothing to do when the index is trusted and
+/// the read-only staleness fast path says nothing moved (before any lock or
+/// write); otherwise a full build or a tick. A build that could not start
+/// (no big-stack parser thread: `WriteBlocked::NoStack`) is not an error:
+/// search stays correct on a stale or missing index.
 pub fn ensure_fresh(root: &Path, rnav_dir: &Path) {
     if trusted(rnav_dir) && !staleness(root, rnav_dir) {
         return;
@@ -1474,15 +1472,13 @@ pub fn ensure_fresh(root: &Path, rnav_dir: &Path) {
     let _ = ensure_fresh_native(root, rnav_dir);
 }
 
-/// EnsureFreshTrigram's body, Go's rule exactly, with the production
-/// extractor. Err only before anything was written: the caller then hands
-/// the whole decision to Go.
+/// ensure_fresh's build-or-tick decision with the production extractor. Err
+/// only before anything was written.
 pub fn ensure_fresh_native(root: &Path, rnav_dir: &Path) -> Result<(), WriteBlocked> {
     ensure_fresh_with(root, rnav_dir, crate::extract::index_extract)
 }
 
-/// ensure_fresh_native with another extractor (Go's EnsureFreshTrigram takes
-/// one; tests inject theirs).
+/// ensure_fresh_native with another extractor (tests inject theirs).
 pub fn ensure_fresh_with(root: &Path, rnav_dir: &Path, extract: Extract) -> Result<(), WriteBlocked> {
     let stamp = rnav_dir.join(STAMP_FILE);
     if !trusted(rnav_dir) {
@@ -1503,14 +1499,14 @@ pub fn ensure_fresh_with(root: &Path, rnav_dir: &Path, extract: Extract) -> Resu
 }
 
 #[cfg(test)]
-#[path = "index/gotests_store.rs"]
-pub(crate) mod gotests_store;
+#[path = "index/store_cases.rs"]
+pub(crate) mod store_cases;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// name_hash is store.NameHash: values printed by Go 1.24 (Unicode 15),
+    /// name_hash: values of FNV-1a over Go 1.24's strings.ToLower (Unicode 15),
     /// incl. Greek final sigma, U+0130, the Kelvin sign, invalid UTF-8, an
     /// Adlam capital and U+A7DA (Unicode 16: Go leaves it, Rust lowers it).
     #[test]
@@ -1530,12 +1526,11 @@ mod tests {
         }
     }
 
-    /// The stamp and format are Go's, read from the Go source of this repo.
     #[test]
     fn index_format_is_frozen() {
-        // The on-disk format, frozen at the cutover (Go's indexStamp,
-        // store.FormatVersion, the v4 header, FlagSymbolsComplete, the tick
-        // lock): changing any of them is a format change.
+        // The on-disk format (the stamp, the format version, the v4 header,
+        // FlagSymbolsComplete, the tick lock): changing any of them is a
+        // format change.
         assert_eq!(index_stamp(), "format 4 extractor 3\n");
         assert_eq!((CURRENT_VERSION, EXTRACTOR_VERSION), (4, "3"));
         assert_eq!(HEADER, 44 + 4 + 8 + 8 + 4 + 4);
@@ -1544,7 +1539,6 @@ mod tests {
     }
 }
 
-// Go test port (docs/port/GO-TESTS.md).
 #[cfg(test)]
-#[path = "gotests_staleness.rs"]
-mod gotests_staleness;
+#[path = "staleness_cases.rs"]
+mod staleness_cases;

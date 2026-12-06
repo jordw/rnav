@@ -1,10 +1,10 @@
-//! Port of internal/codeindex/store's per-file `ExtractTrigrams` (2 MiB
-//! bitset, ASCII case-folded). `BuildPostings` lives in index.rs.
+//! Per-file trigram extraction (2 MiB bitset, ASCII case-folded). The
+//! postings are built in index.rs.
 
 pub const BITSET_BYTES: usize = (1 << 24) / 8;
 
 /// Unique trigrams of `data` (ASCII-lowercased), as u32 = b0<<16|b1<<8|b2,
-/// in the same order Go produces them (bitset byte order of first touch).
+/// in bitset byte order of first touch.
 pub fn extract_trigrams(data: &[u8], seen: &mut [u8], dirty: &mut Vec<u32>) -> Vec<u32> {
     if data.len() < 3 {
         return Vec::new();
@@ -29,8 +29,7 @@ pub fn extract_trigrams(data: &[u8], seen: &mut [u8], dirty: &mut Vec<u32>) -> V
         let s = &mut seen[idx];
         if *s & bit == 0 {
             if *s == 0 {
-                // Go appends idx once per newly-set bit (so an idx can repeat);
-                // we record each byte once — same output set, fewer pushes.
+                // Record each byte once, on its first set bit.
                 dirty.push(idx as u32);
             }
             *s |= bit;
@@ -52,5 +51,5 @@ pub fn extract_trigrams(data: &[u8], seen: &mut [u8], dirty: &mut Vec<u32>) -> V
 }
 
 #[cfg(test)]
-#[path = "trigram/gotests_trigram.rs"]
-mod gotests_trigram;
+#[path = "trigram/trigram_cases.rs"]
+mod trigram_cases;

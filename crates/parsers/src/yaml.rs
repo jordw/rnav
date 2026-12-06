@@ -1,6 +1,6 @@
-//! Port of internal/codeindex/ondemand/parse_yaml.go (ParseYAML), the
-//! indentation-driven YAML outliner. Faithful, quirks included; Go is the
-//! oracle (docs/port/SPIKE-parsers.md). Go strings are byte strings here.
+//! The indentation-driven YAML outliner. Its quirks are part of the
+//! expected output (the goldens; docs/port/SPIKE-parsers.md). Strings are byte
+//! strings here.
 
 use crate::go;
 use std::collections::HashMap;
@@ -51,7 +51,7 @@ pub fn parse_yaml(src: &[u8]) -> Vec<YamlSymbol> {
     p.symbols()
 }
 
-/// strings.TrimSpace: ASCII fast path (as Go's), the Unicode-aware
+/// strings.TrimSpace: an ASCII fast path, the Unicode-aware
 /// go::trim_space only when a non-ASCII byte is at either end.
 fn trim_space(v: &[u8]) -> &[u8] {
     let mut a = 0;
@@ -289,7 +289,7 @@ impl Scan {
     }
 }
 
-/// yamlKey: "key: value" → (key, text after the colon), or None.
+/// "key: value" → (key, text after the colon), or None.
 fn yaml_key(t: &[u8]) -> Option<(Vec<u8>, &[u8])> {
     if t[0] == b'"' || t[0] == b'\'' {
         let end = yaml_quote_end(t, 1, t[0])?;
@@ -322,7 +322,7 @@ fn yaml_key(t: &[u8]) -> Option<(Vec<u8>, &[u8])> {
     None
 }
 
-/// yamlValueText: trimmed inline value, trailing comment dropped.
+/// The trimmed inline value, trailing comment dropped.
 fn yaml_value_text(v: &[u8]) -> &[u8] {
     let mut v = trim_space(v);
     if v.is_empty() {
@@ -340,7 +340,7 @@ fn yaml_value_text(v: &[u8]) -> &[u8] {
     v
 }
 
-/// yamlStripProps: drop leading anchor (&a) and tag (!t) properties.
+/// Drops leading anchor (&a) and tag (!t) properties.
 fn yaml_strip_props(mut v: &[u8]) -> &[u8] {
     while !v.is_empty() && (v[0] == b'&' || v[0] == b'!') {
         match v.iter().position(|&c| is_sp(c)) {
@@ -366,7 +366,7 @@ fn replace_all(s: &[u8], old: &[u8], new: &[u8]) -> Vec<u8> {
     out
 }
 
-/// yamlScalar: unquote a one-line scalar for use as a label.
+/// Unquotes a one-line scalar for use as a label.
 fn yaml_scalar(v: &[u8]) -> Vec<u8> {
     let v = trim_space(v);
     if v.len() >= 2 && (v[0] == b'"' || v[0] == b'\'') && v[v.len() - 1] == v[0] {
@@ -379,7 +379,7 @@ fn yaml_scalar(v: &[u8]) -> Vec<u8> {
     v.to_vec()
 }
 
-/// yamlQuoteEnd: index of the quote closing a scalar opened with q just
+/// The index of the quote closing a scalar opened with q just
 /// before i, or None if it doesn't close on this line.
 fn yaml_quote_end(s: &[u8], mut i: usize, q: u8) -> Option<usize> {
     while i < s.len() {
@@ -397,7 +397,7 @@ fn yaml_quote_end(s: &[u8], mut i: usize, q: u8) -> Option<usize> {
     None
 }
 
-/// yamlScanFlow: flow depth and open-quote state across one line.
+/// The flow depth and open-quote state across one line.
 fn yaml_scan_flow(s: &[u8], mut depth: i64, mut quote: u8) -> (i64, u8) {
     let mut i = 0;
     while i < s.len() {

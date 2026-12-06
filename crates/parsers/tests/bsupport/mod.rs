@@ -1,4 +1,4 @@
-//! Shared helpers for the ports of the Go parser tests (go_<lang>.rs, part B).
+//! Shared helpers for the per-language parser tests (<lang>_cases.rs).
 #![allow(dead_code)]
 
 use parsers::types::RawSym;
@@ -7,7 +7,7 @@ pub fn s(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
 
-/// Dump of a symbol list, for failure messages (Go's t.Logf listing).
+/// Dump of a symbol list, for failure messages.
 pub fn dump(syms: &[RawSym]) -> String {
     let mut out = String::new();
     for (i, x) in syms.iter().enumerate() {
@@ -16,7 +16,7 @@ pub fn dump(syms: &[RawSym]) -> String {
     out
 }
 
-/// The strict ordered (type, name) assertion every Go fixture test makes.
+/// The strict ordered (type, name) assertion of a fixture test.
 pub fn assert_types_names(syms: &[RawSym], want: &[(&str, &str)]) {
     let got: Vec<(String, String)> = syms.iter().map(|x| (x.typ.to_string(), s(&x.name))).collect();
     let want: Vec<(String, String)> = want.iter().map(|(t, n)| (t.to_string(), n.to_string())).collect();
@@ -43,7 +43,7 @@ pub fn find<'a>(syms: &'a [RawSym], name: &str) -> Option<&'a RawSym> {
     syms.iter().find(|x| x.name == name.as_bytes())
 }
 
-/// name -> type, last one wins (Go's `names[s.Name] = s.Type` maps).
+/// name -> type, last one wins.
 pub fn type_of(syms: &[RawSym], name: &str) -> String {
     syms.iter().rev().find(|x| x.name == name.as_bytes()).map(|x| x.typ.to_string()).unwrap_or_default()
 }

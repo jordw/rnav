@@ -1,6 +1,6 @@
-//! Port of internal/dispatch/files.go (`rnav files`) plus the pieces of
-//! dispatch.go, search, codeindex.ContentFilter, plan.InScope and looptag it
-//! calls. Structure and names follow the Go code so the two read side by side.
+//! `rnav files`: literal and regex fulltext search, path globs, `--in`
+//! scopes, the index's content filter and loop tags, plus the path helpers
+//! it shares with orient/focus.
 
 use crate::gocompat::{atoi, json_string, quote, shell_quote, to_lower, trim_space};
 use crate::gopath::{self, OS};
@@ -25,7 +25,7 @@ pub struct Out {
 
 pub struct Exit(pub i32);
 
-/// `msg` is built from `bstr`-encoded paths and plain text: its Go bytes go
+/// `msg` is built from `bstr`-encoded paths and plain text: its raw bytes go
 /// out.
 fn die(o: &mut Out, msg: &str, code: i32) -> Exit {
     crate::bstr::put(&mut o.stderr, msg);
@@ -80,7 +80,7 @@ fn take_flag_value(args: Vec<Arg>, flag: &str) -> (Vec<Arg>, Arg) {
     (rest, vals.last().cloned().unwrap_or_default())
 }
 
-/// checkCmdFlags("files", args).
+/// Rejects flags `files` does not take.
 fn check_flags(args: &[Arg], o: &mut Out) -> Result<(), Exit> {
     let values: [&[u8]; 2] = [b"--context", b"--in"];
     let bools: [&[u8]; 5] = [b"--ballot", b"--word", b"--regex", b"--json", b"--in-loop"];
@@ -107,24 +107,24 @@ fn check_flags(args: &[Arg], o: &mut Out) -> Result<(), Exit> {
     Ok(())
 }
 
-// ------------------------------------------- dispatch's path helpers
+// ------------------------------------------------------- path helpers
 //
-// Shared by files and orient/focus (readcmd.rs): Go's dispatch and plan
-// helpers on gopath.rs, so both commands treat paths as Go does on the build
-// target (Windows: backslashes, drive letters, case-insensitive Rel).
+// Shared by files and orient/focus (readcmd.rs), on gopath.rs, so both
+// commands treat paths as Go's path/filepath does on the build target
+// (Windows: backslashes, drive letters, case-insensitive Rel).
 
 /// os.Getwd (gopath::getwd).
 pub(crate) fn getwd() -> std::io::Result<PathBuf> {
     gopath::getwd()
 }
 
-/// dispatch.repoRoot: the nearest ancestor holding a .git entry (filepath.Dir
-/// steps, so `C:\` and `\\host\share` end the walk as in Go), else dir.
+/// The repo root: the nearest ancestor holding a .git entry (filepath.Dir
+/// steps, so `C:\` and `\\host\share` end the walk), else dir.
 pub(crate) fn repo_root(dir: &Path) -> PathBuf {
     crate::bstr::os(&repo_root_str(&gopath::path_string(dir)))
 }
 
-/// repoRoot on a path string.
+/// repo_root on a path string.
 pub(crate) fn repo_root_str(dir: &str) -> String {
     let mut d = dir.to_string();
     loop {
@@ -139,12 +139,12 @@ pub(crate) fn repo_root_str(dir: &str) -> String {
     }
 }
 
-/// rpath.Rel (filepath.Rel in slash form). None where Go errs.
+/// filepath.Rel in slash form. None where Go's filepath.Rel errs.
 pub(crate) fn rel(root: &str, target: &str) -> Option<String> {
     OS.rpath_rel(root, target)
 }
 
-/// dispatch.relPath: rpath.Rel(root, path), or path itself.
+/// path relative to root (`rel`), or path itself.
 pub(crate) fn rel_path(path: &str, root: &str) -> String {
     rel(root, path).unwrap_or_else(|| path.to_string())
 }
@@ -164,8 +164,8 @@ pub(crate) fn path_base(p: &str) -> &str {
     }
 }
 
-/// cutAddr: the colon that ends an address's file part, stepping over a
-/// drive letter (`C:\x.go:Sym`, `C:/x.go:Sym`) on every OS, as Go does.
+/// The colon that ends an address's file part, stepping over a drive letter
+/// (`C:\x.go:Sym`, `C:/x.go:Sym`) on every OS.
 pub(crate) fn cut_addr(s: &str) -> Option<(&str, &str)> {
     let b = s.as_bytes();
     let skip = if b.len() >= 3 && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/') && b[0].is_ascii_alphabetic() {
@@ -177,7 +177,7 @@ pub(crate) fn cut_addr(s: &str) -> Option<(&str, &str)> {
     Some((&s[..skip + i], &s[skip + i + 1..]))
 }
 
-/// dispatch.rebaseArgFrom(root, cwd, arg): a path (or `path:rest` address)
+/// Rebases arg from cwd onto root: a path (or `path:rest` address)
 /// typed relative to cwd, as a slash path relative to root; else arg.
 pub(crate) fn rebase_arg_from(root: &str, cwd: &str, arg: &str) -> String {
     let rebase = |p: &str| -> Option<String> {
@@ -252,8 +252,9 @@ pub(crate) fn norm_scope(root: &str, scope: &str) -> String {
     OS.to_slash(&s)
 }
 
-/// plan.InScope with a repo-relative slash path; `norm` holds every part of
-/// the scope normalized (`scope_norms`), so the test is pure and shareable.
+/// Whether a repo-relative slash path is inside an `--in` scope; `norm` holds
+/// every part of the scope normalized (`scope_norms`), so the test is pure
+/// and shareable.
 pub(crate) fn in_scope(rel: &str, scope: &str, norm: &HashMap<String, String>) -> bool {
     if scope.is_empty() {
         return true;
@@ -275,7 +276,7 @@ pub(crate) fn scope_norms(root: &str, scope: &str) -> HashMap<String, String> {
 
 // --------------------------------------------------------------- rnav dir
 
-/// ondemand.NormalizeRoot: Abs, then EvalSymlinks (Go's, not realpath:
+/// The normalized repo root: Abs, then EvalSymlinks (Go's, not realpath:
 /// macOS keeps the spelling, Windows gets no `\\?\` prefix), else Clean(abs).
 pub(crate) fn normalize_root(root: &Path) -> PathBuf {
     let r = gopath::path_string(root);
@@ -284,7 +285,9 @@ pub(crate) fn normalize_root(root: &Path) -> PathBuf {
     crate::bstr::os(&gopath::eval_symlinks(&abs).map(|p| OS.clean(&p)).unwrap_or_else(|| OS.clean(&abs)))
 }
 
-/// ondemand.HomeRnavDir.
+/// The repo's index dir: `$RNAV_HOME/repos/<key>` (or `~/.rnav/repos/<key>`),
+/// recording the root in root.txt; the repo's own when there is no home or
+/// it is not writable.
 pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
     let abs = home_abs(repo_root);
     let Some(dir) = home_key_dir(&abs) else { return repo_rnav_dir(&abs) };
@@ -302,14 +305,14 @@ pub fn home_rnav_dir(repo_root: &Path) -> PathBuf {
     dir
 }
 
-/// HomeRnavDir's root: Abs, then EvalSymlinks when it resolves.
+/// home_rnav_dir's root: Abs, then EvalSymlinks when it resolves.
 fn home_abs(repo_root: &Path) -> String {
     let r = gopath::path_string(repo_root);
     let abs = gopath::abs(&r).unwrap_or(r);
     gopath::eval_symlinks(&abs).unwrap_or(abs)
 }
 
-/// HomeRnavDir's `$RNAV_HOME/repos/<key>` (or `<home>/.rnav/repos/<key>`)
+/// home_rnav_dir's `$RNAV_HOME/repos/<key>` (or `<home>/.rnav/repos/<key>`)
 /// for the resolved root `abs`; None without a home.
 fn home_key_dir(abs: &str) -> Option<PathBuf> {
     use sha2::Digest;
@@ -323,8 +326,8 @@ fn home_key_dir(abs: &str) -> Option<PathBuf> {
     Some(crate::bstr::os(&OS.join(&[&base, "repos", &key])))
 }
 
-/// The index dir HomeRnavDir would use, if it already exists, found without
-/// creating or writing anything (Go's glob path never touches the index).
+/// The index dir home_rnav_dir would use, if it already exists, found without
+/// creating or writing anything (a glob query never touches the index).
 fn existing_rnav_dir(root: &Path) -> Option<PathBuf> {
     let n = normalize_root(root);
     let abs = home_abs(&n);
@@ -360,7 +363,7 @@ fn is_glob(p: &[u8]) -> bool {
     p.windows(2).any(|w| w == b"**" || w == b"*/")
 }
 
-/// search.MatchGlob.
+/// Whether a path glob matches rel.
 pub(crate) fn match_glob(pattern: &[u8], rel: &str) -> bool {
     let base = &*crate::bstr::dec(path_base(rel));
     let rel = &*crate::bstr::dec(rel);
@@ -435,7 +438,7 @@ fn grep_files(root: &Path, rels: &[&str], hits: &(dyn Fn(&str, &[u8]) -> Vec<Lin
     .collect()
 }
 
-/// search.Fulltext's per-file body: the lines containing the pattern.
+/// One file of a fulltext search: the lines containing the pattern.
 fn fulltext_hits(rel: &str, data: &[u8], has: &(dyn Fn(&[u8]) -> bool + Sync)) -> Vec<LineMatch> {
     let mut out = Vec::new();
     if !has(data) || walk::is_binary(data) {
@@ -449,8 +452,8 @@ fn fulltext_hits(rel: &str, data: &[u8], has: &(dyn Fn(&[u8]) -> bool + Sync)) -
     out
 }
 
-/// search.Fulltext over `set` (or a walk), reading only what `keep` passes
-/// and codeindex.ContentFilter admits: a trigram candidate, a file the index
+/// Fulltext search over `set` (or a walk), reading only what `keep` passes
+/// and the index's content filter admits: a trigram candidate, a file the index
 /// does not list, or one whose stat differs from the index's (or cannot be
 /// taken). A pattern with no trigram, or no usable index, reads every file.
 fn fulltext(
@@ -509,7 +512,7 @@ fn fulltext(
     })
 }
 
-/// search.Regex's per-file body, with the `(?m)` whole-file precheck.
+/// One file of a regex search, with the `(?m)` whole-file precheck.
 fn regex_hits(rel: &str, data: &[u8], re: &regex::bytes::Regex, whole: Option<&regex::bytes::Regex>) -> Vec<LineMatch> {
     let mut out = Vec::new();
     if let Some(w) = whole {
@@ -529,8 +532,8 @@ fn regex_hits(rel: &str, data: &[u8], re: &regex::bytes::Regex, whole: Option<&r
     out
 }
 
-/// search.Regex over `set` (or a walk): every file is read, as in Go (no
-/// trigram pruning for a regex).
+/// Regex search over `set` (or a walk): every file is read (no trigram
+/// pruning for a regex).
 fn regex_search(
     root: &Path,
     re: &regex::bytes::Regex,
@@ -558,7 +561,7 @@ fn is_word_byte(c: u8) -> bool {
     c == b'_' || c.is_ascii_alphanumeric()
 }
 
-/// dispatch.wordOnly.
+/// `--word`: the hits where the pattern stands as a whole word.
 fn word_only(lines: Vec<LineMatch>, pattern: &[u8]) -> Vec<LineMatch> {
     if pattern.is_empty() {
         return lines;
@@ -586,8 +589,9 @@ fn word_only(lines: Vec<LineMatch>, pattern: &[u8]) -> Vec<LineMatch> {
         .collect()
 }
 
-/// searchLines.
-#[allow(clippy::too_many_arguments)] // Go's four, the output, and the index-driven file set
+/// The search behind `files`: the hits of every pattern, sorted and deduped,
+/// and the mode text.
+#[allow(clippy::too_many_arguments)] // the search inputs, the output, and the index-driven file set
 fn search_lines(
     root: &Path,
     rnav_dir: &Path,
@@ -631,7 +635,7 @@ fn search_lines(
     if patterns.len() > 1 {
         mode.push_str(", any of");
     }
-    // Go sorts its absolute OS paths: on Windows `\\` orders after digits,
+    // Hits sort by their absolute OS paths: on Windows `\\` orders after digits,
     // `:`…`@` and capitals, where `/` orders before them.
     all.sort_by(|a, b| gopath::os_path_cmp(&a.path, &b.path).then(a.line.cmp(&b.line)));
     all.dedup_by(|b, a| a.path == b.path && a.line == b.line);
@@ -664,7 +668,7 @@ impl LoopHit {
 fn match_columns(patterns: &[Arg], regex: bool, word: bool) -> Vec<regex::bytes::Regex> {
     let mut res = Vec::new();
     for p in patterns {
-        // Go: regexp.Compile rejects invalid UTF-8, so such a pattern has no columns.
+        // Go's regexp.Compile rejects invalid UTF-8, so such a pattern has no columns.
         let Ok(p) = std::str::from_utf8(p) else { continue };
         let mut e = if regex { p.to_string() } else { goregex::quote_meta(p) };
         if word {
@@ -1018,7 +1022,8 @@ fn split_lines_go(data: &[u8]) -> Vec<&[u8]> {
     data.split(|&b| b == b'\n').collect()
 }
 
-/// dispatch.filesContext.
+/// `--context`: each file's hits as merged windows of n lines around them,
+/// with the symbols they span (at most REGION_CAP regions).
 fn files_context(
     root: &Path,
     cache: &Cache,
@@ -1046,7 +1051,7 @@ fn files_context(
             Ok(d) => split_lines_go(d).len() as i64,
             Err(_) => 0,
         };
-        // mergeWindows
+        // Merge overlapping or adjacent windows.
         let mut wins: Vec<(i64, i64)> = Vec::new();
         for &h in &hits {
             let lo = (h - n).max(1);
@@ -1071,7 +1076,7 @@ fn files_context(
             if nl > 0 && hi > nl {
                 hi = nl;
             }
-            // spanSymbols
+            // The symbols the window spans.
             let all = cache.symbols(path);
             let mut syms: Vec<&symbols::Symbol> = all.iter().collect();
             syms.sort_by_key(|s| s.start);
@@ -1093,7 +1098,7 @@ fn files_context(
                 o.stdout.push(b']');
             }
             o.stdout.push(b'\n');
-            // focusLines
+            // The window's lines.
             let d = match &data {
                 Ok(d) => d,
                 Err(e) => {
@@ -1138,7 +1143,7 @@ fn go_errno(e: &std::io::Error) -> String {
     gopath::errno_text(e)
 }
 
-/// `__refresh-index` (Go's dispatch.EnsureIndex): build or refresh the index
+/// `__refresh-index`: build or refresh the index
 /// of the repo around the cwd, exactly as `files` does before it searches,
 /// printing nothing. Exit 0 when it wrote (or nothing needed writing), 3
 /// when the write could not start (index::WriteBlocked), 1 when the cwd is gone.
@@ -1156,14 +1161,13 @@ pub fn ensure_index_here() -> i32 {
 }
 
 #[cfg(test)]
-mod go_tests {
+mod cases {
     use super::*;
 
     fn lm(text: &str) -> LineMatch {
         LineMatch { path: "f".into(), line: 1, text: text.into() }
     }
 
-    /// files_test.go TestWordOnly.
     #[test]
     fn word_only_cases() {
         for (pattern, text, keep) in [
@@ -1180,7 +1184,7 @@ mod go_tests {
         }
     }
 
-    /// looptag_test.go TestMatchColumns: the 1-based columns a hit's loop
+    /// The 1-based columns a hit's loop
     /// lookup uses (loop_at adds the 1).
     #[test]
     fn match_columns_cases() {
@@ -1195,7 +1199,7 @@ mod go_tests {
         assert_eq!(cols(&[r"\.where\("], true, "A.where(x).where(y)"), vec![2, 11]);
     }
 
-    /// verify_test.go TestRegexSyntax: what files' "looks like a regex" hint fires on.
+    /// What files' "looks like a regex" hint fires on.
     #[test]
     fn regex_syntax_cases() {
         let rs = regex::bytes::Regex::new(REGEX_SYNTAX).unwrap();
@@ -1215,7 +1219,6 @@ mod go_tests {
         }
     }
 
-    /// dispatch_test.go TestRebaseArgFrom.
     #[test]
     fn rebase_arg_from_cases() {
         let d = std::env::temp_dir().join(format!("rnav-rebase-{}", std::process::id()));
@@ -1223,7 +1226,7 @@ mod go_tests {
         std::fs::create_dir_all(d.join("internal").join("plan")).unwrap();
         std::fs::write(d.join("internal").join("plan").join("plan.go"), b"").unwrap();
         std::fs::write(d.join("README.md"), b"").unwrap();
-        // filepath.EvalSymlinks, as Go's test does (fs::canonicalize gives
+        // filepath.EvalSymlinks (fs::canonicalize gives
         // \\?\ paths on Windows, which no rnav code path ever sees).
         let root = crate::gopath::eval_symlinks(d.to_str().unwrap()).unwrap();
         let sub = OS.join(&[&root, "internal"]);
@@ -1250,7 +1253,6 @@ mod go_tests {
     }
 }
 
-// Go test port (docs/port/GO-TESTS.md).
 #[cfg(test)]
-#[path = "gotests_search.rs"]
-mod gotests_search;
+#[path = "search_cases.rs"]
+mod search_cases;

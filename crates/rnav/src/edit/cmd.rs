@@ -1,22 +1,21 @@
-//! The edit commands (internal/dispatch: runPlan/runCommit's replace, drop,
-//! insert and create; replace_batch.go; symedit.go; the shared commit tail).
-//! Names follow the Go functions so the two read side by side.
+//! The edit commands: plan/commit replace, drop, insert and create, batch
+//! replace, symbol edits and the shared commit tail.
 //!
-//! What runs natively: `plan replace`, `commit replace` (every form: blocks
+//! Handled here: `plan replace`, `commit replace` (every form: blocks
 //! on stdin or `--edits`, `<<<<<<< <path>` scopes, `--old/--new` with
 //! @file/@-/@@, `--all`, `--in file:Symbol`, `--in file:lo-hi`), `commit
 //! insert`, `plan/commit drop --in file:lo-hi` and `commit create`, with
 //! `--verify` / `--verify=all` / `--verify=related` (verify.rs's library:
 //! `take_verify`, `warn_generated`, `run_verify`, on this module's buffers).
 //!
-//! `plan`/`commit rename` and `drop --match` (the ballots and votes, step 4c)
+//! `plan`/`commit rename` and `drop --match` (the ballots and votes)
 //! are in `cmd/rename.rs`, `cmd/dropmatch.rs` and `cmd/vote.rs`; `set` in
 //! `cmd/set.rs`.
 //!
 //! A host where no big-stack thread starts gets an error (exit 2) before
 //! anything is read or written. Paths and path arguments are
-//! `bstr`-encoded Strings (Go's bytes, losslessly): `fs` is txn.rs's shim
-//! over them, and `eout!` prints Go's bytes.
+//! `bstr`-encoded Strings (raw bytes, losslessly): `fs` is txn.rs's shim
+//! over them, and `eout!` prints the raw bytes.
 
 use super::diff;
 use super::plan::{self, BatchErr, Edit, Plan};
@@ -36,7 +35,7 @@ use std::sync::{Mutex, OnceLock};
 
 static OUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 static ERR: Mutex<Vec<u8>> = Mutex::new(Vec::new());
-/// stdinArg: what stdin held once read (pipedStdin or @-).
+/// What stdin held once read (an implicit piped read or @-).
 static STDIN: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 /// The invocation (its name, for no_thread).
 static ARGS: OnceLock<Vec<OsString>> = OnceLock::new();
@@ -47,18 +46,17 @@ fn out(b: &[u8]) {
 fn err(b: &[u8]) {
     ERR.lock().unwrap().extend_from_slice(b);
 }
-/// Formatted text holding `bstr`-encoded paths: Go's bytes go to stderr.
+/// Formatted text holding `bstr`-encoded paths: their raw bytes go to stderr.
 macro_rules! eout { ($($t:tt)*) => { err(&crate::bstr::dec(&format!($($t)*))) } }
 
 mod set; // plan/commit set (after eout!, which it uses)
-         // plan/commit rename and drop --match (step 4c): the ballot and the vote.
+         // plan/commit rename and drop --match: the ballot and the vote.
 mod dropmatch;
 mod goupper_table;
 mod rename;
 mod vote;
 
-/// os.Exit after the buffered output (Go writes as it goes; the bytes are
-/// the same).
+/// Exits after writing the buffered output.
 fn exit(code: i32) -> ! {
     let o = std::mem::take(&mut *OUT.lock().unwrap());
     let e = std::mem::take(&mut *ERR.lock().unwrap());
@@ -86,8 +84,8 @@ pub fn run(args: Vec<OsString>) -> ! {
     let cmd = String::from_utf8_lossy(&raw[0]).into_owned();
     let rest: Vec<Arg> = raw[1..].to_vec();
     let sub = first_positional(&rest);
-    // Anything that is not a named subcommand is the rename path (as Go's
-    // runPlan/runCommit: `plan Old --to New`, `commit <file> set …`).
+    // Anything that is not a named subcommand is the rename path
+    // (`plan Old --to New`, `commit <file> set …`).
     // The parsers recurse per nesting level (symbol targets, the "now:"
     // report): a big stack, as orient/focus and the index writer use.
     let h = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
@@ -114,7 +112,7 @@ pub fn run(args: Vec<OsString>) -> ! {
     }
 }
 
-/// The verify mode takeVerify found (`run_verify` reads it at the end).
+/// The verify mode `take_verify` found (`run_verify` reads it at the end).
 static VERIFY: Mutex<verify::Mode> = Mutex::new(verify::Mode::Off);
 
 /// Runs `f` on an `Out` holding this command's buffered output, then puts
@@ -128,10 +126,9 @@ fn with_out<R>(f: impl FnOnce(&mut Out) -> R) -> R {
     r
 }
 
-/// runVerify: `verify::run_verify` with the mode `take_verify` found. It
-/// writes the command's output so far before the check starts, as Go had
-/// printed it; exits 1 (check failed) or 3 (no check configured, the edit
-/// stays applied) as Go's os.Exit does.
+/// `verify::run_verify` with the mode `take_verify` found. It writes the
+/// command's output so far before the check starts; exits 1 (check failed)
+/// or 3 (no check configured, the edit stays applied).
 fn run_verify(root: &str, changed: &[String]) {
     let mode = *VERIFY.lock().unwrap();
     if let Err(Exit(code)) = with_out(|o| verify::run_verify(root, mode, changed, o)) {
@@ -139,7 +136,7 @@ fn run_verify(root: &str, changed: &[String]) {
     }
 }
 
-/// Formatted text holding `bstr`-encoded paths, as Go's bytes.
+/// Formatted text holding `bstr`-encoded paths, as raw bytes.
 fn gb(s: String) -> Vec<u8> {
     crate::bstr::dec(&s).into_owned()
 }
@@ -195,7 +192,7 @@ fn first_positional(args: &[Arg]) -> Arg {
     args.iter().find(|a| !a.starts_with(b"-")).cloned().unwrap_or_default()
 }
 
-/// flagSpecs for the commands ported here.
+/// The value and boolean flags of the commands handled here.
 fn flag_spec(cmd: &str) -> (&'static [&'static str], &'static [&'static str]) {
     match cmd {
         "plan replace" => (&["--in", "--old", "--new", "--edits"], &["--all"]),
@@ -209,7 +206,7 @@ fn flag_spec(cmd: &str) -> (&'static [&'static str], &'static [&'static str]) {
     }
 }
 
-/// checkCmdFlags / checkFlagsIn (dashArgs false).
+/// Rejects a flag `cmd` does not take (exit 2).
 fn check_cmd_flags(cmd: &str, args: &[Arg]) {
     let (values, bools) = flag_spec(cmd);
     let isin = |a: &[u8], set: &[&str]| set.iter().any(|s| s.as_bytes() == a);
@@ -230,7 +227,7 @@ fn check_cmd_flags(cmd: &str, args: &[Arg]) {
     }
 }
 
-/// takeVerify: strips --verify / --verify=all / --verify=related (the mode
+/// Strips --verify / --verify=all / --verify=related (the mode
 /// is kept for `run_verify`); any other `--verify=…` exits 2.
 fn take_verify(args: &[Arg]) -> Vec<Arg> {
     match with_out(|o| verify::take_verify(args, o)) {
@@ -242,7 +239,7 @@ fn take_verify(args: &[Arg]) -> Vec<Arg> {
     }
 }
 
-/// mustWd: the repo root around the working directory.
+/// The repo root around the working directory.
 fn must_wd(cmd: &str) -> String {
     match gopath::getwd() {
         Ok(p) => repo_root(&gopath::path_string(&p)),
@@ -263,7 +260,7 @@ fn getwd(cmd: &str) -> String {
     }
 }
 
-/// repoRoot: the nearest ancestor holding a .git entry, else dir.
+/// The nearest ancestor holding a .git entry, else dir.
 fn repo_root(dir: &str) -> String {
     let mut d = dir.to_string();
     loop {
@@ -278,7 +275,7 @@ fn repo_root(dir: &str) -> String {
     }
 }
 
-/// cutAddr: split at the colon ending the file part, past a drive letter.
+/// Splits at the colon ending the file part, past a drive letter.
 fn cut_addr(s: &str) -> (&str, &str, bool) {
     let b = s.as_bytes();
     let skip = if b.len() >= 3 && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/') && b[0].is_ascii_alphabetic() {
@@ -292,7 +289,7 @@ fn cut_addr(s: &str) -> (&str, &str, bool) {
     }
 }
 
-/// rebaseArg: a cwd-relative path (or address) made repo-relative.
+/// A cwd-relative path (or address) made repo-relative.
 fn rebase_arg(root: &str, arg: &str) -> String {
     if arg.is_empty() {
         return String::new();
@@ -321,7 +318,7 @@ fn rebase_arg(root: &str, arg: &str) -> String {
     arg.to_string()
 }
 
-/// takeScope: every --in value, comma-split, trimmed, rebased, joined.
+/// Every --in value, comma-split, trimmed, rebased, joined.
 fn take_scope(root: &str, args: &[Arg]) -> (Vec<Arg>, String) {
     let (rest, vals) = take_flag_values(args, "--in");
     let mut scopes = Vec::new();
@@ -385,7 +382,7 @@ enum StdinKind {
     Other,
 }
 
-/// os.Stdin.Stat()'s mode, as pipedStdin reads it.
+/// os.Stdin.Stat()'s mode, as `piped_stdin` reads it.
 fn stdin_kind(f: &fs::File) -> Option<StdinKind> {
     #[cfg(unix)]
     {
@@ -414,7 +411,7 @@ fn stdin_kind(f: &fs::File) -> Option<StdinKind> {
     }
 }
 
-/// io.ReadAll(os.Stdin), with Go's error text.
+/// io.ReadAll(os.Stdin), with its error text.
 fn read_stdin_all() -> Result<Vec<u8>, String> {
     let Some(mut f) = stdin_file() else {
         return Err(if cfg!(windows) {
@@ -428,9 +425,9 @@ fn read_stdin_all() -> Result<Vec<u8>, String> {
     Ok(v)
 }
 
-/// pipedStdin: whether stdin carries input for an implicit read (a regular
-/// file always; a pipe only if a byte or EOF arrives within 300 ms; never a
-/// terminal), reading it into stdinArg if so.
+/// Whether stdin carries input for an implicit read (a regular file always;
+/// a pipe only if a byte or EOF arrives within 300 ms; never a terminal),
+/// reading it into `STDIN` if so.
 fn piped_stdin() -> bool {
     let Some(f) = stdin_file() else { return false };
     match stdin_kind(&f) {
@@ -466,12 +463,12 @@ fn piped_stdin() -> bool {
     }
 }
 
-/// A path argument's bytes as an OS path (Go's conversion, bstr.rs).
+/// A path argument's bytes as an OS path (bstr.rs's conversion).
 fn os_path(p: &[u8]) -> std::path::PathBuf {
     crate::bstr::os_from_bytes(p).into()
 }
 
-/// loadArg: `@path` loads a file, `@-` reads stdin (once), `@@x` is `@x`.
+/// `@path` loads a file, `@-` reads stdin (once), `@@x` is `@x`.
 fn load_arg(cmd: &str, flag: &str, v: &[u8]) -> Vec<u8> {
     if let Some(rest) = v.strip_prefix(b"@@") {
         return [b"@", rest].concat();
@@ -541,7 +538,7 @@ fn is_line_range(s: &str) -> bool {
     }
 }
 
-/// resolveFile: absolute against the repo root.
+/// A file argument made absolute against the repo root.
 fn resolve_file(root: &str, file: &str) -> String {
     if OS.is_abs(file) {
         file.to_string()
@@ -554,7 +551,7 @@ fn rel_path(path: &str, root: &str) -> String {
     plan::rel_path(path, root)
 }
 
-/// shellAddr: file:name as one shell word.
+/// file:name as one shell word.
 fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
     let addr = [&crate::bstr::dec(file)[..], b":", name].concat();
     let mut b = addr.as_slice();
@@ -583,7 +580,7 @@ fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
     q
 }
 
-/// focusLines: lines lo..hi numbered (a CRLF file's \r dropped).
+/// Lines lo..hi numbered (a CRLF file's \r dropped).
 fn focus_lines(file: &str, lo: i64, hi: i64) {
     let data = match txn::read_file(file) {
         Ok(d) => d,
@@ -606,7 +603,8 @@ fn focus_lines(file: &str, lo: i64, hi: i64) {
 
 // ----------------------------------------------------- generated warnings
 
-/// warnGenerated (verify.rs holds the one implementation).
+/// Warns about edited generated files (verify.rs holds the one
+/// implementation).
 fn warn_generated(root: &str, verb: &str, files: &[String]) {
     with_out(|o| verify::warn_generated(root, verb, files, o));
 }
@@ -617,7 +615,7 @@ fn plan_files(pl: &Plan) -> Vec<String> {
 
 // ------------------------------------------------------------- symbols
 
-/// The fields of ondemand.SymbolInfo the edit commands read.
+/// The fields of a parsed symbol the edit commands read.
 #[derive(Clone)]
 struct Sym {
     name: Vec<u8>,
@@ -627,7 +625,8 @@ struct Sym {
     end_byte: u32,
 }
 
-/// ondemand.Parse (+ resolveReceivers, which changes no field read here).
+/// A file's symbols, parsed (receivers are not resolved: no field read here
+/// depends on them).
 fn parse(file: &str, src: &[u8]) -> Vec<Sym> {
     crate::extract::parse_symbols(file, src)
         .into_iter()
@@ -641,7 +640,7 @@ fn parse(file: &str, src: &[u8]) -> Vec<Sym> {
         .collect()
 }
 
-/// ondemand.Parseable: strings.ToLower(filepath.Ext(path)) has a parser.
+/// Whether strings.ToLower(filepath.Ext(path)) has a parser.
 fn parseable(path: &str) -> bool {
     let base = OS.base(path);
     let Some(i) = base.rfind('.') else { return false };
@@ -654,9 +653,9 @@ fn parseable(path: &str) -> bool {
     EXTS.contains(&ext.as_slice())
 }
 
-/// OnDemand.GetSymbol: definitions over implementations, then the largest
-/// span; symbols without a valid span skipped. None for any error (the
-/// caller prints its own message).
+/// The symbol named `name` in `abs`: definitions over implementations,
+/// then the largest span; symbols without a valid span skipped. None for
+/// any error (the caller prints its own message).
 fn get_symbol(abs: &str, name: &[u8]) -> Option<Sym> {
     fs::metadata(abs).ok()?;
     if !parseable(abs) {
@@ -704,7 +703,7 @@ fn innermost(syms: &[Sym]) -> Vec<Sym> {
     out
 }
 
-/// srcSymbol: " [Name]" of the innermost symbol around line in src.
+/// " [Name]" of the innermost symbol around line in src.
 fn src_symbol(file: &str, src: &[u8], line: usize) -> Vec<u8> {
     let hits: Vec<Sym> =
         parse(file, src).into_iter().filter(|s| s.start_line as usize <= line && line <= s.end_line as usize).collect();
@@ -714,7 +713,7 @@ fn src_symbol(file: &str, src: &[u8], line: usize) -> Vec<u8> {
     }
 }
 
-/// editAddr: a resolved edit target.
+/// A resolved edit target.
 struct EditAddr {
     file: String,
     rel: String,
@@ -732,7 +731,7 @@ impl EditAddr {
     }
 }
 
-/// resolveEditAddr: file, file:N or file:Symbol.
+/// Resolves an edit target: file, file:N or file:Symbol.
 fn resolve_edit_addr(root: &str, addr: &str) -> Result<EditAddr, Vec<u8>> {
     let (file, rest, _) = cut_addr(addr);
     let abs = resolve_file(root, file);
@@ -748,7 +747,8 @@ fn resolve_edit_addr(root: &str, addr: &str) -> Result<EditAddr, Vec<u8>> {
         a.line = atoi(rest).unwrap_or(0);
         return Ok(a);
     }
-    // NewOnDemand: makes the repo's rnav dir (and its root.txt) as Go does.
+    // Make the repo's rnav dir (and its root.txt), as opening the symbol
+    // store does.
     let _ = crate::files::home_rnav_dir(&crate::bstr::os(root));
     match get_symbol(&a.file, &crate::bstr::dec(rest)) {
         Some(sy) => {
@@ -764,7 +764,7 @@ fn resolve_edit_addr(root: &str, addr: &str) -> Result<EditAddr, Vec<u8>> {
     }
 }
 
-/// symbolScope: is the scope file:Symbol? Resolve it (exit 1 if it fails).
+/// Is the scope file:Symbol? Resolve it (exit 1 if it fails).
 fn symbol_scope(root: &str, scope: &str) -> Option<EditAddr> {
     let (file, rest, ok) = cut_addr(scope);
     if !ok || rest.is_empty() || scope.contains(',') || is_line_number(rest) || is_line_range(rest) {
@@ -800,12 +800,12 @@ fn snapshot(pl: &Plan) -> Snapshot {
     m
 }
 
-/// changedFiles: snapshotted files whose content differs now, sorted.
+/// Snapshotted files whose content differs now, sorted.
 fn changed_files(before: &Snapshot) -> Vec<String> {
     before.iter().filter(|(f, old)| fs::read(f).is_ok_and(|now| &now != *old)).map(|(f, _)| f.clone()).collect()
 }
 
-/// reportTouched: the fresh address of each symbol an edit landed in.
+/// Reports the fresh address of each symbol an edit landed in.
 fn report_touched(root: &str, before: &Snapshot, changed: &[String]) {
     const PER_FILE: usize = 6;
     const TOTAL: usize = 12;
@@ -862,7 +862,7 @@ fn report_touched(root: &str, before: &Snapshot, changed: &[String]) {
     }
 }
 
-/// showChanges: the removed and added lines, capped.
+/// Shows the removed and added lines, capped.
 fn show_changes(root: &str, before: &Snapshot, changed: &[String]) {
     const MAX_LINES: usize = 30;
     const MAX_RUN: usize = 4;
@@ -906,7 +906,8 @@ fn show_changes(root: &str, before: &Snapshot, changed: &[String]) {
     }
 }
 
-/// afterCommit (report=true: every commit ported here reports).
+/// The report after a commit: touched symbols, changed lines, generated
+/// file warnings.
 fn after_commit(root: &str, before: &Snapshot) {
     let changed = changed_files(before);
     report_touched(root, before, &changed);
@@ -927,7 +928,8 @@ fn apply_or_exit(pl: &Plan, moved: &str) -> usize {
 
 // --------------------------------------------------------------- replace
 
-/// escapeHint.
+/// The hint for an old text holding backslashes: what it would match with
+/// its escapes undone.
 fn escape_hint(root: &str, old: &[u8], scope: &[u8]) -> Vec<u8> {
     let cands = plan::unescape_candidates(old);
     if cands.is_empty() {
@@ -960,7 +962,8 @@ fn parse_edits_or_exit(cmd: &str, v: &[u8]) -> Vec<Edit> {
     }
 }
 
-/// batchEdits.
+/// The edit blocks of `--edits` (or piped stdin); None when --old/--new
+/// give the one edit.
 fn batch_edits(cmd: &str, args: &[Arg], old_s: &[u8], new_s: &[u8]) -> Option<Vec<Edit>> {
     let (_, v) = take_flag_value(args, "--edits");
     let v = if !v.is_empty() {
@@ -980,7 +983,7 @@ fn batch_edits(cmd: &str, args: &[Arg], old_s: &[u8], new_s: &[u8]) -> Option<Ve
     Some(parse_edits_or_exit(cmd, &v))
 }
 
-/// targetedBlocks: edit blocks for a symbol or range target with no
+/// Edit blocks for a symbol or range target with no
 /// --old/--new; Some((file scope, edits)).
 fn targeted_blocks(cmd: &str, args: &[Arg], root: &str, scope: &str) -> Option<(String, Vec<Edit>)> {
     if has_value_flag(args, "--old") || has_value_flag(args, "--new") {
@@ -999,7 +1002,7 @@ fn targeted_blocks(cmd: &str, args: &[Arg], root: &str, scope: &str) -> Option<(
     Some((file, parse_edits_or_exit(cmd, &v)))
 }
 
-/// runReplaceBatch.
+/// Plans (and, with `apply`, commits) a batch of replace edits.
 fn run_replace_batch(cmd: &str, edits: &[Edit], scope: &str, root: &str, apply: bool, all: bool) {
     let (pl, res) = match plan::replace_batch(root, edits, &crate::bstr::dec(scope)) {
         Ok(x) => x,
@@ -1067,7 +1070,7 @@ fn run_replace_batch(cmd: &str, edits: &[Edit], scope: &str, root: &str, apply: 
     after_commit(root, &before);
 }
 
-/// replaceFlags: --old/--new (loaded) and the rebased --in.
+/// --old/--new (loaded) and the rebased --in.
 fn replace_flags(cmd: &str, args: &[Arg]) -> (Vec<u8>, Vec<u8>, String) {
     let (args, scope) = take_scope(&must_wd(cmd), args);
     let (args, o) = take_flag_value(&args, "--old");
@@ -1220,7 +1223,7 @@ fn run_commit_replace(args: &[Arg]) {
     after_commit(&root, &before);
 }
 
-/// commitSymbolReplace: the symbol's lines (no --old), or a literal that
+/// Replaces the symbol's lines (no --old), or a literal that
 /// must match once inside it.
 fn commit_symbol_replace(root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], all: bool) {
     let sym = a.sym.as_ref().unwrap();
@@ -1261,7 +1264,7 @@ fn commit_symbol_replace(root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], a
             exit(1);
         }
     };
-    // Go keeps hunks by byte span alone (a scope that also matched another
+    // Hunks are kept by byte span alone (a scope that also matched another
     // file keeps that file's hunks inside the same span).
     let kept: Vec<plan::Hunk> = pl
         .hunks
@@ -1305,7 +1308,7 @@ fn commit_symbol_replace(root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], a
 
 // ---------------------------------------------------------------- insert
 
-/// commentLine: `^\s*(//|/\*|\*|--|;|@|#\[|#!\[|#)` (RE2's \s: [\t\n\f\r ]).
+/// `^\s*(//|/\*|\*|--|;|@|#\[|#!\[|#)` (RE2's \s: [\t\n\f\r ]).
 fn comment_line(l: &[u8]) -> bool {
     let t = skip_re2_space(l);
     t.starts_with(b"//")
@@ -1331,7 +1334,7 @@ fn preproc(l: &[u8]) -> bool {
     KW.iter().any(|k| t.starts_with(k) && !t.get(k.len()).is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_'))
 }
 
-/// splitLines: lines keeping their "\n" (no empty last element).
+/// Lines keeping their "\n" (no empty last element).
 fn split_lines(data: &[u8]) -> Vec<&[u8]> {
     let mut v: Vec<&[u8]> = data.split_inclusive(|&c| c == b'\n').collect();
     if data.is_empty() {
@@ -1340,7 +1343,8 @@ fn split_lines(data: &[u8]) -> Vec<&[u8]> {
     v
 }
 
-/// startsWithLeadingLine.
+/// Whether the first non-blank line of `text` is a comment (not a
+/// preprocessor line).
 fn starts_with_leading_line(text: &[u8]) -> bool {
     for l in text.split(|&c| c == b'\n') {
         if trim_space(l).is_empty() {
@@ -1351,7 +1355,7 @@ fn starts_with_leading_line(text: &[u8]) -> bool {
     false
 }
 
-/// leadingStart: up from a symbol's first line over its doc comment and
+/// Up from a symbol's first line over its doc comment and
 /// attributes.
 fn leading_start(lines: &[&[u8]], start: i64) -> i64 {
     let mut l = start;
@@ -1365,7 +1369,7 @@ fn leading_start(lines: &[&[u8]], start: i64) -> i64 {
     l
 }
 
-/// insertPoint: the byte offset and the text (content plus separating
+/// The insertion's byte offset and the text (content plus separating
 /// newlines).
 fn insert_point(data: &[u8], a: &EditAddr, after: bool, content: &[u8]) -> (usize, Vec<u8>) {
     let mut content = content.to_vec();
@@ -1581,4 +1585,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "cmd_tests.rs"]
-mod go_tests;
+mod cases;

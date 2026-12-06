@@ -1,5 +1,5 @@
-//! Rust side of the core-level differential (difftest/core_diff.py): the
-//! leanto-generated edit core on the same line format as tools/coredump.
+//! The leanto-generated edit core on line-format cases, for the core-level
+//! golden check (difftest/core_diff.py).
 use editcore::rnav_core::rnav_core::{fingerprint, mask, splice};
 use editcore::rnav_core::rt::{List, Nat};
 use std::io::{BufRead, Write};

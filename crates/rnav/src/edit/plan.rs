@@ -1,6 +1,6 @@
-//! internal/plan's single-file and literal planners: Replace, ParseEdits and
-//! ReplaceBatch (batch.go), Drop/ReplaceRange/rangeEdit, Insert, AdaptEOL,
-//! UnescapeCandidates, inScope/normScope, readSource (read.go), Apply.
+//! The single-file and literal planners: replace, parse_edits and
+//! replace_batch, range_edit (drop and replace by lines), insert, adapt_eol,
+//! unescape_candidates, scopes, read_source, and Plan::apply.
 //!
 //! Every planner hashes the bytes it planned from (one read per file, the
 //! TOCTOU rule of commit 8ec2b4b); the transaction refuses if the file moved.
@@ -44,7 +44,8 @@ fn excerpt_line(s: &[u8]) -> Vec<u8> {
     }
 }
 
-/// plan.ParseEdits. Errors are Go's error strings.
+/// Parses the `<<<<<<< old` / `=======` / `>>>>>>> new` blocks of a batch
+/// replace. Errors are the messages shown to the user.
 pub fn parse_edits(s: &[u8]) -> Result<Vec<Edit>, Vec<u8>> {
     let norm = replace_all(s, b"\r\n", b"\n");
     let lines: Vec<&[u8]> = norm.split(|&c| c == b'\n').collect();
@@ -122,12 +123,12 @@ pub struct Hunk {
 #[derive(Default)]
 pub struct Plan {
     pub hunks: Vec<Hunk>,
-    /// Unified diff per changed file (ReplaceBatch), keyed by absolute path.
+    /// Unified diff per changed file (replace_batch), keyed by absolute path.
     pub diffs: HashMap<String, Vec<u8>>,
 }
 
 impl Plan {
-    /// Plan.Apply with the empty mask (accept all): the hash-guarded splice.
+    /// Applies every hunk (accept all): the hash-guarded splice.
     pub fn apply(&self) -> Result<usize, String> {
         let mut tx = Transaction::new();
         let mut n = 0;
@@ -159,13 +160,13 @@ pub enum BatchErr {
     NoMatch { index: usize, edit: Edit, scope: Vec<u8> },
 }
 
-/// codeindex.RepoFiles: every admitted file as an absolute OS path
+/// Every admitted file as an absolute OS path
 /// (filepath.Join(root, rel)), in walk order.
 pub fn repo_files(root: &str) -> Vec<String> {
     walk::Walker::new(&crate::bstr::os(root)).collect().into_iter().map(|r| OS.rpath_abs(root, &r)).collect()
 }
 
-/// plan.readSource: os.ReadFile; a failure other than a missing file is
+/// Reads a file; a failure other than a missing file is
 /// retried once under the commit lock (Windows refuses an open while a
 /// concurrent commit renames over the file).
 pub fn read_source(path: &str) -> Result<Vec<u8>, String> {
@@ -176,7 +177,9 @@ pub fn read_source(path: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-/// plan.AdaptEOL.
+/// `old` and `new` with CRLF line breaks when `old` spans lines with LF
+/// breaks, is not in `data` as is, and `data` has CRLF breaks; else
+/// unchanged.
 pub fn adapt_eol(data: &[u8], old: &[u8], new: &[u8]) -> (Vec<u8>, Vec<u8>) {
     if !old.contains(&b'\n') || contains(old, b"\r\n") || contains(data, old) || !contains(data, b"\r\n") {
         return (old.to_vec(), new.to_vec());
@@ -189,7 +192,7 @@ pub fn line_at(data: &[u8], pos: usize) -> usize {
     1 + memchr::memchr_iter(b'\n', &data[..pos]).count()
 }
 
-/// lineTextAt: the trimmed line holding pos.
+/// The trimmed line holding pos.
 pub fn line_text_at(data: &[u8], pos: usize) -> Vec<u8> {
     let start = memchr::memrchr(b'\n', &data[..pos]).map(|i| i + 1).unwrap_or(0);
     let end = match memchr::memchr(b'\n', &data[pos..]) {
@@ -199,18 +202,19 @@ pub fn line_text_at(data: &[u8], pos: usize) -> Vec<u8> {
     trim_space(&data[start..end]).to_vec()
 }
 
-/// plan.lineCount: a trailing newline ends the last line.
+/// The number of lines; a trailing newline ends the last line.
 pub(crate) fn line_count(data: &[u8]) -> usize {
     let n = memchr::memchr_iter(b'\n', data).count();
     n + usize::from(!data.is_empty() && data[data.len() - 1] != b'\n')
 }
 
-/// dispatch.relPath / plan.relTo: rpath.Rel, else the path itself.
+/// `path` relative to `root`, else the path itself.
 pub fn rel_path(path: &str, root: &str) -> String {
     OS.rpath_rel(root, path).unwrap_or_else(|| path.to_string())
 }
 
-/// plan.normScope.
+/// A scope as a slash path relative to the root ("" for the root itself),
+/// a symlink scope resolved to its target.
 fn norm_scope(root: &str, scope: &str) -> String {
     let mut s = OS.clean(&OS.from_user(scope));
     let abs = if !OS.is_abs(&s) {
@@ -240,7 +244,7 @@ fn norm_scope(root: &str, scope: &str) -> String {
     OS.to_slash(&s)
 }
 
-/// plan.inScope with normScope memoised per command (Go: per process).
+/// Scope matching, each scope normalized once per command.
 pub struct ScopeCache {
     root: String,
     memo: HashMap<String, String>,
@@ -299,7 +303,7 @@ fn edit_scope<'a>(e: &'a Edit, scope: &'a [u8]) -> &'a [u8] {
     }
 }
 
-/// batch.go replaceAll: (out, count, first offset); None when nothing matched.
+/// Replaces every occurrence: (out, count, first offset); None when nothing matched.
 fn replace_every(data: &[u8], old: &[u8], repl: &[u8], drop_line: bool) -> Option<(Vec<u8>, usize, usize)> {
     let mut out = Vec::new();
     let (mut n, mut first, mut off) = (0usize, usize::MAX, 0usize);
@@ -329,7 +333,7 @@ fn replace_every(data: &[u8], old: &[u8], repl: &[u8], drop_line: bool) -> Optio
     Some((out, n, first))
 }
 
-/// plan.ReplaceBatch: the edits in order, in memory, over every file in
+/// The edits in order, in memory, over every file in
 /// scope; one whole-file hunk per changed file. All or nothing.
 pub fn replace_batch(root: &str, edits: &[Edit], scope: &[u8]) -> Result<(Plan, Vec<EditResult>), BatchErr> {
     struct FileState {
@@ -408,7 +412,7 @@ pub fn replace_batch(root: &str, edits: &[Edit], scope: &[u8]) -> Result<(Plan, 
     Ok((pl, results))
 }
 
-/// plan.Replace: every occurrence of old within scope.
+/// Every occurrence of old within scope.
 pub fn replace(root: &str, old: &[u8], new: &[u8], scope: &[u8]) -> Result<Plan, String> {
     if old.is_empty() {
         return Err("replace: --old must be non-empty".into());
@@ -453,7 +457,7 @@ pub fn replace(root: &str, old: &[u8], new: &[u8], scope: &[u8]) -> Result<Plan,
     Ok(Plan { hunks, diffs: HashMap::new() })
 }
 
-/// rangeSpan: [start, end) of whole lines lo..hi; None when lo is past the end.
+/// [start, end) of whole lines lo..hi; None when lo is past the end.
 pub(crate) fn range_span(data: &[u8], lo: i64, hi: i64) -> Option<(usize, usize)> {
     let (mut start, mut end): (i64, i64) = (-1, -1);
     if lo == 1 {
@@ -478,7 +482,7 @@ pub(crate) fn range_span(data: &[u8], lo: i64, hi: i64) -> Option<(usize, usize)
     Some((start as usize, end as usize))
 }
 
-/// plan.rangeEdit: Drop (intent "drop") and ReplaceRange ("replace").
+/// Drops (intent "drop") or replaces ("replace") lines lo..hi.
 pub fn range_edit(file: &str, lo: i64, hi: i64, repl: &[u8], intent: &str) -> Result<Plan, String> {
     if lo < 1 || hi < lo {
         return Err(format!("{intent}: invalid line range {lo}-{hi}"));
@@ -512,7 +516,7 @@ pub fn range_edit(file: &str, lo: i64, hi: i64, repl: &[u8], intent: &str) -> Re
     })
 }
 
-/// plan.Insert: text spliced in at byte offset off (a zero-length hunk).
+/// Text spliced in at byte offset off (a zero-length hunk).
 pub fn insert(file: &str, off: usize, text: &[u8]) -> Result<Plan, String> {
     let data = read_source(file)?;
     if off > data.len() {
@@ -535,7 +539,9 @@ pub fn insert(file: &str, off: usize, text: &[u8]) -> Result<Plan, String> {
     })
 }
 
-/// plan.UnescapeCandidates.
+/// Readings of `s` with backslash escapes undone: one per subset of the
+/// escape kinds present, distinct and unlike `s`; with more than four kinds,
+/// only the all-unescaped one.
 pub fn unescape_candidates(s: &[u8]) -> Vec<Vec<u8>> {
     let mut kinds: Vec<u8> = Vec::new();
     for &c in b"\"'$`\\nt" {
@@ -610,4 +616,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "plan_tests.rs"]
-mod go_tests;
+mod cases;

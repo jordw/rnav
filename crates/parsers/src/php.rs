@@ -1,4 +1,4 @@
-//! Port of parse_php.go.
+//! The PHP parser.
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT as IC, DEFAULT_IDENT_START as IS};
 use crate::types::RawSym;
 
@@ -85,7 +85,7 @@ fn php_string_scanner(s: &mut Scanner) -> bool {
     false
 }
 
-/// scanPHPHeredoc: call after consuming the three '<'.
+/// A heredoc or nowdoc: call after consuming the three '<'.
 fn scan_heredoc(s: &mut Scanner) {
     if !s.eof() && (s.peek() == b'\'' || s.peek() == b'"') {
         s.pos += 1;

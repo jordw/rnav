@@ -1,8 +1,7 @@
-//! Port of internal/codeindex/ondemand/fuzz_test.go: the adversarial seed
-//! corpus through every parser, raw (a panic fails the test) and through the
-//! recovering `parse` entry point, plus the `safe_parse` backstop. Go's
-//! FuzzParsers (`go test -fuzz`) is replaced by a fixed-seed mutation loop:
-//! 4000 mutants of the seeds, each through every parser raw.
+//! The adversarial seed corpus through every parser, raw (a panic fails the
+//! test) and through the recovering `parse` entry point, plus the
+//! `safe_parse` backstop, and a fixed-seed mutation loop: 4000 mutants of
+//! the seeds, each through every parser raw.
 use parsers::types::{parse_lang_raw, safe_parse, Lang};
 use parsers::{parse, SymbolInfo};
 
@@ -26,13 +25,13 @@ const LANGS: [Lang; 17] = [
     Lang::Rust,
 ];
 
-/// TestParsers_NoPanicOnSeeds's extensions.
+/// One file extension per parser, for the dispatch path.
 const EXTS: [&str; 18] = [
     ".go", ".py", ".ts", ".rs", ".java", ".cs", ".cpp", ".kt", ".swift", ".php", ".scala", ".lua", ".zig", ".rb",
     ".js", ".tsx", ".yml", ".erb",
 ];
 
-/// adversarialSeeds: unterminated tokens, lone delimiters, deep nesting,
+/// Unterminated tokens, lone delimiters, deep nesting,
 /// raw-string and lifetime starts, truncated headers, non-UTF-8.
 fn seeds() -> Vec<Vec<u8>> {
     let mut v: Vec<Vec<u8>> = [
@@ -80,12 +79,12 @@ fn seeds() -> Vec<Vec<u8>> {
 }
 
 /// The parsers recurse on nesting; rnav runs them on a big stack
-/// (extract::PARSE_STACK, 256 MiB) as Go's goroutine stacks grow.
+/// (extract::PARSE_STACK, 256 MiB).
 fn on_parse_stack(f: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new().stack_size(256 << 20).spawn(f).unwrap().join().unwrap();
 }
 
-/// FuzzParsers' seed corpus: every parser raw, so a panic fails.
+/// The seed corpus: every parser raw, so a panic fails.
 #[test]
 fn raw_parsers_no_panic_on_seeds() {
     on_parse_stack(|| {
@@ -97,7 +96,7 @@ fn raw_parsers_no_panic_on_seeds() {
     });
 }
 
-/// TestParsers_NoPanicOnSeeds: the dispatch + recovery path.
+/// The seed corpus through the dispatch + recovery path.
 #[test]
 fn parse_no_panic_on_seeds() {
     on_parse_stack(|| {
@@ -109,7 +108,7 @@ fn parse_no_panic_on_seeds() {
     });
 }
 
-/// TestSafeParse_RecoversPanic: a panicking parser degrades to no symbols;
+/// A panicking parser degrades to no symbols;
 /// a normal result passes through.
 #[test]
 fn safe_parse_recovers_panic() {
@@ -197,7 +196,7 @@ fn mutate(r: &mut Rng, corpus: &[Vec<u8>]) -> Vec<u8> {
     d
 }
 
-/// FuzzParsers' replacement: 4000 fixed-seed mutants of the seeds (and of
+/// 4000 fixed-seed mutants of the seeds (and of
 /// some real code), each through every parser raw.
 #[test]
 fn raw_parsers_no_panic_on_mutants() {
