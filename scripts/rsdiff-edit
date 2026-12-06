@@ -19,12 +19,15 @@ mutation in the copy (both sides), `@<subdir> <args>` runs from a subdir,
 Env: RNAV_GO (Go binary; default: built from this repo), RNAV_RS (default:
 rust/target/release/rnav), RSDIFF_TMP (scratch).
 """
-import hashlib, os, shutil, stat, subprocess, sys, tempfile
+import hashlib, os, re, shutil, stat, subprocess, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rust", "rsdiff"))
 import harnessfs  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE = ".exe" if os.name == "nt" else ""
+# The random temp names an edit's error may print (a failed rename on
+# Windows: `.rnav-edit-<random>`), normalised as oracle.py does.
+TEMPNAME = re.compile(rb"(\.rnav-backup-|\.rnav-edit-)[0-9]+")
 
 
 def snap(root):
@@ -65,7 +68,7 @@ def run_list(binary, env, corpus, work, lines, tmp, side):
         cmd = line[1:] if line.startswith("&") else '"$B" ' + line
         p = subprocess.run([harnessfs.bash(), "-c", cmd], cwd=cwd, env=e, capture_output=True,
                            stdin=subprocess.DEVNULL, timeout=120)
-        res.append((p.returncode, p.stdout, p.stderr, snap(work)))
+        res.append((p.returncode, TEMPNAME.sub(rb"\1N", p.stdout), TEMPNAME.sub(rb"\1N", p.stderr), snap(work)))
     return res
 
 

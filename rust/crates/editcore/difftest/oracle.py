@@ -865,6 +865,15 @@ def main():
                       "classes": dict(fails)}, indent=1))
     with open(os.path.join(scratch, "failures.json"), "w") as f:
         json.dump(kept, f, indent=1)
+    # CI keeps only the log: the kept cases go there too, trimmed.
+    for key, cases in kept.items():
+        for c in cases:
+            print("FAIL [%s] steps=%r step=%d cwd=%r mode=%s stdin=%r" % (key, c["steps"], c["step"], c["cwd"], c["mode"],
+                                                                          c["stdin"][:300]))
+            for side in ("go", "rust"):
+                print("  %s: exit %s\n    stdout %r\n    stderr %r" % (side, c[side][0], c[side][1][-600:], c[side][2][-600:]))
+            if c["filediff"]:
+                print("  files differ: %r" % c["filediff"])
     sys.exit(1 if fails else 0)
 
 

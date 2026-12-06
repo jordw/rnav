@@ -351,7 +351,10 @@ def crash_and_race(go, rs, scratch, rounds, seed):
         harnessfs.rmtree(repo)
     os.makedirs(os.path.join(repo, ".git"))
     hook = os.path.join(repo, ".rnav", "verify")
-    big = "x" * 100000  # a large script widens the write window (one argv string: < 128 KiB)
+    # A large script widens the write window. One argv string: < 128 KiB on
+    # Linux; Windows caps the whole command line at 32767 UTF-16 units
+    # (CreateProcess, WinError 206), the binary's path included.
+    big = "x" * (100000 if not WINDOWS else 30000)
 
     def script(cmd, why="given"):
         return ("#!/bin/sh\n# Written by `rnav verify --save` (" + why + "). rnav runs this after an\n"
