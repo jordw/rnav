@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Benchmark warm `orient` and `focus`, Go rnav vs the Rust rnav with them
-switched on natively (RNAV_RS_NATIVE=orient,focus; rust/SPIKE-step2-orient-focus.md).
+switched on natively (RNAV_RS_NATIVE=orient,focus,refs; rust/SPIKE-step2-orient-focus.md,
+SPIKE-step3-refs.md: `refs` too).
 
     python3 rust/bench_readcmd.py <corpus> <rounds> <go-bin> <rs-bin> -- <cmd args>... [;; <cmd args>...]
 
@@ -28,7 +29,7 @@ if cur:
 
 home = tempfile.mkdtemp(prefix="benchreadcmd-")
 base = dict(os.environ, RNAV_HOME=home, RNAV_GO=os.path.abspath(gobin))
-rsenv = dict(base, RNAV_RS_NATIVE="orient,focus")
+rsenv = dict(base, RNAV_RS_NATIVE="orient,focus,refs")
 
 
 def touch_stamps():

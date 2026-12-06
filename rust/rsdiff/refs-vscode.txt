@@ -1,0 +1,38 @@
+# refs on vscode (TS/JS with JSX-free .tsx, a Rust cli; a ~50 MB index).
+# Ends with the tree as it started.
+refs ExtensionHostManager
+refs ExtensionHostManager --json
+refs DisposableStore --in src/vs/base
+refs DisposableStore --in-loop --in src/vs/base/common
+refs toDisposable --ballot --in src/vs/base/common
+refs src/vs/base/common/lifecycle.ts:DisposableStore
+refs src/vs/base/common/lifecycle.ts:toDisposable --json
+refs src/vs/base/common/lifecycle.ts:NoSuchThing
+refs registerCommand --in src/vs/workbench/contrib/files
+refs forEach --in src/vs/base/common --in-loop
+refs dispose --in src/vs/base/common/lifecycle.ts
+refs localize --in src/vs/workbench/contrib/search --json
+refs isWindows --in src/vs/base
+refs ICommandService --in src/vs/platform/commands
+refs log --in build
+refs args --in cli
+refs async --in cli/src
+refs self --in cli/src/tunnels
+refs props --in src/vs/base/browser/ui
+refs className --in src/vs/workbench/browser --in-loop
+@src/vs/base refs common/lifecycle.ts:DisposableStore
+@src/vs/base refs toDisposable --in .
+@cli refs args --in src --ballot
+!printf '\nexport function rsDirtyOnly(): void { toDisposable(() => {}); }\nexport class RsDirty { run(): void { for (const x of []) { rsDirtyOnly(); } } } // toDisposable\n' >> src/vs/base/common/lifecycle.ts
+!printf 'import { rsDirtyOnly } from "./lifecycle";\nexport const rsFresh = () => `${rsDirtyOnly()} toDisposable`;\n' > src/vs/base/common/rsFresh.ts
+refs toDisposable --in src/vs/base/common
+refs rsDirtyOnly
+!sleep 3.2
+refs toDisposable --in src/vs/base/common --json
+refs rsDirtyOnly --in-loop
+refs src/vs/base/common/lifecycle.ts:rsDirtyOnly
+refs RsDirty
+!git checkout -q -- src/vs/base/common/lifecycle.ts && rm -f src/vs/base/common/rsFresh.ts
+!sleep 3.2
+refs rsDirtyOnly
+refs toDisposable --in src/vs/base/common

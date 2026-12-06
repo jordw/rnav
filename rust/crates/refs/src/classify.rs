@@ -1179,3 +1179,51 @@ impl Classifier<'_> {
         i
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lang_table() {
+        assert_eq!(lang_for_base(b"x.GO").name, "go");
+        assert_eq!(lang_for_base("x.\u{212A}ts".as_bytes()).name, "kotlin"); // Kelvin sign lowers to k
+        assert_eq!(lang_for_base("x.z\u{130}g".as_bytes()).name, "zig"); // İ lowers to i
+        assert_eq!(lang_for_base(b"Rakefile").name, "ruby");
+        assert_eq!(lang_for_base(b"rakefile").name, "generic");
+        assert_eq!(lang_for_base(b"a.c++").name, "cpp");
+        assert_eq!(lang_for_base(b"noext").name, "generic");
+        assert!(!lang_for_base(b"a.txt").known);
+    }
+
+    #[test]
+    fn base_both_flavours() {
+        assert_eq!(base(b"a/b/c.go", false), b"c.go");
+        assert_eq!(base(b"a\\b\\c.go", false), b"a\\b\\c.go");
+        assert_eq!(base(b"C:\\a\\c.go", true), b"c.go");
+        assert_eq!(base(b"C:", true), b"\\");
+        assert_eq!(base(b"/", false), b"/");
+        assert_eq!(base(b"", false), b".");
+        assert_eq!(base(b"a/b/", false), b"b");
+    }
+
+    #[test]
+    fn classifies() {
+        let r = classified_ranges(b"x := \"a\" // c\n", &GO);
+        assert_eq!(
+            r,
+            vec![
+                Range { start: 5, end: 8, class: Class::String, open: false },
+                Range { start: 9, end: 13, class: Class::Comment, open: false }
+            ]
+        );
+        // a JS template's ${...} is code; the text around it is string
+        let src = b"`a ${b} c`";
+        let r = classified_ranges(src, &JS);
+        assert_eq!(class_of(5, &r), (Class::Code, false));
+        assert_eq!(class_of(1, &r).0, Class::String);
+        assert_eq!(class_of(8, &r).0, Class::String);
+        // unclosed: open
+        assert_eq!(class_of(5, &classified_ranges(b"s = 'abc", &PYTHON)), (Class::String, true));
+    }
+}

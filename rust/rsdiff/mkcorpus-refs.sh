@@ -122,8 +122,8 @@ printf 'Widget\0binary Widget\n' > misc/binary.dat
 printf 'Widget locked\n' > misc/locked.txt
 printf 'Widget ignored\n' > ignored/w.go
 printf 'Widget spaced\n' > 'sp ace/a b.go'
-printf 'Widget colon\n' > 'misc/c:d.txt'
-ln -s ../go/widget.go misc/link.go
+printf 'Widget colon\n' > 'misc/c:d.txt' 2>/dev/null || true # not on Windows
+ln -s ../go/widget.go misc/link.go 2>/dev/null || true
 (cd nested && git init -q . && printf 'Widget nested\n' > n.go)
 python3 - <<'P'
 big = b"// Widget big\n" + b"x" * (1200 * 1024) + b"\n"

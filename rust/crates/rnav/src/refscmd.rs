@@ -317,6 +317,19 @@ fn is_test_file(f: &str) -> bool {
     base.contains(".test.") || base.contains(".spec.")
 }
 
+/// RNAV_RS_REFS_TIMING=1: phase times on stderr (benchmarks only; never
+/// set by a test that compares output).
+fn mark(what: &str) {
+    use std::sync::OnceLock;
+    static T0: OnceLock<Option<std::time::Instant>> = OnceLock::new();
+    let t0 = T0.get_or_init(|| {
+        std::env::var_os("RNAV_RS_REFS_TIMING").is_some_and(|v| v == "1").then(std::time::Instant::now)
+    });
+    if let Some(t0) = t0 {
+        eprintln!("refs timing: {:8.2} ms  {}", t0.elapsed().as_secs_f64() * 1000.0, what);
+    }
+}
+
 fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     check_flags(args, o)?;
     let cwd = match gopath::getwd() {
@@ -343,7 +356,9 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     let mut file_note = String::new();
     let norm_root = normalize_root(&root);
     let rnav_dir = home_rnav_dir(Path::new(&norm_root));
+    mark("start");
     index::ensure_fresh(Path::new(&root), &rnav_dir);
+    mark("index fresh");
     if let Some(i) = target.rfind(':') {
         name = target[i + 1..].to_string();
         let file = &target[..i];
@@ -370,6 +385,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
         return Err(die(o, format!("rnav refs: open {}: {}\n", root, gopath::errno_text(&e)), 1));
     }
     let occ = find(&root, &rnav_dir, name_b);
+    mark("found (walk, filter, read, classify)");
     if walk::non_utf8_seen() {
         return Err(Stop::HandOff(HandOff));
     }
@@ -433,6 +449,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
         rows.push(r);
     }
 
+    mark("roles, loops, symbols");
     if as_json {
         let j = &mut o.stdout;
         j.extend_from_slice(b"{\"candidates\":[");
@@ -521,6 +538,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
         }
     }
     o.stdout.extend_from_slice(&tw.finish());
+    mark("formatted");
     let c = |k: &str| counts.get(k).copied().unwrap_or(0);
     let decls = if c("decl") > 0 { format!(", {} decl", c("decl")) } else { String::new() };
     o.stderr.extend_from_slice(
@@ -601,6 +619,7 @@ fn find(root: &str, rnav_dir: &Path, name: &[u8]) -> Vec<Hit> {
     let filter = content_filter(rnav_dir, &root_p, name);
     let rels: Vec<String> =
         walk::Walker::new(&root_p).collect().into_iter().filter(|rel| filter.as_ref().is_none_or(|f| f(rel))).collect();
+    mark(&format!("walked and filtered: {} files to read", rels.len()));
     let next = std::sync::atomic::AtomicUsize::new(0);
     let nthreads = walk::num_cpu().clamp(1, 8);
     let mut out: Vec<Hit> = std::thread::scope(|s| {
