@@ -27,11 +27,15 @@
 #      rust/rsdiff/mkcorpus-readcmd.sh's corpus, dirty tracker included
 #      `refs` on this repo (refs lists plus gen_refs.py; separate and shared
 #      homes) and on rust/rsdiff/mkcorpus-refs.sh's corpus, with edits
+#      (golden modes: one side runs; this repo is the pinned corpus; the
+#      random lists are stored in the golden; rust/golden/rsdiff/<os>/)
 #   2. the index writer: rsdiff-index (the full index, symbols included, and
 #      the trigram half) on this repo and the synthetic corpus, then
 #      rs-writer-ticks (Go- vs Rust-ticked indexes over rounds of edits, the
 #      rebuild paths, an injected parser panic, 1 MiB adversarial nesting)
-#      on a copy of this repo's HEAD
+#      on a copy of this repo's HEAD (golden modes: index digests, sha256 and
+#      decoded header, per corpus and per round, on fixed-mtime corpora;
+#      rust/golden/rsdiff-index/<os>/, rust/golden/rs-writer-ticks/<os>/)
 #   3. parsers: Go cmd/symdump vs Rust symdump on the fixtures corpus (every
 #      string literal of the parser tests, plus mutants), the targeted
 #      inputs and this repo's own sources; then `files`'s annotations
@@ -44,6 +48,8 @@
 #   4. editcore: the generated core (core_diff.py) and `plan/commit replace`
 #      (oracle.py) at a CI-sized case count
 #   5. rs-shared-index: Go and Rust alternating and racing on one index
+#      (golden modes: one binary plays both sides, so check is Rust vs Rust,
+#      against quiet-run references in rust/golden/rs-shared-index/<os>/)
 #   6. the edit commands (rust/SPIKE-step4-edit.md): the CLI oracle
 #      (oracle.py: every replace/insert/drop/create form, --verify with each
 #      kind of check, sequences, files, modes, RNAV_HOME and lock files
@@ -105,42 +111,74 @@ export RNAV_GO=$T/rnav-go$exe RNAV_RS=$here/rust/target/release/rnav$exe
 export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0 GIT_CONFIG_KEY_1=maintenance.auto \
   GIT_CONFIG_VALUE_1=false GIT_CONFIG_KEY_2=gc.autoDetach GIT_CONFIG_VALUE_2=false
 
+# Steps 1, 2 (index writer), 5 and 7 (changed) in golden modes: "this repo" is
+# the pinned corpus (rust/golden/corpus/materialize.py), commits the setup
+# makes get fixed ids, random lists are generated in record mode and read
+# back from the golden in check mode, transcripts go to rust/golden/rsdiff/<os>/.
+G=rust/golden/golden.py
+gd=rsdiff/$golden_os
+gitpin() { if [ $gmode = diff ]; then "$@"; else GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+  GIT_AUTHOR_DATE=2026-01-02T00:00:00Z GIT_COMMITTER_DATE=2026-01-02T00:00:00Z "$@"; fi; }
+# A copy of this repo's tree in a fresh one-commit repo (golden: the pinned one).
+fresh_copy() { # dir
+  if [ $gmode = diff ]; then
+    mkdir -p "$1" && git archive HEAD | tar -x -C "$(cd "$1" && pwd)" && (cd "$1" && git init -q && git add -A &&
+      git -c user.name=t -c user.email=t@t commit -qm init)
+  else
+    python3 rust/golden/corpus/materialize.py --fresh "$1" >/dev/null
+  fi
+}
+# A generated random list: made now (diff, record; record also stores it),
+# or read back from the golden (check).
+randlist() { # golden-name out-file generator args...
+  local gname=$1 out=$2; shift 2
+  if [ $gmode = check ]; then python3 $G get "$gd/$gname" list text > "$out"; return; fi
+  "$@" > "$out" || return 1
+  [ $gmode = record ] || return 0
+  # Comment lines name the corpus's scratch path: <corpus> there.
+  python3 -c 'import sys; c = sys.argv[1].encode(); sys.stdout.buffer.write(b"".join(
+    l.replace(c, b"<corpus>") if l.startswith(b"#") else l for l in open(sys.argv[2], "rb").readlines()))' \
+    "$3" "$out" > "$out.golden" || return 1  # $3: the corpus (python3 <gen> <corpus> ...)
+  python3 $G begin "$gd/$gname" && python3 $G put "$gd/$gname" list text=@"$out.golden" && python3 $G close "$gd/$gname"
+}
+repo=.
+if [ $gmode != diff ]; then repo=$T/rnav; rm -rf "$repo"; python3 rust/golden/corpus/materialize.py --fresh "$repo" >/dev/null || bad "materialize"; fi
+
 step "1. rsdiff on this repo, separate homes"
-RSDIFF_TMP=$T/rsdiff-sep scripts/rsdiff . rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (separate homes)"
+RSDIFF_GOLDEN=$gd/rnav-sep.txt RSDIFF_TMP=$T/rsdiff-sep scripts/rsdiff "$repo" rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (separate homes)"
 step "1. rsdiff on this repo, one shared home"
-RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-shared scripts/rsdiff . rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (shared home)"
+RSDIFF_GOLDEN=$gd/rnav-shared.txt RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-shared scripts/rsdiff "$repo" rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (shared home)"
 step "1. rsdiff on the synthetic corpus"
-rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_TMP=$T/rsdiff-synth scripts/rsdiff "$T/synth" rust/rsdiff/synthetic.txt rust/rsdiff/platform.txt \
+gitpin rust/rsdiff/mkcorpus.sh "$T/synth" >/dev/null && RSDIFF_GOLDEN=$gd/synth.txt RSDIFF_TMP=$T/rsdiff-synth scripts/rsdiff "$T/synth" rust/rsdiff/synthetic.txt rust/rsdiff/platform.txt \
   rust/rsdiff/bytepaths.txt || bad "rsdiff (synthetic)"
 
 step "1. rsdiff orient/focus on this repo (fixed lists and $((40 * cases)) random files)"
-python3 rust/rsdiff/gen_readcmd.py . $((40 * cases)) "$seed" > "$T/readcmd-random.txt" || bad "gen_readcmd"
-RSDIFF_TMP=$T/rsdiff-readcmd scripts/rsdiff . rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-rnav.txt "$T/readcmd-random.txt" ||
+randlist readcmd-random.txt "$T/readcmd-random.txt" python3 rust/rsdiff/gen_readcmd.py "$repo" $((40 * cases)) "$seed" || bad "gen_readcmd"
+RSDIFF_GOLDEN=$gd/readcmd-rnav.txt RSDIFF_TMP=$T/rsdiff-readcmd scripts/rsdiff "$repo" rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-rnav.txt "$T/readcmd-random.txt" ||
   bad "rsdiff orient/focus (this repo)"
 step "1. rsdiff orient/focus on the readcmd corpus (edges; a 32 MiB index, so edits go to the dirty tracker)"
-rust/rsdiff/mkcorpus-readcmd.sh "$T/rsyn" --big >/dev/null && RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" \
+gitpin rust/rsdiff/mkcorpus-readcmd.sh "$T/rsyn" --big >/dev/null && RSDIFF_GOLDEN=$gd/readcmd-synth.txt RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" \
   rust/rsdiff/readcmd.txt rust/rsdiff/readcmd-synthetic.txt rust/rsdiff/readcmd-dirty.txt rust/rsdiff/bytepaths.txt || bad "rsdiff orient/focus (readcmd corpus)"
 step "1. rsdiff orient/focus, random over the readcmd corpus (odd names included)"
-(cd "$T/rsyn" && git add -A . >/dev/null 2>&1 && git -c user.name=t -c user.email=t@t commit -qm odd >/dev/null 2>&1); true
-python3 rust/rsdiff/gen_readcmd.py "$T/rsyn" $((40 * cases)) "$seed" > "$T/readcmd-random-rsyn.txt" || bad "gen_readcmd (readcmd corpus)"
-RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" "$T/readcmd-random-rsyn.txt" || bad "rsdiff orient/focus (readcmd corpus, random)"
+(cd "$T/rsyn" && git add -A . >/dev/null 2>&1 && gitpin git -c user.name=t -c user.email=t@t commit -qm odd >/dev/null 2>&1); true
+randlist readcmd-random-synth.txt "$T/readcmd-random-rsyn.txt" python3 rust/rsdiff/gen_readcmd.py "$T/rsyn" $((40 * cases)) "$seed" || bad "gen_readcmd (readcmd corpus)"
+RSDIFF_GOLDEN=$gd/readcmd-synth-random.txt RSDIFF_TMP=$T/rsdiff-rsyn scripts/rsdiff "$T/rsyn" "$T/readcmd-random-rsyn.txt" || bad "rsdiff orient/focus (readcmd corpus, random)"
 
 step "1. rsdiff mutations (index-driven search vs the walk), separate and shared homes"
 for mode in sep shared; do
-  m=$T/mut-$mode; mkdir -p "$m" && git archive HEAD | tar -x -C "$(cd "$m" && pwd)" && (cd "$m" && git init -q && git add -A &&
-    git -c user.name=t -c user.email=t@t commit -qm init) || { bad "mutations setup"; continue; }
+  m=$T/mut-$mode; fresh_copy "$m" || { bad "mutations setup"; continue; }
   sh=""; [ $mode = shared ] && sh=1
-  RSDIFF_SHARED=$sh RNAV_RS_WALKCHECK=1 RSDIFF_TMP=$T/rsdiff-mut-$mode scripts/rsdiff "$m" rust/rsdiff/mutations.txt || bad "rsdiff (mutations, $mode)"
+  RSDIFF_GOLDEN=$gd/mutations-$mode.txt RSDIFF_SHARED=$sh RNAV_RS_WALKCHECK=1 RSDIFF_TMP=$T/rsdiff-mut-$mode scripts/rsdiff "$m" rust/rsdiff/mutations.txt || bad "rsdiff (mutations, $mode)"
 done
 
 # refs runs natively on every OS (refscmd.rs is on gopath.rs).
 step "1. rsdiff refs on this repo (fixed lists and $((100 * cases)) random commands), separate and shared homes"
-python3 rust/rsdiff/gen_refs.py . $((100 * cases)) "$seed" > "$T/refs-random.txt" || bad "gen_refs"
-RSDIFF_TMP=$T/rsdiff-refs scripts/rsdiff . rust/rsdiff/refs.txt rust/rsdiff/refs-rnav.txt "$T/refs-random.txt" ||
+randlist refs-random.txt "$T/refs-random.txt" python3 rust/rsdiff/gen_refs.py "$repo" $((100 * cases)) "$seed" || bad "gen_refs"
+RSDIFF_GOLDEN=$gd/refs-rnav.txt RSDIFF_TMP=$T/rsdiff-refs scripts/rsdiff "$repo" rust/rsdiff/refs.txt rust/rsdiff/refs-rnav.txt "$T/refs-random.txt" ||
   bad "rsdiff refs (this repo)"
-RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-refs-shared scripts/rsdiff . rust/rsdiff/refs-rnav.txt || bad "rsdiff refs (shared home)"
+RSDIFF_GOLDEN=$gd/refs-rnav-shared.txt RSDIFF_SHARED=1 RSDIFF_TMP=$T/rsdiff-refs-shared scripts/rsdiff "$repo" rust/rsdiff/refs-rnav.txt || bad "rsdiff refs (shared home)"
 step "1. rsdiff refs on the refs corpus (every classifier language, edits, an unreadable root)"
-rust/rsdiff/mkcorpus-refs.sh "$T/refsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-refsyn scripts/rsdiff "$T/refsyn" \
+gitpin rust/rsdiff/mkcorpus-refs.sh "$T/refsyn" >/dev/null && RSDIFF_GOLDEN=$gd/refs-synth.txt RSDIFF_TMP=$T/rsdiff-refsyn scripts/rsdiff "$T/refsyn" \
   rust/rsdiff/refs.txt rust/rsdiff/refs-synthetic.txt rust/rsdiff/bytepaths.txt || bad "rsdiff refs (refs corpus)"
 chmod 755 "$T/refsyn" 2>/dev/null
 
@@ -152,13 +190,23 @@ td=rust/crates/rnav/testdata
 go run ./tools/winpathdump < $td/winpath.in | cmp - $td/winpath.golden || bad "winpath.golden is stale (go run ./tools/winpathdump)"
 go run ./tools/winpathdump -unix < $td/winpath.in | cmp - $td/unixpath.golden || bad "unixpath.golden is stale (go run ./tools/winpathdump -unix)"
 step "2. index writer: rsdiff-index (full and trigram half), rs-writer-ticks"
-scripts/rsdiff-index . || bad "rsdiff-index (full, this repo)"
-scripts/rsdiff-index "$T/synth" || bad "rsdiff-index (full, synthetic)"
-scripts/rsdiff-index --trigram-only . || bad "rsdiff-index (trigram half)"
+if [ $gmode = diff ]; then
+  scripts/rsdiff-index . || bad "rsdiff-index (full, this repo)"
+  scripts/rsdiff-index "$T/synth" || bad "rsdiff-index (full, synthetic)"
+  scripts/rsdiff-index --trigram-only . || bad "rsdiff-index (trigram half)"
+else
+  # Fresh corpora with fixed mtimes (the index stores them).
+  rm -rf "$T/idx"; mkdir -p "$T/idx"
+  python3 rust/golden/corpus/materialize.py --fresh "$T/idx/rnav" >/dev/null || bad "materialize (index)"
+  gitpin rust/rsdiff/mkcorpus.sh "$T/idx/synth" >/dev/null && python3 rust/golden/corpus/fixmtimes.py "$T/idx/synth" || bad "synthetic corpus (index)"
+  ig=rsdiff-index/$golden_os
+  RSDIFF_INDEX_GOLDEN=$ig/rnav-full.txt scripts/rsdiff-index "$T/idx/rnav" || bad "rsdiff-index (full, this repo)"
+  RSDIFF_INDEX_GOLDEN=$ig/synth-full.txt scripts/rsdiff-index "$T/idx/synth" || bad "rsdiff-index (full, synthetic)"
+  RSDIFF_INDEX_GOLDEN=$ig/rnav-trigram.txt scripts/rsdiff-index --trigram-only "$T/idx/rnav" || bad "rsdiff-index (trigram half)"
+fi
 # tar -C as the shell spells the dir (Git Bash: /d/a/_temp/..., not
 # D:\a\_temp/...): GNU tar reads a leading "D:" as a remote host.
-mkdir -p "$T/ticks" && git archive HEAD | tar -x -C "$(cd "$T/ticks" && pwd)" && (cd "$T/ticks" && git init -q && git add -A &&
-  git -c user.name=t -c user.email=t@t commit -qm init) || bad "rs-writer-ticks setup"
+rm -rf "$T/ticks"; fresh_copy "$T/ticks" || bad "rs-writer-ticks setup"
 python3 scripts/rs-writer-ticks --go "$T/rnav-go$exe" --deep --rounds $((4 * cases)) --seed "$seed" "$T/ticks" || bad "rs-writer-ticks"
 
 if [ $native = 1 ]; then
@@ -225,9 +273,11 @@ RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editrepo" rust/rsdiff/
 python3 scripts/rs-edit-crash "$T/rnav-go$exe" "$RNAV_RS" --kills $((10 * cases)) --scratch "$T/crash" || bad "rs-edit-crash"
 RNAV_E2E_RUST=$RNAV_RS go test -count=1 -run 'TestConcurrent' . || bad "concurrency e2e, Go and Rust interleaved"
 step "7. changed: this repo's history (fixed list and $((40 * cases)) random), the synthetic history corpus"
-python3 rust/rsdiff/gen_changed.py . $((40 * cases)) "$seed" > "$T/changed-random.txt" || bad "gen_changed"
-RSDIFF_TMP=$T/rsdiff-changed scripts/rsdiff . rust/rsdiff/changed-rnav.txt "$T/changed-random.txt" || bad "rsdiff changed (this repo)"
-rust/rsdiff/mkcorpus-changed.sh "$T/chg" >/dev/null && RSDIFF_TMP=$T/rsdiff-chg scripts/rsdiff "$T/chg" \
+hist=.
+if [ $gmode != diff ]; then hist=$T/hist/rnav; rm -rf "$hist"; python3 rust/golden/corpus/materialize.py --history "$hist" >/dev/null || bad "materialize --history"; fi
+randlist changed-random.txt "$T/changed-random.txt" python3 rust/rsdiff/gen_changed.py "$hist" $((40 * cases)) "$seed" || bad "gen_changed"
+RSDIFF_GOLDEN=$gd/changed-rnav.txt RSDIFF_TMP=$T/rsdiff-changed scripts/rsdiff "$hist" rust/rsdiff/changed-rnav.txt "$T/changed-random.txt" || bad "rsdiff changed (this repo)"
+gitpin rust/rsdiff/mkcorpus-changed.sh "$T/chg" >/dev/null && RSDIFF_GOLDEN=$gd/changed-synth.txt RSDIFF_TMP=$T/rsdiff-chg scripts/rsdiff "$T/chg" \
   rust/rsdiff/changed-synthetic.txt rust/rsdiff/bytepaths-changed.txt || bad "rsdiff changed (synthetic history)"
 step "7. verify: fixtures (stdout, stderr, exit, work tree, RNAV_HOME); --save under kill -9 and races"
 python3 rust/rsdiff/verify_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scratch "$T/verify" \

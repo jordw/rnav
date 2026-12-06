@@ -1,0 +1,340 @@
+=== list
+-- text 8587
+focus c/server.c
+focus c/server.c:10
+focus c/server.c:4
+focus c/server.c:24
+focus c/server.c:11-40
+focus --pad 7 c/server.c:11-40
+focus c/server.c:999999-1000005
+focus cpp/server.cpp
+focus cpp/server.cpp:20
+focus cpp/server.cpp:19
+focus cpp/server.cpp:32
+focus cpp/server.cpp:28-57
+focus --pad 7 cpp/server.cpp:28-57
+focus cpp/server.cpp:nosuchsymbolzz
+focus cs/Server.cs
+focus cs/Server.cs:24
+focus cs/Server.cs:13
+focus cs/Server.cs:14
+focus cs/Server.cs:6-26
+focus --pad 6 cs/Server.cs:6-26
+focus cs/Server.cs:999999
+focus rb/show.html.erb
+focus rb/show.html.erb:6
+focus rb/show.html.erb:13
+focus rb/show.html.erb:12
+focus rb/show.html.erb:8-6
+focus --pad 8 rb/show.html.erb:8-6
+focus rb/show.html.erb:0
+focus $'odd/d\xffir/inner.go'
+focus $'odd/d\xffir/inner.go:13'
+focus $'odd/d\xffir/inner.go:6'
+focus $'odd/d\xffir/inner.go:6'
+focus $'odd/d\xffir/inner.go:9-20'
+focus --pad 1 $'odd/d\xffir/inner.go:9-20'
+focus $'odd/d\xffir/inner.go:'
+focus c/server.h
+focus c/server.h:8
+focus c/server.h:13
+focus c/server.h:17
+focus c/server.h:12-45
+focus --pad 6 c/server.h:12-45
+focus c/server.h.missing:x
+focus java/Server.java
+focus java/Server.java:20
+focus java/Server.java:1
+focus java/Server.java:13
+focus java/Server.java:17-22
+focus --pad 4 java/Server.java:17-22
+focus java/Server.java:1-
+focus js/util.js
+focus js/util.js:6
+focus js/util.js:10
+focus js/util.js:9
+focus js/util.js:2-31
+focus --pad 7 js/util.js:2-31
+focus js/util.js.missing:x
+focus kt/Server.kt
+focus kt/Server.kt:1
+focus kt/Server.kt:18
+focus kt/Server.kt:18
+focus kt/Server.kt:11-37
+focus --pad 1 kt/Server.kt:11-37
+focus kt/Server.kt:
+focus lua/mod.lua
+focus lua/mod.lua:6
+focus lua/mod.lua:3
+focus lua/mod.lua:18
+focus lua/mod.lua:13-26
+focus --pad 1 lua/mod.lua:13-26
+focus lua/mod.lua:999999
+focus php/Server.php
+@php focus Server.php
+@php focus Server.php:1-5
+focus php/Server.php:1
+focus php/Server.php:25
+focus php/Server.php:25
+focus php/Server.php:9-21
+focus --pad 5 php/Server.php:9-21
+focus php/Server.php:999999
+focus $'odd/\x80lead.py'
+@odd focus $'\x80lead.py'
+@odd focus $'\x80lead.py:1-5'
+focus $'odd/\x80lead.py:5'
+focus $'odd/\x80lead.py:2'
+focus $'odd/\x80lead.py:3'
+focus $'odd/\x80lead.py:3-16'
+focus --pad 3 $'odd/\x80lead.py:3-16'
+focus $'odd/\x80lead.py:-3'
+focus rb/server.rb
+focus rb/server.rb:23
+focus rb/server.rb:11
+focus rb/server.rb:16
+focus rb/server.rb:16-20
+focus --pad 1 rb/server.rb:16-20
+focus rb/server.rb:-3
+focus rs/lib.rs
+focus rs/lib.rs:7
+focus rs/lib.rs:9
+focus rs/lib.rs:4
+focus rs/lib.rs:9-38
+focus --pad 4 rs/lib.rs:9-38
+focus rs/lib.rs:nosuchsymbolzz
+focus scala/Server.scala
+focus scala/Server.scala:8
+focus scala/Server.scala:1
+focus scala/Server.scala:13
+focus scala/Server.scala:5-4
+focus --pad 3 scala/Server.scala:5-4
+focus scala/Server.scala.missing:x
+focus swift/Server.swift
+focus swift/Server.swift:18
+focus swift/Server.swift:27
+focus swift/Server.swift:8
+focus swift/Server.swift:21-51
+focus --pad 8 swift/Server.swift:21-51
+focus swift/Server.swift:
+focus ts/app.ts
+@ts focus app.ts
+@ts focus app.ts:1-5
+focus ts/app.ts:22
+focus ts/app.ts:19
+focus ts/app.ts:26
+focus ts/app.ts:11-50
+focus --pad 7 ts/app.ts:11-50
+focus ts/app.ts:0
+focus yml/config.yaml
+@yml focus config.yaml
+@yml focus config.yaml:1-5
+focus yml/config.yaml:4
+focus yml/config.yaml:1
+focus yml/config.yaml:5
+focus yml/config.yaml:1-2
+focus --pad 5 yml/config.yaml:1-2
+focus yml/config.yaml:-3
+focus yml/deploy.yml
+focus yml/deploy.yml:9
+focus yml/deploy.yml:5
+focus yml/deploy.yml:1
+focus yml/deploy.yml:18-17
+focus --pad 4 yml/deploy.yml:18-17
+focus yml/deploy.yml:nosuchsymbolzz
+focus zig/main.zig
+focus zig/main.zig:25
+focus zig/main.zig:23
+focus zig/main.zig:20
+focus zig/main.zig:17-16
+focus --pad 7 zig/main.zig:17-16
+focus zig/main.zig:
+focus 'go/[x].go'
+focus 'go/[x].go:7'
+focus 'go/[x].go:4'
+focus 'go/[x].go:8'
+focus 'go/[x].go:1-40'
+focus --pad 7 'go/[x].go:1-40'
+focus 'go/[x].go:-3'
+focus js/min.js
+@js focus min.js
+@js focus min.js:1-5
+focus js/min.js:5
+focus js/min.js:7
+focus js/min.js:4
+focus js/min.js:2-0
+focus --pad 3 js/min.js:2-0
+focus js/min.js:
+focus 'odd/􏽁dir/􏿿.py'
+focus 'odd/􏽁dir/􏿿.py:10'
+focus 'odd/􏽁dir/􏿿.py:13'
+focus 'odd/􏽁dir/􏿿.py:3'
+focus 'odd/􏽁dir/􏿿.py:6-30'
+focus --pad 4 'odd/􏽁dir/􏿿.py:6-30'
+focus 'odd/􏽁dir/􏿿.py:-3'
+focus $'odd/d\xffir/deeper/x.rb'
+focus $'odd/d\xffir/deeper/x.rb:9'
+focus $'odd/d\xffir/deeper/x.rb:6'
+focus $'odd/d\xffir/deeper/x.rb:11'
+focus $'odd/d\xffir/deeper/x.rb:5-33'
+focus --pad 4 $'odd/d\xffir/deeper/x.rb:5-33'
+focus $'odd/d\xffir/deeper/x.rb:999999'
+focus go/untracked.go
+@go focus untracked.go
+@go focus untracked.go:1-5
+focus go/untracked.go:3
+focus go/untracked.go:3
+focus go/untracked.go:9
+focus go/untracked.go:2-16
+focus --pad 6 go/untracked.go:2-16
+focus go/untracked.go:nosuchsymbolzz
+focus py/models.py
+focus py/models.py:22
+focus py/models.py:22
+focus py/models.py:8
+focus py/models.py:10-22
+focus --pad 8 py/models.py:10-22
+focus py/models.py:5-2
+focus $'odd/mix\xf4\x8f\xbd\x81\xff.go'
+focus $'odd/mix\xf4\x8f\xbd\x81\xff.go:11'
+focus $'odd/mix\xf4\x8f\xbd\x81\xff.go:2'
+focus $'odd/mix\xf4\x8f\xbd\x81\xff.go:14'
+focus $'odd/mix\xf4\x8f\xbd\x81\xff.go:2-23'
+focus --pad 3 $'odd/mix\xf4\x8f\xbd\x81\xff.go:2-23'
+focus $'odd/mix\xf4\x8f\xbd\x81\xff.go:5-2'
+focus go/sub/sub.go
+focus go/sub/sub.go:7
+focus go/sub/sub.go:2
+focus go/sub/sub.go:10
+focus go/sub/sub.go:5-16
+focus --pad 2 go/sub/sub.go:5-16
+focus go/sub/sub.go:-3
+focus go/a:b.go
+focus go/a:b.go:9
+focus go/a:b.go:2
+focus go/a:b.go:8
+focus go/a:b.go:3-6
+focus --pad 1 go/a:b.go:3-6
+focus go/a:b.go:-3
+focus ./go/nonl.go
+focus go/nonl.go:2
+focus go/nonl.go:7
+focus go/nonl.go:2
+focus go/nonl.go:1-10
+focus --pad 4 go/nonl.go:1-10
+focus go/nonl.go:nosuchsymbolzz
+focus go/hundred.go
+@go focus hundred.go
+@go focus hundred.go:1-5
+focus go/hundred.go:22
+focus go/hundred.go:88
+focus go/hundred.go:31
+focus go/hundred.go:21-24
+focus --pad 7 go/hundred.go:21-24
+focus go/hundred.go:1-
+focus go/server.go
+focus go/server.go:19
+focus go/server.go:36
+focus go/server.go:17
+focus go/server.go:31-48
+focus --pad 2 go/server.go:31-48
+focus go/server.go:
+focus $'odd/caf\xff.go'
+@odd focus $'caf\xff.go'
+@odd focus $'caf\xff.go:1-5'
+focus $'odd/caf\xff.go:1'
+focus $'odd/caf\xff.go:10'
+focus $'odd/caf\xff.go:11'
+focus $'odd/caf\xff.go:8-30'
+focus --pad 6 $'odd/caf\xff.go:8-30'
+focus $'odd/caf\xff.go:1-'
+focus '../rsyn/sp ace/s p.go'
+focus 'sp ace/s p.go:8'
+focus 'sp ace/s p.go:2'
+focus 'sp ace/s p.go:5'
+focus 'sp ace/s p.go:2-38'
+focus --pad 8 'sp ace/s p.go:2-38'
+focus 'sp ace/s p.go:+4'
+focus go/hundred1.go
+focus go/hundred1.go:40
+focus go/hundred1.go:26
+focus go/hundred1.go:32
+focus go/hundred1.go:47-49
+focus --pad 5 go/hundred1.go:47-49
+focus go/hundred1.go:999999
+focus go/empty.go
+focus go/empty.go:6
+focus go/empty.go:5
+focus go/empty.go:6
+focus go/empty.go:1-12
+focus --pad 7 go/empty.go:1-12
+focus go/empty.go:-3
+focus ./go/crlf.go
+@go focus crlf.go
+@go focus crlf.go:1-5
+focus go/crlf.go:10
+focus go/crlf.go:8
+focus go/crlf.go:11
+focus go/crlf.go:2-33
+focus --pad 2 go/crlf.go:2-33
+focus go/crlf.go:
+focus go/latin1.go
+focus go/latin1.go:13
+focus go/latin1.go:3
+focus go/latin1.go:9
+focus go/latin1.go:9-10
+focus --pad 2 go/latin1.go:9-10
+focus go/latin1.go:0
+focus odd/plain.go
+focus odd/plain.go:12
+focus odd/plain.go:16
+focus odd/plain.go:16
+focus odd/plain.go:3-6
+focus --pad 6 odd/plain.go:3-6
+focus odd/plain.go:999999
+focus go/link.go
+focus go/link.go:12
+focus go/link.go:10
+focus go/link.go:10
+focus go/link.go:21-37
+focus --pad 2 go/link.go:21-37
+focus go/link.go:999999-1000005
+focus Makefile
+focus Makefile:3
+focus Makefile:4
+focus Makefile:3
+focus Makefile:3-2
+focus --pad 6 Makefile:3-2
+focus Makefile:nosuchsymbolzz
+focus noise/n22.txt
+focus noise/n22.txt:13775
+focus noise/n22.txt:15458
+focus noise/n22.txt:12226
+focus noise/n22.txt:16170-16180
+focus --pad 3 noise/n22.txt:16170-16180
+focus noise/n22.txt:-3
+focus noise/n02.txt
+@noise focus n02.txt
+@noise focus n02.txt:1-5
+focus noise/n02.txt:11712
+focus noise/n02.txt:14125
+focus noise/n02.txt:10941
+focus noise/n02.txt:4052-4065
+focus --pad 2 noise/n02.txt:4052-4065
+focus noise/n02.txt.missing:x
+focus noise/n07.txt
+focus noise/n07.txt:8870
+focus noise/n07.txt:7200
+focus noise/n07.txt:13948
+focus noise/n07.txt:8816-8842
+focus --pad 1 noise/n07.txt:8816-8842
+focus noise/n07.txt:1-
+orient --in noise --kind method
+orient --glob '*.ts' --in noise
+orient --in php --kind function
+orient --glob '**/*.rb' --in php
+orient --in rs --kind function
+orient --glob '*_test.go' --in rs
+orient --in ts --kind class
+orient --glob '*/*' --in ts
+
+
