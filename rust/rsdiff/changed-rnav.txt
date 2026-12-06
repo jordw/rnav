@@ -14,11 +14,11 @@ changed --since HEAD~5
 changed --since HEAD~20 --in rust
 changed --since HEAD~20 --in rust --json
 changed --since HEAD~20 --in internal/dispatch
-changed "$(git rev-list --max-parents=0 HEAD | tail -1)"
-changed "$(git rev-list --max-parents=0 HEAD | tail -1)" --json
-changed "$(git rev-list --merges -1 HEAD)"
-changed "$(git rev-list --merges -1 HEAD)" --json
-changed "$(git rev-list --merges -1 HEAD)^2"
+changed "$(git -C "$corpus" rev-list --max-parents=0 HEAD | tail -1)"
+changed "$(git -C "$corpus" rev-list --max-parents=0 HEAD | tail -1)" --json
+changed "$(git -C "$corpus" rev-list --merges -1 HEAD)"
+changed "$(git -C "$corpus" rev-list --merges -1 HEAD)" --json
+changed "$(git -C "$corpus" rev-list --merges -1 HEAD)^2"
 @rust changed --since HEAD~3 --in .
 @rust/crates/rnav/src changed HEAD~30..HEAD --in ../../..
 @internal/dispatch changed HEAD~30..HEAD --in .

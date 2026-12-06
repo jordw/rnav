@@ -19,7 +19,7 @@ import glob, os, re, subprocess, sys
 
 MOVES = [("rust/Cargo.toml", "Cargo.toml"), ("rust/Cargo.lock", "Cargo.lock"), ("rust/rustfmt.toml", "rustfmt.toml"),
          ("rust/crates", "crates"), ("rust/golden", "golden"), ("rust/rsdiff", "harness"),
-         ("rust/README.md", "docs/port/README.md")]
+         ("rust/README.md", "docs/port/README.md"), ("rust/GO-TESTS.md", "docs/port/GO-TESTS.md")]
 MOVES += [(p, "docs/port/" + os.path.basename(p)) for p in sorted(glob.glob("rust/SPIKE-*.md"))]
 MOVES += [(p, "bench/" + os.path.basename(p)) for p in sorted(glob.glob("rust/bench_*.py"))]
 
@@ -35,6 +35,7 @@ PATHS = [
     (r"(?<![\w./-])rust/rsdiff\b", "harness"),
     (r"(?<![\w./-])rust/target\b", "target"),
     (r"(?<![\w./-])rust/README\.md", "docs/port/README.md"),
+    (r"(?<![\w./-])rust/GO-TESTS\.md", "docs/port/GO-TESTS.md"),
     (r"(?<![\w./-])rust/(SPIKE-[\w-]+\.md)", r"docs/port/\1"),
     (r"(?<![\w./-])rust/(bench_\w+\.py)", r"bench/\1"),
     (r"(?<![\w./-])rust/Cargo\.(toml|lock)", r"Cargo.\1"),
@@ -46,11 +47,20 @@ PATHS = [
 # paths name files of the pinned corpus (rnav at PIN, old layout), so they
 # are never rewritten either; nor is any line marked `relayout:keep` (a path
 # into the pinned corpus inside a script).
-SKIP = re.compile(r"^(golden/(?!.*\.(py|md)$)|harness/[^/]+\.txt$|crates/[^/]+/testdata/|docs/history\.md|CHANGELOG\.md|crates/editcore/leanto/)")
+SKIP = re.compile(r"^(scripts/remove-go|golden/(?!.*\.(py|md)$)|harness/[^/]+\.txt$|crates/[^/]+/testdata/|docs/history\.md|CHANGELOG\.md|crates/editcore/leanto/)")
 
 # Per-file fixes for relative climbs to the root, one level shorter now:
 # (file, old, new). Filled in from the dry run (scripts/remove-go --dry-run).
 CLIMBS = [
+    ("crates/editcore/difftest/core_diff.py", '"..", "..", "..", "golden"', '"..", "..", "golden"'),
+    ("crates/editcore/difftest/oracle.py", '"..", "..", "..", "rsdiff"', '"..", "..", "harness"'),
+    ("crates/editcore/difftest/oracle.py", '"..", "..", "..", "golden"', '"..", "..", "golden"'),
+    ("crates/editcore/gen.sh", 'root="$(cd "$here/../../.." && pwd)"', 'root="$(cd "$here/../.." && pwd)"'),
+    ("crates/parsers/diff.sh", 'top=$(cd "$here/../../.." && pwd)', 'top=$(cd "$here/../.." && pwd)'),
+    ("crates/refs/diff.sh", 'repo=$(cd "$here/../../.." && pwd)', 'repo=$(cd "$here/../.." && pwd)'),
+    ("crates/rnav/build.rs", 'manifest.join("../../..")', 'manifest.join("../..")'),
+    ("crates/rnav/src/front.rs", '"/../../../help"', '"/../../help"'),
+    ("harness/front_diff.py", "ROOT = os.path.dirname(os.path.dirname(HERE))", "ROOT = os.path.dirname(HERE)"),
 ]
 
 

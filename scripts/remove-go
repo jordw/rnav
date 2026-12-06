@@ -88,7 +88,11 @@ rmlist=(main.go go.mod go.sum internal tools
   experiments/go.mod experiments/vote experiments/callgraph experiments/rust
   rust/rsdiff/set_seeds.go scripts/gen-editcore.sh scripts/handoff-test
   rust/crates/rnav/tests/handoff.rs rust/crates/rnav/examples/handoff_probe.rs
-  .github/workflows/rust.yml)
+  .github/workflows/rust.yml
+  rust/bench_changed.py rust/bench_edit.py rust/bench_files.py rust/bench_readcmd.py rust/bench_writer.py
+  rust/crates/parsers/bench.sh rust/crates/editcore/bench scripts/classify-diff)
+# (the benches timed Go against Rust: SPIKE-*.md keep their numbers;
+# classify-diff drove Go tests of internal/refs against real lexers)
 # experiments/rust is the Go-vs-Rust spike (Go benches and the Rust code they
 # measured): its memo moves to docs/port/ with the other port logs.
 if [ -f experiments/rust/MEMO.md ]; then mkdir -p docs/port && git mv -k experiments/rust/MEMO.md docs/port/SPIKE-0-memo.md; fi
@@ -122,24 +126,28 @@ if [ $relayout = 1 ]; then python3 "$d/relayout.py"; fi
 git rm -r -q scripts/remove-go scripts/remove-go.d
 git add -A .
 
-# --- 8. audit
+# --- 8. audit: what still names Go the implementation (history excluded:
+# docs/port/, docs/history.md, CHANGELOG.md). Go the language (`go vet`,
+# .go files, go.mod as a project marker) is a feature and not listed.
 python3 - <<'PY'
 import re, subprocess
 files = subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.split()
-pat = re.compile(r"\b(go build|go test|go run|go vet|go env|go install|golang|rnav-go|RNAV_GO\b|RNAV_RS_NATIVE|setup-go|go\.mod|go\.sum|internal/|\.go\b)")
-hits = {}
+pat = re.compile(r"(\bgo (?:build|test|run|env|install)\b|golang\.org|rnav-go|\bRNAV_GO\b|RNAV_RS_NATIVE|RNAV_FROM_RS|setup-go|handofflog|\binternal/[a-z]|\btools/(?:rsoracle|setdump|coredump|golowerdump|winpathdump|isprintdump|handofflog))")
+skip = re.compile(r"^(golden/|rust/golden/|docs/port/|docs/history\.md|CHANGELOG\.md)|/testdata/|\.(lock|xz|bundle|tar)$")
+per = {}
 for f in files:
-    if f.startswith(("golden/", "rust/golden/")) or "/testdata/" in f or f.endswith((".lock", ".xz", ".bundle", ".tar")):
+    if skip.search(f):
         continue
     try:
         for i, ln in enumerate(open(f, encoding="utf-8", errors="replace"), 1):
             for m in pat.finditer(ln):
-                hits.setdefault(m.group(1), []).append(f"{f}:{i}")
+                per.setdefault(f, []).append((i, m.group(1)))
     except (IsADirectoryError, FileNotFoundError):
         pass
-print("remove-go: 8. audit (Go mentions left; `go vet`, `.go`, go.mod are expected where they are the Go language as a feature):")
-for k in sorted(hits, key=lambda k: -len(hits[k])):
-    v = hits[k]
-    print(f"  {k!r}: {len(v)}  e.g. {', '.join(v[:4])}")
+n = sum(len(v) for v in per.values())
+print(f"remove-go: 8. audit: {n} mentions of Go the implementation in {len(per)} files (history docs excluded):")
+for f in sorted(per, key=lambda f: -len(per[f])):
+    v = per[f]
+    print(f"  {f}: {len(v)}  ({', '.join(sorted({k for _, k in v}))[:100]}; first line {v[0][0]})")
 PY
 say "done: review \`git status\` and commit"
