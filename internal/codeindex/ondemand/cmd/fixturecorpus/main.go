@@ -25,6 +25,8 @@ func main() {
 	mutants := flag.Int("mutants", 10, "mutants per fixture")
 	from := flag.String("from", "", "file listing source files to use whole (with -sample) instead of Go test literals")
 	sample := flag.Int("sample", 200, "with -from: how many of the listed files (every k-th)")
+	extList := flag.String("exts", "", "comma-separated extensions to write each input as, instead of the parsers' set (step 3: the classifier's)")
+	alpha := flag.String("alpha", "", "extra bytes for the mutation alphabet")
 	flag.Parse()
 	var lits [][]byte
 	seen := map[string]bool{}
@@ -67,8 +69,12 @@ func main() {
 	exts = append(exts, ".lua", ".yaml")
 	exts = append(exts, ".cs", ".swift", ".php")
 	exts = append(exts, ".cpp", ".zig", ".rs") // step 1a
+	if *extList != "" {
+		exts = strings.Split(*extList, ",")
+	}
 	rng := rand.New(rand.NewSource(1))
 	alphabet := []byte("{}()[]<>/*\"'`\\\n\r\t =;:,.@#$!?|&+-_aZ9\xc3\xa9\xff")
+	alphabet = append(alphabet, *alpha...)
 	n := 0
 	write := func(data []byte) {
 		for _, e := range exts {

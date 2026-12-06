@@ -13,6 +13,7 @@ path = "src/main.rs"
 regex = "1"
 sha2 = "0.10"
 parsers = { path = "../parsers" }
+refs = { path = "../refs" }
 memchr = "2"
 
 # The index is mapped on Unix and read on Windows (src/fsx.rs).

@@ -16,9 +16,11 @@ mod gopath;
 mod goregex;
 mod handoff;
 mod index;
+mod loops;
 mod oracle;
 #[cfg(unix)]
 mod readcmd;
+mod refscmd;
 #[cfg(unix)]
 mod signature;
 #[cfg(unix)]
@@ -98,6 +100,14 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
                 ),
             }
         }
+        // refs (refscmd.rs, every OS); None: a case this port hands to Go.
+        b"refs" => match refscmd::run(raw[1..].to_vec()) {
+            Some((out, code)) => {
+                o = out;
+                code
+            }
+            None => handoff::hand_off(&args_os(&raw)),
+        },
         // Test hook for scripts/rsdiff-index: a full trigram-only build into a
         // scratch dir, as Go's tools/rsoracle -index (no symbols).
         b"__build-index" if raw.len() == 3 => {
@@ -130,6 +140,22 @@ fn native_main(args: Vec<std::ffi::OsString>) -> ! {
     write_out(std::io::stdout(), &o.stdout);
     write_out(std::io::stderr(), &o.stderr);
     std::process::exit(code);
+}
+
+/// The raw argv back as OsStrings, for a hand-off after a native start.
+fn args_os(raw: &[Vec<u8>]) -> Vec<std::ffi::OsString> {
+    raw.iter()
+        .map(|a| {
+            #[cfg(unix)]
+            {
+                <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(a.clone())
+            }
+            #[cfg(not(unix))]
+            {
+                std::ffi::OsString::from(String::from_utf8_lossy(a).into_owned())
+            }
+        })
+        .collect()
 }
 
 /// Writes one stream's bytes as Go's os.File does. A Windows console takes
