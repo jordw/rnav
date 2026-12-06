@@ -7,12 +7,17 @@ use refs::{classified_ranges, lang_for, scan_file, scan_file_substring, Occurren
 
 fn main() {
     let mut occ = 0usize;
+    let mut occ_max = 0usize;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "-occ" | "--occ" => {
                 occ = args[i + 1].parse().expect("-occ N");
+                i += 2;
+            }
+            "-occmax" | "--occmax" => {
+                occ_max = args[i + 1].parse().expect("-occmax N");
                 i += 2;
             }
             a if a.starts_with("-occ=") => {
@@ -22,11 +27,11 @@ fn main() {
             a => panic!("unknown arg {a}"),
         }
     }
-    let t = std::thread::Builder::new().stack_size(1 << 30).spawn(move || run(occ)).expect("thread");
+    let t = std::thread::Builder::new().stack_size(1 << 30).spawn(move || run(occ, occ_max)).expect("thread");
     t.join().expect("dump thread");
 }
 
-fn run(occ: usize) {
+fn run(occ: usize, occ_max: usize) {
     let stdin = std::io::stdin();
     let out = std::io::stdout();
     let mut w = std::io::BufWriter::with_capacity(1 << 20, out.lock());
@@ -53,7 +58,7 @@ fn run(occ: usize) {
             write!(w, "[{},{},{},{}]", r.start, r.end, r.class as u8, r.open as u8).unwrap();
         }
         w.write_all(b"]}\n").unwrap();
-        if occ > 0 {
+        if occ > 0 && (occ_max == 0 || src.len() <= occ_max) {
             let mut names = pick_names(&src, occ);
             names.push(Vec::new());
             names.push(b"zz9_absent".to_vec());

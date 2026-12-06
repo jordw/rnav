@@ -329,7 +329,16 @@ pub struct Range {
 /// classifiedRanges: one scan of src, its comment and string ranges sorted
 /// by start (and disjoint). See the module doc on stack depth.
 pub fn classified_ranges(src: &[u8], lg: &Lang) -> Vec<Range> {
-    let mut c = Classifier { src, lg, out: Vec::new(), pending: Vec::new() };
+    classified_ranges_through(src, lg, usize::MAX)
+}
+
+/// classified_ranges, stopped once the top-level scan is past byte `last`:
+/// every range that starts at or before `last` is the same as in the full
+/// scan (the scan is left to right and a range is recorded whole, to its
+/// close or EOF, before the scan moves on), so `class_of` agrees for every
+/// offset ≤ `last`. Ranges after it are left out.
+pub fn classified_ranges_through(src: &[u8], lg: &Lang, last: usize) -> Vec<Range> {
+    let mut c = Classifier { src, lg, out: Vec::new(), pending: Vec::new(), last };
     c.code(0, false);
     c.out
 }
@@ -353,6 +362,8 @@ struct Classifier<'a> {
     lg: &'a Lang,
     out: Vec<Range>,
     pending: Vec<Vec<u8>>,
+    /// Stop the top-level scan once past this offset (classified_ranges_through).
+    last: usize,
 }
 
 pub fn is_ident_byte(c: u8) -> bool {
@@ -439,6 +450,9 @@ impl Classifier<'_> {
         let n = self.src.len();
         let mut depth = 0usize;
         while i < n {
+            if !interp && i > self.last {
+                return n;
+            }
             let b = self.src[i];
             if b == b'\n' {
                 i += 1;

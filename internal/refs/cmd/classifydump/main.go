@@ -28,6 +28,7 @@ import (
 
 func main() {
 	occ := flag.Int("occ", 0, "names per file to dump occurrences for")
+	occMax := flag.Int("occmax", 0, "with -occ: skip occurrences in files larger than this many bytes (0: no limit); each hit copies its line, so a big minified file costs hits x line bytes")
 	flag.Parse()
 	w := bufio.NewWriterSize(os.Stdout, 1<<20)
 	defer w.Flush()
@@ -56,7 +57,7 @@ func main() {
 			fmt.Fprintf(w, "[%d,%d,%d,%d]", r[0], r[1], r[2], r[3])
 		}
 		w.WriteString("]}\n")
-		if *occ > 0 {
+		if *occ > 0 && (*occMax == 0 || len(src) <= *occMax) {
 			for _, n := range append(pickNames(src, *occ), "", "zz9_absent") {
 				fmt.Fprintf(w, "{\"f\":%s,\"n\":%s,\"w\":", q(p), q(n))
 				dumpOcc(w, refs.DumpScan(p, src, n, false))

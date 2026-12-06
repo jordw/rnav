@@ -231,6 +231,23 @@ impl Files {
         Ok(d)
     }
 
+    /// Parse and loop-analyse every hit file up front, in parallel (pure
+    /// per-file work; the row loop then only looks results up).
+    fn prefetch(&mut self, code: &[&Hit]) {
+        let mut seen = std::collections::HashSet::new();
+        let todo: Vec<&Hit> = code.iter().copied().filter(|h| seen.insert(h.abs.as_str())).collect();
+        type Pre = (Option<Arc<Vec<Sym>>>, Option<Arc<Vec<Loop>>>);
+        let pre: Vec<Pre> = par_big(&todo, |h| {
+            let syms = parse_file(&h.abs).map(Arc::new);
+            let lp = loops::lang(slash_base(&h.rel).as_bytes()).map(|l| Arc::new(loops::analyze(l, &h.data)));
+            (syms, lp)
+        });
+        for (h, (syms, lp)) in todo.into_iter().zip(pre) {
+            self.syms.insert(h.abs.clone(), syms);
+            self.loops.insert(h.abs.clone(), lp);
+        }
+    }
+
     /// loops.Cache.Get.
     fn loops(&mut self, abs: &str, rel: &str, data: &[u8]) -> Option<Arc<Vec<Loop>>> {
         self.loops
@@ -413,6 +430,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
         lp: Option<LoopHit>,
     }
     let mut files = Files::default();
+    files.prefetch(&code);
     let mut rows: Vec<Row> = Vec::with_capacity(code.len());
     let mut counts: HashMap<&'static str, usize> = HashMap::new();
     let (mut non_def, mut non_def_test, mut n_loop) = (0usize, 0usize, 0usize);
@@ -650,21 +668,45 @@ fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool +
         }
     });
     mark(&format!("walked and filtered: {} files to read", rels.len()));
+    let mut out: Vec<Hit> = par_big(&rels, |rel| {
+        let mut v = Vec::new();
+        scan_one(root, rel, name, &mut v);
+        v
+    })
+    .into_iter()
+    .flatten()
+    .collect();
+    out.sort_by(|a, b| {
+        a.occ
+            .class
+            .cmp(&b.occ.class)
+            .then_with(|| a.abs.as_bytes().cmp(b.abs.as_bytes()))
+            .then(a.occ.line.cmp(&b.occ.line))
+            .then(a.occ.byte.cmp(&b.occ.byte))
+    });
+    out
+}
+
+/// `f` over `items` on up to 8 threads with `PARSE_STACK` stacks (the
+/// classifier and the parsers recurse per nesting level; walked files are
+/// at most 1 MiB), results in item order. Workers share one counter; if none
+/// can start, the calling thread (1 GiB stack) does the work.
+fn par_big<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let nthreads = walk::num_cpu().clamp(1, 8);
-    let mut out: Vec<Hit> = std::thread::scope(|s| {
+    let nthreads = walk::num_cpu().clamp(1, 8).min(items.len().max(1));
+    let f = &f;
+    let mut parts: Vec<(usize, R)> = std::thread::scope(|s| {
         let hs: Vec<_> = (0..nthreads)
             .map(|_| {
-                let rels = &rels;
                 let next = &next;
                 std::thread::Builder::new().stack_size(crate::extract::PARSE_STACK).spawn_scoped(s, move || {
                     let mut v = Vec::new();
                     loop {
                         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        if i >= rels.len() {
+                        if i >= items.len() {
                             break;
                         }
-                        scan_one(root, &rels[i], name, &mut v);
+                        v.push((i, f(&items[i])));
                     }
                     v
                 })
@@ -676,24 +718,13 @@ fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool +
             started = true;
             all.extend(j.join().unwrap_or_default());
         }
-        // Workers share one counter, so one that started scans every file;
-        // if none could start, this thread (1 GiB stack) does.
         if !started {
-            for rel in &rels {
-                scan_one(root, rel, name, &mut all);
-            }
+            all.extend(items.iter().enumerate().map(|(i, t)| (i, f(t))));
         }
         all
     });
-    out.sort_by(|a, b| {
-        a.occ
-            .class
-            .cmp(&b.occ.class)
-            .then_with(|| a.abs.as_bytes().cmp(b.abs.as_bytes()))
-            .then(a.occ.line.cmp(&b.occ.line))
-            .then(a.occ.byte.cmp(&b.occ.byte))
-    });
-    out
+    parts.sort_by_key(|p| p.0);
+    parts.into_iter().map(|p| p.1).collect()
 }
 
 fn scan_one(root: &str, rel: &str, name: &[u8], v: &mut Vec<Hit>) {

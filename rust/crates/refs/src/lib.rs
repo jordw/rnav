@@ -48,7 +48,8 @@ pub fn scan_file_substring(lg: &Lang, data: &[u8], pattern: &[u8]) -> Vec<Occurr
 
 /// classify: hit offsets in one file to classified occurrences.
 pub fn classify_hits(lg: &Lang, data: &[u8], hits: &[usize]) -> Vec<Occurrence> {
-    let ranges = classified_ranges(data, lg);
+    // hits are ascending: classes up to the last one need only the prefix
+    let ranges = classify::classified_ranges_through(data, lg, hits.iter().copied().max().unwrap_or(0));
     let lines = LineTable::new(data);
     hits.iter()
         .map(|&off| {

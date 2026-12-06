@@ -5,6 +5,7 @@
 # of files dumped and the number whose dumps differ; exits 1 on any diff.
 #
 #   rust/crates/refs/diff.sh DIR...            OCC=6 (names per file, default 4)
+#   OCCMAX=<bytes>: no occurrence dump for bigger files (ranges still dumped)
 #   GO_DUMP=<binary> to use a prebuilt (e.g. coverage) Go dump.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -22,8 +23,8 @@ if [ -n "${LIST:-}" ]; then
 else
   for d in "$@"; do find "$d" -type f -not -path '*/.git/*'; done | LC_ALL=C sort > "$tmp/list"
 fi
-"$godump" -occ "$occ" < "$tmp/list" > "$tmp/go.txt"
-"$rsdump" -occ "$occ" < "$tmp/list" > "$tmp/rs.txt"
+"$godump" -occ "$occ" -occmax "${OCCMAX:-0}" < "$tmp/list" > "$tmp/go.txt"
+"$rsdump" -occ "$occ" -occmax "${OCCMAX:-0}" < "$tmp/list" > "$tmp/rs.txt"
 files=$(wc -l < "$tmp/list" | tr -d ' ')
 lines=$(wc -l < "$tmp/go.txt" | tr -d ' ')
 if cmp -s "$tmp/go.txt" "$tmp/rs.txt"; then
