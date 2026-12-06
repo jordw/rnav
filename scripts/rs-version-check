@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# rs-version-check: `rnav version`, Go vs Rust (rust/SPIKE-step5-front.md).
+#
+#   scripts/rs-version-check <rnav-go> <rust rnav> [scratch dir]
+#
+# Release builds print `rnav <tag>` on both sides (Go's -X main.version, the
+# Rust build's RNAV_VERSION; scripts/release-check checks the archives). Dev
+# builds print what `go build` stamps from the git checkout; the Rust build
+# computes the same string in build.rs (rust/crates/rnav/src/buildvcs.rs).
+# This script checks that computation against Go itself:
+#   1. this checkout: <rnav-go> (built from it just before) against the
+#      algorithm run now (`rnav __buildvcs .`), and the string baked into
+#      <rust rnav> against the same (a dev build's `+dirty` is fixed when
+#      build.rs last ran, so a lag there is reported, not failed);
+#   2. scratch clones of HEAD in every state the algorithm distinguishes:
+#      no tags, tags at HEAD (lightweight, annotated, prerelease, +build,
+#      v2+, several), tags below HEAD (pseudo-version bases), a tag only on
+#      another branch, non-semver and pseudo-version-shaped tags, dirty and
+#      untracked files, a shallow clone, an unborn repo, no repo at all.
+#      Each: `go build` there vs `rnav __buildvcs` there.
+set -uo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+GO_BIN=$1; RS=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); T=${3:-$(mktemp -d)}; mkdir -p "$T"
+exe=$(go env GOEXE)
+pass=0; failed=0
+ok() { pass=$((pass+1)); echo "ok    $1: $2"; }
+bad() { failed=$((failed+1)); echo "FAIL  $1: go '$2' rs '$3'"; }
+vcs() { (cd "$1" && RNAV_RS_NATIVE=__buildvcs RNAV_GO=/nonexistent "$RS" __buildvcs . | tr -d '\r'); }
+
+g=$("$GO_BIN" version | tr -d '\r'); r=$(vcs "$here")
+[ "$g" = "$r" ] && ok "this checkout (algorithm)" "$g" || bad "this checkout (algorithm)" "$g" "$r"
+b=$(RNAV_RS_NATIVE=version RNAV_GO=/nonexistent "$RS" version | tr -d '\r')
+if [ "$b" = "$r" ]; then ok "this checkout (baked into rnav)" "$b"
+elif [ "${b%+dirty}" = "${r%+dirty}" ]; then echo "note  baked-in '$b' vs now '$r': only +dirty differs (build.rs ran before the tree changed; touch rust/crates/rnav/build.rs)"
+else bad "this checkout (baked into rnav)" "$r" "$b"; fi
+
+C=$T/vc
+G=(git -c user.name=t -c user.email=t@t -c tag.gpgSign=false -c commit.gpgSign=false)
+untag() { (cd "$C" && git tag -l | while IFS= read -r t; do git tag -d "$t" >/dev/null; done); }
+fresh() { rm -rf "$C" && git clone -q --no-local "$here" "$C" && untag; }
+# check <name> [<shell run in the clone first>]
+check() {
+  local name=$1
+  if [ -n "${2:-}" ]; then (cd "$C" && eval "$2") >/dev/null 2>&1 || { failed=$((failed+1)); echo "FAIL  $name: setup failed"; return; }; fi
+  local gv
+  if ! gv=$(cd "$C" && go build -o "$T/vc-go$exe" . 2>&1 && "$T/vc-go$exe" version | tr -d '\r'); then
+    failed=$((failed+1)); echo "FAIL  $name: go build: $gv"; return
+  fi
+  local rv; rv=$(vcs "$C")
+  [ "$gv" = "$rv" ] && ok "$name" "$gv" || bad "$name" "$gv" "$rv"
+}
+
+fresh || { echo "rs-version-check: cannot clone $here"; exit 1; }
+check "clean clone, no tags"
+check "untracked file" 'echo x > untracked.txt'
+check "modified file" 'rm untracked.txt && echo x >> README.md'
+check "staged file" 'git add README.md'
+fresh
+check "tag v1.2.3 at HEAD" 'git tag v1.2.3'
+check "tag at HEAD, dirty" 'echo x > untracked.txt'
+check "annotated v1.3.0 above it" 'rm untracked.txt && '"${G[*]}"' tag -a -m m v1.3.0'
+check "v1.10.0 and v1.9.0 (numeric order)" 'git tag v1.10.0 && git tag v1.9.0'
+fresh
+check "prerelease at HEAD" 'git tag v1.4.0-rc.1'
+check "prerelease and release at HEAD" 'git tag v1.4.0'
+fresh
+check "+build tag at HEAD" 'git tag v1.2.3+meta'
+check "v2.0.0 at HEAD only (no go.mod /v2)" 'git tag -d v1.2.3+meta && git tag v2.0.0'
+check "v0.9.0 and v2.0.0 at HEAD" 'git tag v0.9.0'
+fresh
+check "base below HEAD" 'git tag v1.2.3 HEAD~2'
+check "prerelease base below HEAD" 'git tag v1.5.0-beta.2 HEAD~1'
+check "base below, dirty" 'echo x > untracked.txt'
+check "patch 9 base" 'rm untracked.txt && git tag v1.5.9 HEAD~3'
+fresh
+check "tag only on another branch" 'git checkout -q -b side HEAD~1 && echo s > side.txt && git add side.txt && '"${G[*]}"' commit -qm side && git tag v1.0.0 && git checkout -q -'
+check "and one non-v tag" 'git tag -d v1.0.0 && git tag release-1'
+check "pseudo-version-shaped tag" 'git tag v0.0.0-20180201042000-123456789abc HEAD~1'
+check "short tags v1 and v1.2" 'git tag v1 && git tag v1.2 HEAD~1'
+fresh
+check "new commit after tag" 'git tag v0.3.0 && echo y > new.txt && git add new.txt && '"${G[*]}"' commit -qm next'
+rm -rf "$C"
+if git clone -q --depth 3 "file://$(cd "$here" && (pwd -W 2>/dev/null || pwd))" "$C" 2>/dev/null; then
+  untag; check "shallow clone, depth 3" 'git tag v1.1.0 HEAD~1'
+else echo "skip  shallow clone: git cannot clone file:// here"; fi
+rm -rf "$C"; mkdir -p "$C" && git -C "$here" archive HEAD | tar -x -C "$(cd "$C" && pwd)"
+check "no repository (archive)"
+check "unborn repository" 'git init -q'
+
+echo "rs-version-check: $((pass+failed)) checks, $pass passed, $failed failed"
+[ "$failed" = 0 ]
