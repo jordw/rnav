@@ -47,7 +47,11 @@ def set_mtimes(dest, t=MTIME):
             p = os.path.join(dirpath, n)
             try:
                 os.utime(p, (t, t), follow_symlinks=False)
-            except (NotImplementedError, OSError):
+            except NotImplementedError:
+                # Windows has no lutime: set the time on what is not a link
+                if not os.path.islink(p):
+                    os.utime(p, (t, t))
+            except OSError:
                 if not os.path.islink(p):
                     raise
     os.utime(dest, (t, t))

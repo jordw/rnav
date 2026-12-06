@@ -51,6 +51,7 @@ CLI, for the shell harnesses:
 until `golden.py close <transcript>` writes it (so a crashed record run
 leaves the old golden in place). `check` exits 1 on a difference and prints it.
 """
+import re
 import difflib
 import hashlib
 import lzma
@@ -100,8 +101,15 @@ def norm(b, subs):
             pairs.append((v, ph))
             if v.startswith(b"/var/") or v.startswith(b"/tmp/"):
                 pairs.append((b"/private" + v, ph))
+    # macOS and Windows file systems ignore case, and the corpora hold
+    # case-variant spellings of their own roots (`SYNTH` for `synth`): there a
+    # literal is replaced in any ASCII case.
+    fold = sys.platform in ("darwin", "win32")
     for lit, ph in sorted(pairs, key=lambda p: -len(p[0])):
-        out = out.replace(lit, ph)
+        if fold:
+            out = re.sub(re.escape(lit), lambda _m, ph=ph: ph, out, flags=re.IGNORECASE)
+        else:
+            out = out.replace(lit, ph)
     return out
 
 

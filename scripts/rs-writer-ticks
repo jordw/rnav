@@ -64,7 +64,11 @@ def pin_mtimes():
             p = os.path.join(dirpath, n)
             try:
                 if os.lstat(p).st_mtime >= START:
-                    os.utime(p, (t, t), follow_symlinks=False)
+                    try:
+                        os.utime(p, (t, t), follow_symlinks=False)
+                    except NotImplementedError:  # Windows: no lutime
+                        if not os.path.islink(p):
+                            os.utime(p, (t, t))
             except OSError:
                 pass
     subprocess.run(["git", "update-index", "-q", "--refresh"], cwd=tree, capture_output=True)
