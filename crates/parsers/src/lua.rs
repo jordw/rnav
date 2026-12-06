@@ -1,5 +1,5 @@
 //! The Lua parser. Its quirks are part of the expected output (the goldens;
-//! docs/port/SPIKE-parsers.md).
+//! docs/design/parsers.md).
 
 use crate::lexkit::{Scanner, Scope, ScopeStack, DEFAULT_IDENT_CONT, DEFAULT_IDENT_START};
 use crate::types::RawSym;

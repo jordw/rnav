@@ -18,7 +18,7 @@ use std::sync::OnceLock;
 /// Stack size of the full build's parser threads. Their files are at most
 /// 1 MiB (the walk's cap), and the deepest nesting found in a 1 MiB file
 /// (an unclosed TS template `` `${ `` repeated) needs about 43 MiB
-/// (docs/port/SPIKE-writer.md, decision b): a 6x margin. The stack is reserved
+/// (docs/design/index.md, "Parser stacks"): a 6x margin. The stack is reserved
 /// address space; pages are committed only as recursion reaches them.
 pub const PARSE_STACK: usize = 256 << 20;
 

@@ -75,7 +75,7 @@ Known issues of the generated code, fixed upstream or not at all (never by
 hand here): its `Cargo.toml` makes the `bigint` feature mandatory
 (`--no-default-features` does not compile); the splice is quadratic in
 close-gap deletions per file (`skip` on a shared `Arc` list copies it); and
-it trips `clippy::needless_late_init`. Details: docs/port/SPIKE-editcore.md.
+it trips `clippy::needless_late_init`. Details: [docs/design/known-issues.md](../docs/design/known-issues.md).
 
 ## CI
 

@@ -1,5 +1,5 @@
 //! The filesystem calls whose shape differs by OS, each doing what Go's os
-//! package does on that OS (docs/port/README.md, "Platforms"):
+//! package does on that OS (docs/design/paths.md):
 //!
 //! - permission bits (`0o600`, `0o700`, `0o644`) on Unix; ignored on Windows,
 //!   as Go ignores them there;

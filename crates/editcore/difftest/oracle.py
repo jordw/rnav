@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """\
 CLI oracle: rnav's edit commands against their goldens
-(docs/port/SPIKE-step4-edit.md): `plan`/`commit replace` (every form, symbol and
+(docs/design/edits.md): `plan`/`commit replace` (every form, symbol and
 range targets included), `commit insert`, `plan`/`commit drop --in a range`
 and `commit create`, with `--verify`, `--verify=related` and `--verify=…`
-on every commit form; and the voted edits (docs/port/SPIKE-step4c-rename.md):
+on every commit form; and the voted edits (docs/design/edits.md):
 `plan`/`commit rename` (exact, --substring, --in, --round, --expand, --code
 with --force, masks of 1/0/? that are right, short, long or bad, blank) and
 `plan`/`commit drop --match`, as plan-then-commit sequences with the tree
@@ -105,7 +105,7 @@ def load_corpus(dirs, limit=4000):
 def _odd_names():
     """Names that are not UTF-8 (Windows: an unpaired surrogate; a backslash-udcXX escape is
     the byte XX on Unix) where the file system takes them (not macOS's APFS),
-    and names in U+10FF00..U+10FFFF everywhere (docs/port/SPIKE-step6-bytepaths.md)."""
+    and names in U+10FF00..U+10FFFF everywhere (docs/design/paths.md)."""
     names = ["\U0010ff41hi", "z\U0010ffff"]
     import tempfile
     d = tempfile.mkdtemp(prefix="rnav-oddprobe-")

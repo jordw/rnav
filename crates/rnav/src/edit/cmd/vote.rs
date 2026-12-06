@@ -1,4 +1,4 @@
-//! The voted edits' shared half (docs/port/SPIKE-step4c-rename.md): the planners
+//! The voted edits' shared half (docs/design/edits.md): the planners
 //! (rename, substring rename, drop --match with its statement extension, the
 //! round filter, code-first ordering, the fingerprint, apply under a mask),
 //! the plan cache and the ballot helpers (render, mask check, doubtful tail,

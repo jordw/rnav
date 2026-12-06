@@ -2,7 +2,7 @@
 line in bash), extended to strings holding surrogate escapes (Python's
 os.fsdecode of a name that is not UTF-8): those become $'...' words with
 \\xHH for every byte that is not printable ASCII, so the list stays UTF-8
-and bash hands rnav the original bytes (docs/port/SPIKE-step6-bytepaths.md)."""
+and bash hands rnav the original bytes (docs/design/paths.md)."""
 import shlex
 
 

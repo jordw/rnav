@@ -1,5 +1,5 @@
 # One sequence on mkcorpus-edit.sh's corpus (scripts/rsdiff-edit): the
-# voted edits, plan/commit rename and drop --match (rust/SPIKE-step4c-rename.md).
+# voted edits, plan/commit rename and drop --match (docs/design/edits.md).
 # Setup: files for definitions in two places, a header/source pair, comment
 # and string tails, a string that never closes, case variants, statements
 # over several lines, and one file with many deletions (spliced in pieces).

@@ -2,7 +2,9 @@
 
 This describes rnav 1.0 as shipped. What 1.x keeps stable is in
 [STABILITY.md](STABILITY.md); the `--json` schemas are in
-[docs/json.md](docs/json.md). The pre-1.0 design spec — the bets, the
+[docs/json.md](docs/json.md). The decisions and invariants behind each
+component (the index, the walk cache, the edit engine, paths and
+platforms, the parsers) are in [docs/design/](docs/design/README.md). The pre-1.0 design spec — the bets, the
 measurements behind them, and the phase plan rnav was built from — is kept in
 [docs/history.md](docs/history.md). Code comments cite its sections as `§N`.
 

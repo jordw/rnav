@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """\
-CLI oracle for `plan set` / `commit set` (docs/port/SPIKE-step4-set.md): rnav
+CLI oracle for `plan set` / `commit set` (docs/design/commands.md): rnav
 against golden/set-oracle/, per step: stdout, stderr, exit code, every
 file's bytes, mode and symlink target, and what the run wrote outside the
 tree (RNAV_HOME, the commit-lock files). The machinery is

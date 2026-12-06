@@ -269,7 +269,7 @@ fn ident(s: &str) -> String {
 
 type Scope = fn(&[SymbolInfo], &str, &str) -> i64;
 
-/// How leanto renders Lean declarations in one language (Go's leantoLang).
+/// How leanto renders Lean declarations in one language.
 struct Lang {
     dir: &'static str,
     ext: &'static str,

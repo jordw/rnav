@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# rs-ci-diff: every golden check that needs no big corpus (docs/port/README.md,
-# "Harnesses"): rnav's outputs against golden/, byte for byte. CI runs
+# rs-ci-diff: every golden check that needs no big corpus (golden/README.md,
+# "What each harness checks"): rnav's outputs against golden/, byte for byte. CI runs
 # it on Linux, macOS and Windows; it is the local pre-push check too. Needs
 # cargo, python3 and git on PATH.
 #
@@ -220,7 +220,7 @@ step "3. parsers ($gmode): fixtures corpus, targeted inputs, this repo (pinned)"
 fx=$T/fixtures; rm -rf "$fx"; mkdir -p "$fx/targeted"
 fxcorpus parsers "$fx/lits" || bad "fixtures corpus (parsers)"
 for f in crates/parsers/testdata/targeted/*; do
-  b=$(basename "$f"); cp "$f" "$fx/targeted/${b%.in}"   # *.go.in: kept out of gofmt's way
+  b=$(basename "$f"); cp "$f" "$fx/targeted/${b%.in}"   # *.go.in: not picked up as Go sources by Go tooling
 done
 p=$T/pin-dumps
 for set in "fixtures|$fx/lits $fx/targeted|$fx/lits=fixtures $fx/targeted=targeted" \

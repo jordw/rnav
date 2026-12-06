@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """oddnames.py <dir>: a tree of file and directory names that are not valid
 UTF-8 (or, on Windows, not valid UTF-16), plus names in U+10FF00..U+10FFFF,
-under <dir>/odd/, for the harnesses (docs/port/SPIKE-step6-bytepaths.md).
+under <dir>/odd/, for the harnesses (docs/design/paths.md).
 
 Every corpus generator (mkcorpus*.sh) calls it, and its lists query the
 words below, so `files`, `orient`, `focus`, `refs`, the edits and the index

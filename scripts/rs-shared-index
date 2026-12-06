@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rs-shared-index: rnav on ONE index, alternating and racing (docs/port/README.md, "One index").
+"""rs-shared-index: rnav on ONE index, alternating and racing (docs/design/index.md, "Concurrency and locks").
 
     scripts/rs-shared-index [--rs <rnav>] [--races N] [--steps N] [--seed S]
 

@@ -1,5 +1,5 @@
 //! The indentation-driven YAML outliner. Its quirks are part of the
-//! expected output (the goldens; docs/port/SPIKE-parsers.md). Strings are byte
+//! expected output (the goldens; docs/design/parsers.md). Strings are byte
 //! strings here.
 
 use crate::go;

@@ -1,5 +1,5 @@
 //! Index-driven search's file set: the walk's answer, at query time,
-//! without walking the repo (docs/port/SPIKE-step2-files.md, "Freshness").
+//! without walking the repo (docs/design/walk-cache.md).
 //!
 //! Without this cache, `files` walks the whole tree on every query, so what
 //! it searches is the file system as it is at that moment; the trigram

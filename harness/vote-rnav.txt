@@ -1,4 +1,4 @@
-# Voted edits on a copy of this repo (scripts/rsdiff-edit; rust/SPIKE-step4c-rename.md):
+# Voted edits on a copy of this repo (scripts/rsdiff-edit; docs/design/edits.md):
 # real names, big ballots, multiple definitions, scopes, substring, drop --match.
 plan rename Occurrence --to Occ
 plan rename Occurrence --to Occ --expand 0,3,5

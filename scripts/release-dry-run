@@ -4,7 +4,7 @@
 #
 #   scripts/release-dry-run [tag (default v0.0.0-dry)] [outdir (default dist-dry)]
 #
-# Builds every archive this machine can build (the Rust binary for each
+# Builds every archive this machine can build (rnav for each
 # target whose toolchain is installed: `rustup target add`,
 # plus cargo-zigbuild and zig for Linux, the macOS SDK for darwin, MSVC for
 # windows), writes SHA256SUMS, and checks each archive: `full` for this

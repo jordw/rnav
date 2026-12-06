@@ -13,7 +13,7 @@
 //!
 //! Files parsed live (`parse_candidate_files`, `parse_all`) are taken in
 //! path order, which decides the order of an ambiguity among names found in
-//! more than one file (docs/port/SPIKE-step2-orient-focus.md).
+//! more than one file (docs/design/commands.md).
 
 use crate::gocompat::{decode_rune, go_lower_rune, quote, to_lower, trim_space};
 use crate::index;

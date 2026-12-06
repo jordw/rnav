@@ -3,7 +3,7 @@
 //! the Lean sources.
 //!
 //! The edit commands built on it live in the `rnav` crate (`src/edit/`,
-//! docs/port/SPIKE-step4-edit.md), which depends on `leanto` directly. This crate
+//! docs/design/edits.md), which depends on `leanto` directly. This crate
 //! keeps the core-level differential tool (`coredump`, difftest/core_diff.py)
 //! and the CLI oracle (difftest/oracle.py).
 pub use rnav_core;
