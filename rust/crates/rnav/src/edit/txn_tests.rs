@@ -316,7 +316,7 @@ struct Pend {
 fn splice_legacy(file: &str, data: &[u8], edits: &[Pend]) -> Result<Vec<u8>, String> {
     let mut edits: Vec<Pend> = edits.to_vec();
     edits.reverse();
-    edits.sort_by(|a, b| b.start.cmp(&a.start)); // stable
+    edits.sort_by_key(|e| std::cmp::Reverse(e.start)); // stable
     for i in 0..edits.len() {
         let e = &edits[i];
         if e.start as usize > data.len() || e.end as usize > data.len() || e.start > e.end {
@@ -494,7 +494,7 @@ fn fuzz_hunks(plan: &[u8], n: usize) -> Vec<FHunk> {
     while i + 4 <= plan.len() && hs.len() < 16 {
         let start = plan[i] as usize % (n + 1);
         let mut length = plan[i + 1] as usize % (n - start + 1);
-        if plan[i + 3] % 3 == 0 {
+        if plan[i + 3].is_multiple_of(3) {
             length = 0;
         }
         let repl =

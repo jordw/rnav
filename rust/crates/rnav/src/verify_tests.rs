@@ -242,3 +242,17 @@ fn run_steps_stops_at_first_failure() {
     assert!(String::from_utf8_lossy(&out).contains("no-such-flag"), "output of the failing step missing");
     assert!(fs::metadata(&marker).is_err(), "the step after a failure ran");
 }
+
+/// scoped_test.go TestShellAddr: an address is shell-quoted only when it
+/// needs it.
+#[test]
+fn shell_addr_cases() {
+    for (file, name, want) in [
+        ("a/deploy.yml", "jobs.deploy", "a/deploy.yml:jobs.deploy"),
+        ("v.erb", "render:shared/nav", "v.erb:render:shared/nav"),
+        ("d.yml", "jobs.deploy.steps[Verify rollout]", "'d.yml:jobs.deploy.steps[Verify rollout]'"),
+        ("d.yml", "steps[it's]", r"'d.yml:steps[it'\''s]'"),
+    ] {
+        assert_eq!(shell_addr(file, name), want, "{file} {name}");
+    }
+}

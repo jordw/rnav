@@ -176,7 +176,7 @@ fn advertised(r: &Repo, cmd: &str) -> Vec<(String, bool)> {
             }
             continue;
         }
-        let mut f = l.trim_start().split_whitespace();
+        let mut f = l.split_whitespace();
         let name = f.next().unwrap().to_string();
         if name.contains('=') {
             continue; // --verify=related: a mode of --verify

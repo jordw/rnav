@@ -9,6 +9,9 @@ use std::path::Path;
 
 const TRIGRAM_FILE: &str = "trigram.idx";
 
+/// An index file's bytes, damaged.
+type Mutation = Box<dyn Fn(Vec<u8>) -> Vec<u8>>;
+
 fn u32le(b: &[u8], o: usize) -> u32 {
     u32::from_le_bytes(b[o..o + 4].try_into().unwrap())
 }
@@ -82,7 +85,7 @@ fn incompatible_or_corrupt_index_is_rebuilt() {
         }
     };
     let n = good.len();
-    let cases: Vec<(&str, Box<dyn Fn(Vec<u8>) -> Vec<u8>>)> = vec![
+    let cases: Vec<(&str, Mutation)> = vec![
         ("future version", Box::new(set_version(99))),
         ("ancient version", Box::new(set_version(1))),
         ("older v2 header", Box::new(set_version(2))),
