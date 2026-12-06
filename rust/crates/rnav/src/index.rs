@@ -559,15 +559,11 @@ pub type Extract = fn(&str, &[u8]) -> Vec<Sym>;
 /// One file's fresh (or reused) entry, trigrams and symbols.
 type FileData = (FileEntry, Vec<u32>, Vec<Sym>);
 
-/// `root/rel` as the extractor's path argument (Go passes the absolute path;
-/// the extractor reads only its extension).
+/// filepath.Join(root, rel) as the extractor's path argument (Go passes
+/// pi.abs; the extractor reads only its extension, but a parser panic prints
+/// it under RNAV_DEBUG, so it must be spelled as Go spells it on every OS).
 fn abs_str(root: &Path, rel: &str) -> String {
-    let mut a = root.to_string_lossy().into_owned();
-    if !a.ends_with('/') {
-        a.push('/');
-    }
-    a.push_str(rel);
-    a
+    crate::gopath::OS.join(&[&root.to_string_lossy(), rel])
 }
 
 /// Runs `f` on `n` scoped threads with the parser stack (`PARSE_STACK`) when
