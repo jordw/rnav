@@ -6,13 +6,23 @@
 #
 # Prints the number of files compared and of differing files, and leaves
 # the two dumps and the per-file diff in $OUT (default: a temp dir).
+#
+# Golden modes (rust/golden/README.md), RS_GOLDEN=record|check with
+# GOLDEN=<transcript under rust/golden> and GOLDEN_ROOTS="<dir>=<label> ..."
+# (each input dir under one root): record runs one side (RS_GOLDEN_FROM=go,
+# the default: Go's symdump; rust: the Rust one) and writes its dump as the
+# golden (rust/golden/dumpgold.py); check runs the Rust symdump alone
+# against it (no go). Prints files=<n> differing=<m> either way.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/../../.." && pwd)
 lang=$1; shift
 OUT=${OUT:-$(mktemp -d)}
 mkdir -p "$OUT"
-(cd "$top" && go build -o "$OUT/symdump-go" ./internal/codeindex/ondemand/cmd/symdump)
+gm=${RS_GOLDEN:-}; gfrom=${RS_GOLDEN_FROM:-go}
+if [ -z "$gm" ] || { [ "$gm" = record ] && [ "$gfrom" = go ]; }; then
+  (cd "$top" && go build -o "$OUT/symdump-go" ./internal/codeindex/ondemand/cmd/symdump)
+fi
 (cd "$here" && cargo build --release -q)
 # Standalone, the crate builds into ./target; as a member of the rust/
 # workspace, into rust/target.
@@ -38,7 +48,16 @@ case $lang in
 esac
 [ "$lang" = all ] && re="$re|\.(java|kts?|scala|sc)\$"   # java, kotlin, scala
 : > "$OUT/files"
-for d in "$@"; do find "$d" -type f -not -path '*/.git/*' | grep -iE "$re" || true; done | LC_ALL=C sort >> "$OUT/files"
+for d in "$@"; do [ -n "$gm" ] && d=$(cd "$d" && pwd); find "$d" -type f -not -path '*/.git/*' | grep -iE "$re" || true; done | LC_ALL=C sort >> "$OUT/files"
+if [ -n "$gm" ]; then
+  : "${GOLDEN:?GOLDEN=<transcript> is needed with RS_GOLDEN}" "${GOLDEN_ROOTS:?GOLDEN_ROOTS is needed with RS_GOLDEN}"
+  bin=$RS; [ "$gm" = record ] && [ "$gfrom" = go ] && bin=$OUT/symdump-go
+  "$bin" < "$OUT/files" > "$OUT/dump.jsonl"
+  # shellcheck disable=SC2086
+  st=0; python3 "$top/rust/golden/dumpgold.py" "$gm" "$GOLDEN" "$OUT/dump.jsonl" $GOLDEN_ROOTS || st=$?
+  echo "out=$OUT"
+  exit $st
+fi
 "$OUT/symdump-go" < "$OUT/files" > "$OUT/go.jsonl"
 "$RS" < "$OUT/files" > "$OUT/rs.jsonl"
 n=$(wc -l < "$OUT/files")
