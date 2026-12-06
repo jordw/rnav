@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const SNAP_FILE: &str = "rs-walk.snap";
-const MAGIC: &[u8; 16] = b"rnav-rs-walk 02\n";
+const MAGIC: &[u8; 16] = b"rnav-rs-walk 03\n";
 /// A directory or `.gitignore` changed less than this long before it was
 /// observed is re-checked by content (re-listed, or a full walk): covers
 /// coarse file-system timestamps (1-2 s on some) and the kernel's coarse
@@ -78,9 +78,35 @@ struct Walk<'a> {
     root: &'a Path,
     gi: Option<Matcher>,
     t0: i64,
+    /// File systems (st_dev) already checked by `trusted_fs`.
+    devs: std::cell::RefCell<Vec<(u64, bool)>>,
 }
 
 impl<'a> Walk<'a> {
+    fn new(root: &'a Path, t0: i64) -> Walk<'a> {
+        Walk { root, gi: Matcher::load(root, false), t0, devs: Default::default() }
+    }
+
+    /// A directory about to be recorded must sit on a file system whose
+    /// directory times keep the promise the cache relies on (`trusted_fs`),
+    /// checked once per st_dev; else no snapshot at all.
+    fn trust(&self, rel: &str, st: &Stat) -> Result<(), Unsafe> {
+        let mut devs = self.devs.borrow_mut();
+        let ok = match devs.iter().find(|d| d.0 == st.dev) {
+            Some(&(_, ok)) => ok,
+            None => {
+                let ok = trusted_fs(&self.root.join(rel));
+                devs.push((st.dev, ok));
+                ok
+            }
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(Unsafe)
+        }
+    }
+
     fn lstat(&self, rel: &str) -> Option<Stat> {
         fs::symlink_metadata(self.root.join(rel)).ok().map(|m| Stat::of(&m))
     }
@@ -101,6 +127,7 @@ impl<'a> Walk<'a> {
             return Ok(());
         };
         if self.nested(rel)? {
+            self.trust(rel, &st)?;
             out.push(Rec {
                 path: rel.to_string(),
                 nested: true,
@@ -141,6 +168,7 @@ impl<'a> Walk<'a> {
     /// One directory's listing: its record, and the child directories the
     /// walk would descend into or test for `.git` (not ignored).
     fn list(&self, rel: &str, st: Stat) -> Result<(Rec, Vec<String>), Unsafe> {
+        self.trust(rel, &st)?;
         let mut rec =
             Rec { path: rel.to_string(), nested: false, safe: st.safe(self.t0), st, gi: None, files: String::new() };
         let mut dirs = Vec::new();
@@ -206,7 +234,7 @@ fn full_walk(root: &Path) -> Result<Vec<Rec>, Unsafe> {
     let t0 = now_ns();
     let Some(st) = fs::symlink_metadata(root).ok().map(|m| Stat::of(&m)) else { return Ok(vec![]) };
     let rgi = root_gitignore(root, t0)?;
-    let w = Walk { root, gi: Matcher::load(root, false), t0 };
+    let w = Walk::new(root, t0);
     let mut out = Vec::new();
     w.subtree("", st, &mut out)?;
     if let Some(r) = out.first_mut() {
@@ -243,7 +271,7 @@ fn refresh(root: &Path, old: &[Rec]) -> Result<Refresh, Unsafe> {
     if old.iter().zip(&cur).all(|(r, c)| r.safe && *c == Some(r.st)) {
         return Ok(Refresh::Same);
     }
-    let w = Walk { root, gi: Matcher::load(root, false), t0 };
+    let w = Walk::new(root, t0);
     let known = |p: &str| old.binary_search_by(|r| r.path.as_str().cmp(p)).is_ok();
     let mut out: Vec<Rec> = Vec::with_capacity(old.len() + 16);
     // Directories whose old subtree is dropped. Not a prefix range: in path
@@ -269,6 +297,7 @@ fn refresh(root: &Path, old: &[Rec]) -> Result<Refresh, Unsafe> {
         }
         if !r.path.is_empty() {
             if w.nested(&r.path)? {
+                w.trust(&r.path, &c)?;
                 out.push(Rec {
                     path: r.path.clone(),
                     nested: true,
@@ -453,6 +482,14 @@ fn write_snap(rnav_dir: &Path, body: &[u8]) {
 /// particular order; `keep` filters by path before any file is stat'd. None
 /// when no snapshot can be used (the caller walks).
 pub fn admitted(root: &Path, rnav_dir: &Path, keep: &(dyn Fn(&str) -> bool + Sync)) -> Option<Vec<Admitted>> {
+    // The root's file system, checked on every query (one statfs): a repo on
+    // a file system not known to keep directory times walks, whatever an
+    // older snapshot says. File systems mounted below it are checked as the
+    // walk records their directories (Walk::trust).
+    if !trusted_fs(root) {
+        trace("fs");
+        return None;
+    }
     let uid = euid();
     let old = fs::read(rnav_dir.join(SNAP_FILE)).ok().and_then(|b| decode(root, uid, &b));
     mark("walk cache: snapshot read");
@@ -472,6 +509,51 @@ pub fn admitted(root: &Path, rnav_dir: &Path, keep: &(dyn Fn(&str) -> bool + Syn
         check_against_walk(root, &out, keep);
     }
     Some(out)
+}
+
+/// Whether the file system holding `p` is one where the freshness argument
+/// holds (walkcache.rs, "Which file systems"): a local file system that
+/// moves a directory's mtime and ctime on every entry it adds, removes or
+/// renames, in the same clock the cache reads. Anything else, or a statfs
+/// that fails, is untrusted and walks.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn trusted_fs(p: &Path) -> bool {
+    // statfs(2) f_type magics (linux/magic.h).
+    const EXT234: u32 = 0xEF53;
+    const XFS: u32 = 0x5846_5342;
+    const BTRFS: u32 = 0x9123_683E;
+    const TMPFS: u32 = 0x0102_1994;
+    const OVERLAYFS: u32 = 0x794C_7630;
+    const F2FS: u32 = 0xF2F5_2010;
+    const ZFS: u32 = 0x2FC1_2FC1;
+    match statfs(p) {
+        // f_type is a long (an int on some 32-bit ABIs): the magics fit in 32 bits.
+        Some(st) => matches!(st.f_type as u32, EXT234 | XFS | BTRFS | TMPFS | OVERLAYFS | F2FS | ZFS),
+        None => false,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn trusted_fs(p: &Path) -> bool {
+    let Some(st) = statfs(p) else { return false };
+    // SAFETY: f_fstypename is a NUL-terminated name within its array.
+    let name = unsafe { std::ffi::CStr::from_ptr(st.f_fstypename.as_ptr()) };
+    matches!(name.to_bytes(), b"apfs" | b"hfs")
+}
+
+/// Other Unix systems: not examined; walk.
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+fn trusted_fs(_: &Path) -> bool {
+    false
+}
+
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+fn statfs(p: &Path) -> Option<libc::statfs> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = std::ffi::CString::new(p.as_os_str().as_bytes()).ok()?;
+    let mut st: libc::statfs = unsafe { std::mem::zeroed() };
+    // SAFETY: a NUL-terminated path and a valid out-pointer.
+    (unsafe { libc::statfs(c.as_ptr(), &mut st) } == 0).then_some(st)
 }
 
 /// The admitted files of up-to-date records, each lstat'd by path.
@@ -620,6 +702,16 @@ fn current(root: &Path, rnav_dir: &Path, uid: u32, old: Option<Vec<Rec>>) -> Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_systems() {
+        // Pseudo file systems never qualify; nor does a path that is not there.
+        #[cfg(target_os = "macos")]
+        assert!(!trusted_fs(Path::new("/dev"))); // devfs
+        #[cfg(target_os = "linux")]
+        assert!(!trusted_fs(Path::new("/proc")) && !trusted_fs(Path::new("/sys")));
+        assert!(!trusted_fs(Path::new("/nonexistent/rnav-walkcache")));
+    }
 
     #[test]
     fn round_trip() {

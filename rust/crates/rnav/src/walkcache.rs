@@ -33,6 +33,52 @@
 //! the records of the rest, and rewrites the snapshot when anything changed.
 //! Snapshots are self-validating (each record carries what it was observed
 //! with), so concurrent writers are harmless: the last rename wins.
+//!
+//! # Which file systems
+//!
+//! The argument needs two things of the file system, and nothing else is
+//! assumed: (1) every entry added, removed or renamed in a directory moves
+//! that directory's mtime and ctime, at once and as any later stat sees it;
+//! (2) those times come from the clock `SLACK` is measured against (no more
+//! than `SLACK` behind it). ctime matters because nothing can set it: a tool
+//! that puts a directory's mtime back after changing it (tar does) still
+//! moves its ctime. Where either is unknown, the cache is off and every query
+//! walks, as Go does. The root's file system is checked on every query (one
+//! statfs); a file system mounted inside the repo is checked when the walk
+//! first records a directory on it (once per st_dev), and an untrusted one
+//! turns the snapshot off.
+//!
+//! - **Linux** (statfs f_type): ext2/3/4, xfs, btrfs, tmpfs, f2fs, zfs and
+//!   overlayfs are trusted. They are local and update a directory's mtime and
+//!   ctime in the operation itself (create, unlink, rename, link, mkdir,
+//!   rmdir), with nanosecond fields filled from the kernel's coarse clock (a
+//!   tick, or multigrain stamps on 6.x), well inside `SLACK`. overlayfs
+//!   copies a directory up before changing an entry in it and reports the
+//!   upper directory's times from then on, so the change moves them too.
+//!   Everything else walks, notably: NFS (the client serves stats from its
+//!   attribute cache, 30–60 s for directories by default, while another
+//!   client or the server changes the listing; times are the server's
+//!   clock), CIFS/SMB (server times, client caching), every FUSE file system
+//!   (sshfs, the virtiofs/gRPC-FUSE bind mounts of Docker Desktop, cloud
+//!   buckets: times may be cached or made up), 9p (WSL's `/mnt/c`), vfat and
+//!   exfat (2 s times, no real ctime), ntfs3, ecryptfs and anything not
+//!   examined.
+//! - **macOS** (statfs f_fstypename): apfs and hfs are trusted (local,
+//!   POSIX directory times; HFS+ keeps whole seconds, inside `SLACK`).
+//!   smbfs, nfs, msdos, exfat, webdav, macFUSE and the rest walk.
+//! - **Windows**: off; every query walks. NTFS does move a directory's
+//!   LastWriteTime on entry changes, and ChangeTime (FILE_BASIC_INFO) and the
+//!   file index can stand in for ctime and dev/ino, but: FAT32 and exFAT keep
+//!   no directory times worth the name, SMB shares answer from the redirector's
+//!   directory and file-info caches (10 s by default), so a volume allow-list
+//!   would be needed as on Unix; none of it is in stable std (own FFI); and
+//!   the design's floor, one lstat per file per query, is a handle open per
+//!   file there (CreateFileW, GetFileInformationByHandle, CloseHandle, plus
+//!   filter drivers such as Defender), where the walk it replaces gets every
+//!   entry's size and times in bulk from the directory listing. So the cache
+//!   is not expected to beat the walk on Windows without another design, and
+//!   no Windows host was available to measure or check it.
+//! - Other Unix systems: not examined; walk.
 use crate::walk;
 use std::fs;
 use std::path::Path;
