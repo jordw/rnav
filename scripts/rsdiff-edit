@@ -27,8 +27,7 @@ mutation in the copy (both sides), `@<subdir> <args>` runs from a subdir,
 The Rust side finds Go through tools/handofflog, which logs every hand-off:
 an index write handed to Go (`__ensure-index`) is a diff, and so is a whole
 command handed to Go, unless it is handed over by design: `--help`/`-h`
-(the front's `help`), or a line naming `rename` or `drop --match` (until
-edit/cmd.rs ports them).
+(the front's `help`, off in this harness's RNAV_RS_NATIVE).
 
 Env: RNAV_GO (Go binary; default: built from this repo), RNAV_RS (default:
 rust/target/release/rnav), RSDIFF_TMP (scratch). RS_GOLDEN=record|check:
@@ -73,7 +72,7 @@ def allowed_handoff(line, log):
     if any(l.startswith("__ensure-index") for l in log):
         return False
     help_key = all(re.search(r"(^| )(-h|--help)( |$)", l) for l in log)  # front.rs's `help`
-    return not log or help_key or " rename " in f" {line} " or "--match" in line
+    return not log or help_key
 
 
 # go-only-end
@@ -129,8 +128,7 @@ def golden_main(corpus, tmp, lists):
     (rust/golden/gharness.py): edit-rnav's --verify lines run rnav's
     `go vet ./...` / `go test` default against the shim, not a toolchain.
 # go-only-begin
-    A line Rust still hands off to Go (rename, drop --match, --help) is
-    listed and tolerated unless RS_GOLDEN_STRICT=1.
+    A line Rust hands off to Go fails (every edit is native).
 # go-only-end
     """
     sys.path.insert(0, os.path.join(HERE, "rust", "golden"))
@@ -179,10 +177,7 @@ def golden_main(corpus, tmp, lists):
             # go-only-begin
             if g.mode == "check" and gh.handed_off(err, nogo):
                 handed += 1
-                if os.environ.get("RS_GOLDEN_STRICT") != "1":
-                    g.seen.add(golden._b(title))
-                    print("HANDOFF (not native yet) [%s] %s" % (name, line[:120]))
-                    continue
+                print("HANDOFF [%s] %s" % (name, line[:120]))
             # go-only-end
             g.record_or_check(title, fields)
         bad += g.save()
@@ -190,7 +185,7 @@ def golden_main(corpus, tmp, lists):
         print("rsdiff-edit: %d lines recorded from %s (%s)" % (total, side, " ".join(os.path.basename(l) for l in lists)))
         return 0
     # go-only-begin
-    print("rsdiff-edit check: %d lines, %d differ from the golden, %d handed off to Go (tolerated unless RS_GOLDEN_STRICT=1)"
+    print("rsdiff-edit check: %d lines, %d differ from the golden, %d handed off to Go"
           % (total, bad, handed))
     # go-only-else
     # print("rsdiff-edit check: %d lines, %d differ from the golden" % (total, bad))
@@ -216,7 +211,13 @@ def main():
         subprocess.run(["go", "build", "-o", go, "."], cwd=HERE, check=True)
     go = os.path.abspath(go)
     rs = os.path.abspath(os.environ.get("RNAV_RS") or os.path.join(HERE, "rust", "target", "release", "rnav" + EXE))
-    base = dict(os.environ)
+    # Never the real HOME (~/.rnav, ~/.claude): a scratch HOME/USERPROFILE,
+    # and a scratch Go cache for `go vet` checks (warmed by the first).
+    userhome = os.path.join(tmp, "userhome")
+    os.makedirs(userhome, exist_ok=True)
+    base = dict(os.environ, HOME=userhome, USERPROFILE=userhome,
+                GOCACHE=os.environ.get("GOCACHE") or os.path.join(tmp, "gocache"),
+                GOPATH=os.environ.get("GOPATH") or os.path.join(tmp, "gopath"))
     base.pop("RNAV_RS_NATIVE", None)
     wrap = os.path.join(tmp, "rnav-go-handofflog" + EXE)
     if not os.path.exists(wrap):

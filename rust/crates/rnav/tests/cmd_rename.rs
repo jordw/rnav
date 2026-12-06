@@ -4,10 +4,8 @@
 //! internal/plancache; internal/dispatch code_rename_test.go,
 //! guards_test.go, mask_fuzz_test.go, plan_summary_test.go,
 //! recordplan_test.go, report_test.go, ambiguity_test.go, dispatch_test.go,
-//! flags_test.go). Rust hands rename and drop --match to Go until fair-gull's
-//! native port lands, so every test here is #[ignore]d until then; with
-//! RNAV_IT_GO=<Go rnav> they run against Go today (`cargo test --test
-//! cmd_rename -- --ignored`), which is how they were checked.
+//! flags_test.go). They ran against Go too (RNAV_IT_GO=<Go rnav>) before
+//! the native port landed, which is how they were checked.
 mod common;
 use common::*;
 
@@ -56,7 +54,6 @@ fn mask_by(b: &[Cand], accept: impl Fn(&Cand) -> bool) -> String {
 /// candidate, code first; a string mention is a tail hunk, and a code-prefix
 /// mask leaves it untouched.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_classification_ranks_not_filters() {
     let src = "package p\nfunc Query() {}\nfunc dispatch(name string) {\n\tif name == \"Query\" { // dynamic dispatch by name\n\t\tQuery()\n\t}\n}\n";
     let r = Repo::plain("rank", &[("a.go", src)]);
@@ -73,7 +70,6 @@ fn rename_classification_ranks_not_filters() {
 /// classifier read `'a … ` as a string; every textual occurrence still
 /// reaches the ballot.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_recall_survives_misclassification() {
     let src = "fn borrow<'a>(x: &'a Thing) -> &'a Thing { x }\nfn use_thing(t: Thing) -> Thing { t }\n";
     let r = Repo::plain("recall", &[("probe.rs", src)]);
@@ -85,7 +81,6 @@ fn rename_recall_survives_misclassification() {
 /// TestRename_DefaultSweepsAllClasses and TestRename_Substring (with
 /// TestCaseVariants: foo, Foo and FOO forms).
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_sweeps_all_classes_and_substrings() {
     let src = "package p\n// Query is the entry point.\nfunc Query() {}\nfunc dispatch(name string) {\n\tif name == \"Query\" { // string occurrence\n\t\tQuery()\n\t}\n}\n";
     let r = Repo::plain("classes", &[("a.go", src)]);
@@ -112,7 +107,6 @@ fn rename_sweeps_all_classes_and_substrings() {
 /// TestRename_MarksOccurrenceOnLine: two occurrences on one line render
 /// distinguishably.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_marks_occurrence_on_line() {
     let r = Repo::plain("marks", &[("a.go", "package a\n\nfunc bar() int { return Foo() + Foo() }\n")]);
     let b = ballot(&r.rnav(&["plan", "rename", "Foo", "--to", "Baz"]).ok().out());
@@ -123,7 +117,6 @@ fn rename_marks_occurrence_on_line() {
 /// TestFilterRound: --round tight keeps the modal directory, wide its
 /// parent's subtree, widest everything; an unknown round does not narrow.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_rounds() {
     let r = Repo::plain(
         "rounds",
@@ -146,7 +139,6 @@ fn rename_rounds() {
 /// stable re-plan commits; once the ballot moves, a vote cast on the old one
 /// is refused with nothing applied; and a plan is consumed by its commit.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_vote_bound_to_ballot() {
     let r = Repo::plain("fp", &[("a.go", "package p\nfunc Greet() {}\nfunc main() { Greet() }\n")]);
     r.rnav(&["plan", "rename", "Greet", "--to", "Hello"]).ok();
@@ -171,7 +163,6 @@ fn rename_vote_bound_to_ballot() {
 /// "file\0offset\0len\0repl\0" [:12] — plan caches from older builds must
 /// still match.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_plan_cache_key_and_fingerprint() {
     use sha2::{Digest, Sha256};
     let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
@@ -200,7 +191,6 @@ fn rename_plan_cache_key_and_fingerprint() {
 /// and the next plan sweeps it away.
 #[cfg(unix)]
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_plan_cache_expires() {
     let r = Repo::plain("ttl", &[("a.go", "package p\nfunc Greet() {}\nfunc main() { Greet() }\n")]);
     r.rnav(&["plan", "rename", "Greet", "--to", "Hello"]).ok();
@@ -223,7 +213,6 @@ fn rename_plan_cache_expires() {
 /// plancache TestWrite_ReportsFailure): an unwritable plan cache is said up
 /// front; a writable one stays quiet.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_warns_when_plan_cache_unwritable() {
     let r = Repo::plain("unwritable", &[("a.go", "package p\nfunc Greet() {}\n")]);
     let quiet = r.rnav(&["plan", "rename", "Greet", "--to", "Hello"]);
@@ -240,7 +229,6 @@ fn rename_warns_when_plan_cache_unwritable() {
 
 /// plan_summary_test.go TestPlanSummary_NoOpaqueHash.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_plan_summary_has_no_opaque_hash() {
     let r = Repo::plain("summary", &[("a.go", "package a\n\nfunc Foo() {}\n\nfunc bar() { Foo() }\n")]);
     let run = r.rnav(&["plan", "rename", "Foo", "--to", "Baz"]);
@@ -252,7 +240,6 @@ fn rename_plan_summary_has_no_opaque_hash() {
 /// dispatch_test.go TestParseRenameIntent: the --to form and the quoted
 /// 'Old->New' form are one intent.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_intent_forms() {
     let r = Repo::plain("intent", &[("a.go", "package a\n\nfunc Foo() {}\n")]);
     let a = r.rnav(&["plan", "rename", "Foo", "--to", "Bar"]).ok().out();
@@ -263,7 +250,6 @@ fn rename_intent_forms() {
 /// dispatch_test.go TestParseIDs, through --expand: "all", a comma list
 /// (whitespace tolerated, non-numbers skipped), nothing for "".
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_expand_ids() {
     let src = "package p\n\nfunc t0() { tok() }\n\nfunc t1() { tok() }\n\nfunc t2() { tok() }\n\nfunc t3() { tok() }\n";
     let r = Repo::plain("expand", &[("a.go", src)]);
@@ -285,7 +271,6 @@ fn rename_expand_ids() {
 /// no longer than the ballot and covering every code candidate; and then
 /// apply_fuzz_test.go FuzzApplyMask: exactly the '1' hunks change.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_mask_rules() {
     // 3 code candidates, then a comment.
     let src = "package p\n\nvar a = tok\nvar b = tok\nvar c = tok\n\n// tok\n";
@@ -325,7 +310,6 @@ fn rename_mask_rules() {
 
 /// report_test.go TestRenameSummary_ListsWhatIsLeft.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_summary_lists_what_is_left() {
     let r = Repo::plain(
         "left",
@@ -347,7 +331,6 @@ fn rename_summary_lists_what_is_left() {
 /// code_rename_test.go TestCodeRename_ClassifierRepros: names the classifier
 /// once mislabelled are renamed whole by --code, with nothing left.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn code_rename_classifier_repros() {
     for (name, file, src, old, new, want) in [
         (
@@ -404,7 +387,6 @@ fn code_rename_classifier_repros() {
 /// mistake); the ballot it printed can be voted at once; the string left on
 /// a renamed line is flagged.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn code_rename_refuses_doubtful_split() {
     let src = "package p\n\nfunc compute() int { return 1 }\n\nfunc g(string, int) int { return 0 }\n\nfunc f() int { return g(\"compute\", compute()) }\n";
     let r = Repo::plain("doubt", &[("a.go", src)]);
@@ -428,7 +410,6 @@ fn code_rename_refuses_doubtful_split() {
 
 /// TestCodeRename_TrailingCommentNotDoubtful and _RefusesUnclosedString.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn code_rename_trailing_comment_and_unclosed_string() {
     let src = "package p\n\nfunc compute() int { return 1 }\n\nfunc f() int { return compute() } // compute again\n";
     let r = Repo::plain("trail", &[("a.go", src)]);
@@ -445,7 +426,6 @@ fn code_rename_trailing_comment_and_unclosed_string() {
 /// ambiguity_test.go TestDefinitionSites_StemsAndAmbiguity: --code refuses a
 /// name with several definitions, but a header and its source file are one.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn code_rename_definition_sites() {
     let files = [
         ("lib/compute.h", "int compute(int x);\n"),
@@ -466,7 +446,6 @@ fn code_rename_definition_sites() {
 /// flags_test.go: `plan rename … --include-text` is retired but still
 /// accepted; the rename-only flags help lists are accepted by rename.
 #[test]
-#[ignore = "needs native rename (fair-gull)"]
 fn rename_flags() {
     let r = Repo::plain("rflags", &[("a.go", "package a\n\nfunc Old() {}\n")]);
     let run = r.rnav(&["plan", "rename", "Old", "--to", "New", "--include-text"]);
@@ -483,7 +462,6 @@ fn rename_flags() {
 
 /// dropmatch_test.go TestDropMatch_VotedSweep.
 #[test]
-#[ignore = "needs native drop --match (fair-gull)"]
 fn drop_match_voted_sweep() {
     let src = "package p\nfunc a() {\n\tdebugPrint(\"a\")\n\twork()\n\tdebugPrint(\"b\")\n}\n// debugPrint is chatty\n";
     let r = Repo::plain("dropsweep", &[("a.go", src)]);
@@ -502,7 +480,6 @@ fn drop_match_voted_sweep() {
 /// TestDropMatch_ExtendsToStatement, _BracketsInStringsDontExtend,
 /// _MergesOverlappingRegions, and TestExtendStatement's cases.
 #[test]
-#[ignore = "needs native drop --match (fair-gull)"]
 fn drop_match_statement_extent() {
     let r = Repo::plain(
         "extend",
@@ -541,7 +518,6 @@ fn drop_match_statement_extent() {
 
 /// TestDropMatch_FingerprintChangesWhenBallotMoves.
 #[test]
-#[ignore = "needs native drop --match (fair-gull)"]
 fn drop_match_vote_bound_to_ballot() {
     let r = Repo::plain("dropfp", &[("a.go", "package p\nvar a = probe(1)\n")]);
     r.rnav(&["plan", "drop", "--match", "probe"]).ok();

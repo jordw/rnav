@@ -334,11 +334,26 @@ pub struct Transaction {
     edits: Vec<Pending>,
 }
 
-/// edit.spliceFile: the generated, proved splice. One close-gap edit per
-/// file at most in this step's commands (drop --in a range), so the
-/// generated splice's quadratic close-gap path (SPIKE-editcore.md) is never
-/// long here.
+/// edit.spliceFile: the generated, proved splice. Many close-gap edits in
+/// one file (a drop --match sweep) take the generated splice's quadratic
+/// path (SPIKE-editcore.md), so such a list is spliced in pieces of at most
+/// `splice_batch::PIECE` edits (splice_batch.rs: the conditions and why the
+/// result is the same bytes).
 pub fn splice_file(file: &str, data: Vec<u8>, edits: &[(u32, u32, Vec<u8>, bool)]) -> Result<Vec<u8>, String> {
+    // RNAV_RS_SPLICE_WHOLE=1 (benchmarks only): one generated call, as before.
+    let whole = std::env::var_os("RNAV_RS_SPLICE_WHOLE").is_some_and(|v| v == "1");
+    if let Some(pieces) = super::splice_batch::pieces(&data, edits, super::splice_batch::PIECE).filter(|_| !whole) {
+        let mut out = Vec::with_capacity(data.len());
+        for (lo, hi, es) in pieces {
+            out.extend(splice_whole(file, data[lo..hi].to_vec(), &es)?);
+        }
+        return Ok(out);
+    }
+    splice_whole(file, data, edits)
+}
+
+/// The generated splice on one list of edits.
+fn splice_whole(file: &str, data: Vec<u8>, edits: &[(u32, u32, Vec<u8>, bool)]) -> Result<Vec<u8>, String> {
     let es: Vec<gsplice::Edit> = edits
         .iter()
         .map(|(s, e, r, cg)| gsplice::Edit {

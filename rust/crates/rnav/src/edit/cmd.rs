@@ -9,11 +9,14 @@
 //! `--verify` / `--verify=all` / `--verify=related` (verify.rs's library:
 //! `take_verify`, `warn_generated`, `run_verify`, on this module's buffers).
 //!
-//! What is handed to Go whole, before anything is read or written: any other
-//! plan/commit subcommand (rename, set: other steps), `drop --match` (step
-//! 4c), and a host where no big-stack thread starts. Paths and path
-//! arguments are `bstr`-encoded Strings (Go's bytes, losslessly): `fs` is
-//! txn.rs's shim over them, and `eout!` prints Go's bytes.
+//! `plan`/`commit rename` and `drop --match` (the ballots and votes, step 4c)
+//! are in `cmd/rename.rs`, `cmd/dropmatch.rs` and `cmd/vote.rs`; `set` in
+//! `cmd/set.rs`.
+//!
+//! What is handed to Go whole, before anything is read or written: only a
+//! host where no big-stack thread starts. Paths and path arguments are
+//! `bstr`-encoded Strings (Go's bytes, losslessly): `fs` is txn.rs's shim
+//! over them, and `eout!` prints Go's bytes.
 
 use super::diff;
 use super::plan::{self, BatchErr, Edit, Plan};
@@ -51,6 +54,11 @@ fn err(b: &[u8]) {
 macro_rules! eout { ($($t:tt)*) => { err(&crate::bstr::dec(&format!($($t)*))) } }
 
 mod set; // plan/commit set (after eout!, which it uses)
+         // plan/commit rename and drop --match (step 4c): the ballot and the vote.
+mod dropmatch;
+mod goupper_table;
+mod rename;
+mod vote;
 
 /// os.Exit after the buffered output (Go writes as it goes; the bytes are
 /// the same).
@@ -129,14 +137,8 @@ pub fn run(args: Vec<OsString>) -> ! {
     let cmd = String::from_utf8_lossy(&raw[0]).into_owned();
     let rest: Vec<Arg> = raw[1..].to_vec();
     let sub = first_positional(&rest);
-    let native = matches!(
-        (cmd.as_str(), sub.as_slice()),
-        ("plan", b"replace" | b"drop" | b"set") | ("commit", b"replace" | b"create" | b"insert" | b"drop" | b"set")
-    );
-    // drop --match is step 4c's; until it lands Go runs any drop naming it.
-    if !native || (sub == b"drop" && rest.iter().any(|a| a == b"--match")) {
-        hand_off();
-    }
+    // Every plan/commit form runs here; anything that is not a named
+    // subcommand is Go's rename path (runPlan/runCommit's default).
     // The parsers recurse per nesting level (symbol targets, the "now:"
     // report): a big stack, as orient/focus and the index writer use.
     let h = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
@@ -144,11 +146,13 @@ pub fn run(args: Vec<OsString>) -> ! {
             ("plan", b"replace") => run_plan_replace(&rest),
             ("plan", b"set") => set::run_set("plan", &rest, false),
             (_, b"set") => set::run_set("commit", &rest, true),
-            ("plan", _) => run_plan_drop(&rest),
+            ("plan", b"drop") => run_plan_drop(&rest),
+            ("plan", _) => rename::run_plan(&rest),
             (_, b"replace") => run_commit_replace(&rest),
             (_, b"create") => run_commit_create(&rest),
             (_, b"insert") => run_commit_insert(&rest),
-            _ => run_commit_drop(&rest),
+            (_, b"drop") => run_commit_drop(&rest),
+            _ => rename::run_commit(&rest),
         }
         exit(0)
     });
@@ -250,6 +254,8 @@ fn flag_spec(cmd: &str) -> (&'static [&'static str], &'static [&'static str]) {
         "commit replace" => (&["--in", "--old", "--new", "--edits"], &["--all", "--verify"]),
         "commit drop" => (&["--in", "--match"], &["--force", "--verify"]),
         "commit insert" => (&["--after", "--before", "--content"], &["--verify"]),
+        "plan rename" => rename::PLAN_FLAGS,
+        "commit rename" => rename::COMMIT_FLAGS,
         _ => (&["--content"], &["--verify"]), // commit create
     }
 }
@@ -1526,8 +1532,11 @@ fn run_commit_insert(args: &[Arg]) {
 fn run_plan_drop(args: &[Arg]) {
     check_cmd_flags("plan drop", args);
     let root = must_wd("plan");
-    let (args, _match) = take_flag_value(args, "--match"); // "" here: --match goes to Go
+    let (args, m) = take_flag_value(args, "--match");
     let (_, scope) = take_scope(&root, &args);
+    if !m.is_empty() {
+        return dropmatch::run_plan(&root, &m, &scope);
+    }
     let Some((file, lo, hi)) = parse_range_target(&scope) else {
         err(b"rnav plan drop: needs --in <file:lo-hi> or --match <text>\n");
         exit(2);
@@ -1546,10 +1555,13 @@ fn run_plan_drop(args: &[Arg]) {
 fn run_commit_drop(args: &[Arg]) {
     check_cmd_flags("commit drop", args);
     let args = take_verify(args);
-    let (args, _force) = take_flag(&args, "--force");
+    let (args, force) = take_flag(&args, "--force");
     let root = must_wd("commit");
-    let (args, _match) = take_flag_value(&args, "--match"); // "" here: --match goes to Go
-    let (_, scope) = take_scope(&root, &args);
+    let (args, m) = take_flag_value(&args, "--match");
+    let (args, scope) = take_scope(&root, &args);
+    if !m.is_empty() {
+        return dropmatch::run_commit(&root, &m, &scope, &args, force);
+    }
     let Some((file, lo, hi)) = parse_range_target(&scope) else {
         err(b"rnav commit drop: needs --in <file:lo-hi> or --match <text>\n");
         exit(2);

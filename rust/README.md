@@ -20,8 +20,9 @@ run natively when switched on (`RNAV_RS_NATIVE=orient,focus`;
 `SPIKE-step2-orient-focus.md`). All three, on every OS.
 The single-file edits, `plan`/`commit replace`, `commit insert`,
 `plan`/`commit drop --in a range` and `commit create`, also run natively on
-every OS, `--verify` included (`RNAV_RS_NATIVE=plan,commit`; `SPIKE-step4-edit.md`: `drop --match`
-and `rename` are still handed to Go), as does `plan`/`commit set`
+every OS, `--verify` included (`RNAV_RS_NATIVE=plan,commit`; `SPIKE-step4-edit.md`), and so
+do the voted edits, `plan`/`commit rename` and `drop --match` (`SPIKE-step4c-rename.md`): with
+`plan,commit` switched on, no `plan` or `commit` form is handed to Go. So does `plan`/`commit set`
 (`SPIKE-step4-set.md`), and so do `verify` and `changed`
 (`RNAV_RS_NATIVE=verify,changed`; `SPIKE-step4-verify-changed.md`);
 `verify.rs` is the `--verify` library the native commit paths call. The
@@ -88,9 +89,8 @@ Code: `crates/rnav/src/handoff.rs` and `src/main.rs`.
   needs the zero-diff rule below.
 - `RNAV_RS_NATIVE=files,…` switches more commands on, for testing only. Names
   this build has no native implementation of are ignored. `handoff::implemented()`
-  lists what exists: today `files`, `orient`, `focus`, `plan`/`commit` (the
-  subcommands of SPIKE-step4-edit.md; the rest of each is handed to Go by
-  `edit::cmd`), `verify`, `changed`, and the front: `help`, `version`,
+  lists what exists: today `files`, `orient`, `focus`, `plan`/`commit` (every
+  subcommand: SPIKE-step4-edit.md, SPIKE-step4-set.md, SPIKE-step4c-rename.md), `verify`, `changed`, and the front: `help`, `version`,
   `install` (plus the `__build-index`, `__ensure-index`, `__symdump` and
   `__buildvcs` hooks), on every OS.
 - The allow-list name of an invocation is not always argv[1]
@@ -197,7 +197,9 @@ starts a symbol table), so format 4 records that evidence as a header flag.
 | cold build speed | `python3 rust/bench_writer.py <corpus> <rounds> <rnav-go> <rust rnav>` | |
 | parsers | `rust/crates/parsers/diff.sh <go\|py\|ts\|all> <dir>…`; corpus of every test literal plus mutants: `go run ./internal/codeindex/ondemand/cmd/fixturecorpus -out DIR -mutants 10 <_test.go files>` | |
 | edit core (generated) | `python3 rust/crates/editcore/difftest/core_diff.py <go coredump> <rust coredump> -n N` | `go build ./tools/coredump` |
-| edit commands (replace, insert, drop, create; sequences) | `python3 rust/crates/editcore/difftest/oracle.py --go <rnav-go> --rust rust/target/release/rnav --corpus <dirs> -n N --scratch DIR` | go (builds a counting wrapper) |
+| edit commands (replace, insert, drop, create, rename, drop --match; sequences, plan-then-commit votes with `--vote` of the cases) | `python3 rust/crates/editcore/difftest/oracle.py --go <rnav-go> --rust rust/target/release/rnav --corpus <dirs> -n N --scratch DIR` | go (builds a counting wrapper) |
+| voted edits on a big corpus (ballots from the corpus's own names; commits restored by git) | `python3 rust/rsdiff/vote_big.py --go <rnav-go> --rust <rnav> --corpus <clean git tree> -n N --seed S --scratch DIR`; lists: `scripts/rsdiff-edit <mkcorpus-edit.sh dir> rust/rsdiff/vote-synthetic.txt`, `vote-rnav.txt` on a copy of this repo | git, `symdump` built |
+| voted edits' speed (50k deletions in one file; `plan rename` on a big corpus) | `python3 rust/bench_vote.py deletions <rnav-go> <rnav> <scratch> [k…]`; `python3 rust/bench_vote.py rename <rnav-go> <rnav> <git corpus> <rounds> <name>…` | git |
 | edit mutation lists | `rust/rsdiff/mkcorpus-edit.sh DIR && scripts/rsdiff-edit DIR rust/rsdiff/edit-synthetic.txt`; on a git copy of this repo with `edit-rnav.txt` | |
 | edit crash safety | `scripts/rs-edit-crash <rnav-go> <rust rnav> [--kills N]` | |
 | Go and Rust committing at once | `RNAV_E2E_RUST=<rust rnav> go test -run TestConcurrent .` (every other e2e process is Rust) | git |
@@ -299,7 +301,7 @@ things:
 | `crates/refs` | the comment/string classifier (`classify.rs`, Go's classify.go) and occurrence finding (refs.go's per-file half): the library `refs` and the rename/replace ports call; bin `classifydump` (the oracle's Rust side). `rnav`'s `refscmd.rs` is the command |
 | `crates/rnav/src/{front,cmdspec,install,buildvcs}.rs` | the front: usage and help (`front.rs`, on `cmdspec.rs`, Go's registry, tested against cmdspec.go), `install`, and `rnav version`'s dev string (`buildvcs.rs`, also run by build.rs, which embeds AGENTS.md and help/*.md) |
 | `crates/rnav/src/bstr.rs` | paths as Go's bytes: the lossless `String` encoding every module carries paths in, decoded at the filesystem, output, index and sort boundaries; Go's WTF-8 on Windows (SPIKE-step6-bytepaths.md) |
-| `crates/rnav/src/edit` | the edit engine and commands: `txn.rs` (transaction, locks, EOL, atomic write), `plan.rs`, `diff.rs`, `cmd.rs` (SPIKE-step4-edit.md), `cmd/set.rs` (`plan`/`commit set`, SPIKE-step4-set.md) |
+| `crates/rnav/src/edit` | the edit engine and commands: `txn.rs` (transaction, locks, EOL, atomic write), `plan.rs`, `diff.rs`, `cmd.rs` (SPIKE-step4-edit.md), `cmd/set.rs` (`plan`/`commit set`, SPIKE-step4-set.md), `cmd/rename.rs`, `cmd/dropmatch.rs`, `cmd/vote.rs` (`plan`/`commit rename`, `drop --match`: planners, ballot, masks, plan cache; SPIKE-step4c-rename.md), `splice_batch.rs` (many close-gap deletions spliced in pieces) |
 | `crates/rnav/src/structedit.rs` | internal/structedit: JSON/YAML span parsers and the set-by-path splice (SPIKE-step4-set.md) |
 | `crates/editcore` | the leanto-generated core re-exported, bin `coredump`, the core and CLI oracles (`difftest/`) |
 | `crates/editcore/leanto` | generated by `gen.sh` from `spec/`; never edited by hand; a path dependency, excluded from the workspace (not linted) |
@@ -416,9 +418,13 @@ index writer run on Linux, macOS and Windows, byte-identical to Go on each
   - The generated `Cargo.toml` makes the `bigint` feature (num-bigint and
     friends) mandatory: `--no-default-features` does not compile.
   - The generated splice is quadratic in close-gap deletions per file:
-    `skip` on a shared `Arc` list copies it. `replace` never sets
-    close-gap and `drop --in a range` sets it once per file, so step 4a's
-    commands never meet it; `drop --match` (step 4c) would.
+    `skip` on a shared `Arc` list copies it. rnav routes around it
+    (`edit/splice_batch.rs`): a file with many close-gap edits is spliced in
+    pieces of at most 64 edits, cut only where the pieces provably give the
+    whole-file bytes (SPIKE-step4c-rename.md: 50k deletions in one file
+    commit in well under a second instead of minutes). The fix proper is a
+    slice view for list suffixes in leanto's Rust backend, as its Go backend
+    has.
   - The generated code trips `clippy::needless_late_init` (splice.rs).
     That is why `crates/editcore/leanto` is excluded from the workspace
     lint.

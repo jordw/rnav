@@ -79,6 +79,11 @@
 #      (abort at every commit step, random kills, recovery), the concurrency
 #      checks with Rust processes racing (rust/rsdiff/concurrency.py), and
 #      (diff mode) the Go e2e tests with Go and Rust processes interleaved.
+#      The voted edits (rust/SPIKE-step4c-rename.md: plan/commit rename, drop
+#      --match) ride along: a third of the oracle's cases are plan-then-
+#      commit vote sequences, the vote lists (vote-synthetic.txt,
+#      vote-rnav.txt) run through rsdiff-edit, rs-edit-crash commits a
+#      rename and a drop --match sweep, and the e2e tests race votes.
 #      Golden modes: "this repo" is the pinned corpus; check needs no Go
 #   7. `changed` (rsdiff on this repo's history, fixed and random lists, and
 #      on rust/rsdiff/mkcorpus-changed.sh's history with work-tree mutations)
@@ -177,7 +182,16 @@ case $gmode in diff) unset RS_GOLDEN;; *) export RS_GOLDEN=$gmode;; esac
 # export RS_GOLDEN=$gmode
 # go-only-end
 golden_os=$(python3 "$here/rust/golden/golden.py" os)
-T=${1:-$(mktemp -d)}; mkdir -p "$T"
+T=${1:-$(mktemp -d)}; mkdir -p "$T"; T=$(cd "$T" && pwd)
+# Never the real HOME (~/.rnav, ~/.claude, ~/.gitconfig) in any check: a
+# scratch HOME, USERPROFILE and RNAV_HOME for everything below; the
+# toolchains keep their real homes and caches.
+export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}
+if command -v go >/dev/null 2>&1; then # go-only
+  export GOCACHE=${GOCACHE:-$(go env GOCACHE)} GOMODCACHE=${GOMODCACHE:-$(go env GOMODCACHE)} GOPATH=${GOPATH:-$(go env GOPATH)} # go-only
+fi # go-only
+mkdir -p "$T/userhome" "$T/rnavhome"
+export HOME=$T/userhome USERPROFILE=$T/userhome RNAV_HOME=$T/rnavhome
 seed=${RSDIFF_SEED:-1}; cases=${RS_CI_CASES:-1}
 fails=0
 step() { echo; echo "=== $*"; }
@@ -314,6 +328,7 @@ if [ $gmode = check ] || [ "${RS_GOLDEN_FROM:-go}" = rust ]; then
 else
 step "2. index writer: generated Go tables are current"
 go run ./tools/golowerdump | cmp - rust/crates/rnav/src/golower_table.rs || bad "golower_table.rs is stale (go run ./tools/golowerdump)"
+go run ./tools/goupperdump | cmp - rust/crates/rnav/src/edit/cmd/goupper_table.rs || bad "goupper_table.rs is stale (go run ./tools/goupperdump)"
 python3 tools/winpathdump/gen.py "$(go env GOROOT)" | cmp - tools/winpathdump/winpath.go || bad "tools/winpathdump/winpath.go is stale (tools/winpathdump/gen.py)"
 python3 tools/winpathdump/gen.py --unix "$(go env GOROOT)" | cmp - tools/winpathdump/unixpath/unixpath.go || bad "tools/winpathdump/unixpath/unixpath.go is stale (tools/winpathdump/gen.py --unix)"
 td=rust/crates/rnav/testdata
@@ -570,6 +585,8 @@ fi
 # python3 rust/golden/corpus/materialize.py "$T/editrepo" --fresh >/dev/null || bad "rsdiff-edit setup"
 # go-only-end
 RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editrepo" rust/rsdiff/edit-rnav.txt || bad "rsdiff-edit (this repo)"
+RSDIFF_TMP=$T/rsdiff-vote python3 scripts/rsdiff-edit "$T/editsyn" rust/rsdiff/vote-synthetic.txt || bad "rsdiff-edit (vote list, edit corpus)"
+RSDIFF_TMP=$T/rsdiff-vote python3 scripts/rsdiff-edit "$T/editrepo" rust/rsdiff/vote-rnav.txt || bad "rsdiff-edit (vote list, this repo)"
 # go-only-begin
 python3 scripts/rs-edit-crash "$T/rnav-go$exe" "$RNAV_RS" --kills $((10 * cases)) --scratch "$T/crash" || bad "rs-edit-crash"
 # Concurrency: Rust processes racing each other (no Go, no golden); in diff mode also the Go

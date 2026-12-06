@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """concurrency.py: the concurrency end-to-end checks, rnav processes racing
 # go-only-begin
-only (the Go tests concurrency_e2e_test.go and concurrency_set_e2e_test.go,
-which interleave Go and Rust, need Go; this needs none).
+only (the Go tests concurrency_e2e_test.go, concurrency_set_e2e_test.go and
+concurrency_vote_e2e_test.go, which interleave Go and Rust, need Go; this
+needs none).
 # go-only-else
 # each other.
 # go-only-end
@@ -27,7 +28,11 @@ hand-off fails the check). Same invariants as the Go tests:
   lost, the index agrees with the tree afterwards;
 - with --verify: each landed commit runs its slow .rnav/verify exactly once
   (exit 0, "verify: OK"), a refused one runs none;
-- set: two processes `commit set`ting two keys of one JSON file.
+- set: two processes `commit set`ting two keys of one JSON file;
+- votes: two processes voting on one file through plan and a partial-vote
+  commit (one renames, one drops lines with drop --match); every vote lands
+  exactly once, an overtaken one is refused and re-voted, and no plan cache
+  entry is left.
 
 Scratch HOME/RNAV_HOME/TMPDIR; no real home is touched.
 """
@@ -286,8 +291,58 @@ def t_sets(scratch, rs):
     return bad, "refused and retried: %d A, %d B" % (ra, rb)
 
 
+def vote_edits(r, k, done, step):
+    """k plan-then-commit votes (a one-candidate ballot voted "1"). A vote
+    another process overtook is refused (exit 1: "stale plan" when the tree
+    moved between plan and commit, "splice failed" when it moved under the
+    commit itself; exit 2 when the other commit's backup copy was on disk
+    and added candidates the mask does not cover) and is planned again."""
+    landed = refused = 0
+    i = 0
+    while i < k:
+        plan, commit = step(i)
+        code, out = r.rnav(*plan)
+        if code != 0:
+            return landed, refused, ["vote %d: %s: exit %d\n%s" % (i, plan, code, out)]
+        code, out = r.rnav(*commit)
+        if code == 0 and done in out:
+            i, landed = i + 1, landed + 1
+        elif code == 1 and ("stale plan" in out or "splice failed" in out):
+            refused += 1
+        elif code == 2 and "code candidates" in out and "Nothing applied" in out:
+            refused += 1
+        else:
+            return landed, refused, ["vote %d: %s: exit %d\n%s" % (i, commit, code, out)]
+    return landed, refused, []
+
+
+def t_votes(scratch, rs):
+    k = 10
+    body = "package pkg\n\nvar VoteA0 = 0\n\n" + "".join("var DropB%d = %d\n" % (i, i) for i in range(k)) + "\nvar Tail = 1\n"
+    r = Repo(scratch, "votes", {"go.mod": "module example.com/m\n\ngo 1.24\n", "pkg/v.go": body}, rs)
+
+    def rename(i):
+        o, n = "VoteA%d" % i, "VoteA%d" % (i + 1)
+        return ["plan", "rename", o, "--to", n], ["commit", "rename", o, "--to", n, "1"]
+
+    def drop(i):
+        m = "DropB%d =" % i
+        return ["plan", "drop", "--match", m], ["commit", "drop", "--match", m, "1"]
+    (la, ra, ba), (lb, rb, bb) = in_threads(lambda: vote_edits(r, k, "committed 1/1", rename),
+                                           lambda: vote_edits(r, k, "dropped 1/1", drop))
+    bad = ba + bb
+    want = "package pkg\n\nvar VoteA%d = 0\n\nvar Tail = 1\n" % k
+    if r.read("pkg/v.go") != want:
+        bad.append("v.go after %d renames and %d drops reported landed:\n%s\nwant:\n%s" % (la, lb, r.read("pkg/v.go"), want))
+    left = glob.glob(os.path.join(r.home, "repos", "*", "plans", "*"))
+    if left:
+        bad.append("plan cache entries left after every vote landed: %s" % left)
+    return bad, "refused and re-voted: %d A, %d B" % (ra, rb)
+
+
 TESTS = [("CommitsToDifferentFiles", t_different_files), ("CommitsToOneFile", t_one_file),
-         ("CommitRacesIndexRebuild", t_index_race), ("CommitsWithVerify", t_with_verify), ("SetsToOneFile", t_sets)]
+         ("CommitRacesIndexRebuild", t_index_race), ("CommitsWithVerify", t_with_verify), ("SetsToOneFile", t_sets),
+         ("VotesOnOneFile", t_votes)]
 
 
 def main():

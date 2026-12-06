@@ -200,7 +200,7 @@ pub fn line_text_at(data: &[u8], pos: usize) -> Vec<u8> {
 }
 
 /// plan.lineCount: a trailing newline ends the last line.
-fn line_count(data: &[u8]) -> usize {
+pub(crate) fn line_count(data: &[u8]) -> usize {
     let n = memchr::memchr_iter(b'\n', data).count();
     n + usize::from(!data.is_empty() && data[data.len() - 1] != b'\n')
 }
@@ -454,7 +454,7 @@ pub fn replace(root: &str, old: &[u8], new: &[u8], scope: &[u8]) -> Result<Plan,
 }
 
 /// rangeSpan: [start, end) of whole lines lo..hi; None when lo is past the end.
-fn range_span(data: &[u8], lo: i64, hi: i64) -> Option<(usize, usize)> {
+pub(crate) fn range_span(data: &[u8], lo: i64, hi: i64) -> Option<(usize, usize)> {
     let (mut start, mut end): (i64, i64) = (-1, -1);
     if lo == 1 {
         start = 0;

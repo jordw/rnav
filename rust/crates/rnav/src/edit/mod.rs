@@ -8,10 +8,13 @@
 //! - `plan`: the planners (Replace, ReplaceBatch, ranges, Insert).
 //! - `diff`: UnifiedDiff, ChangedLineSpans, ChangedRuns.
 //! - `cmd`: the commands, and what is handed to Go.
+//! - `splice_batch`: many close-gap deletions in one file, spliced in pieces
+//!   (the generated splice is quadratic in them).
 pub(crate) mod bytes_util;
 pub mod cmd;
 pub mod diff;
 pub mod plan;
+pub mod splice_batch;
 pub mod txn;
 
 pub use cmd::run;

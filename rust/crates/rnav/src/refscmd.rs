@@ -32,7 +32,7 @@ use std::sync::Arc;
 struct Exit(i32);
 
 /// Why the run went to Go.
-struct HandOff;
+pub(crate) struct HandOff;
 
 enum Stop {
     Exit(Exit),
@@ -129,29 +129,29 @@ fn take_flag_values(args: Vec<String>, flag: &str) -> (Vec<String>, Vec<String>)
 }
 
 /// One code occurrence with its file.
-struct Hit {
+pub(crate) struct Hit {
     /// filepath.Join(root, rel): the path Go's walk yields.
-    abs: String,
+    pub(crate) abs: String,
     /// The repo-relative slash path (relPath of abs).
-    rel: String,
-    data: Arc<Vec<u8>>,
-    occ: Occurrence,
+    pub(crate) rel: String,
+    pub(crate) data: Arc<Vec<u8>>,
+    pub(crate) occ: Occurrence,
 }
 
 /// A parsed file's symbols (ondemand.parseFile's result, the fields refs
 /// reads).
-struct Sym {
-    typ: &'static str,
-    name: Vec<u8>,
-    start_line: u32,
-    end_line: u32,
+pub(crate) struct Sym {
+    pub(crate) typ: &'static str,
+    pub(crate) name: Vec<u8>,
+    pub(crate) start_line: u32,
+    pub(crate) end_line: u32,
     start_byte: u32,
     end_byte: u32,
 }
 
 /// GetSymbolsByFile on an absolute path: stat, then (Parseable only) read
 /// and parse; any error is "no symbols" (nil), as refs ignores it.
-fn parse_file(abs: &str) -> Option<Vec<Sym>> {
+pub(crate) fn parse_file(abs: &str) -> Option<Vec<Sym>> {
     std::fs::metadata(crate::bstr::os(abs)).ok()?;
     if parsers::types::lang_for_path(&OS.to_slash(abs)).is_none() {
         return Some(Vec::new());
@@ -175,7 +175,7 @@ fn parse_file(abs: &str) -> Option<Vec<Sym>> {
 /// The per-file caches runRefs builds up (roler, loopTagger, the
 /// OnDemand parse cache), keyed by the absolute path.
 #[derive(Default)]
-struct Files {
+pub(crate) struct Files {
     syms: HashMap<String, Option<Arc<Vec<Sym>>>>,
     loops: HashMap<String, Option<Arc<Vec<Loop>>>>,
     lines: HashMap<String, Arc<Vec<Vec<u8>>>>,
@@ -197,7 +197,12 @@ impl Files {
     }
 
     /// roler.defLines. Err: a symbol starts at line 0 (Go panics).
-    fn def_lines(&mut self, abs: &str, data: &[u8], name: &[u8]) -> Result<Arc<HashMap<usize, &'static str>>, HandOff> {
+    pub(crate) fn def_lines(
+        &mut self,
+        abs: &str,
+        data: &[u8],
+        name: &[u8],
+    ) -> Result<Arc<HashMap<usize, &'static str>>, HandOff> {
         if let Some(d) = self.defs.get(abs) {
             return Ok(d.clone());
         }
@@ -259,7 +264,7 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
     needle.is_empty() || hay.windows(needle.len()).any(|w| w == needle)
 }
 
-fn slash_base(rel: &str) -> &str {
+pub(crate) fn slash_base(rel: &str) -> &str {
     match rel.rfind('/') {
         Some(i) => &rel[i + 1..],
         None => rel,
@@ -610,7 +615,7 @@ fn role(files: &mut Files, h: &Hit, name: &[u8]) -> Result<&'static str, HandOff
 
 /// dispatch.enclosingSymbol: the smallest span holding line (uint32 span
 /// arithmetic, as Go's); the first wins ties.
-fn enclosing(syms: &[Sym], line: usize) -> Option<&Sym> {
+pub(crate) fn enclosing(syms: &[Sym], line: usize) -> Option<&Sym> {
     let mut best: Option<&Sym> = None;
     for s in syms {
         if s.start_line as usize <= line && line <= s.end_line as usize {
@@ -629,7 +634,7 @@ fn enclosing(syms: &[Sym], line: usize) -> Option<&Sym> {
 /// stable sort over the walk; within one file, byte order). Files are
 /// scanned on a few threads, each with a stack big enough for the
 /// classifier's recursion on a walked (≤ 1 MiB) file.
-fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool + Sync)) -> Vec<Hit> {
+pub(crate) fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool + Sync)) -> Vec<Hit> {
     let root_p = crate::bstr::os(root);
     // `--in` filters Go's hits after Find; filtering the files first gives
     // the same output and reads less.
@@ -687,7 +692,7 @@ fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str) -> bool +
 /// classifier and the parsers recurse per nesting level; walked files are
 /// at most 1 MiB), results in item order. Workers share one counter; if none
 /// can start, the calling thread (1 GiB stack) does the work.
-fn par_big<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+pub(crate) fn par_big<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let nthreads = walk::num_cpu().clamp(1, 8).min(items.len().max(1));
     let f = &f;

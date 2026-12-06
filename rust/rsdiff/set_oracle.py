@@ -326,7 +326,9 @@ def main():
                       "classes": dict(fails)}, indent=1))
     with open(os.path.join(scratch, "failures.json"), "w") as f:
         json.dump(kept, f, indent=1)
-    return 1 if fails else 0
+    if handed:
+        print("FAIL: %d step(s) handed to Go; every edit command is native" % handed)
+    return 1 if fails or handed else 0
     # go-only-else
     # return golden_main(args, golden, gh)
     # go-only-end

@@ -1,0 +1,105 @@
+# One sequence on mkcorpus-edit.sh's corpus (scripts/rsdiff-edit): the
+# voted edits, plan/commit rename and drop --match (rust/SPIKE-step4c-rename.md).
+# Setup: files for definitions in two places, a header/source pair, comment
+# and string tails, a string that never closes, case variants, statements
+# over several lines, and one file with many deletions (spliced in pieces).
+!mkdir -p lib && printf 'package lib\n\n// Widget makes widgets.\nfunc Widget() int { return Widget2() + 1 } // Widget again\n\nfunc Widget2() int {\n\ts := "Widget in a string"\n\treturn len(s)\n}\n' > lib/w.go
+!printf 'package other\n\nfunc Widget() {}\n\nvar _ = Widget\n' > other/w.go
+!printf 'int compute(int x);\n' > lib/compute.h && printf '#include "compute.h"\nint compute(int x) { return x * 2; }\nint use(void) { return compute(1); }\n' > lib/compute.c
+!printf 'x = "unclosed Gadget\nGadget = 1\nprint(Gadget)\n' > lib/open.py
+!printf 'rnavDir := HomeRnavDir()\nconst RNAV_HOME = "rnav"\n// rnav, Rnav and RNAV\n' > lib/case.txt
+!printf 'package lib\n\nfunc init() {\n\tlog.Printf("a %%d",\n\t\t1, 2)\n\tlog.Printf("b")\n\tif x {\n\t\tlog.Printf("c")\n\t}\n\tlog.Printf("d") // log.Printf("e")\n\tlog.Printf("(unbalanced"\n}\n' > lib/log.go
+!for i in $(seq 1 300); do printf 'keep %d\nDROPME %d\n\n' $i $i; done > lib/many.txt && printf 'tail\r\nDROPME crlf\r\n\r\nlast\r\n' >> lib/many.txt
+!git add -A && git -c user.name=t -c user.email=t@t.invalid commit -qm vote
+# usage and flags
+plan rename
+plan rename Widget
+plan rename Widget --to
+plan rename 'Widget->'
+plan rename 'Widget-x'
+plan bogus Widget --to W
+plan rename Widget --to W --bogus
+commit rename Widget --to W --bogus
+commit rename Widget --to W 1 extra
+plan rename Widget --to W --include-text
+# rounds, scopes, expand
+plan rename Widget --to Gizmo --round tight
+plan rename Widget --to Gizmo --round wide
+plan rename Widget --to Gizmo --round nope
+plan rename Widget --to Gizmo --in lib,other
+plan rename Widget --to Gizmo --in w.go
+plan rename Widget --to Gizmo --expand all
+plan rename Widget --to Gizmo --expand '0, 2,x'
+# plan, then vote
+plan rename Widget --to Gizmo
+commit rename Widget --to Gizmo 1x0
+commit rename Widget --to Gizmo 11111111111111111111
+commit rename Widget --to Gizmo 1
+commit rename Widget --to Gizmo 10?0
+focus lib/w.go
+plan rename Widget --to Gizmo
+commit rename Widget --to Gizmo
+# --code: two definitions (refused, ballot shown), then --force
+commit rename Widget2 --to Widget3 --code
+plan rename Widget --to Gizmo --in other
+commit rename Widget --to Gizmo --in other --code
+commit rename Gizmo --to Widget --code
+commit rename Gizmo --to Widget --code --force
+commit rename Gizmo --to Widget --code 1
+# header and source: one stem, one symbol
+commit rename compute --to compute2 --code
+# a string that never closes: --code won't guess
+plan rename Gadget --to Gear
+commit rename Gadget --to Gear --code
+commit rename Gadget --to Gear 11
+plan rename Gadget --to Gear
+commit rename Gadget --to Gear 111
+# no code occurrences
+commit rename NoSuchName --to X --code
+plan rename NoSuchName --to X
+commit rename NoSuchName --to X 1
+# stale plans
+plan rename Widget --to Gizmo
+!printf '\nvar _ = Widget // added\n' >> other/w.go
+commit rename Widget --to Gizmo 1111
+plan rename Widget --to Gizmo
+commit rename Widget --to Gizmo 1111 --force
+commit rename Widget --to Gizmo 1111
+plan rename same --to SAME
+&touch -t 200001010000 "$RNAV_HOME"/repos/*/plans/* 2>/dev/null; true
+commit rename same --to SAME 1111111
+# substring
+plan rename rnav --to nav --substring
+commit rename rnav --to nav --substring 11?0111
+plan rename rnav --to nav --substring --in lib
+commit rename rnav --to nav --substring --in lib --code
+@lib plan rename Gizmo --to Widget --in w.go
+@lib commit rename Gizmo --to Widget --in w.go 10
+# drop --match
+plan drop --match
+plan drop --match 'log.Printf('
+commit drop --match 'log.Printf(' 1?01
+commit drop --match 'log.Printf(' 1?010
+plan drop --match 'log.Printf('
+commit drop --match 'log.Printf(' 011
+focus lib/log.go
+plan drop --match 'Test it'
+!printf '# top\n' | cat - deploy.yml > d.tmp && mv d.tmp deploy.yml
+commit drop --match 'Test it' 1
+commit drop --match 'Test it' 1 --force
+plan drop --match 'nothing here at all'
+plan drop --match same --in deploy.yml
+commit drop --match same --in deploy.yml 1
+commit drop --match same --in deploy.yml
+plan drop --match DROPME --in lib/many.txt
+commit drop --match DROPME --in lib/many.txt
+focus lib/many.txt:1-12
+plan drop --match '"hi"'
+commit drop --match '"hi"' 1 --force
+plan drop --match @- <<< 'keep 1'
+commit drop --match @- --in lib <<< 'keep 2'
+# verify on the voted commits
+plan rename helper --to helper2
+&RNAV_VERIFY_CMD='echo checked' "$B" commit rename helper --to helper2 1 --verify
+&RNAV_VERIFY_CMD='false' "$B" commit drop --match 'fn same' --in ro.rs --verify
+commit rename A --to AA --code --verify=bogus

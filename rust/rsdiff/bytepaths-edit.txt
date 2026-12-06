@@ -46,3 +46,31 @@ commit set $'odd/s\xf4\x8f\xbd\x81.yaml' k w
 commit replace --in $'odd/caf\xff.go' --old 'return 2' --new 'return 3' --verify
 commit create $'odd/v\xff.txt' --content v --verify
 !rm -rf .rnav
+# the voted edits (rename, drop --match) on odd names: the ballot, --expand,
+# the summary, --code's definition sites and the plan cache carry the bytes
+plan rename ZzOddCaller --to ZzOddCaller3
+plan rename ZzOddCaller --to ZzOddCaller3 --in $'odd/d\xffir'
+plan rename ZzOdd --to ZzEven --in odd --expand all
+plan rename ZzOdd --to ZzEven --in odd --round tight
+commit rename ZzOdd --to ZzEven --code --in $'odd/d\xffir'
+commit rename ZzOdd --to ZzEven --code --in odd
+commit rename ZzOdd --to ZzEven --code --force --in odd
+plan rename zzodd --to zzEVEN --substring --in $'odd/hi\xf4\x8f\xbd\x81.txt'
+commit rename zzodd --to zzEVEN --substring --in $'odd/hi\xf4\x8f\xbd\x81.txt' 1111
+plan rename ZzOddCaller3 --to ZzOddCaller4 --in odd
+commit rename ZzOddCaller3 --to ZzOddCaller4 --in odd 1011
+plan drop --match zzodd --in odd
+plan drop --match zzodd --in $'odd/tail\xc3'
+commit drop --match zzodd --in $'odd/tail\xc3' 1
+commit drop --match zzodd --in $'odd/tail\xc3' 01
+# names and match texts that are not UTF-8, symbols named with such bytes
+!printf 'def Zz\377Odd():\n    return "zz\377odd"\n\ndef caller():\n    Zz\377Odd()  # Zz\377Odd\n' > "$(printf 'odd/n\377.py')" 2>/dev/null; printf 'def Zz\377Odd():\n    pass\n' > odd/nplain.py
+plan rename $'Zz\xffOdd' --to ZzFixed
+plan rename $'Zz\xffOdd' --to ZzFixed --expand all
+plan rename $'Zz\xffOdd->Zz\xf4\x8f\xbd\x81Hi'
+commit rename $'Zz\xffOdd' --to ZzFixed --code
+commit rename $'Zz\xffOdd' --to ZzFixed --code --force
+plan drop --match $'zz\xffodd'
+commit drop --match $'zz\xffodd'
+plan rename $'\xff' --to x --substring --in odd
+commit drop --match $'\xf4\x8f\xbd' --in odd
