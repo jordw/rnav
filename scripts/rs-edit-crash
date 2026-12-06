@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Crash safety of the Rust edit commands (rust/SPIKE-step4-edit.md).
+# go-only-begin
 
   scripts/rs-edit-crash <rnav-go> <rust rnav> [--kills N] [--scratch DIR]
 
@@ -17,6 +18,12 @@
    after a random delay; the same invariants hold for both (Unix only).
 
 RS_GOLDEN=record|check: golden mode (golden_main; check needs no Go).
+# go-only-else
+#
+#   scripts/rs-edit-crash <rnav> [--kills N] [--scratch DIR]
+#
+# RS_GOLDEN=check (the default) or record: see golden_main.
+# go-only-end
 """
 import argparse, os, random, re, shutil, signal, stat, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rust", "rsdiff"))
@@ -93,8 +100,13 @@ def run(binary, root, argv, stdin, env, crash=0):
 
 
 def leftover_ok(rel, targets):
+    # go-only-begin
     """A file Go's commit leaves when killed mid-way: a backup or edit temp
     (transaction.go), or atomic.WriteFile's `<base>.<random>.tmp`."""
+    # go-only-else
+    # """A file a commit leaves when killed mid-way: a backup or edit temp,
+    # or an atomic write's `<base>.<random>.tmp`."""
+    # go-only-end
     base = os.path.basename(rel)
     if base.startswith(LEFTOVER):
         return True
@@ -148,6 +160,7 @@ def canon_leftovers(root):
 def golden_main(args):
     """RS_GOLDEN=record|check (rust/golden/README.md).
 
+    # go-only-begin
     record (RS_GOLDEN_FROM=go, or rust): per commit, what the recording side
     writes (the "new" tree); then, per crash point, the Rust binary aborted
     there (RNAV_RS_CRASH_AT, the only way to stop a commit at a given step),
@@ -155,12 +168,24 @@ def golden_main(args):
     side's run of the same commit on it (the recovery: exit, stdout, stderr,
     tree). Golden: rust/golden/edit-crash/<os>/crash.txt.
     check (Rust only, no Go): 1. Rust aborted at every step: each crashed
+    # go-only-else
+    # record: per commit, what rnav writes (the "new" tree); then, per crash
+    # point, rnav aborted there (RNAV_RS_CRASH_AT), that crashed tree frozen
+    # (temp names canonicalised), and rnav's run of the same commit on it (the
+    # recovery: exit, stdout, stderr, tree). Golden:
+    # rust/golden/edit-crash/<os>/crash.txt.
+    # check (the default): 1. rnav aborted at every step: each crashed
+    # go-only-end
     tree holds only old or new bytes per target (new = the recorded tree),
     modes and symlinks kept, nothing but temp leftovers; the completed run
     equals the recorded tree. 2. Recovery: the Rust commit on each frozen
     crashed tree equals the recorded recovery. 3. Random SIGKILLs of Rust
+    # go-only-begin
     (Unix), the same invariants. The Go side of 3 (Go killed at random) and
     Go-vs-Rust recovery on live crash states are gone with Go."""
+    # go-only-else
+    # (Unix), the same invariants."""
+    # go-only-end
     sys.path.insert(0, os.path.join(HERE, "rust", "golden"))
     import golden, gharness as gh
     side = gh.side()
@@ -169,11 +194,16 @@ def golden_main(args):
     if os.path.exists(tmp):
         harnessfs.rmtree(tmp)
     os.makedirs(tmp)
-    nogo = os.path.join(tmp, gh.NOGO)
+    nogo = os.path.join(tmp, gh.NOGO)  # go-only
     env = dict(os.environ, RNAV_HOME=os.path.join(tmp, "home"), TMPDIR=tmp, RNAV_VERIFY_CMD="")
     env["PATH"] = gh.child_path(tmp, False)
+    # go-only-begin
     rs_env = gh.side_env(env, "rust", "plan,commit", nogo)
     oracle_bin, oracle_env = (os.path.abspath(args.go), gh.side_env(env, "go", "", nogo)) if side == "go" else (rs, rs_env)
+    # go-only-else
+    # rs_env = env
+    # oracle_bin, oracle_env = rs, rs_env
+    # go-only-end
     base, work, crashed = (os.path.join(tmp, n) for n in ("base", "work", "crashed"))
     make_tree(base)
     old = snap(base)
@@ -296,11 +326,12 @@ def golden_main(args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("go")
+    ap.add_argument("go")  # go-only
     ap.add_argument("rs")
     ap.add_argument("--kills", type=int, default=40)
     ap.add_argument("--scratch")
     args = ap.parse_args()
+    # go-only-begin
     sys.path.insert(0, os.path.join(HERE, "rust", "golden"))
     import gharness
     if gharness.side():
@@ -385,6 +416,9 @@ def main():
     for f in failures[:30]:
         print("  " + f)
     sys.exit(1 if failures else 0)
+    # go-only-else
+    # sys.exit(golden_main(args))
+    # go-only-end
 
 
 if __name__ == "__main__":

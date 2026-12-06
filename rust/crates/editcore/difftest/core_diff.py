@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# go-only-begin
 """Core-level differential: the Go and Rust code leanto generated from
 spec/RnavCore, on the same random cases (splice with closeGap, CheckMask,
 Accepted, fingerprint Preimage). Inputs follow FuzzTransactionSplice
@@ -15,6 +16,22 @@ side (RS_GOLDEN_FROM=go, the default: the Go coredump; rust: the Rust one);
 check reads the cases back from the golden (not from Python's random) and
 runs the Rust coredump alone (the Go path may be anything).
 """
+# go-only-else
+# """Core-level golden check: the code leanto generated from spec/RnavCore
+# (the coredump binary) on random cases (splice with closeGap, CheckMask,
+# Accepted, fingerprint Preimage): pieces of "", "x", "\\n", "\\r\\n", "é"…,
+# many insertions at one offset, CRLF files, blank-line runs for the close-gap
+# rule.
+#
+#   core_diff.py <coredump> [-n N] [--seed S]
+#
+# Modes (rust/golden/README.md; RS_GOLDEN=check, the default, or record): the
+# cases themselves and the coredump's output are one record of
+# rust/golden/editcore/common/core.txt ("core n=<N> seed=<S>"). record
+# generates the cases and stores them with the output; check reads the cases
+# back from the golden (not from Python's random) and compares the output.
+# """
+# go-only-end
 import os, random, subprocess, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "golden"))
@@ -61,7 +78,11 @@ def gen(rng):
 
 
 def main():
+    # go-only-begin
     go, rs = sys.argv[1], sys.argv[2]
+    # go-only-else
+    # rs = sys.argv[1]
+    # go-only-end
     n = int(sys.argv[sys.argv.index("-n") + 1]) if "-n" in sys.argv else 200000
     seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 1
     gm = golden.mode()
@@ -80,15 +101,23 @@ def main():
         rng = random.Random(seed)
         cases = "\n".join(gen(rng) for _ in range(n)) + "\n"
     if gm == "record":
+        # go-only-begin
         side = os.environ.get("RS_GOLDEN_FROM", "") or "go"
         if side not in ("go", "rust"):
             sys.exit(f"RS_GOLDEN_FROM={side!r}: want go or rust")
         out = subprocess.run([go if side == "go" else rs], input=cases.encode(), capture_output=True, check=True).stdout
         golden.store(GOLDEN, [(title.encode(), [(b"cases", cases.encode()), (b"out", out)])])
         print(f"cases={n} recorded {GOLDEN} [{title}] from {side}")
+        # go-only-else
+        # out = subprocess.run([rs], input=cases.encode(), capture_output=True, check=True).stdout
+        # golden.store(GOLDEN, [(title.encode(), [(b"cases", cases.encode()), (b"out", out)])])
+        # print(f"cases={n} recorded {GOLDEN} [{title}]")
+        # go-only-end
         return
+    # go-only-begin
     if gm is None:
         a = subprocess.run([go], input=cases.encode(), capture_output=True, check=True).stdout.split(b"\n")
+    # go-only-end
     b = subprocess.run([rs], input=cases.encode(), capture_output=True, check=True).stdout.split(b"\n")
     lines = cases.split("\n")
     bad = [(lines[i], x, y) for i, (x, y) in enumerate(zip(a, b)) if x != y]

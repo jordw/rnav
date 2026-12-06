@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""concurrency.py: the concurrency end-to-end checks with Rust processes
+"""concurrency.py: the concurrency end-to-end checks, rnav processes racing
+# go-only-begin
 only (the Go tests concurrency_e2e_test.go and concurrency_set_e2e_test.go,
 which interleave Go and Rust, need Go; this needs none).
+# go-only-else
+# each other.
+# go-only-end
 
   concurrency.py --rust <rnav> [--scratch DIR] [--only <substr>]
 
+# go-only-begin
 Every rnav process is the Rust binary (RNAV_RS_NATIVE: plan, commit and the
 reads: orient, files, refs; RNAV_GO names a file that does not exist, so a
 hand-off fails the check). Same invariants as the Go tests:
+# go-only-else
+# Invariants:
+# go-only-end
 
 - different files: two processes committing to two files at once, every
   commit lands;
@@ -37,7 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "golden"))
 import gharness as gh  # noqa: E402
 
-NATIVE = "plan,commit,orient,files,refs"
+NATIVE = "plan,commit,orient,files,refs"  # go-only
 
 
 class Repo:
@@ -52,7 +60,11 @@ class Repo:
             self.write(rel, body)
         gh.git_init(self.root)
         self.rs = rs
+        # go-only-begin
         self.env = gh.side_env(os.environ, "rust", NATIVE, os.path.join(base, gh.NOGO))
+        # go-only-else
+        # self.env = dict(os.environ)
+        # go-only-end
         self.env.update(RNAV_HOME=self.home, RNAV_VERIFY_CMD="", HOME=os.path.join(base, "h"),
                         USERPROFILE=os.path.join(base, "h"), TMPDIR=os.path.join(base, "tmp"), PWD=self.root)
         os.makedirs(self.env["TMPDIR"])

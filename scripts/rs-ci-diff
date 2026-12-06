@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
+# go-only-begin
 # rs-ci-diff: every Go-vs-Rust differential check that needs no big corpus
 # (rust/README.md, "Harnesses"). CI runs it on Linux; it is the local
 # pre-push check too. Needs go, cargo, python3 and git on PATH.
+# go-only-else
+# # rs-ci-diff: every golden check that needs no big corpus (rust/README.md,
+# # "Harnesses"): rnav's outputs against rust/golden/, byte for byte. CI runs
+# # it on Linux, macOS and Windows; it is the local pre-push check too. Needs
+# # cargo, python3 and git on PATH.
+# go-only-end
 #
 # go-only-begin
 #   scripts/rs-ci-diff [--native] [--record | --check] [scratch dir]
@@ -30,6 +37,7 @@
 # on this repo. The parsers diff and editcore (3, 4) are pure computation on
 # bytes, checked on Linux.
 #
+# go-only-begin
 #   1. rsdiff: `files` natively in Rust vs Go on this repo's own tree
 #      (common + rnav lists), with separate and with one shared RNAV_HOME,
 #      on the synthetic adversarial corpus (rust/rsdiff/mkcorpus.sh), and the
@@ -87,6 +95,57 @@
 #      probed from Go; the CLI oracle (set_oracle.py: argument forms,
 #      sequences, files, modes, homes, locks); rsdiff-edit's set list. The
 #      crash and concurrency checks of step 6 include set commits.
+# go-only-else
+# #   1. rsdiff: `files` on this repo (the pinned corpus,
+# #      rust/golden/corpus/materialize.py; common + rnav lists), with separate
+# #      and with one shared RNAV_HOME, on the synthetic adversarial corpus
+# #      (rust/rsdiff/mkcorpus.sh), and the mutation list
+# #      (rust/rsdiff/mutations.txt: edits between commands) with
+# #      RNAV_RS_WALKCHECK=1 (every query's file set also checked against a
+# #      real walk); `orient` and `focus` on this repo (readcmd lists plus the
+# #      random list stored in the golden) and on
+# #      rust/rsdiff/mkcorpus-readcmd.sh's corpus, dirty tracker included;
+# #      `refs` on this repo (separate and shared homes) and on
+# #      rust/rsdiff/mkcorpus-refs.sh's corpus, with edits (rust/golden/rsdiff/<os>/)
+# #   2. the index writer: rsdiff-index (the full index, symbols included, and
+# #      the trigram half) on this repo and the synthetic corpus, then
+# #      rs-writer-ticks (indexes ticked over rounds of edits, the rebuild
+# #      paths, an injected parser panic, 1 MiB adversarial nesting): index
+# #      digests, sha256 and decoded header, per corpus and per round, on
+# #      fixed-mtime corpora (rust/golden/rsdiff-index/<os>/,
+# #      rust/golden/rs-writer-ticks/<os>/)
+# #   3. parsers: symdump on the frozen fixtures corpus (string literals of the
+# #      parser tests, plus mutants), the targeted inputs and this repo; then
+# #      `files`'s annotations (symbols and loops per file, `rnav __symdump`)
+# #      on this repo, the loops literals and the fixtures corpus; and the
+# #      comment/string classifier (rust/crates/refs/diff.sh: classifydump) on
+# #      the classifier fixtures corpus as each classifier language, the
+# #      targeted inputs and this repo
+# #   4. editcore: the generated core (core_diff.py) and `plan/commit replace`
+# #      (oracle.py) at a CI-sized case count
+# #   5. rs-shared-index: rnav processes alternating and racing on one index
+# #      (against quiet-run references in rust/golden/rs-shared-index/<os>/)
+# #   6. the edit commands: the CLI oracle (oracle.py: every
+# #      replace/insert/drop/create form, --verify with each kind of check,
+# #      sequences, files, modes, RNAV_HOME and lock files compared),
+# #      rsdiff-edit's mutation lists on the edit corpus and on this repo,
+# #      rs-edit-crash (abort at every commit step, random kills, recovery),
+# #      and the concurrency checks with processes racing
+# #      (rust/rsdiff/concurrency.py)
+# #   7. `changed` (rsdiff on this repo's history, fixed and random lists, and
+# #      on rust/rsdiff/mkcorpus-changed.sh's history with work-tree mutations)
+# #      and `verify` (rust/rsdiff/verify_diff.py: fixtures compared with their
+# #      resulting trees, plus kill -9 and races on --save)
+# #   8. the front: rust/rsdiff/front_diff.py (the usage text, `help` for every
+# #      topic, alias and command, `<cmd> --help`, unknown commands, `version`,
+# #      and `install` with the files it leaves), then scripts/rs-version-check
+# #      (`rnav version` on scratch clones)
+# #   9. `plan`/`commit set`: structedit's core (`rnav __setdump`) on the
+# #      frozen seeds (rust/golden/corpus/set-seeds.bin), this repo's JSON/YAML
+# #      (mutated too) and synthetic documents; the CLI oracle (set_oracle.py:
+# #      argument forms, sequences, files, modes, homes, locks); rsdiff-edit's
+# #      set list. The crash and concurrency checks of step 6 include set commits.
+# go-only-end
 # Env: RSDIFF_SEED (default 1) seeds 3, 4, 6 and 7; RS_CI_CASES scales 4, 6 and 7.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -106,13 +165,17 @@ done
 # while :; do
 #   case ${1:-} in
 #     --native) native=1; shift;;
-#     --record|--record-from-rust) gmode=record; export RS_GOLDEN_FROM=rust; shift;;
+#     --record|--record-from-rust) gmode=record; shift;;
 #     --check) gmode=check; shift;;
 #     *) break;;
 #   esac
 # done
 # go-only-end
+# go-only-begin
 case $gmode in diff) unset RS_GOLDEN;; *) export RS_GOLDEN=$gmode;; esac
+# go-only-else
+# export RS_GOLDEN=$gmode
+# go-only-end
 golden_os=$(python3 "$here/rust/golden/golden.py" os)
 T=${1:-$(mktemp -d)}; mkdir -p "$T"
 seed=${RSDIFF_SEED:-1}; cases=${RS_CI_CASES:-1}
@@ -123,7 +186,11 @@ bad() { echo "FAILED: $*"; fails=$((fails+1)); }
 cd "$here" || exit 2
 exe=""; [ "$golden_os" = windows ] && exe=.exe
 # build.rs bakes `rnav version`'s dev string (git state) in; touching it
+# go-only-begin
 # makes that the tree's state now, as the Go build below sees it.
+# go-only-else
+# # makes that the tree's state now.
+# go-only-end
 touch rust/crates/rnav/build.rs
 if [ $native = 1 ]; then (cd rust && cargo build --release -q -p rnav && cargo build --release -q -p parsers --bin symdump) || exit 1; else (cd rust && cargo build --release -q) || exit 1; fi
 # go-only-begin
@@ -133,9 +200,15 @@ else
   go build -o "$T/rnav-go$exe" . || exit 1
 fi
 # go-only-end
+# go-only-begin
 # The dev version string as the tree is now, next to the Go build (step 8).
 (RNAV_RS_NATIVE=__buildvcs rust/target/release/rnav$exe __buildvcs . | tr -d '\r') > "$T/vcs-at-build"
 export RNAV_GO=$T/rnav-go$exe RNAV_RS=$here/rust/target/release/rnav$exe
+# go-only-else
+# # The dev version string as the tree is now (step 8).
+# (rust/target/release/rnav$exe __buildvcs . | tr -d '\r') > "$T/vcs-at-build"
+# export RNAV_RS=$here/rust/target/release/rnav$exe
+# go-only-end
 # No background gc/maintenance in any repo the checks make: it races the
 # harnesses' copies of them (macOS: a vanished .git/objects/maintenance.lock).
 export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0 GIT_CONFIG_KEY_1=maintenance.auto \
@@ -147,6 +220,7 @@ export GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0 GIT_CONF
 # back from the golden in check mode, transcripts go to rust/golden/rsdiff/<os>/.
 G=rust/golden/golden.py
 gd=rsdiff/$golden_os
+# go-only-begin
 gitpin() { if [ $gmode = diff ]; then "$@"; else GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
   GIT_AUTHOR_DATE=2026-01-02T00:00:00Z GIT_COMMITTER_DATE=2026-01-02T00:00:00Z "$@"; fi; }
 # A copy of this repo's tree in a fresh one-commit repo (golden: the pinned one).
@@ -160,6 +234,16 @@ fresh_copy() { # dir
 }
 # A generated random list: made now (diff, record; record also stores it),
 # or read back from the golden (check).
+# go-only-else
+# gitpin() { GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
+#   GIT_AUTHOR_DATE=2026-01-02T00:00:00Z GIT_COMMITTER_DATE=2026-01-02T00:00:00Z "$@"; }
+# # A copy of this repo's tree in a fresh one-commit repo: the pinned one.
+# fresh_copy() { # dir
+#   python3 rust/golden/corpus/materialize.py --fresh "$1" >/dev/null
+# }
+# # A generated random list: made and stored now (record), or read back from
+# # the golden (check).
+# go-only-end
 randlist() { # golden-name out-file generator args...
   local gname=$1 out=$2; shift 2
   if [ $gmode = check ]; then python3 $G get "$gd/$gname" list text > "$out"; return; fi
@@ -171,8 +255,12 @@ randlist() { # golden-name out-file generator args...
     "$3" "$out" > "$out.golden" || return 1  # $3: the corpus (python3 <gen> <corpus> ...)
   python3 $G begin "$gd/$gname" && python3 $G put "$gd/$gname" list text=@"$out.golden" && python3 $G close "$gd/$gname"
 }
+# go-only-begin
 repo=.
 if [ $gmode != diff ]; then repo=$T/rnav; rm -rf "$repo"; python3 rust/golden/corpus/materialize.py --fresh "$repo" >/dev/null || bad "materialize"; fi
+# go-only-else
+# repo=$T/rnav; rm -rf "$repo"; python3 rust/golden/corpus/materialize.py --fresh "$repo" >/dev/null || bad "materialize"
+# go-only-end
 
 step "1. rsdiff on this repo, separate homes"
 RSDIFF_GOLDEN=$gd/rnav-sep.txt RSDIFF_TMP=$T/rsdiff-sep scripts/rsdiff "$repo" rust/rsdiff/common.txt rust/rsdiff/rnav.txt || bad "rsdiff (separate homes)"
@@ -212,6 +300,7 @@ gitpin rust/rsdiff/mkcorpus-refs.sh "$T/refsyn" >/dev/null && RSDIFF_GOLDEN=$gd/
   rust/rsdiff/refs.txt rust/rsdiff/refs-synthetic.txt rust/rsdiff/bytepaths.txt || bad "rsdiff refs (refs corpus)"
 chmod 755 "$T/refsyn" 2>/dev/null
 
+# go-only-begin
 if [ $gmode = check ] || [ "${RS_GOLDEN_FROM:-go}" = rust ]; then
   # The committed tables are the frozen output: golower_table.rs is compiled in, and
   # rust/crates/rnav/testdata/{winpath,unixpath}.golden are the gopath.rs cargo tests'
@@ -226,7 +315,12 @@ td=rust/crates/rnav/testdata
 go run ./tools/winpathdump < $td/winpath.in | cmp - $td/winpath.golden || bad "winpath.golden is stale (go run ./tools/winpathdump)"
 go run ./tools/winpathdump -unix < $td/winpath.in | cmp - $td/unixpath.golden || bad "unixpath.golden is stale (go run ./tools/winpathdump -unix)"
 fi
+# go-only-else
+# # The generated tables are frozen: golower_table.rs is compiled in, and
+# # rust/crates/rnav/testdata/{winpath,unixpath}.golden are the gopath.rs cargo tests' goldens.
+# go-only-end
 step "2. index writer: rsdiff-index (full and trigram half), rs-writer-ticks"
+# go-only-begin
 if [ $gmode = diff ]; then
   scripts/rsdiff-index . || bad "rsdiff-index (full, this repo)"
   scripts/rsdiff-index "$T/synth" || bad "rsdiff-index (full, synthetic)"
@@ -241,11 +335,26 @@ else
   RSDIFF_INDEX_GOLDEN=$ig/synth-full.txt scripts/rsdiff-index "$T/idx/synth" || bad "rsdiff-index (full, synthetic)"
   RSDIFF_INDEX_GOLDEN=$ig/rnav-trigram.txt scripts/rsdiff-index --trigram-only "$T/idx/rnav" || bad "rsdiff-index (trigram half)"
 fi
+# go-only-else
+# # Fresh corpora with fixed mtimes (the index stores them).
+# rm -rf "$T/idx"; mkdir -p "$T/idx"
+# python3 rust/golden/corpus/materialize.py --fresh "$T/idx/rnav" >/dev/null || bad "materialize (index)"
+# gitpin rust/rsdiff/mkcorpus.sh "$T/idx/synth" >/dev/null && python3 rust/golden/corpus/fixmtimes.py "$T/idx/synth" || bad "synthetic corpus (index)"
+# ig=rsdiff-index/$golden_os
+# RSDIFF_INDEX_GOLDEN=$ig/rnav-full.txt scripts/rsdiff-index "$T/idx/rnav" || bad "rsdiff-index (full, this repo)"
+# RSDIFF_INDEX_GOLDEN=$ig/synth-full.txt scripts/rsdiff-index "$T/idx/synth" || bad "rsdiff-index (full, synthetic)"
+# RSDIFF_INDEX_GOLDEN=$ig/rnav-trigram.txt scripts/rsdiff-index --trigram-only "$T/idx/rnav" || bad "rsdiff-index (trigram half)"
+# go-only-end
 # tar -C as the shell spells the dir (Git Bash: /d/a/_temp/..., not
 # D:\a\_temp/...): GNU tar reads a leading "D:" as a remote host.
 rm -rf "$T/ticks"; fresh_copy "$T/ticks" || bad "rs-writer-ticks setup"
+# go-only-begin
 python3 scripts/rs-writer-ticks --go "$T/rnav-go$exe" --deep --rounds $((4 * cases)) --seed "$seed" "$T/ticks" || bad "rs-writer-ticks"
+# go-only-else
+# python3 scripts/rs-writer-ticks --deep --rounds $((4 * cases)) --seed "$seed" "$T/ticks" || bad "rs-writer-ticks"
+# go-only-end
 
+# go-only-begin
 # Steps 3, 3b and 4 in golden modes (record/check): "this repo" is the pinned corpus
 # (rust/golden/corpus/materialize.py --fresh, in $T/pin-dumps); the fixture corpora
 # that Go's fixturecorpus generated from Go test literals are the frozen tarballs
@@ -268,12 +377,33 @@ fxcorpus() {  # fxcorpus <name> <dest> <fixturecorpus args...>: the corpus in <d
 if [ $gmode != diff ]; then
   python3 rust/golden/corpus/materialize.py "$T/pin-dumps" --fresh >/dev/null || bad "materialize the pinned corpus (steps 3, 3b)"
 fi
+# go-only-else
+# # Steps 3, 3b and 4: "this repo" is the pinned corpus (rust/golden/corpus/materialize.py
+# # --fresh, in $T/pin-dumps); the fixture corpora are the frozen tarballs
+# # rust/golden/corpus/fixtures-{parsers,classify,loops}.tar.xz (string literals of the
+# # parser, classifier and loops tests, plus mutants), expanded.
+# # Goldens: rust/golden/{parsers,classify,editcore}/common/, annotations/<os>|common/.
+# gfx=rust/golden/corpus
+# fxcorpus() {  # fxcorpus <name> <dest>: the frozen corpus in <dest>
+#   rm -rf "$2"
+#   python3 $gfx/fixtures.py expand "$gfx/fixtures-$1.tar.xz" "$2" >/dev/null
+# }
+# python3 rust/golden/corpus/materialize.py "$T/pin-dumps" --fresh >/dev/null || bad "materialize the pinned corpus (steps 3, 3b)"
+# go-only-end
 if [ $native = 1 ]; then
   step "3, 4. parsers and editcore: skipped (--native; checked on Linux)"
+# go-only-begin
 elif [ $gmode != diff ]; then
+# go-only-else
+# else
+# go-only-end
 step "3. parsers ($gmode): fixtures corpus, targeted inputs, this repo (pinned)"
 fx=$T/fixtures; rm -rf "$fx"; mkdir -p "$fx/targeted"
+# go-only-begin
 fxcorpus parsers "$fx/lits" -mutants 10 internal/codeindex/ondemand/*_test.go internal/lexkit/*_test.go || bad "fixtures corpus (parsers)"
+# go-only-else
+# fxcorpus parsers "$fx/lits" || bad "fixtures corpus (parsers)"
+# go-only-end
 for f in rust/crates/parsers/testdata/targeted/*; do
   b=$(basename "$f"); cp "$f" "$fx/targeted/${b%.in}"   # *.go.in: kept out of gofmt's way
 done
@@ -288,10 +418,14 @@ done
 
 step "3. classifier ($gmode): fixtures corpus as every classifier language, targeted inputs, this repo (pinned)"
 cx=$T/classify
+# go-only-begin
 fxcorpus classify "$cx" -mutants 5 \
   -exts .go,.c,.h,.cpp,.hpp,.c++,.java,.cs,.kt,.kts,.swift,.scala,.sc,.rs,.js,.ts,.tsx,.mjs,.php,.zig,.py,.pyi,.rb,.rake,.gemspec,.sh,.bash,.zsh,.lua,.yml,.yaml,.txt \
   -alpha '~^%rRbfu$#=-[]' internal/refs/*_test.go internal/codeindex/ondemand/*_test.go internal/lexkit/*_test.go \
   internal/loops/*_test.go || bad "fixtures corpus (classifier)"
+# go-only-else
+# fxcorpus classify "$cx" || bad "fixtures corpus (classifier)"
+# go-only-end
 GOLDEN=classify/common/fixtures.txt GOLDEN_ROOTS="$cx=fixtures $here/rust/crates/refs/testdata/targeted=targeted" \
   rust/crates/refs/diff.sh "$cx" rust/crates/refs/testdata/targeted || bad "classifier (fixtures)"
 GOLDEN=classify/common/repo.txt GOLDEN_ROOTS="$p=repo" \
@@ -299,6 +433,7 @@ GOLDEN=classify/common/repo.txt GOLDEN_ROOTS="$p=repo" \
 rm -rf "$cx"
 
 step "4. editcore ($gmode): the generated core"
+# go-only-begin
 cg=$T/no-go-coredump
 if [ $gogen = 1 ]; then cg=$T/coredump-go$exe; go build -o "$cg" ./tools/coredump || bad "build coredump"; fi
 python3 rust/crates/editcore/difftest/core_diff.py "$cg" rust/target/release/coredump \
@@ -333,9 +468,14 @@ step "4. editcore: the generated core"
 go build -o "$T/coredump-go$exe" ./tools/coredump || bad "build coredump"
 python3 rust/crates/editcore/difftest/core_diff.py "$T/coredump-go$exe" rust/target/release/coredump \
   -n $((20000 * cases)) --seed "$seed" || bad "editcore core_diff"
+# go-only-else
+# python3 rust/crates/editcore/difftest/core_diff.py rust/target/release/coredump \
+#   -n $((20000 * cases)) --seed "$seed" || bad "editcore core_diff"
+# go-only-end
 
 fi
 
+# go-only-begin
 if [ $gmode != diff ]; then
   # Golden: one side runs (record: RS_GOLDEN_FROM's; check: Rust), its .o tree is the
   # transcript. this repo and the synthetic corpus per OS; the loops and lits corpora common.
@@ -369,11 +509,33 @@ for c in $symdirs; do
   [ "$n" = 0 ] || bad "symdump differs on $c"
 done
 fi
+# go-only-else
+# # The .o tree `rnav __symdump` writes is the transcript: this repo and the synthetic
+# # corpus per OS; the loops and lits corpora common.
+# step "3b. files annotations ($gmode): symbols and loops, one record per annotated file"
+# sets="$T/pin-dumps|annotations/$golden_os/repo.txt $T/synth|annotations/$golden_os/synth.txt"
+# if [ $native = 0 ]; then
+#   fxcorpus loops "$fx/loops" || bad "fixtures corpus (loops)"
+#   sets="$sets $fx/loops|annotations/common/loops.txt $fx/lits|annotations/common/lits.txt"
+# fi
+# for set in $sets; do
+#   c=${set%%|*}; g=${set#*|}
+#   rm -rf "$T/sym-out"
+#   "$RNAV_RS" __symdump "$c" "$T/sym-out" 2>/dev/null || { bad "symdump run ($c)"; continue; }
+#   python3 rust/golden/treegold.py "$gmode" "$g" "$T/sym-out" || bad "annotations differ ($g)"
+# done
+# go-only-end
 
+# go-only-begin
 step "5. one shared index: Go and Rust alternating and racing"
 python3 scripts/rs-shared-index --go "$T/rnav-go$exe" --races 2 --seed "$seed" || bad "rs-shared-index"
+# go-only-else
+# step "5. one shared index: rnav processes alternating and racing"
+# python3 scripts/rs-shared-index --races 2 --seed "$seed" || bad "rs-shared-index"
+# go-only-end
 
 step "6. edits: CLI oracle ($((150 * cases)) cases), mutation lists, crash safety, concurrency"
+# go-only-begin
 # Golden modes (record/check): "this repo" is the pinned corpus (rust/golden/corpus), for steps 6 and 9.
 if [ $gmode != diff ] && [ ! -d "$T/gpin" ]; then
   python3 rust/golden/corpus/materialize.py "$T/gpin" --fresh >/dev/null || bad "materialize the pinned corpus (steps 6, 9)"
@@ -382,39 +544,73 @@ if [ $gmode = diff ]; then ecorpus="internal docs rust/crates/parsers/src"; else
 # shellcheck disable=SC2086
 python3 rust/crates/editcore/difftest/oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" \
   --corpus $ecorpus -n $((150 * cases)) --seed "$seed" --scratch "$T/oracle" || bad "edit oracle"
+# go-only-else
+# # "this repo" is the pinned corpus (rust/golden/corpus), for steps 6 and 9.
+# if [ ! -d "$T/gpin" ]; then
+#   python3 rust/golden/corpus/materialize.py "$T/gpin" --fresh >/dev/null || bad "materialize the pinned corpus (steps 6, 9)"
+# fi
+# python3 rust/crates/editcore/difftest/oracle.py --rust "$RNAV_RS" \
+#   --corpus "$T/gpin/internal" "$T/gpin/docs" "$T/gpin/rust/crates/parsers/src" -n $((150 * cases)) --seed "$seed" --scratch "$T/oracle" || bad "edit oracle"
+# go-only-end
 rust/rsdiff/mkcorpus-edit.sh "$T/editsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editsyn" \
   rust/rsdiff/edit-synthetic.txt rust/rsdiff/bytepaths-edit.txt || bad "rsdiff-edit (edit corpus)"
+# go-only-begin
 if [ $gmode = diff ]; then
   mkdir -p "$T/editrepo" && git archive HEAD | tar -x -C "$(cd "$T/editrepo" && pwd)" && (cd "$T/editrepo" && git init -q && git add -A &&
     git -c user.name=t -c user.email=t@t commit -qm init) || bad "rsdiff-edit setup"
 else
   python3 rust/golden/corpus/materialize.py "$T/editrepo" --fresh >/dev/null || bad "rsdiff-edit setup"
 fi
+# go-only-else
+# python3 rust/golden/corpus/materialize.py "$T/editrepo" --fresh >/dev/null || bad "rsdiff-edit setup"
+# go-only-end
 RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editrepo" rust/rsdiff/edit-rnav.txt || bad "rsdiff-edit (this repo)"
+# go-only-begin
 python3 scripts/rs-edit-crash "$T/rnav-go$exe" "$RNAV_RS" --kills $((10 * cases)) --scratch "$T/crash" || bad "rs-edit-crash"
 # Concurrency: Rust processes racing each other (no Go, no golden); in diff mode also the Go
 # e2e tests with Go and Rust processes interleaved (that mixed part goes with Go).
+# go-only-else
+# python3 scripts/rs-edit-crash "$RNAV_RS" --kills $((10 * cases)) --scratch "$T/crash" || bad "rs-edit-crash"
+# # Concurrency: rnav processes racing each other (no golden; skipped when recording).
+# go-only-end
 if [ $gmode != record ]; then
   python3 rust/rsdiff/concurrency.py --rust "$RNAV_RS" --scratch "$T/concurrency" || bad "concurrency, Rust processes"
 fi
+# go-only-begin
 if [ $gmode = diff ]; then
   RNAV_E2E_RUST=$RNAV_RS go test -count=1 -run 'TestConcurrent' . || bad "concurrency e2e, Go and Rust interleaved"
 fi
+# go-only-end
 step "7. changed: this repo's history (fixed list and $((40 * cases)) random), the synthetic history corpus"
+# go-only-begin
 hist=.
 if [ $gmode != diff ]; then hist=$T/hist/rnav; rm -rf "$hist"; python3 rust/golden/corpus/materialize.py --history "$hist" >/dev/null || bad "materialize --history"; fi
+# go-only-else
+# hist=$T/hist/rnav; rm -rf "$hist"; python3 rust/golden/corpus/materialize.py --history "$hist" >/dev/null || bad "materialize --history"
+# go-only-end
 randlist changed-random.txt "$T/changed-random.txt" python3 rust/rsdiff/gen_changed.py "$hist" $((40 * cases)) "$seed" || bad "gen_changed"
 RSDIFF_GOLDEN=$gd/changed-rnav.txt RSDIFF_TMP=$T/rsdiff-changed scripts/rsdiff "$hist" rust/rsdiff/changed-rnav.txt "$T/changed-random.txt" || bad "rsdiff changed (this repo)"
 gitpin rust/rsdiff/mkcorpus-changed.sh "$T/chg" >/dev/null && RSDIFF_GOLDEN=$gd/changed-synth.txt RSDIFF_TMP=$T/rsdiff-chg scripts/rsdiff "$T/chg" \
   rust/rsdiff/changed-synthetic.txt rust/rsdiff/bytepaths-changed.txt || bad "rsdiff changed (synthetic history)"
 step "7. verify: fixtures (stdout, stderr, exit, work tree, RNAV_HOME); --save under kill -9 and races"
+# go-only-begin
 python3 rust/rsdiff/verify_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scratch "$T/verify" \
   --crash-rounds $((40 * cases)) --seed "$seed" || bad "verify_diff"
+# go-only-else
+# python3 rust/rsdiff/verify_diff.py --rust "$RNAV_RS" --scratch "$T/verify" \
+#   --crash-rounds $((40 * cases)) --seed "$seed" || bad "verify_diff"
+# go-only-end
 step "8. the front: usage, help for every topic and command, unknown commands, version, install (files compared)"
+# go-only-begin
 python3 rust/rsdiff/front_diff.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" --scratch "$T/front" || bad "front_diff"
 RS_VCS_AT_BUILD=$T/vcs-at-build scripts/rs-version-check "$T/rnav-go$exe" "$RNAV_RS" "$T/version" || bad "rs-version-check"
+# go-only-else
+# python3 rust/rsdiff/front_diff.py --rust "$RNAV_RS" --scratch "$T/front" || bad "front_diff"
+# RS_VCS_AT_BUILD=$T/vcs-at-build scripts/rs-version-check "$RNAV_RS" "$T/version" || bad "rs-version-check"
+# go-only-end
 
 step "9. set: structedit core ($((3000 * cases)) documents), CLI oracle ($((150 * cases)) cases), mutation list"
+# go-only-begin
 gfrom=${RS_GOLDEN_FROM:-go}
 if [ $gmode = diff ]; then
   go build -o "$T/setdump$exe" ./tools/setdump && go run rust/rsdiff/set_seeds.go internal/structedit > "$T/set-seeds.bin" || bad "build setdump / seeds"
@@ -437,9 +633,20 @@ else
   python3 rust/rsdiff/set_oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" ${sd[@]+"${sd[@]}"} \
     --corpus "$T/gpin" -n $((150 * cases)) --seed "$seed" --scratch "$T/setoracle" || bad "set_oracle (plan/commit set)"
 fi
+# go-only-else
+# # rnav __setdump answers and probes on the frozen seeds (rust/golden/corpus/set-seeds.bin).
+# python3 rust/rsdiff/set_diff.py --rust "$RNAV_RS" --corpus . \
+#   -n $((500 * cases)) --synth $((2500 * cases)) --seed "$seed" --scratch "$T/setdiff" || bad "set_diff (structedit core)"
+# python3 rust/rsdiff/set_oracle.py --rust "$RNAV_RS" \
+#   --corpus "$T/gpin" -n $((150 * cases)) --seed "$seed" --scratch "$T/setoracle" || bad "set_oracle (plan/commit set)"
+# go-only-end
 rust/rsdiff/mkcorpus-edit.sh "$T/setsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-set python3 scripts/rsdiff-edit "$T/setsyn" \
   rust/rsdiff/set-synthetic.txt || bad "rsdiff-edit (set list)"
 
 echo
+# go-only-begin
 if [ $fails = 0 ]; then echo "rs-ci-diff: all differential checks passed"; rm -rf "$T"; else echo "rs-ci-diff: $fails failed (scratch: $T)"; fi
+# go-only-else
+# if [ $fails = 0 ]; then echo "rs-ci-diff: all golden checks passed"; rm -rf "$T"; else echo "rs-ci-diff: $fails failed (scratch: $T)"; fi
+# go-only-end
 [ $fails = 0 ]

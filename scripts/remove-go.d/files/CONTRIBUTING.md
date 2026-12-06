@@ -54,13 +54,13 @@ cheatsheet):
 
 1. Make the change, run `scripts/rs-ci-diff --check`, and read every
    failure: each should be the change you meant.
-2. Re-record from Rust: `scripts/rs-ci-diff --record-from-rust` (one
-   harness alone: its own script with `RS_GOLDEN=record RS_GOLDEN_FROM=rust`).
+2. Re-record: `scripts/rs-ci-diff --record` (one harness alone: its own
+   script with `RS_GOLDEN=record`).
 3. `git diff --stat golden` shows what moved; the transcripts diff as text.
    Commit the goldens with the change, and say in CHANGELOG.md what changed.
 4. The per-OS goldens (`golden/<harness>/darwin/`, `windows/`) are recorded
-   on those OSes: CI's `golden-record` job runs `--native
-   --record-from-rust` there and uploads them as an artifact to commit.
+   on those OSes: CI's `golden-record` job runs `--native --record` there
+   and uploads them as an artifact to commit.
 
 `AGENTS.md` and `help/*.md` are embedded in the binary (`crates/rnav/build.rs`)
 and printed by `rnav help` and `rnav install`, so editing them is a behaviour

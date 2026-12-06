@@ -3,7 +3,13 @@
 set_diff.py catches each (rust/SPIKE-step4-set.md). Restores the source
 after every mutant.
 
+# go-only-begin
   set_mutants.py --go-dump <setdump> --seeds <seeds.bin> --corpus DIR... [--scratch DIR]
+# go-only-else
+#   set_mutants.py [--scratch DIR] [--only TEXT]
+#
+# set_diff.py runs in check mode: the mutated rnav against the golden.
+# go-only-end
 """
 import argparse, os, subprocess, sys
 
@@ -30,9 +36,9 @@ MUTANTS = [
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--go-dump", required=True)
-    ap.add_argument("--seeds", required=True)
-    ap.add_argument("--corpus", nargs="*", default=[])
+    ap.add_argument("--go-dump", required=True)  # go-only
+    ap.add_argument("--seeds", required=True)  # go-only
+    ap.add_argument("--corpus", nargs="*", default=[])  # go-only
     ap.add_argument("--scratch", default="/tmp/setmut")
     ap.add_argument("--only", help="run the mutants whose name contains this")
     a = ap.parse_args()
@@ -50,11 +56,18 @@ def main():
             if b.returncode != 0:
                 print(f"SKIP {name}: does not build\n{b.stderr[-500:]}")
                 continue
+            # go-only-begin
             r = subprocess.run([sys.executable, "rust/rsdiff/set_diff.py", "--go-dump", a.go_dump, "--rust",
                                 "rust/target/release/rnav", "--seeds", a.seeds, "--corpus", *a.corpus, "-n", "300",
                                 "--synth", "600", "--ops", "8", "--scratch", a.scratch, "--show", "0"],
                                capture_output=True, text=True)
             line = (r.stdout.strip().split("\n") or [""])[0]
+            # go-only-else
+            # r = subprocess.run([sys.executable, "rust/rsdiff/set_diff.py", "--rust", "rust/target/release/rnav",
+            #                     "--scratch", a.scratch, "--show", "0"], capture_output=True, text=True,
+            #                    env=dict(os.environ, RS_GOLDEN="check"))
+            # line = (r.stdout.strip().split("\n") or [""])[-1]
+            # go-only-end
             ok = r.returncode != 0
             caught += ok
             print(f"{'CAUGHT' if ok else 'MISSED'} {name}: {line}")

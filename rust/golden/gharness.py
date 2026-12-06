@@ -2,12 +2,17 @@
 
     import gharness as gh     # sys.path.insert(0, <repo>/rust/golden)
 
+# go-only-begin
 - gh.side(): which binary a run uses: "go" or "rust" in record mode
   (RS_GOLDEN_FROM=go|rust, default go), "rust" in check mode, None in diff
   mode (both run).
 - gh.side_env(env, side, native, nogo): the env for that side: Go without
   RNAV_RS_NATIVE; Rust with RNAV_RS_NATIVE=<native> and RNAV_GO=<nogo>, a
   path that does not exist, so a hand-off fails loudly (exit 2, naming it).
+# go-only-else
+# - gh.side(): which binary a run uses: always "rust" (rnav), in record and
+#   check mode alike.
+# go-only-end
 - gh.child_path(scratch, shim): a PATH with no `go` on it (directories that
   hold one are mirrored without it), and with shim=True the go shim first:
   a POSIX sh `go` (GO_SHIM) that answers `go vet` / `go test` from markers
@@ -36,7 +41,7 @@ import golden  # noqa: E402
 FIXED_GIT = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t.invalid", GIT_COMMITTER_NAME="t",
                  GIT_COMMITTER_EMAIL="t@t.invalid", GIT_AUTHOR_DATE="2026-01-01T00:00:00Z",
                  GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
-NOGO = "no-such-rnav-go"
+NOGO = "no-such-rnav-go"  # go-only
 
 # The go shim. `go vet` / `go test` / `go build` print `<file>:<line>: <msg>` for every
 # line holding `goshim-fail: <msg>` in a .go file under the cwd (sorted by
@@ -65,6 +70,7 @@ exit 0
 
 
 def side():
+    # go-only-begin
     m = golden.mode()
     if m is None:
         return None
@@ -74,6 +80,10 @@ def side():
     if f not in ("go", "rust"):
         sys.exit(f"RS_GOLDEN_FROM={f!r}: want go or rust")
     return f
+    # go-only-else
+    # return "rust"
+    # go-only-end
+# go-only-begin
 
 
 def side_env(env, which, native, nogo):
@@ -88,6 +98,7 @@ def side_env(env, which, native, nogo):
 def handed_off(stderr, nogo):
     """Whether a Rust run tried to hand off (it names the missing Go binary)."""
     return os.fsencode(os.path.basename(nogo)) in stderr
+# go-only-end
 
 
 def _has_go(d):

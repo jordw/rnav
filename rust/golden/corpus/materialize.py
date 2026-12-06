@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """materialize.py: the pinned "this repo" corpus, the same bytes on every run.
 
+# go-only-begin
 The Go-vs-Rust harnesses ran on this repo's live tree and history. Goldens
 cannot: the tree moves with every commit (and loses its Go sources at the
 cutover). So the corpus is rnav itself frozen at PIN, shipped as a git bundle
+# go-only-else
+# Goldens cannot run on this repo's live tree and history: they move with every
+# commit. So the corpus is rnav itself frozen at PIN, shipped as a git bundle
+# go-only-end
 (rnav.bundle, the history up to PIN).
 
     materialize.py <dest> [--history | --fresh]

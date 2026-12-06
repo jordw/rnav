@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# go-only-begin
 # rsdiff: Go-vs-Rust differential harness (rust/README.md, rust/SPIKE-files.md).
 #
 #   scripts/rsdiff <corpus-dir> <cmdlist> [more cmdlists...]
@@ -12,17 +13,39 @@
 # for the whole run, so the first fulltext command builds a cold index and the
 # rest use (and tick) it; RSDIFF_SHARED=1 gives both one RNAV_HOME instead, so
 # each reads and ticks the index the other wrote.
+# go-only-else
+# # rsdiff: rnav's read commands against a golden transcript (rust/golden/README.md).
+# #
+# #   RSDIFF_GOLDEN=<transcript> scripts/rsdiff <corpus-dir> <cmdlist> [more cmdlists...]
+# #
+# # Runs every line of each cmdlist (rnav arguments, shell-quoted, e.g.
+# # `files --regex 'a|b'`; blank lines and #-comments skipped) with rnav from
+# # <corpus-dir> and compares stdout, stderr and exit code byte for byte with
+# # the transcript. One RNAV_HOME (index dir) is kept for the whole run, so the
+# # first fulltext command builds a cold index and the rest use (and tick) it
+# # (RSDIFF_SHARED=1 names it home-shared-<corpus>, as the goldens recorded).
+# go-only-end
 #
 # A list line is eval'd, so it may use $corpus (the corpus's absolute path),
 # $corpus_uc (its base name upper-cased) and $symlinks (1 if `ln -s` makes
 # real symlinks); an `@` dir that does not exist (a case variant on a
 # case-sensitive FS) skips the line.
+# go-only-begin
 # With separate homes, the index dirs each side made are compared too.
+# go-only-else
+# # The index dirs the run made are compared too.
+# go-only-end
+# go-only-begin
 # Two kinds of extra lines: `!<shell>` runs <shell> once in the corpus (a
 # mutation both binaries then see, e.g. `!sleep 3.2` to pass the index's walk
+# go-only-else
+# # Two kinds of extra lines: `!<shell>` runs <shell> once in the corpus (a
+# # mutation the next lines see, e.g. `!sleep 3.2` to pass the index's walk
+# go-only-end
 # TTL), and `@<subdir> <args>` runs the command from <corpus>/<subdir> (<subdir> is
 # eval'd too: no spaces).
 #
+# go-only-begin
 # Hand-offs: the Rust run finds Go through tools/handofflog (built into the
 # scratch dir), which logs every hand-off. `files`, `orient`, `focus`, `refs`,
 # `changed` and `verify` must run natively end to end (`<cmd> --help` aside:
@@ -34,9 +57,13 @@
 #      RNAV_RS   Rust binary (default: rust/target/release/rnav); it finds the
 #                Go binary through RNAV_GO for the commands it hands over and
 #                for index writes
+# go-only-else
+# # Env: RNAV_RS   rnav binary (default: rust/target/release/rnav)
+# go-only-end
 #      RSDIFF_TMP     scratch dir (default: mktemp)
-#      RSDIFF_SHOW    lines of diff shown per differing command (default 6)
+#      RSDIFF_SHOW    lines of diff shown per differing command (default 6)  go-only
 #
+# go-only-begin
 # Golden modes (rust/golden/README.md): RS_GOLDEN=record|check, with
 # RSDIFF_GOLDEN=<transcript under rust/golden> (e.g. rsdiff/linux/synth.txt):
 #   record  Go alone runs each line; exit, stdout and stderr (paths
@@ -50,50 +77,82 @@
 #   RS_GOLDEN_FROM=rust (record only; default go): record from the Rust
 #           binary, run as in check mode, for an intentional behaviour change
 #           once Go is gone.
+# go-only-else
+# # Modes (rust/golden/README.md): RS_GOLDEN=check|record (default check),
+# # with RSDIFF_GOLDEN=<transcript under rust/golden> (e.g. rsdiff/linux/synth.txt):
+# #   check   each line's exit, stdout and stderr (paths normalised: $CORPUS,
+# #           $RNAV_HOME, $SCRATCH, $HOME), then the index dirs it made (a key
+# #           whose hash is sha256 of its root.txt is written H(root); root.txt
+# #           normalised), must equal the transcript
+# #   record  the same is written to the transcript: an intentional behaviour
+# #           change
+# go-only-end
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
+# go-only-begin
 [ $# -ge 2 ] || { sed -n '2,20p' "$0"; exit 2; }
+# go-only-else
+# [ $# -ge 2 ] || { sed -n '2,11p' "$0"; exit 2; }
+# go-only-end
 corpus=$(cd "$1" && pwd); shift
 tmp=${RSDIFF_TMP:-$(mktemp -d)}
 mkdir -p "$tmp"
-show=${RSDIFF_SHOW:-6}
-gmode=${RS_GOLDEN:-}
+show=${RSDIFF_SHOW:-6}  # go-only
+gmode=${RS_GOLDEN:-}  # go-only
+# go-only-begin
 case $gmode in ''|record|check) ;; *) echo "rsdiff: RS_GOLDEN=$gmode: want record or check"; exit 2;; esac
+# go-only-else
+# gmode=${RS_GOLDEN:-check}
+# case $gmode in record|check) ;; *) echo "rsdiff: RS_GOLDEN=$gmode: want record or check"; exit 2;; esac
+# go-only-end
 golden=${RSDIFF_GOLDEN:-}
 [ -z "$gmode" ] || [ -n "$golden" ] || { echo "rsdiff: RS_GOLDEN=$gmode needs RSDIFF_GOLDEN=<transcript>"; exit 2; }
 exe=""; [ "$(python3 "$here/rust/golden/golden.py" os)" = windows ] && exe=.exe
+# go-only-begin
 # The side a golden mode runs: Go records; Rust checks (and records with
 # RS_GOLDEN_FROM=rust).
 gside=go
 case $gmode/${RS_GOLDEN_FROM:-go} in
   check/*|record/rust) gside=rs;; record/go|/*) ;; *) echo "rsdiff: RS_GOLDEN_FROM=$RS_GOLDEN_FROM: want go or rust"; exit 2;;
 esac
+# go-only-end
 # Golden modes: commits a `!` line makes get fixed ids.
 [ -z "$gmode" ] || export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t \
   GIT_AUTHOR_DATE=2026-01-02T00:00:00Z GIT_COMMITTER_DATE=2026-01-02T00:00:00Z
+# go-only-begin
 if [ -n "$gmode" ] && [ $gside = rs ]; then
   RNAV_GO=$tmp/no-rnav-go$exe   # no Go anywhere: a hand-off finds nothing
 elif [ -z "${RNAV_GO:-}" ]; then
   (cd "$here" && go build -o "$tmp/rnav-go$exe" .) || exit 1
   RNAV_GO=$tmp/rnav-go$exe
 fi
+# go-only-end
 RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav$exe}
+# go-only-begin
 case $RNAV_GO in /*) ;; *) RNAV_GO=$(cd "$(dirname "$RNAV_GO")" && pwd)/$(basename "$RNAV_GO");; esac
 export RNAV_GO
 hwrap=$tmp/rnav-go-handofflog$exe
 [ -n "$gmode" ] || [ -x "$hwrap" ] || (cd "$here" && go build -o "$hwrap" ./tools/handofflog) || exit 1
 real_go=$RNAV_GO
+# go-only-end
 name=$(basename "$corpus")
+# go-only-begin
 gohome=$tmp/home-go-$name; rshome=$tmp/home-rs-$name
 [ "${RSDIFF_SHARED:-}" = 1 ] && { gohome=$tmp/home-shared-$name; rshome=$gohome; }
 mkdir -p "$gohome" "$rshome"
+# go-only-else
+# # The home's name is the one the goldens were recorded with.
+# rshome=$tmp/home-rs-$name
+# [ "${RSDIFF_SHARED:-}" = 1 ] && rshome=$tmp/home-shared-$name
+# mkdir -p "$rshome"
+# go-only-end
 total=0; same=0; differ=0; skipped=0
 # For lines that name the corpus dir in another case (platform.txt).
 corpus_uc=$(basename "$corpus" | tr '[:lower:]' '[:upper:]')
 # For `!` lines that need real symlinks: 1 where `ln -s` makes one (Git Bash
 # by default copies the target, or fails on a dangling one).
 symlinks=0; rm -f "$tmp/.lnprobe"; ln -s nowhere "$tmp/.lnprobe" 2>/dev/null && [ -L "$tmp/.lnprobe" ] && symlinks=1; rm -f "$tmp/.lnprobe"
-declare -a bad
+declare -a bad  # go-only
 raw=$tmp/golden-$name.raw; : > "$raw"
 # Golden modes: one transcript record, unnormalised (rust/golden/batch.py
 # normalises and records or checks the lot at the end).
@@ -115,6 +174,7 @@ for list in "$@"; do
     total=$((total+1))
     eval "set -- $line"
     o=$tmp/run; mkdir -p "$o"
+    # go-only-begin
     if [ -n "$gmode" ] && [ $gside = go ]; then
       (cd "$dir" && RNAV_HOME=$gohome "$RNAV_GO" "$@" >"$o/go.out" 2>"$o/go.err"); gc=$?
       raw_record "$title" "$gc" "$o/go.out" "$o/go.err"; continue
@@ -155,14 +215,26 @@ for list in "$@"; do
         fi
       done
     fi
+    # go-only-else
+    # (cd "$dir" && RNAV_HOME=$rshome "$RNAV_RS" "$@" >"$o/rs.out" 2>"$o/rs.err"); rc=$?
+    # raw_record "$title" "$rc" "$o/rs.out" "$o/rs.err"
+    # go-only-end
   done < "$list"
 done
+# go-only-begin
 # One index per repo, keyed alike: with separate homes, Go and Rust must have
 # made the same index dirs (sha256 of the root as each resolved it, plus its
 # base name) with the same root.txt. A mismatch is a path-resolution diff
 # (symlinks, case, drive letters) that the outputs alone would not show.
 if [ -n "$gmode" ]; then
   h=$gohome; [ $gside = rs ] && h=$rshome
+# go-only-else
+# # The index dirs the run made (sha256 of the root as rnav resolved it, plus
+# # its base name) with their root.txt: a path-resolution change (symlinks,
+# # case, drive letters) that the outputs alone would not show.
+# if :; then
+#   h=$rshome
+# go-only-end
   mkdir -p "$tmp/run"; : > "$tmp/run/empty"
   python3 -c '
 import hashlib, os, sys
@@ -190,6 +262,7 @@ for base, root, hx in sorted(out):  # not by key: its hash moves with the scratc
     differ=$((differ+1))
   fi
   [ "$gmode" = record ] && same=0
+# go-only-begin
 elif [ "$gohome" != "$rshome" ]; then
   keys() { (cd "$1/repos" 2>/dev/null && for k in *; do [ -d "$k" ] && printf '%s %s\n' "$k" "$(cat "$k/root.txt" 2>/dev/null)"; done); }
   if ! diff <(keys "$gohome") <(keys "$rshome") >"$tmp/keys.diff"; then
@@ -198,6 +271,7 @@ elif [ "$gohome" != "$rshome" ]; then
   else
     total=$((total+1)); same=$((same+1))
   fi
+# go-only-end
 fi
 echo "rsdiff [$name]: $total commands, $same identical, $differ differ$([ "$skipped" = 0 ] || echo ", $skipped skipped (no such dir on this OS)")"
 [ "$differ" = 0 ]
