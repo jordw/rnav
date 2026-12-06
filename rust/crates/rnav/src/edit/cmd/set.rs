@@ -235,4 +235,30 @@ mod tests {
         assert_eq!(fields(b"x\xffy z"), vec![b"x\xffy".as_slice(), b"z"]);
         assert_eq!(set_excerpt(&[b'x'; 70]), [vec![b'x'; 57], "…".as_bytes().to_vec()].concat());
     }
+
+    /// internal/plan set_test.go: TestSetPlanAndApply and TestSetPlanHashGuard.
+    #[test]
+    fn set_plan_apply_and_hash_guard() {
+        let s = txn::go_tests::Scratch::new("set");
+        let file = s.file("deploy.yml", b"on:\n  push:\n    branches: [main]  # keep\n");
+        let op = Op {
+            path: b"on.push.branches".to_vec(),
+            value: b"[master]".to_vec(),
+            string: false,
+            delete: false,
+            create: false,
+        };
+        let (pl, r) = plan_set(&s.0, &file, &op).unwrap();
+        assert_eq!((r.action, r.old.as_slice()), ("replace", &b"[main]"[..]));
+        let d = String::from_utf8(pl.diffs[&file].clone()).unwrap();
+        assert!(d.contains("--- a/deploy.yml") && d.contains("+    branches: [master]  # keep"), "{d}");
+        assert_eq!(pl.apply().unwrap(), 1);
+        assert_eq!(std::fs::read(&file).unwrap(), b"on:\n  push:\n    branches: [master]  # keep\n");
+
+        let json = s.file("cf.json", br#"{"a": 1}"#);
+        let op = Op { path: b"a".to_vec(), value: b"2".to_vec(), string: false, delete: false, create: false };
+        let (pl, _) = plan_set(&s.0, &json, &op).unwrap();
+        std::fs::write(&json, br#"{"a": 1, "b": 2}"#).unwrap();
+        assert!(pl.apply().is_err(), "Apply succeeded on a file that moved under the plan");
+    }
 }
