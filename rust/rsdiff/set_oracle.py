@@ -177,18 +177,56 @@ def gen_set(rng, files, paths):
     return argv, stdin, cwd, extra
 
 
+def golden_main(args, golden, gh):
+    """RS_GOLDEN=record|check: oracle.py's golden loop with set's trees and
+    cases. Paths are probed (record only) with the recording side's
+    structedit: Go's setdump, or `rnav __setdump` (RS_GOLDEN_FROM=rust);
+    the steps and frozen trees in the golden make check need neither."""
+    corpus, set_corpus, dump = [], [], None
+    if golden.mode() == "record":
+        corpus = oracle.load_corpus(args.corpus)
+        set_corpus = set_diff.corpus_files(args.corpus, random.Random(args.seed), 4000, 64 << 10)
+        if gh.side() == "go":
+            dump = os.path.abspath(args.go_dump)
+        else:
+            rs = os.path.abspath(args.rust)
+            dump = lambda cp, op: set_diff.run_rust(rs, cp, op)  # noqa: E731
+
+    def new_tree(rng, t, gen):
+        files = build(rng, corpus, set_corpus, gen)
+        pd = os.path.join(os.path.abspath(args.scratch), "probe")
+        os.makedirs(pd, exist_ok=True)
+        paths = probe_tree(dump, pd, files, rng)
+        return (files, paths), {}, False, "nogo"
+
+    def new_steps(rng, state):
+        files, paths = state
+        steps = []
+        for _ in range(rng.choices([1, 2, 3, 4], [60, 20, 12, 8])[0]):
+            argv, stdin, cwd, extra = gen_set(rng, files, paths)
+            mode = rng.choices(["file", "pipe", "idle"], [85, 13, 2])[0]
+            steps.append((argv, stdin, cwd, extra, mode))
+        return steps
+
+    return oracle.golden_main(args, "set-oracle/%s/set_oracle.txt" % golden.osname(), new_tree, new_steps,
+                              summary_name="set_oracle")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--go", required=True)
+    ap.add_argument("--go", help="the Go rnav (not needed in check mode)")
     ap.add_argument("--rust", required=True)
-    ap.add_argument("--go-dump", required=True)
-    ap.add_argument("--corpus", nargs="+", required=True)
+    ap.add_argument("--go-dump", help="tools/setdump (diff mode and record from Go)")
+    ap.add_argument("--corpus", nargs="+", help="corpus dirs (not needed in check mode)")
     ap.add_argument("-n", type=int, default=300)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--scratch", required=True)
     ap.add_argument("--trees", type=int, default=25)
     ap.add_argument("--keep", type=int, default=3)
     args = ap.parse_args()
+    golden, gh = oracle._golden_libs()
+    if gh.side():
+        return golden_main(args, golden, gh)
     args.go, args.rust = os.path.abspath(args.go), os.path.abspath(args.rust)
     rng = random.Random(args.seed)
     corpus = oracle.load_corpus(args.corpus)
