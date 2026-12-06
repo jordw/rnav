@@ -11,31 +11,84 @@
 #                   extractor (tools/rsoracle -index) against `__build-index`.
 # Env: RNAV_GO (default: go build), RNAV_RS (default: rust/target/release/rnav),
 # RSDIFF_INDEX_KEEP=1 keeps the scratch dir.
+#
+# Golden modes (rust/golden/README.md): RS_GOLDEN=record|check with
+# RSDIFF_INDEX_GOLDEN=<transcript under rust/golden>. One side builds (record:
+# Go, or Rust with RS_GOLDEN_FROM=rust; check: Rust, no Go anywhere) and the
+# transcript holds, per index file, its sha256, size and decoded header
+# (files, trigrams, symbols, namekeys, flags), and extractor-version's text.
+# The corpus must have fixed mtimes (materialize.py, corpus/fixmtimes.py):
+# the index stores each file's mtime.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 mode=full
 if [ "${1:-}" = --trigram-only ]; then mode=trigram; shift; fi
 corpus=$(cd "$1" && pwd)
 tmp=$(mktemp -d)
-exe=$(cd "$here" && go env GOEXE)
+exe=""; [ "$(python3 "$here/rust/golden/golden.py" os)" = windows ] && exe=.exe
 RNAV_RS=${RNAV_RS:-$here/rust/target/release/rnav$exe}
 fail() { echo "rsdiff-index: $* ($tmp)"; exit 1; }
+gmode=${RS_GOLDEN:-}
+case $gmode/${RS_GOLDEN_FROM:-go} in
+  /*) side=both;; record/go) side=go;; record/rust|check/*) side=rs;;
+  *) echo "rsdiff-index: RS_GOLDEN=$gmode RS_GOLDEN_FROM=${RS_GOLDEN_FROM:-}: want record|check, go|rust"; exit 2;;
+esac
+[ -z "$gmode" ] || [ -n "${RSDIFF_INDEX_GOLDEN:-}" ] || { echo "rsdiff-index: RS_GOLDEN needs RSDIFF_INDEX_GOLDEN"; exit 2; }
+
+# Golden: one record of the index files in <dir>.
+golden() { # dir
+  python3 - "$1" "$RSDIFF_INDEX_GOLDEN" "$mode" <<'PY'
+import hashlib, os, struct, sys
+sys.path.insert(0, os.path.join(os.environ["RSDIFF_INDEX_HERE"], "rust/golden"))
+import golden
+d, rel, mode = sys.argv[1:]
+fields = []
+b = open(os.path.join(d, "trigram.idx"), "rb").read()
+nf, nt = struct.unpack_from("<II", b, 12); ns, = struct.unpack_from("<I", b, 44)
+nk, fl = struct.unpack_from("<II", b, 64)
+fields += [("trigram.idx sha256", golden.sha256(b)), ("trigram.idx size", len(b)),
+           ("trigram.idx header", f"magic={b[:8]!r} version={struct.unpack_from('<I', b, 8)[0]} files={nf} "
+                                  f"trigrams={nt} symbols={ns} namekeys={nk} flags={fl}")]
+if mode == "full":
+    fields.append(("extractor-version", open(os.path.join(d, "extractor-version"), "rb").read()))
+t = golden.Transcript(rel)
+ok = t.record_or_check(f"index ({mode})", fields)
+sys.exit(t.save() or (0 if ok else 1))
+PY
+}
+export RSDIFF_INDEX_HERE=$here
 
 if [ $mode = trigram ]; then
-  (cd "$here" && go run ./tools/rsoracle -index "$corpus" "$tmp/go") || exit 1
-  RNAV_RS_NATIVE=__build-index "$RNAV_RS" __build-index "$corpus" "$tmp/rs" || exit 1
+  if [ $side != rs ]; then (cd "$here" && go run ./tools/rsoracle -index "$corpus" "$tmp/go") || exit 1; fi
+  if [ $side != go ]; then RNAV_RS_NATIVE=__build-index "$RNAV_RS" __build-index "$corpus" "$tmp/rs" || exit 1; fi
+  if [ $side != both ]; then
+    golden "$tmp/$side" || fail "golden $gmode failed (trigram half)"
+    echo "rsdiff-index: golden $gmode OK (trigram half, $side)"; rm -rf "$tmp"; exit 0
+  fi
   ls -l "$tmp/go/trigram.idx" "$tmp/rs/trigram.idx" | awk '{print $5, $9}'
   if cmp "$tmp/go/trigram.idx" "$tmp/rs/trigram.idx"; then echo "rsdiff-index: identical (trigram half)"; rm -rf "$tmp"; else fail "DIFFER"; fi
   exit 0
 fi
 
-if [ -z "${RNAV_GO:-}" ]; then (cd "$here" && go build -o "$tmp/rnav-go$exe" .) || exit 1; RNAV_GO=$tmp/rnav-go$exe; fi
+if [ $side = both ] && [ -z "${RNAV_GO:-}" ]; then (cd "$here" && go build -o "$tmp/rnav-go$exe" .) || exit 1; RNAV_GO=$tmp/rnav-go$exe; fi
 t0=$(python3 -c "import time; print(time.time())")
-(cd "$corpus" && RNAV_HOME=$tmp/go-home RNAV_FROM_RS=1 "$RNAV_GO" __ensure-index) || fail "go __ensure-index failed"
+if [ $side != rs ]; then
+  (cd "$corpus" && RNAV_HOME=$tmp/go-home RNAV_FROM_RS=1 "$RNAV_GO" __ensure-index) || fail "go __ensure-index failed"
+fi
 t1=$(python3 -c "import time; print(time.time())")
-(cd "$corpus" && RNAV_HOME=$tmp/rs-home RNAV_RS_NATIVE=__ensure-index RNAV_GO=/nonexistent "$RNAV_RS" __ensure-index)
-rc=$?; t2=$(python3 -c "import time; print(time.time())")
-[ $rc = 0 ] || fail "rust __ensure-index exit $rc (3: handed to Go)"
+if [ $side != go ]; then
+  (cd "$corpus" && RNAV_HOME=$tmp/rs-home RNAV_RS_NATIVE=__ensure-index RNAV_GO=/nonexistent "$RNAV_RS" __ensure-index)
+  rc=$?
+  [ $rc = 0 ] || fail "rust __ensure-index exit $rc (3: handed to Go)"
+fi
+t2=$(python3 -c "import time; print(time.time())")
+if [ $side != both ]; then
+  i=$(ls "$tmp"/$side-home/repos/*/trigram.idx) || fail "no index"
+  golden "$(dirname "$i")" || fail "golden $gmode failed (full index)"
+  echo "rsdiff-index: golden $gmode OK (full index, $side, $(wc -c < "$i" | tr -d " ") bytes)"
+  [ "${RSDIFF_INDEX_KEEP:-}" = 1 ] && echo "kept: $tmp" || rm -rf "$tmp"
+  exit 0
+fi
 gi=$(ls "$tmp"/go-home/repos/*/trigram.idx) || fail "no Go index"
 ri=$(ls "$tmp"/rs-home/repos/*/trigram.idx) || fail "no Rust index"
 python3 - "$gi" "$ri" <<'PY'
