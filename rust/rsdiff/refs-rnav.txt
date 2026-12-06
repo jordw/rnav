@@ -50,3 +50,4 @@ refs def --in rust/crates/parsers/testdata
 refs main --json
 refs test
 refs Test --in internal/refs
+refs '$' --in scripts

@@ -365,6 +365,10 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     }
     let name_b = name.as_bytes();
 
+    // RepoFiles' one error: the root itself cannot be listed (os.ReadDir).
+    if let Err(e) = std::fs::read_dir(&root) {
+        return Err(die(o, format!("rnav refs: open {}: {}\n", root, gopath::errno_text(&e)), 1));
+    }
     let occ = find(&root, &rnav_dir, name_b);
     if walk::non_utf8_seen() {
         return Err(Stop::HandOff(HandOff));

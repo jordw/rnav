@@ -1,0 +1,115 @@
+# refs on mkcorpus-refs.sh's corpus, then edits (each !sleep passes the
+# index's 3 s walk TTL, so the next command ticks), ending as it started
+# apart from the files it adds.
+refs Widget
+refs Widget --json
+refs Widget --ballot
+refs Widget --in-loop
+refs Widget --in-loop --json --ballot
+refs Widget --in go
+refs Widget --in go,py --in rb
+refs Widget --in misc
+refs Widget --in widget.go
+refs Widget --in go/widget.go
+refs Widget --in ./ts/
+refs Widget --in 'sp ace'
+refs Widget --in misc/link.go
+refs Widget --in nested
+refs Widget --in ignored
+refs Widget --in $corpus/go
+refs Widget --in $corpus
+refs Widget --in ..
+refs go/widget.go:Widget
+refs go/widget.go:Run
+refs go/widget.go:Nope
+refs go/widget.go:
+refs misc/tabs.txt:Widget
+refs misc/link.go:Widget
+refs 'misc/c:d.txt'
+refs 'misc/c:d.txt:Widget'
+refs 'sp ace/a b.go:Widget'
+refs rb/widget.rb:photos
+refs rb/widget.rb:owner
+refs photos
+refs photos --json
+refs owner
+refs run
+refs Run --in go
+refs Run --ballot
+refs run --in-loop
+refs W
+refs w
+refs t
+refs x
+refs p
+refs s --json
+refs Widget_run
+refs widgets
+refs label
+refs EOF
+refs TXT
+refs EOT
+refs Attr
+refs bytes --json
+refs sep
+refs tabs
+refs big
+refs binary
+refs locked
+refs spaced
+refs colon
+refs nested
+refs ignored
+refs const --in js
+refs deep
+refs Use
+refs NewWidget --json
+refs TestWidget
+refs test_it
+refs describe
+refs it
+refs template
+refs div
+refs jobs
+refs sym
+refs Photo
+refs ApplicationRecord
+@go refs Widget
+@go refs widget.go:Widget
+@go refs Widget --in .
+@go refs Widget --in ../py
+@go refs ../py/widget.py:Widget
+@rb refs photos --in .
+@app/views refs Widget --json
+# edits
+!printf '\nfunc Fresh() { Widget{}.Run() } // Widget\n' >> go/widget.go
+refs Widget --in go
+refs Fresh
+!printf 'class NewOne:\n    def Widget(self): return Widget  # Widget\n' > py/new_one.py
+refs Widget --in py
+!sleep 3.2
+refs Widget --in py
+refs Widget --json --in go,py
+!rm ts/view.tsx
+refs Widget --in ts
+!sleep 3.2
+refs Widget --in ts
+!git checkout -q -- ts/view.tsx go/widget.go
+!git add -A -- py && git -c user.email=a@b -c user.name=n commit -qm edit
+!sleep 3.2
+refs Widget
+refs Fresh
+refs NewOne
+!printf 'Widget latin1 \xe9\n' > "misc/l$(printf '\xe9')t.txt"
+refs Widget --in misc
+refs Widget
+!rm misc/l*t.txt
+!sleep 3.2
+refs Widget --in misc
+# the root cannot be listed (RepoFiles' error); still enterable
+!chmod 300 .
+refs Widget
+refs Widget --json
+refs go/widget.go:Widget
+!chmod 755 .
+refs Widget --in go

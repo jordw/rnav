@@ -40,7 +40,8 @@ refs ab
 refs ab --json
 refs 'a b'
 refs 'a.b'
-refs '$'
+refs '#'
+refs '@'
 refs 'é'
 refs 'K'
 refs 'C:\x\y.go:Sym'
