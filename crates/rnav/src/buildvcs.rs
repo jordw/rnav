@@ -104,7 +104,9 @@ pub fn vcs_status(dir: &Path) -> Option<Status> {
     let top = String::from_utf8(top).ok()?;
     let top = Path::new(top.trim_end_matches(['\n', '\r']));
     let status = git(top, &["status", "--porcelain"])?;
-    let modified = !status.is_empty();
+    // `cargo install --git` builds in a checkout where cargo has left its own
+    // `.cargo-ok` marker: that file alone does not make the tree dirty.
+    let modified = status.split(|&c| c == b'\n').any(|l| !l.is_empty() && l != b"?? .cargo-ok");
     let log = git(top, &["-c", "log.showsignature=false", "log", "-1", "--format=%H:%ct"]);
     let (rev, time) = match log {
         None if !modified => return None,
