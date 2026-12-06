@@ -79,11 +79,20 @@ impl<'a> Cache<'a> {
         Cache { root, syms: RefCell::default(), loops: RefCell::default() }
     }
 
+    /// filepath.Join(root, rel): Go's hit path (OS separators; it is what
+    /// a parser panic names under RNAV_DEBUG).
+    fn abs(&self, rel: &str) -> std::path::PathBuf {
+        match self.root.to_str() {
+            Some(r) => crate::gopath::OS.join(&[r, rel]).into(),
+            None => self.root.join(rel),
+        }
+    }
+
     pub fn symbols(&self, rel: &str) -> Rc<Vec<Symbol>> {
         if let Some(v) = self.syms.borrow().get(rel) {
             return v.clone();
         }
-        let v = Rc::new(parse_symbols(&self.root.join(rel)));
+        let v = Rc::new(parse_symbols(&self.abs(rel)));
         self.syms.borrow_mut().insert(rel.to_string(), v.clone());
         v
     }
@@ -92,7 +101,7 @@ impl<'a> Cache<'a> {
         if let Some(v) = self.loops.borrow().get(rel) {
             return v.clone();
         }
-        let v = Rc::new(analyze_loops(&self.root.join(rel)));
+        let v = Rc::new(analyze_loops(&self.abs(rel)));
         self.loops.borrow_mut().insert(rel.to_string(), v.clone());
         v
     }

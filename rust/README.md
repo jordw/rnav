@@ -9,16 +9,23 @@ The Rust binary still hands every command to Go by default (`NATIVE` is
 empty); no command runs natively in a release yet. Release archives ship the
 pair (Rust `rnav` + Go `rnav-go`, "Release packaging" below); with `NATIVE`
 empty that behaves exactly as Go alone. `go install` gives the Go rnav alone.
-The native code builds and runs on Linux, macOS and Windows ("Platforms"). With `files` switched on (`RNAV_RS_NATIVE=files`), Rust
-reads, builds, ticks and patches the index itself, byte-identical to Go and
-about 2× faster on a cold build (`SPIKE-writer.md`). `orient` and `focus`
-also run natively when switched on (`RNAV_RS_NATIVE=orient,focus`;
-`SPIKE-step2-orient-focus.md`).
+The native code builds and runs on Linux, macOS and Windows ("Platforms").
+With `files` switched on (`RNAV_RS_NATIVE=files`), Rust reads, builds, ticks
+and patches the index itself, byte-identical to Go and about 2× faster on a
+cold build (`SPIKE-writer.md`); its annotations come from the Rust parsers
+and a port of `internal/loops`, and its search is index-driven (a walk
+cache instead of a walk per query, on the file systems where that is sound;
+`SPIKE-step2-files.md`, `SPIKE-step2-merge.md`). `orient` and `focus` also
+run natively when switched on (`RNAV_RS_NATIVE=orient,focus`;
+`SPIKE-step2-orient-focus.md`). All three, on every OS.
 
 The spikes that came before this are logged in `SPIKE-files.md` (`files`, the
 index and the harness), `SPIKE-parsers.md` (all 16 parsers),
 `SPIKE-editcore.md` (the leanto-generated edit core and `replace`) and
-`SPIKE-writer.md` (the index writer, symbols included).
+`SPIKE-writer.md` (the index writer, symbols included). Step 2 is logged in
+`SPIKE-step2-orient-focus.md` (2a), `SPIKE-step2-files.md` (2b),
+`SPIKE-step2-platforms.md` (2c) and `SPIKE-step2-merge.md` (2b on 2c, the
+walk cache per OS, `orient`/`focus` on Windows).
 
 ## How the migration works
 
@@ -65,11 +72,9 @@ Code: `crates/rnav/src/handoff.rs` and `src/main.rs`.
   needs the zero-diff rule below.
 - `RNAV_RS_NATIVE=files,…` switches more commands on, for testing only. Names
   this build has no native implementation of are ignored. `handoff::implemented()`
-  lists what exists: today `files` (plus the `__build-index` and
-  `__ensure-index` hooks) on every OS, and `orient` and `focus` on Unix
-  only (on Windows they are handed to Go until `readcmd.rs` moves onto
-  `gopath.rs`). `rnav <command> --help` always goes to Go, which prints the
-  help.
+  lists what exists: today `files`, `orient` and `focus` (plus the
+  `__build-index`, `__ensure-index` and `__symdump` hooks), on every OS.
+  `rnav <command> --help` always goes to Go, which prints the help.
 - The variable is passed on to Go untouched, like any other env var.
 
 ### The zero-diff rule
@@ -216,16 +221,20 @@ things:
   - rsdiff of `orient`/`focus` on this repo (fixed lists and 40 random
     files) and on `mkcorpus-readcmd.sh --big`'s corpus (edges, and edits
     deferred to the dirty tracker);
+  - rsdiff of `rsdiff/mutations.txt` (edits between `files` queries) on a
+    copy of HEAD, separate and shared homes, with `RNAV_RS_WALKCHECK=1`;
   - the index writer: the generated `golower_table.rs` and the
     `winpathdump` goldens are current,
     rsdiff-index (full, on this repo and the synthetic corpus; trigram half),
     rs-writer-ticks `--deep` on a copy of HEAD;
   - the parsers diff on the fixtures corpus (~66k inputs), the targeted
     inputs and this repo;
+  - `files` annotations: `tools/rsoracle` vs `rnav __symdump` (symbols and
+    loops per file) on this repo, the loops test literals and the fixtures;
   - editcore: 20k core cases and 300 replace cases;
   - rs-shared-index with 2 race rounds.
 
-  It takes about a minute.
+  It takes a few minutes.
 - **handoff** (Linux, macOS, Windows): builds the Go binary and the `rnav`
   crate, runs `cargo test`/`clippy -p rnav` and `scripts/handoff-test`. The
   test script checks a heredoc `commit replace`, piped stdin, `/dev/null`,
@@ -233,8 +242,10 @@ things:
   non-UTF-8 argv, a subdirectory cwd, a missing Go binary and `$RNAV_GO`, and
   prints the latency. Native commands stay off, as in a release.
 - **native** (macOS, Windows): `cargo test -p rnav` and `scripts/rs-ci-diff
-  --native` (rsdiff incl. `platform.txt`, rsdiff-index, rs-writer-ticks,
-  rs-shared-index) with the native commands on via `RNAV_RS_NATIVE` ("Platforms").
+  --native` (rsdiff incl. `platform.txt`, `orient`/`focus` and the mutation
+  list, the `__symdump` annotations on this repo, rsdiff-index,
+  rs-writer-ticks, rs-shared-index) with the native commands on via
+  `RNAV_RS_NATIVE` ("Platforms").
 
 editcore (spike C) still uses Unix APIs and is built and checked on Linux only.
 
@@ -242,7 +253,7 @@ editcore (spike C) still uses Unix APIs and is built and checked on Linux only.
 
 | path | what |
 |---|---|
-| `crates/rnav` | the `rnav` binary: hand-off, allow-list, native `files` (spike A; index-driven search `walkcache.rs`, annotations `symbols.rs` + `loops.rs`), native `orient`/`focus` (`readcmd.rs` on `symstore.rs`, the ondemand symbol layer, and `signature.rs`; Unix only for now), the index reader and writer (`index.rs`, `extract.rs`), Go's path rules (`gopath.rs`, golden tests in `testdata/`) and per-OS fs calls (`fsx.rs`) |
+| `crates/rnav` | the `rnav` binary: hand-off, allow-list, native `files` (spike A; index-driven search `walkcache.rs`, annotations `symbols.rs` + `loops.rs`), native `orient`/`focus` (`readcmd.rs` on `symstore.rs`, the ondemand symbol layer, and `signature.rs`), the index reader and writer (`index.rs`, `extract.rs`), Go's path rules (`gopath.rs`, golden tests in `testdata/`) and per-OS fs calls (`fsx.rs`) |
 | `crates/parsers` | the 16 parsers + `symdump`; `simd` (memchr) on by default |
 | `crates/editcore` | `replace` path on the leanto-generated core (spike C); bins `rnav-replace`, `coredump` |
 | `crates/editcore/leanto` | generated by `gen.sh` from `spec/`; never edited by hand; a path dependency, excluded from the workspace (not linted) |
@@ -261,8 +272,11 @@ keeps working for everything not yet moved.
    index writer**~~ (done, SPIKE-writer.md: symbol and name-posting sections,
    `NATIVE_WRITER` on, full indexes byte-identical).
 2. **`files`, `orient`, `focus`**, plus index-driven search (the MEMO's
-   O(hits) query, instead of walking the repo on every query). `files`:
-   native annotations and index-driven search done (SPIKE-step2-files.md).
+   O(hits) query, instead of walking the repo on every query). Done and
+   waiting for the flip (zero diffs on Linux; macOS and Windows per the
+   `native` CI job): `files` with native annotations and index-driven
+   search (SPIKE-step2-files.md), `orient`/`focus` (SPIKE-step2-orient-focus.md),
+   both on every OS (SPIKE-step2-platforms.md, SPIKE-step2-merge.md).
 3. **`refs`** and the comment/string/code classifier.
 4. **Edits**: `plan`/`commit` `replace`, `insert`, `drop`, `create`, `set`,
    `rename` (votes and ballots), on the leanto-generated core.
@@ -302,8 +316,9 @@ RELEASING.md has the details and the dry run; in short:
 
 ## Platforms
 
-The native read path (`files`, the index reader) and the index writer run on
-Linux, macOS and Windows, byte-identical to Go on each (SPIKE-step2-platforms.md):
+The native read path (`files`, `orient`, `focus`, the index reader) and the
+index writer run on Linux, macOS and Windows, byte-identical to Go on each
+(SPIKE-step2-platforms.md, SPIKE-step2-merge.md):
 
 - `gopath.rs` is Go's `path/filepath` for both flavours (Clean, Join, Rel
   with Windows' case-insensitive compare, Dir, Base, IsAbs, VolumeName,
@@ -314,6 +329,14 @@ Linux, macOS and Windows, byte-identical to Go on each (SPIKE-step2-platforms.md
   `fs::canonicalize` (realpath fixes case on macOS; on Windows it returns
   `\\?\` paths). `cargo test` checks it against Go's own Windows code
   (`tools/winpathdump`, run on any host) and the host's `path/filepath`.
+  dispatch's helpers on top of it (repoRoot, relPath, cutAddr,
+  rebaseArgFrom, normScope/InScope, MatchGlob, NormalizeRoot) live once, in
+  `files.rs`, and `orient`/`focus` use the same ones.
+- The walk cache (`walkcache.rs`) is on only where its freshness argument
+  holds: Linux on ext2/3/4, xfs, btrfs, tmpfs, f2fs, zfs, overlayfs; macOS
+  on apfs and hfs. Anywhere else (network and FUSE file systems, FAT, other
+  Unixes, Windows) every query walks, as Go does. The argument, per OS, is
+  in `walkcache.rs` ("Which file systems").
 - `fsx.rs` holds the calls that differ by OS: permission bits (Unix only, as
   in Go), the index mapped on Unix and read on Windows (Go's
   `mmap_windows.go`: a mapping would block the writer's rename), mtimes,
@@ -356,8 +379,11 @@ Linux, macOS and Windows, byte-identical to Go on each (SPIKE-step2-platforms.md
   Until then `files` misses hits in a file whose name is not UTF-8
   (walk or walk cache alike; the step is off in `rsdiff/mutations.txt`).
 - **The walk cache trusts directory timestamps**, as git's untracked cache
-  does: an entry added, removed or renamed moves its directory's ctime, and
-  the clock is not far ahead of the file system's (SPIKE-step2-files.md,
-  "Freshness"). On a file system that breaks this, `RNAV_RS_WALK=1` walks.
+  does, on the file systems listed under "Platforms" only: an entry added,
+  removed or renamed moves its directory's mtime and ctime, and the clock is
+  not more than 3 s ahead of the file system's (walkcache.rs). Other file
+  systems walk on every query; `RNAV_RS_WALK=1` forces the walk anywhere.
+  On Windows the cache is off (no snapshot), so `files` is not faster there
+  than the walk-based port.
 - **Patching a large index** is at parity with Go, not faster
   (SPIKE-writer.md).
