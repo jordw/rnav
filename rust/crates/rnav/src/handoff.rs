@@ -21,9 +21,11 @@ pub const GO_BINARY: &str = "rnav-go";
 /// Environment variable naming the Go binary when it is not next to `rnav`.
 pub const GO_ENV: &str = "RNAV_GO";
 
-/// Commands this binary runs natively by default. Empty until a command has
-/// zero diffs against Go on the differential corpora (rust/README.md).
-pub const NATIVE: &[&str] = &[];
+/// Commands this binary runs natively by default: every command (the
+/// cutover; each had zero diffs against Go on the differential corpora and
+/// matches the goldens, rust/README.md). The hidden test hooks stay off.
+pub const NATIVE: &[&str] =
+    &["files", "orient", "focus", "plan", "commit", "verify", "changed", "refs", "help", "version", "install"];
 
 /// Test switch: RNAV_RS_NATIVE=files,… also runs the listed commands natively.
 /// Names this build cannot run natively are ignored.
@@ -184,19 +186,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn native_list_is_empty_by_default() {
-        assert!(NATIVE.is_empty(), "step 0 moves no command to Rust");
-        assert!(!is_native(OsStr::new("files"), None));
-        assert!(!is_native(OsStr::new("orient"), None));
+    fn every_command_is_native_by_default() {
+        for c in NATIVE {
+            assert!(implemented().contains(c), "{c} on NATIVE but not implemented");
+            assert!(is_native(OsStr::new(c), None), "{c}");
+        }
+        assert!(!is_native(OsStr::new("__symdump"), None), "hooks stay off by default");
     }
 
     #[test]
     fn env_switch_only_enables_implemented_commands() {
-        let on = Some(OsStr::new("orient, files"));
-        assert!(is_native(OsStr::new("files"), on));
-        assert!(is_native(OsStr::new("orient"), on));
-        assert!(!is_native(OsStr::new("refs"), on));
-        assert!(!is_native(OsStr::new("fil"), Some(OsStr::new("files"))));
-        assert!(!is_native(OsStr::new("files"), Some(OsStr::new(""))));
+        let on = Some(OsStr::new("__symdump, __buildvcs"));
+        assert!(is_native(OsStr::new("__symdump"), on));
+        assert!(is_native(OsStr::new("__buildvcs"), on));
+        assert!(!is_native(OsStr::new("__setdump"), on));
+        assert!(!is_native(OsStr::new("__symdum"), Some(OsStr::new("__symdump"))));
+        assert!(!is_native(OsStr::new("no-such-command"), Some(OsStr::new("no-such-command"))));
     }
 }

@@ -136,6 +136,7 @@ fn not_utf8() -> OsString {
 }
 
 #[test]
+#[ignore = "the cutover: every command is native, nothing is handed to Go (this file goes with Go)"]
 fn argv_passes_through_exactly() {
     let inst = Install::new("argv", true);
     let cases: Vec<Vec<OsString>> = vec![
@@ -156,6 +157,7 @@ fn argv_passes_through_exactly() {
 }
 
 #[test]
+#[ignore = "the cutover: every command is native, nothing is handed to Go (this file goes with Go)"]
 fn stdin_passes_through() {
     let inst = Install::new("stdin", true);
     let heredoc = b"<<<<<<< old\nfoo\n=======\nbar\n>>>>>>> new\n".to_vec();
@@ -169,6 +171,7 @@ fn stdin_passes_through() {
 }
 
 #[test]
+#[ignore = "the cutover: every command is native, nothing is handed to Go (this file goes with Go)"]
 fn exit_codes_pass_through() {
     let inst = Install::new("exit", true);
     for code in ["0", "1", "2", "3", "42", "255"] {
@@ -179,6 +182,7 @@ fn exit_codes_pass_through() {
 }
 
 #[test]
+#[ignore = "the cutover: every command is native, nothing is handed to Go (this file goes with Go)"]
 fn env_and_cwd_pass_through() {
     let inst = Install::new("env", true);
     let sub = inst.dir.join("sub dir");
@@ -195,6 +199,7 @@ fn env_and_cwd_pass_through() {
 }
 
 #[test]
+#[ignore = "the cutover: every command is native, nothing is handed to Go (this file goes with Go)"]
 fn go_binary_from_env_when_not_next_to_rnav() {
     let inst = Install::new("env-go", false);
     let probe = probe_bin();
@@ -210,6 +215,7 @@ fn go_binary_from_env_when_not_next_to_rnav() {
 }
 
 #[test]
+#[ignore = "the cutover: every command is native, nothing is handed to Go (this file goes with Go)"]
 fn next_to_rnav_wins_over_env() {
     let inst = Install::new("next-wins", true);
     let out =
@@ -218,6 +224,7 @@ fn next_to_rnav_wins_over_env() {
 }
 
 #[test]
+#[ignore = "the cutover: every command is native, nothing is handed to Go (this file goes with Go)"]
 fn missing_go_binary_is_a_clear_error() {
     let inst = Install::new("missing", false);
     for env in [vec![], vec![("RNAV_GO", "/nonexistent/rnav-go")]] {
@@ -231,6 +238,7 @@ fn missing_go_binary_is_a_clear_error() {
 }
 
 #[test]
+#[ignore = "the cutover: every command is native, nothing is handed to Go (this file goes with Go)"]
 fn rnav_as_its_own_go_binary_is_refused() {
     let inst = Install::new("self", false);
     {
@@ -248,6 +256,7 @@ fn rnav_as_its_own_go_binary_is_refused() {
 }
 
 #[test]
+#[ignore = "the cutover: every command is native, nothing is handed to Go (this file goes with Go)"]
 fn native_switch_only_runs_listed_commands() {
     let inst = Install::new("native", true);
     // `install` is not on the switch (only `files` and a name no build
