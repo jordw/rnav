@@ -2,7 +2,7 @@
 //! that called focusTarget, focusOutline, runFiles, runRefs or runChanged
 //! in-process (crlf_display_test.go, addr_test.go, scoped_test.go,
 //! member_test.go, dispatch_test.go, looptag_test.go, report_test.go,
-//! json_schema_test.go, ambiguity_test.go). rust/GO-TESTS-cmd.md maps each.
+//! json_schema_test.go, ambiguity_test.go). rust/GO-TESTS.md maps each.
 mod common;
 use common::*;
 

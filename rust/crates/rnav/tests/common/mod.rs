@@ -1,4 +1,4 @@
-//! Shared harness for the CLI tests ported from Go (rust/GO-TESTS-cmd.md):
+//! Shared harness for the CLI tests ported from Go (rust/GO-TESTS.md):
 //! a scratch repository with its own HOME, USERPROFILE and RNAV_HOME, and
 //! `rnav` run on it natively. A command that would be handed to the Go
 //! binary fails loudly instead: RNAV_GO points at a file that does not

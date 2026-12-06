@@ -1,7 +1,7 @@
 //! The edit commands end to end, ported from internal/dispatch's Go tests
 //! that ran `rnav commit` in a subprocess or captured a command's output
 //! (replace_target_test.go, symdoc_test.go, report_test.go, flags_test.go,
-//! guards_test.go, dispatch_test.go, addr_test.go). rust/GO-TESTS-cmd.md maps
+//! guards_test.go, dispatch_test.go, addr_test.go). rust/GO-TESTS.md maps
 //! each Go test to its port.
 mod common;
 use common::*;
