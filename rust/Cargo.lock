@@ -65,9 +65,7 @@ dependencies = [
 name = "editcore"
 version = "0.1.0"
 dependencies = [
- "memchr",
  "rnav_core",
- "sha2",
 ]
 
 [[package]]
@@ -173,6 +171,7 @@ dependencies = [
  "memmap2",
  "parsers",
  "regex",
+ "rnav_core",
  "sha2",
 ]
 

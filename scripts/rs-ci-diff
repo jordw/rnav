@@ -6,8 +6,8 @@
 #   scripts/rs-ci-diff [--native] [scratch dir]
 #
 # --native: only what depends on the OS (the macOS and Windows CI jobs):
-# steps 1, 2 and 5 with the rnav crate alone. Steps 3 and 4 (parsers,
-# editcore) are pure computation on bytes, checked on Linux.
+# steps 1, 2, 5 and 6 with the rnav crate alone. Steps 3 and 4 (parsers,
+# the generated edit core) are pure computation on bytes, checked on Linux.
 #
 #   1. rsdiff: `files` natively in Rust vs Go on this repo's own tree
 #      (common + rnav lists), with separate and with one shared RNAV_HOME,
@@ -22,10 +22,15 @@
 #   3. parsers: Go cmd/symdump vs Rust symdump on the fixtures corpus (every
 #      string literal of the parser tests, plus mutants), the targeted
 #      inputs and this repo's own sources
-#   4. editcore: the generated core (core_diff.py) and `plan/commit replace`
-#      (oracle.py) at a CI-sized case count
+#   4. editcore: the generated core (core_diff.py) at a CI-sized case count
 #   5. rs-shared-index: Go and Rust alternating and racing on one index
-# Env: RSDIFF_SEED (default 1) seeds 3 and 4; RS_CI_CASES scales 4.
+#   6. the edit commands (rust/SPIKE-step4-edit.md): the CLI oracle
+#      (oracle.py: every replace/insert/drop/create form, sequences, files,
+#      modes, RNAV_HOME and lock files compared), rsdiff-edit's mutation
+#      lists on the edit corpus and on a copy of this repo, rs-edit-crash
+#      (abort at every commit step, random kills, recovery), and the Go
+#      concurrency e2e tests with Go and Rust processes interleaved
+# Env: RSDIFF_SEED (default 1) seeds 3, 4 and 6; RS_CI_CASES scales 4 and 6.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 native=0; [ "${1:-}" = --native ] && { native=1; shift; }
@@ -97,17 +102,26 @@ for dirs in "$fx/lits $fx/targeted" "internal rust tools scripts"; do
   case $res in *" differing=0 "*) ;; *) bad "parsers: $res";; esac
 done
 
-step "4. editcore: generated core and replace path"
+step "4. editcore: the generated core"
 go build -o "$T/coredump-go$exe" ./tools/coredump || bad "build coredump"
 python3 rust/crates/editcore/difftest/core_diff.py "$T/coredump-go$exe" rust/target/release/coredump \
   -n $((20000 * cases)) --seed "$seed" || bad "editcore core_diff"
-python3 rust/crates/editcore/difftest/oracle.py --go "$T/rnav-go$exe" --rust rust/target/release/rnav-replace \
-  --corpus internal docs -n $((300 * cases)) --seed "$seed" --scratch "$T/oracle" || bad "editcore oracle"
 
 fi
 
 step "5. one shared index: Go and Rust alternating and racing"
 python3 scripts/rs-shared-index --go "$T/rnav-go$exe" --races 2 --seed "$seed" || bad "rs-shared-index"
+
+step "6. edits: CLI oracle ($((150 * cases)) cases), mutation lists, crash safety, Go+Rust concurrency"
+python3 rust/crates/editcore/difftest/oracle.py --go "$T/rnav-go$exe" --rust "$RNAV_RS" \
+  --corpus internal docs rust/crates/parsers/src -n $((150 * cases)) --seed "$seed" --scratch "$T/oracle" || bad "edit oracle"
+rust/rsdiff/mkcorpus-edit.sh "$T/editsyn" >/dev/null && RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editsyn" \
+  rust/rsdiff/edit-synthetic.txt || bad "rsdiff-edit (edit corpus)"
+mkdir -p "$T/editrepo" && git archive HEAD | tar -x -C "$(cd "$T/editrepo" && pwd)" && (cd "$T/editrepo" && git init -q && git add -A &&
+  git -c user.name=t -c user.email=t@t commit -qm init) || bad "rsdiff-edit setup"
+RSDIFF_TMP=$T/rsdiff-edit python3 scripts/rsdiff-edit "$T/editrepo" rust/rsdiff/edit-rnav.txt || bad "rsdiff-edit (this repo)"
+python3 scripts/rs-edit-crash "$T/rnav-go$exe" "$RNAV_RS" --kills $((10 * cases)) --scratch "$T/crash" || bad "rs-edit-crash"
+RNAV_E2E_RUST=$RNAV_RS go test -count=1 -run 'TestConcurrent' . || bad "concurrency e2e, Go and Rust interleaved"
 
 echo
 if [ $fails = 0 ]; then echo "rs-ci-diff: all differential checks passed"; rm -rf "$T"; else echo "rs-ci-diff: $fails failed (scratch: $T)"; fi

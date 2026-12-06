@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -77,12 +78,28 @@ func (r *e2eRepo) git(args ...string) {
 	}
 }
 
+// e2eCalls alternates Go and Rust processes when RNAV_E2E_RUST names the Rust rnav.
+var e2eCalls atomic.Int64
+
 // rnav runs one rnav process in the repo and returns its exit code and output.
 // Safe to call from several goroutines.
 func (r *e2eRepo) rnav(stdin string, args ...string) (int, string) {
 	cmd := exec.Command(os.Args[0], args...)
 	cmd.Dir = r.root
 	cmd.Env = append(os.Environ(), "RNAV_TEST_AS_RNAV=1", "RNAV_HOME="+r.home, "RNAV_VERIFY_CMD=")
+	if rs := os.Getenv("RNAV_E2E_RUST"); rs != "" && e2eCalls.Add(1)%2 == 0 {
+		// Every other call runs the Rust rnav (scripts/rs-ci-diff): Go and
+		// Rust processes then commit to the same files at once, through the
+		// same lock files. Rust hands what it does not run to this binary.
+		native := os.Getenv("RNAV_E2E_RUST_NATIVE")
+		if native == "" {
+			native = "plan,commit"
+		}
+		cmd = exec.Command(rs, args...)
+		cmd.Dir = r.root
+		cmd.Env = append(os.Environ(), "RNAV_TEST_AS_RNAV=1", "RNAV_HOME="+r.home, "RNAV_VERIFY_CMD=",
+			"RNAV_GO="+os.Args[0], "RNAV_RS_NATIVE="+native)
+	}
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}

@@ -1,0 +1,85 @@
+# One sequence on mkcorpus-edit.sh's corpus (scripts/rsdiff-edit): every
+# edit form, each followed by edits or reads of what it changed.
+plan replace --in crlf.go --old 'return 1' --new 'return 2'
+commit replace --in crlf.go --old 'return 1' --new 'return 2'
+commit replace --in crlf.go --old 'return 1' --new 'return 2' --all
+focus crlf.go
+commit replace --in crlf.go <<< $'<<<<<<< old\nfunc A() int {\n\treturn 2\n=======\nfunc A() int { // one\n\treturn 3\n>>>>>>> new'
+commit replace --in crlf.go:B --new $'// B new doc\nfunc B() int {\n\treturn 7\n}'
+focus crlf.go:B
+commit replace --in crlf.go:B --new 'func B() int { return 8 }'
+commit replace --in crlf.go:A --old 'return 3' --new 'return 4'
+commit replace --in crlf.go:A --old 'return' --new 'return'
+commit replace --in crlf.go:M <<< $'<<<<<<< old\nM()\n=======\nM2()\n>>>>>>> new'
+plan replace --in crlf.go:T <<< $'<<<<<<< old\nsame\n=======\nSAME\n>>>>>>> new'
+commit insert --after crlf.go:B --content 'func C() {}'
+commit insert --before crlf.go:A --content '// above A'
+commit insert --after crlf.go --content 'var z = 1'
+commit insert --before crlf.go --content '// top'
+commit insert --before crlf.go:3 --content '// at 3'
+commit insert --after crlf.go:3 --content $'// after 3\n// two lines\n'
+focus crlf.go
+plan drop --in crlf.go:1-2
+commit drop --in crlf.go:1-2
+commit drop --in crlf.go:99-100
+commit drop --in crlf.go:0-1
+commit replace --in crlf.go:2-3 --new 'joined'
+plan replace --in crlf.go:2-3 --new 'joined again'
+commit replace --in crlf.go:2-2 <<< $'<<<<<<< old\njoined\n=======\nsplit\n>>>>>>> new'
+commit replace --in link.go:A --old 'A' --new 'AA'
+commit replace --in link.go --old '// one' --new '// link'
+commit replace --in bom.py:K --new $'@decorator2\nclass K:\n    pass'
+commit replace --in bom.py:top --old 'return same' --new 'return other'
+commit insert --before bom.py:top --content 'X = 1'
+commit insert --before bom.py:K --content '# before K'
+focus bom.py
+commit replace --in ro.rs --old 'fn' --new 'pub fn' --all
+commit replace --in ro.rs:b --new $'#[inline(always)]\nfn b() -> u8 { 2 }'
+commit replace --in gen.pb.go --old 'x = 1' --new 'x = 2'
+plan replace --in gen.pb.go --old 'x = 2' --new 'x = 3'
+commit create new/sub/file.txt --content @- <<< 'hello'
+commit create new/sub/file.txt --content 'again'
+commit create exec.sh --content 'echo new'
+commit create link.go --content 'package replaced'
+commit create gen.pb.go/x --content 'no'
+commit create
+commit create empty.txt
+@sub commit create ../top.txt --content 'from sub'
+commit replace --old 'same' --new 'other'
+commit replace --old 'same' --new 'other' --all
+commit replace --old 'same' --new 'other' --all
+commit replace --in a.go --old 'package pkg' --new 'package pkg2'
+commit replace --in a.go --old 'package pkg' --new 'package pkg2' --all
+@dup commit replace --in a.go --old pkg2 --new pkg3
+@dup commit insert --after a.go:D --content 'func D2() {}'
+!printf 'changed\n' >> mixed.txt
+commit replace --in mixed.txt <<< $'<<<<<<< old\nline2\nline3\n=======\nLINE2\nLINE3\n>>>>>>> new'
+commit replace --in mixed.txt <<< $'<<<<<<< old\nline1\n=======\n>>>>>>> new\n<<<<<<< old\nLINE2\n=======\nline2\n>>>>>>> new'
+commit replace --in noeol.c:main --new 'int main(void) { return 0; }'
+commit replace --in noeol.c:helper --new $'// helper doc\nstatic int helper(int x) { return -x; }'
+commit insert --after noeol.c --content 'int tail;'
+commit insert --after noeol.c:helper --content 'int t2;'
+commit replace --in 'deploy.yml:jobs.build.steps[Test it]' --old 'make test' --new 'make check'
+commit insert --after deploy.yml:jobs.deploy --content '  extra: 1'
+plan replace --in missing.go --old x --new y
+commit replace --in crlf.go:Nope --new x
+commit replace --in crlf.go:Nope --old x --new y
+commit insert --after crlf.go:Nope --content x
+commit insert --after crlf.go:0 --content x
+commit insert --after sub --content x
+commit insert --after crlf.go:2 --before crlf.go:3 --content x
+commit insert --after crlf.go:2
+commit replace --old $'say \\"hi\\" \\$HOME' --new x
+plan replace --in sub --old $'say \\"hi\\"' --new x
+commit replace --in sub/esc.txt <<< $'<<<<<<< old\nsay \\"hi\\"\n=======\nx\n>>>>>>> new'
+commit replace --in sub/plain.txt --old 'no newline' --new $'two\nlines'
+commit replace --in sub/plain.txt:1-1 --new 'whole'
+commit replace --in crlf.go --edits @- <<< $'<<<<<<< old\nA\n=======\nB\n>>>>>>> new'
+commit replace --in crlf.go --edits @/nonexistent
+commit replace --in crlf.go --old @@literal --new x
+commit replace --in crlf.go
+commit replace --in crlf.go:2-3
+commit replace --bogus
+plan drop
+commit drop --in crlf.go
+plan replace --old '' --new x

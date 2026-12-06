@@ -5,6 +5,7 @@
 //! `rnav-go` unchanged. Natively implemented so far, and switched off by
 //! default: `files` (rust/SPIKE-files.md), `orient` and `focus`
 //! (readcmd.rs, rust/SPIKE-step2-orient-focus.md).
+mod edit;
 mod extract;
 mod files;
 mod fsx;
@@ -16,6 +17,7 @@ mod gopath;
 mod goregex;
 mod handoff;
 mod index;
+mod isprint_table;
 mod oracle;
 #[cfg(unix)]
 mod readcmd;
@@ -74,6 +76,11 @@ fn go_arg(a: std::ffi::OsString) -> Vec<u8> {
 }
 
 fn native_main(args: Vec<std::ffi::OsString>) -> ! {
+    // plan/commit: the edit commands (edit/cmd.rs) hand what they do not
+    // port to Go themselves.
+    if args[0] == "plan" || args[0] == "commit" {
+        edit::run(args);
+    }
     let raw: Vec<Vec<u8>> = args.into_iter().map(go_arg).collect();
     extract::install_panic_hook();
     let mut o = files::Out { stdout: Vec::new(), stderr: Vec::new() };
