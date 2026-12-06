@@ -783,3 +783,6 @@ mod go_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod gotests;
