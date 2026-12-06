@@ -1,6 +1,7 @@
 #!/bin/sh
-# Regenerate the Rust edit core (leanto/) from the Lean model in spec/, the
-# same sources and proofs that generate internal/editcore (Go). Needs elan
+# Regenerate the Rust edit core (leanto/) from the Lean model in spec/.
+# (The same sources and proofs generate internal/editcore, the Go.)  go-only
+# Needs elan
 # (Lean v4.36.0, spec/lean-toolchain); building this crate does not.
 #   leanto pinned in spec/lakefile.toml (e53db8e) already has `--to rs`.
 set -eu

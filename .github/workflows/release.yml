@@ -2,8 +2,9 @@ name: Release
 
 # Pushing a v* tag builds rnav for every supported platform and publishes a
 # GitHub release with the archives and their SHA256SUMS. Each archive holds
-# the `rnav` binary, stamped with the tag (until Go is deleted, also the Go
-# `rnav-go` beside it: rust/README.md). RELEASING.md has the checklist to run before
+# the `rnav` binary, stamped with the tag.
+# (Until Go is deleted, also the Go `rnav-go` beside it: rust/README.md.)  go-only
+# RELEASING.md has the checklist to run before
 # tagging.
 #
 # Dry run: run this workflow by hand (Actions → Release → Run workflow, or

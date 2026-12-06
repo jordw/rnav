@@ -42,7 +42,11 @@ else:
         t.extractall(dest, filter="tar")
         names = t.getnames()
         modes = {m.name: m.mode for m in t.getmembers()}
-bad = [n for n in names if n.rsplit("/", 1)[-1] in ("rnav", "rnav-go", "rnav.exe", "rnav-go.exe") and modes[n] & 0o777 != 0o755]
+bad = [n for n in names if n.rsplit("/", 1)[-1] in ("rnav", "rnav-go", "rnav.exe", "rnav-go.exe") and modes[n] & 0o777 != 0o755]  # go-only
+# go-only-begin
+# go-only-else
+# bad = [n for n in names if n.rsplit("/", 1)[-1] in ("rnav", "rnav.exe") and modes[n] & 0o777 != 0o755]
+# go-only-end
 if bad:
     sys.exit("release-check: binaries not mode 0755: %s" % bad)
 PY
