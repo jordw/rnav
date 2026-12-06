@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""remove-go step 7: rnav reads as a Rust project. Run at the repo root.
+
+  rust/Cargo.toml, Cargo.lock, rustfmt.toml  ->  ./
+  rust/crates/                               ->  crates/
+  rust/golden/                               ->  golden/
+  rust/rsdiff/                               ->  harness/
+  rust/README.md, rust/SPIKE-*.md            ->  docs/port/
+  rust/bench_*.py                            ->  bench/
+  rust/target (build output, untracked)      ->  target/
+
+Then every tracked text file outside the goldens and test inputs has the old
+paths rewritten (PATHS), and the files whose depth below the root changed
+get their relative climbs fixed (CLIMBS: exact per-file substitutions, each
+of which must match, so a moved file the rules no longer fit is an error,
+not a silent miss).
+"""
+import glob, os, re, subprocess, sys
+
+MOVES = [("rust/Cargo.toml", "Cargo.toml"), ("rust/Cargo.lock", "Cargo.lock"), ("rust/rustfmt.toml", "rustfmt.toml"),
+         ("rust/crates", "crates"), ("rust/golden", "golden"), ("rust/rsdiff", "harness"),
+         ("rust/README.md", "docs/port/README.md")]
+MOVES += [(p, "docs/port/" + os.path.basename(p)) for p in sorted(glob.glob("rust/SPIKE-*.md"))]
+MOVES += [(p, "bench/" + os.path.basename(p)) for p in sorted(glob.glob("rust/bench_*.py"))]
+
+# Text rewrites, in order (regexes). Goldens, corpora and test inputs are
+# outputs or inputs frozen as bytes: never rewritten.
+PATHS = [
+    (r"working-directory: rust\n", ""),
+    (r"\(cd rust && ", "("),
+    (r"\bcd rust && ", ""),
+    (r"--manifest-path rust/Cargo\.toml ?", ""),
+    (r"(?<![\w./-])rust/crates/", "crates/"),
+    (r"(?<![\w./-])rust/golden\b", "golden"),
+    (r"(?<![\w./-])rust/rsdiff\b", "harness"),
+    (r"(?<![\w./-])rust/target\b", "target"),
+    (r"(?<![\w./-])rust/README\.md", "docs/port/README.md"),
+    (r"(?<![\w./-])rust/(SPIKE-[\w-]+\.md)", r"docs/port/\1"),
+    (r"(?<![\w./-])rust/(bench_\w+\.py)", r"bench/\1"),
+    (r"(?<![\w./-])rust/Cargo\.(toml|lock)", r"Cargo.\1"),
+    (r"(?<![\w./-])rust/rustfmt\.toml", "rustfmt.toml"),
+]
+SKIP = re.compile(r"^(golden/|crates/[^/]+/testdata/|docs/history\.md|CHANGELOG\.md|crates/editcore/leanto/)")
+
+# Per-file fixes for relative climbs to the root, one level shorter now:
+# (file, old, new). Filled in from the dry run (scripts/remove-go --dry-run).
+CLIMBS = [
+]
+
+
+def git(*a):
+    return subprocess.run(["git", *a], check=True, capture_output=True, text=True).stdout
+
+
+def main():
+    for src, dst in MOVES:
+        if not os.path.exists(src):
+            continue
+        os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
+        git("mv", src, dst)
+    left = [f for f in git("ls-files", "rust").split("\n") if f]
+    if left:
+        sys.exit("relayout: still under rust/: " + ", ".join(left[:10]))
+    n = 0
+    for f in git("ls-files").split("\n"):
+        if not f or SKIP.match(f) or not os.path.isfile(f):
+            continue
+        try:
+            text = open(f, encoding="utf-8").read()
+        except (UnicodeDecodeError, OSError):
+            continue
+        new = text
+        for pat, rep in PATHS:
+            new = re.sub(pat, rep, new)
+        if new != text:
+            open(f, "w", encoding="utf-8", newline="").write(new)
+            n += 1
+    bad = []
+    for f, old, new in CLIMBS:
+        text = open(f, encoding="utf-8").read()
+        if text.count(old) != 1:
+            bad.append(f"{f}: {old!r} found {text.count(old)} times")
+            continue
+        open(f, "w", encoding="utf-8", newline="").write(text.replace(old, new))
+    if bad:
+        sys.exit("relayout: climb fixes that no longer fit:\n  " + "\n  ".join(bad))
+    gi = ".gitignore"
+    lines = open(gi).read().splitlines() if os.path.exists(gi) else []
+    lines = [ln.replace("rust/target", "target") for ln in lines]
+    if not any(ln.strip("/") == "target" for ln in lines):
+        lines.append("/target/")
+    open(gi, "w").write("\n".join(lines) + "\n")
+    print(f"remove-go: 7. relayout: {len(MOVES)} moves, {n} files' paths rewritten, {len(CLIMBS)} climbs fixed")
+
+
+if __name__ == "__main__":
+    main()
