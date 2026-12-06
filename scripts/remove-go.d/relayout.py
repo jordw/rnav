@@ -40,6 +40,11 @@ PATHS = [
     (r"(?<![\w.-])(?<!\$p/)(?<!gpin/)rust/(bench_\w+\.py)", r"bench/\1"),
     (r"(?<![\w.-])(?<!\$p/)(?<!gpin/)rust/Cargo\.(toml|lock)", r"Cargo.\1"),
     (r"(?<![\w.-])(?<!\$p/)(?<!gpin/)rust/rustfmt\.toml", "rustfmt.toml"),
+    # os.path.join(..., "rust", "golden", ...) and the like
+    (r'"rust", "golden"', '"golden"'),
+    (r'"rust", "rsdiff"', '"harness"'),
+    (r'"rust", "crates"', '"crates"'),
+    (r'"rust", "target"', '"target"'),
 ]
 # golden/'s own code and docs (*.py, *.md) are rewritten; its transcripts,
 # corpora and every other frozen byte are not.
@@ -52,9 +57,9 @@ SKIP = re.compile(r"^(scripts/remove-go|golden/(?!.*\.(py|md)$)|harness/[^/]+\.t
 # Per-file fixes for relative climbs to the root, one level shorter now:
 # (file, old, new). Filled in from the dry run (scripts/remove-go --dry-run).
 CLIMBS = [
-    ("crates/editcore/difftest/core_diff.py", '"..", "..", "..", "golden"', '"..", "..", "golden"'),
-    ("crates/editcore/difftest/oracle.py", '"..", "..", "..", "rsdiff"', '"..", "..", "harness"'),
-    ("crates/editcore/difftest/oracle.py", '"..", "..", "..", "golden"', '"..", "..", "golden"'),
+    # difftest/../../.. was rust/, which the root now stands for: same depth,
+    # only rsdiff's new name.
+    ("crates/editcore/difftest/oracle.py", '"..", "..", "..", "rsdiff"', '"..", "..", "..", "harness"'),
     ("crates/editcore/gen.sh", 'root="$(cd "$here/../../.." && pwd)"', 'root="$(cd "$here/../.." && pwd)"'),
     ("crates/parsers/diff.sh", 'top=$(cd "$here/../../.." && pwd)', 'top=$(cd "$here/../.." && pwd)'),
     ("crates/refs/diff.sh", 'repo=$(cd "$here/../../.." && pwd)', 'repo=$(cd "$here/../.." && pwd)'),
