@@ -130,7 +130,7 @@ scripts/eval/fixtures/c-macro/zz_newdir_3
 scripts/eval/fixtures/c-macro/zz_newdir_3/deeper
 
 
-=== round 100, own index (the cross-writer round without Go)
+=== round 100, own index
 -- trigram.idx sha256 64
 a55f76a17ae0affa6796a9518570519d623f0215655f66950ce055247a8c5de3
 -- trigram.idx size 7
