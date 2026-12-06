@@ -113,7 +113,7 @@ rnav isn't a language server or a type checker. It finds and edits code, and rel
 
 ## More
 
-- [DESIGN.md](DESIGN.md): how rnav works inside
+- [DESIGN.md](DESIGN.md): how rnav works inside, with per-component notes in [docs/design/](docs/design/README.md)
 - [AGENTS.md](AGENTS.md): the cheat sheet rnav gives to agents
 - [CONTRIBUTING.md](CONTRIBUTING.md): building and testing rnav
 - [docs/history.md](docs/history.md): the original design notes and measurements
