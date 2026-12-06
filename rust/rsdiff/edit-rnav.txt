@@ -21,3 +21,10 @@ commit replace --in internal/dispatch/symedit.go:insertPoint <<< $'<<<<<<< old\n
 commit replace --old 'TODO(never-there)' --new x
 commit replace --in internal/atomic/atomic.go --old 'atomic: ' --new 'atomic: '
 commit replace --in internal/atomic/atomic.go --old 'atomic: ' --new 'atomic- ' --all
+# --verify on this repo: the go vet default (go.mod), then --verify=related's
+# go test of the changed package; and a .rnav/verify hook from a subdir.
+!git checkout -q -- . && git clean -qfdx
+&GOFLAGS=-p=1 GOPROXY=off GOTOOLCHAIN=local "$B" commit replace --in internal/atomic/atomic.go --old 'func WriteFile(' --new 'func WriteFileX(' --verify
+&GOFLAGS=-p=1 GOPROXY=off GOTOOLCHAIN=local "$B" commit replace --in internal/atomic/atomic.go --old 'func WriteFileX(' --new 'func WriteFile(' --verify=related
+!mkdir -p .rnav && printf '#!/bin/sh\necho "$RNAV_CHANGED_FILES" >&2\nexit 1\n' > .rnav/verify && chmod +x .rnav/verify
+@internal/plan commit insert --after plan.go:1 --content '// v' --verify=related

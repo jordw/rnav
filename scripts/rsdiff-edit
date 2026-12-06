@@ -13,7 +13,8 @@ code and the whole tree (bytes, modes, symlink targets) must be the same.
 A line is rnav's arguments, eval'd by bash (quotes, $'…', and `<<< $'…'` or
 `< file` for stdin work; $corpus is the copy's path). `!<shell>` runs a
 mutation in the copy (both sides), `@<subdir> <args>` runs from a subdir,
-`#` starts a comment. Each side gets its own RNAV_HOME and TMPDIR.
+`&<shell>` is a bash line run as is, with "$B" for rnav (env assignments:
+`&RNAV_VERIFY_CMD='false' "$B" commit … --verify`), `#` starts a comment. Each side gets its own RNAV_HOME and TMPDIR.
 
 Env: RNAV_GO (Go binary; default: built from this repo), RNAV_RS (default:
 rust/target/release/rnav), RSDIFF_TMP (scratch).
@@ -59,7 +60,8 @@ def run_list(binary, env, corpus, work, lines, tmp, side):
             sub, line = line[1:].split(" ", 1)
             cwd = os.path.join(work, sub)
         e = dict(env, PWD=cwd, RNAV_HOME=home, TMPDIR=tdir, RNAV_VERIFY_CMD="", corpus=work, B=binary)
-        p = subprocess.run(["bash", "-c", '"$B" ' + line], cwd=cwd, env=e, capture_output=True,
+        cmd = line[1:] if line.startswith("&") else '"$B" ' + line
+        p = subprocess.run(["bash", "-c", cmd], cwd=cwd, env=e, capture_output=True,
                            stdin=subprocess.DEVNULL, timeout=120)
         res.append((p.returncode, p.stdout, p.stderr, snap(work)))
     return res

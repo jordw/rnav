@@ -15,8 +15,9 @@ about 2× faster on a cold build (`SPIKE-writer.md`). `orient` and `focus`
 also run natively when switched on (`RNAV_RS_NATIVE=orient,focus`;
 `SPIKE-step2-orient-focus.md`), and so do the single-file edits, `plan`/`commit
 replace`, `commit insert`, `plan`/`commit drop --in a range` and `commit
-create`, on every OS (`RNAV_RS_NATIVE=plan,commit`; `SPIKE-step4-edit.md`:
-`--verify`, `drop --match`, `rename` and `set` are still handed to Go). `verify` and `changed` run natively on
+create`, on every OS, `--verify` included (`RNAV_RS_NATIVE=plan,commit`;
+`SPIKE-step4-edit.md`: `drop --match`, `rename` and `set` are still handed
+to Go). `verify` and `changed` run natively on
 every OS when switched on (`RNAV_RS_NATIVE=verify,changed`;
 `SPIKE-step4-verify-changed.md`), and `verify.rs` is the `--verify` library
 the native commit paths call.

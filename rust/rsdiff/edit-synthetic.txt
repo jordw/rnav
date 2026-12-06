@@ -83,3 +83,37 @@ commit replace --bogus
 plan drop
 commit drop --in crlf.go
 plan replace --old '' --new x
+# --verify (step 4b), from a clean tree. Nothing configured: exit 3, the edit applied.
+!git checkout -q -- . && git clean -qfdx
+commit replace --in sub/plain.txt --old 'plain' --new 'Plain' --verify
+commit replace --in sub/plain.txt --old 'Plain' --new 'plain' --verify=bogus
+commit replace --in sub/plain.txt --old 'Plain' --new 'plain' --verify=all --verify=nope
+!printf 'test:\n\ttrue\n' > Makefile
+commit insert --after sub/plain.txt --content 'more' --verify=related
+@sub commit drop --in plain.txt:2-2 --verify
+# RNAV_VERIFY_CMD: passing, failing (addresses), blank, slow, related
+&RNAV_VERIFY_CMD='true' "$B" commit replace --in sub/plain.txt --old 'Plain' --new 'plain2' --verify
+&RNAV_VERIFY_CMD='echo "[$RNAV_CHANGED_FILES|$RNAV_RELATED_TESTS|$PWD]"; exit 4' "$B" commit insert --before bom.py:top --content 'Y = 2' --verify=related
+&RNAV_VERIFY_CMD='printf "crlf.go:11: bad\nnoeol.c:4:1: worse\n./dup/a.go:3:6: x\nmissing.go:1: y"; false' "$B" commit replace --in crlf.go:B --new 'func B() int { return 9 }' --verify
+&RNAV_VERIFY_CMD='   ' "$B" commit create v1.txt --content x --verify
+&RNAV_VERIFY_CMD='sleep 1; echo slow >&2; exit 1' "$B" commit create v2.txt --content y --verify=related
+&RNAV_VERIFY_CMD='echo $RNAV_CHANGED_FILES > seen.tmp' "$B" commit replace --old 'same' --new 'other' --all --verify
+@sub &RNAV_VERIFY_CMD='pwd; exit 1' "$B" commit replace --in esc.txt --old 'say' --new 'SAY' --verify=related
+# .rnav/verify (it wins over RNAV_VERIFY_CMD): passing, editing files, failing
+!mkdir -p .rnav && printf '#!/bin/sh\necho hook ok\n' > .rnav/verify && chmod +x .rnav/verify
+&RNAV_VERIFY_CMD='false' "$B" commit replace --in v1.txt --old x --new xx --verify
+!printf '#!/bin/sh\necho touched >> gen.pb.go\necho x >> crlf.go\nfor i in 1 2 3 4 5 6 7 8 9; do echo $i > made$i.tmp; done\nrm -f v2.txt\necho "dup/a.go:3: from hook"\necho err >&2\nexit 1\n' > .rnav/verify
+commit replace --in dup/a.go --old 'func D()' --new 'func D1()' --verify
+!git checkout -q -- gen.pb.go crlf.go && rm -f made*.tmp
+!printf '#!/bin/sh\necho "[$RNAV_CHANGED_FILES][$RNAV_RELATED_TESTS]"\nexit 0\n' > .rnav/verify
+commit insert --after dup/a.go:D1 --content 'func E() {}' --verify=related
+!chmod -x .rnav/verify
+commit create v3.txt --content z --verify
+!printf '#!/bin/sh\nkill -9 $PPID\nsleep 0.3\n' > .rnav/verify && chmod +x .rnav/verify
+commit replace --in v3.txt --old z --new zz --verify
+!rm -rf .rnav Makefile && git checkout -q -- . && git clean -qfdx
+# the go vet default (go.mod), -p=1 so its output order is fixed
+!printf 'module example.com/m\n\ngo 1.21\n' > go.mod && rm -f link.go noeol.c
+&GOFLAGS=-p=1 GOPROXY=off GOTOOLCHAIN=local "$B" commit replace --in other/a.go --old 'func O() {}' --new 'func O() { undefinedThing() }' --verify
+&GOFLAGS=-p=1 GOPROXY=off GOTOOLCHAIN=local "$B" commit replace --in other/a.go --old 'undefinedThing()' --new '' --verify=related
+&GOFLAGS=-p=1 GOPROXY=off GOTOOLCHAIN=local "$B" commit create other/b.go --content $'package pkg\n\nfunc B() {}\n' --verify=related

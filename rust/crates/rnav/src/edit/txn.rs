@@ -252,57 +252,9 @@ fn sync_dir(dir: &str) {
     }
 }
 
-/// atomic.Rename (os.Rename, Windows' retry in fsx). On Unix Go refuses a
-/// rename over a directory itself, with EEXIST, unless the two names are one
-/// file (os/file_unix.go rename).
+/// atomic.Rename (`fsx::rename`: Go's os.Rename on each OS, and its retry).
 fn rename(from: &str, to: &str) -> std::io::Result<()> {
-    #[cfg(unix)]
-    if let Ok(fi) = fs::symlink_metadata(to) {
-        if fi.is_dir() {
-            use std::os::unix::fs::MetadataExt;
-            let ofi = fs::symlink_metadata(from)?;
-            if to == from || fi.dev() != ofi.dev() || fi.ino() != ofi.ino() {
-                return Err(std::io::Error::from_raw_os_error(17)); // EEXIST
-            }
-        }
-    }
-    #[cfg(windows)]
-    {
-        // Go's os.Rename is MoveFileExW(REPLACE_EXISTING), retried by
-        // atomic.Rename on errors 5, 32, 33. std's fs::rename falls back to
-        // FileRenameInfoEx (POSIX semantics) after ACCESS_DENIED, which
-        // replaces a read-only or open target that Go's rename refuses.
-        if from.len() < 248 && to.len() < 248 {
-            const BACKOFF_MS: [u64; 7] = [10, 20, 40, 80, 150, 300, 400];
-            let mut r = move_file_ex(from, to);
-            for ms in BACKOFF_MS {
-                match &r {
-                    Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {}
-                    _ => return r,
-                }
-                std::thread::sleep(std::time::Duration::from_millis(ms));
-                r = move_file_ex(from, to);
-            }
-            return r;
-        }
-    }
     fsx::rename(Path::new(from), Path::new(to))
-}
-
-/// MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING), as Go's os.Rename.
-#[cfg(windows)]
-fn move_file_ex(from: &str, to: &str) -> std::io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
-    }
-    let w = |s: &str| std::ffi::OsStr::new(s).encode_wide().chain(Some(0)).collect::<Vec<u16>>();
-    let (a, b) = (w(from), w(to));
-    if unsafe { MoveFileExW(a.as_ptr(), b.as_ptr(), 1) } == 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    Ok(())
 }
 
 fn write_sync(f: &mut File, name: &str, data: &[u8]) -> Result<(), (&'static str, String)> {

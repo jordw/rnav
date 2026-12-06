@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -181,5 +182,59 @@ func TestConcurrent_CommitRacesIndexRebuild(t *testing.T) {
 	}
 	if out := r.mustRnav("files", "M1 int"); !strings.Contains(out, "pkg/f001.go") {
 		t.Errorf("files 'M1 int' after the race:\n%s", out)
+	}
+}
+
+// Two processes committing to one file with --verify, the check slow and
+// writing a file of its own: each landed commit runs its check exactly once
+// after its edit (exit 0, "verify: OK"), a refused one runs none, and no
+// edit is lost. With RNAV_E2E_RUST, Go and Rust processes alternate.
+func TestConcurrent_CommitsWithVerify(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh on PATH for the .rnav/verify hook")
+	}
+	files := goFiles(3)
+	files["pkg/c.go"] = counterFile("A", "B")
+	files[".rnav/verify"] = "#!/bin/sh\nsleep 0.1\necho \"$RNAV_CHANGED_FILES\" >> checks.log\ngrep -q 'A = ' pkg/c.go\n"
+	r := newE2ERepo(t, files)
+	if err := os.Chmod(filepath.Join(r.root, ".rnav", "verify"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	const k = 6
+	var wg sync.WaitGroup
+	landed, refused := make([]int, 2), make([]int, 2)
+	bad := make([][]string, 2)
+	for i, key := range []string{"A", "B"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for n := 0; n < k; {
+				code, out := r.rnav("", "commit", "replace", "--in", "pkg/c.go", "--verify",
+					"--old", fmt.Sprintf("%s = %d\n", key, n), "--new", fmt.Sprintf("%s = %d\n", key, n+1))
+				switch {
+				case code == 0 && strings.Contains(out, "verify: OK (.rnav/verify)\n"):
+					n++
+					landed[i]++
+				case code == 1 && strings.Contains(out, "splice failed") && !strings.Contains(out, "verify:"):
+					refused[i]++
+				default:
+					bad[i] = append(bad[i], fmt.Sprintf("%s edit %d: exit %d\n%s", key, n, code, out))
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	t.Logf("refused and retried: %d A, %d B", refused[0], refused[1])
+	for _, b := range append(bad[0], bad[1]...) {
+		t.Error(b)
+	}
+	want := strings.NewReplacer("A = 0", fmt.Sprintf("A = %d", k), "B = 0", fmt.Sprintf("B = %d", k)).Replace(counterFile("A", "B"))
+	if got := r.read("pkg/c.go"); got != want {
+		t.Errorf("c.go lost an edit:\n%s", got)
+	}
+	if got := r.read("checks.log"); got != strings.Repeat("pkg/c.go\n", landed[0]+landed[1]) {
+		t.Errorf("want one check per landed commit (%d), checks.log:\n%s", landed[0]+landed[1], got)
 	}
 }

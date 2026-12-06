@@ -52,8 +52,6 @@ fn emit(o: &mut Out, s: &str) {
     o.stderr.extend_from_slice(&bstr::dec(s));
 }
 
-// Called by the native commit paths (step 4a); tested here.
-#[allow(dead_code)]
 /// takeVerify: strips --verify / --verify=all / --verify=related.
 pub fn take_verify<T: AsRef<[u8]> + Clone>(args: &[T], o: &mut Out) -> Result<(Vec<T>, Mode), Exit> {
     let mut mode = Mode::Off;
@@ -703,8 +701,6 @@ fn generated_suffix(root: &str, rel: &str) -> String {
     }
 }
 
-// Called by the native plan/commit paths (step 4a); tested here.
-#[allow(dead_code)]
 /// warnGenerated: one line per generated file in files (absolute or
 /// root-relative); verb is "plan touches" or "edited".
 pub fn warn_generated(root: &str, verb: &str, files: &[String], o: &mut Out) {
