@@ -160,8 +160,8 @@ impl Repo {
         c.env("HOME", &self.home)
             .env("USERPROFILE", &self.home)
             .env("RNAV_HOME", &self.rnav_home)
-            .env("RNAV_RS_NATIVE", NATIVE)
-            .env("RNAV_GO", self.base.join("no-such-rnav-go"))
+            .env("RNAV_RS_NATIVE", std::env::var("RNAV_IT_NATIVE").unwrap_or_else(|_| NATIVE.to_string()))
+            .env("RNAV_GO", go_binary(&self.base))
             .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
             .env("GIT_CONFIG_NOSYSTEM", "1");
         for (k, v) in env {
@@ -187,6 +187,21 @@ impl Repo {
 }
 
 static STDIN_N: AtomicUsize = AtomicUsize::new(0);
+
+/// RNAV_IT_NATIVE (unset in CI) overrides the native list: with it empty
+/// and RNAV_IT_GO set, every test runs against Go (how the ports were
+/// checked to say what Go said).
+///
+/// Where a hand-off goes: a file that does not exist, so it fails loudly.
+/// RNAV_IT_GO (unset in CI) names a Go rnav instead, to check the tests that
+/// wait for a native port (`cargo test -- --ignored`) against Go before it
+/// lands.
+fn go_binary(base: &Path) -> PathBuf {
+    match std::env::var_os("RNAV_IT_GO") {
+        Some(g) if !g.is_empty() => PathBuf::from(g),
+        _ => base.join("no-such-rnav-go"),
+    }
+}
 
 /// e2e_test.go goFiles: a small Go package, n files, each with a function
 /// and a type.
