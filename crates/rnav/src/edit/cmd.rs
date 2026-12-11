@@ -19,6 +19,7 @@
 
 use super::diff;
 use super::plan::{self, BatchErr, Edit, Plan};
+use super::span_guard;
 use super::txn;
 use super::txn::fs;
 use crate::files::{Exit, Out};
@@ -1223,20 +1224,46 @@ fn run_commit_replace(args: &[Arg]) {
     after_commit(&root, &before);
 }
 
+/// Refuses a symbol-addressed splice when the symbol's indexed span leaves a
+/// bracket open: the parser likely cut it short, and splicing by that span
+/// would corrupt the file. A line range (`file:a-b`) is the unguarded way to
+/// name the real region.
+fn guard_symbol_span(a: &EditAddr, data: &[u8], verb: &str) {
+    let Some(sym) = a.sym.as_ref() else { return };
+    let (lo, hi) = (sym.start_byte as usize, sym.end_byte as usize);
+    if lo > hi || hi > data.len() || !span_guard::leaves_bracket_open(&data[lo..hi]) {
+        return;
+    }
+    err(&[
+        b"rnav commit: ".as_slice(),
+        &a.display(),
+        gb(format!(
+            " — the indexed span (lines {}-{}) ends with a bracket still open, so the parser likely cut it short; \
+             refusing to {verb} it by symbol. Name the lines instead: {}:{}-<last line>\n",
+            sym.start_line, sym.end_line, a.rel, sym.start_line
+        ))
+        .as_slice(),
+    ]
+    .concat());
+    exit(1);
+}
+
+
 /// Replaces the symbol's lines (no --old), or a literal that
 /// must match once inside it.
 fn commit_symbol_replace(root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], all: bool) {
     let sym = a.sym.as_ref().unwrap();
     if old_s.is_empty() {
         let mut start = sym.start_line as i64;
+        let data = match txn::read_file(&a.file) {
+            Ok(d) => d,
+            Err((e, _)) => {
+                eout!("rnav commit: {e}\n");
+                exit(1);
+            }
+        };
+        guard_symbol_span(a, &data, "replace");
         if starts_with_leading_line(new_s) {
-            let data = match txn::read_file(&a.file) {
-                Ok(d) => d,
-                Err((e, _)) => {
-                    eout!("rnav commit: {e}\n");
-                    exit(1);
-                }
-            };
             start = leading_start(&split_lines(&data), start);
         }
         let pl = match plan::range_edit(&a.file, start, sym.end_line as i64, new_s, "replace") {
@@ -1452,6 +1479,7 @@ fn run_commit_insert(args: &[Arg]) {
             exit(1);
         }
     };
+    guard_symbol_span(&a, &data, "insert next to");
     let (off, text) = insert_point(&data, &a, is_after, &content);
     let pl = match plan::insert(&a.file, off, &text) {
         Ok(p) => p,

@@ -68,6 +68,13 @@ covered and may change in any release.
 
 ### Fixed
 
+- `commit replace --in file:Symbol` (whole symbol) and `commit insert
+  --after|--before file:Symbol` now refuse, with exit 1 and nothing written,
+  when the symbol's indexed span leaves a bracket open. The parsers end some
+  multi-line declarations early (a TS `const x = {` object, a Python or Ruby
+  constant, a C initializer), and a splice by that span left the old body
+  behind or landed inside the declaration, with a success exit. The error names
+  the lines; `file:a-b` is the unguarded way through.
 - Two rnav processes committing to one file at once could mis-apply an edit:
   a plan took its offsets from one reading of the file and its hash guard from
   a second, so a commit landing between the two reads passed the guard and the

@@ -14,6 +14,7 @@ pub(crate) mod bytes_util;
 pub mod cmd;
 pub mod diff;
 pub mod plan;
+pub mod span_guard;
 pub mod splice_batch;
 pub mod txn;
 
