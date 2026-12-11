@@ -68,11 +68,20 @@ covered and may change in any release.
 
 ### Fixed
 
+- Symbol spans. A top-level variable now spans its whole statement instead of
+  its first line: TS/JS `const`/`let`/`var`, Python and Ruby assignments and
+  constants, Kotlin properties (so `replace` and `insert --after` by symbol
+  land on all of a multi-line object, array or call, not inside it). A Go
+  function whose result type is `struct{}` or `interface{…}`, and a TS
+  function with `{` in a parameter or generic, no longer end at that brace.
+  Kotlin: a newline inside a property initializer is counted, so later symbols
+  stop drifting up a line. Goldens re-recorded; `EXTRACTOR_VERSION` is 4, so
+  existing indexes rebuild.
 - `commit replace --in file:Symbol` (whole symbol) and `commit insert
   --after|--before file:Symbol` now refuse, with exit 1 and nothing written,
   when the symbol's indexed span leaves a bracket open. The parsers end some
-  multi-line declarations early (a TS `const x = {` object, a Python or Ruby
-  constant, a C initializer), and a splice by that span left the old body
+  multi-line declarations early (a TS `type X = {` alias, a C initializer, a
+  Ruby heredoc constant), and a splice by that span left the old body
   behind or landed inside the declaration, with a success exit. The error names
   the lines; `file:a-b` is the unguarded way through.
 - Two rnav processes committing to one file at once could mis-apply an edit:

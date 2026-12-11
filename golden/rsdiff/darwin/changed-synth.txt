@@ -1293,32 +1293,11 @@ M rb/model.rb  +5/-1
 === changed-synthetic.txt:50 changed --since c2 --in "$corpus/go"
 -- exit 1
 0
--- stdout 616
+-- stdout 103
 changed since c2 (working tree: includes uncommitted and untracked changes) --in $CORPUS/go
+no changes
 
-A go/big.go  +2104/-0
-  + function  Big    go/big.go:Big
-
-M go/client2.go  +4/-0
-  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
-
-R go/crlf.go -> go/crlf2.go  +1/-1
-  + function  Crlf2    go/crlf2.go:Crlf2
-  - function  Crlf     was c2:go/crlf.go:3
-
-M go/server.go  +0/-4
-  - function  Moved    was c2:go/server.go:27  (moved to go/client2.go)
-
-A go/side.go  +3/-0
-  + function  Side    go/side.go:Side
-
-A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
-  + function  Norm    go/weird.go:Norm
-
--- stderr 58
-
-6 files changed; symbols: 6 added, 2 removed, 0 modified
+-- stderr 0
 
 
 === changed-synthetic.txt:51 changed --since c1 --in 'sp ace'

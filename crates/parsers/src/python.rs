@@ -233,6 +233,37 @@ impl<'a> PyParser<'a> {
         true
     }
 
+    /// Hits for the statement-end lookahead: quoted and triple-quoted strings
+    /// and `#` comments, so brackets inside them don't count.
+    fn stmt_strings(s: &mut Scanner) -> bool {
+        let c = s.peek();
+        match c {
+            b'#' => {
+                s.skip_line_comment();
+                true
+            }
+            b'"' | b'\'' => {
+                if s.peek_at(1) == c && s.peek_at(2) == c {
+                    s.advance(3);
+                    while !s.eof() {
+                        if s.peek() == b'\\' {
+                            s.advance(2);
+                        } else if s.peek() == c && s.peek_at(1) == c && s.peek_at(2) == c {
+                            s.advance(3);
+                            break;
+                        } else {
+                            s.next();
+                        }
+                    }
+                } else {
+                    s.scan_simple_string(c);
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
     fn maybe_parse_module_assignment(&mut self, name: &[u8], start_line: i64) {
         if name.is_empty() || !self.stack.is_empty() {
             return;
@@ -246,7 +277,8 @@ impl<'a> PyParser<'a> {
         if !ok {
             return;
         }
-        self.result.symbols.push(psym("variable", name, start_line, start_line, -1));
+        let end_line = self.s.statement_end_line(Some(Self::stmt_strings));
+        self.result.symbols.push(psym("variable", name, start_line, end_line, -1));
     }
 
     fn measure_indent(&mut self) -> i64 {

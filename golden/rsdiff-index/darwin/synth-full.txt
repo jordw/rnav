@@ -6,6 +6,6 @@
 -- trigram.idx header 82
 magic=b'RNAVTRI\x00' version=4 files=31 trigrams=1144 symbols=9 namekeys=9 flags=1
 -- extractor-version 21
-format 4 extractor 3
+format 4 extractor 4
 
 

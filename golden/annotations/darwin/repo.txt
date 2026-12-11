@@ -2422,11 +2422,11 @@ S 7 7 g
 
 
 === internal/codeindex/ondemand/testdata/crlf/sample.ts.o
--- o 32
+-- o 33
 S 1 7 C
 S 4 6 m
 S 8 8 g
-S 9 9 h
+S 9 10 h
 
 
 === internal/codeindex/ondemand/testdata/crlf/sample.yaml.o
@@ -5561,7 +5561,7 @@ L 210 3 214 3 for
 
 === internal/codeindex/store/load.go.o
 -- o 105
-S 13 13 IndexedPaths
+S 13 23 IndexedPaths
 S 26 60 ReadHeaderBytes
 S 62 72 loadIndex
 S 76 86 loadIndexTrigrams
@@ -8486,12 +8486,12 @@ L 29 13 38 93 for
 === rust/bench_edit.py.o
 -- o 228
 S 15 15 env
-S 17 17 envs
+S 17 18 envs
 S 19 19 bins
 S 22 26 sh
 S 29 44 biggest_go_symbol
-S 48 48 blocks
-S 51 51 CASES
+S 48 49 blocks
+S 51 63 CASES
 S 62 62 lambda
 S 69 69 t
 S 71 71 side
@@ -8512,7 +8512,7 @@ S 29 29 bins
 S 30 30 i
 S 33 33 modes
 S 39 39 gobin
-S 44 44 else
+S 44 45 else
 S 49 49 tmp
 S 50 50 edit_path
 S 51 51 edits
@@ -8548,7 +8548,7 @@ L 120 5 128 76 for
 S 18 18 rounds
 S 19 19 tail
 S 24 24 cur
-S 25 25 else
+S 25 26 else
 S 30 30 home
 S 31 31 base
 S 32 32 rsenv
@@ -8590,17 +8590,17 @@ L 66 5 67 17 for
 
 
 === rust/crates/editcore/difftest/oracle.py.o
--- o 1206
+-- o 1207
 S 37 37 PIECES
-S 38 38 PARSE_SEEDS
+S 38 52 PARSE_SEEDS
 S 53 53 ESCAPES
 S 54 54 EXTS
-S 57 57 PARSED
-S 59 59 SYMRE
+S 57 58 PARSED
+S 59 60 SYMRE
 S 61 61 EXE
-S 64 64 HOOKS
-S 78 78 ENV_CMDS
-S 80 80 WRAPPER_GO
+S 64 77 HOOKS
+S 78 79 ENV_CMDS
+S 80 108 WRAPPER_GO
 S 111 120 counting_wrapper
 S 123 124 symbols_of
 S 128 142 load_corpus
@@ -8626,7 +8626,7 @@ S 696 705 side_dirs
 S 708 751 run_one
 S 754 768 run_seq
 S 772 772 TEMPNAME
-S 774 774 VERDICTS
+S 774 775 VERDICTS
 S 776 776 GOTEST_TIME
 S 779 798 classify
 S 801 900 main
@@ -10411,8 +10411,8 @@ S 3 3 f
 
 === rust/crates/parsers/testdata/targeted/plusplus.ts.o
 -- o 40
-S 1 1 a
-S 3 3 c
+S 1 2 a
+S 3 4 c
 S 4 4 f
 S 5 5 g
 S 6 6 i
@@ -10420,10 +10420,10 @@ S 6 6 i
 
 === rust/crates/parsers/testdata/targeted/plusplus2.ts.o
 -- o 40
-S 1 1 a
+S 1 2 a
 S 2 2 b
 S 2 2 c
-S 3 3 d
+S 3 4 d
 S 4 4 g
 
 
@@ -10540,7 +10540,7 @@ S 4 4 u
 S 1 12 Shapes
 S 2 2 Point
 S 2 2 x
-S 3 3 Pair
+S 3 4 Pair
 S 3 3 left
 S 4 4 right
 S 5 5 foo
@@ -10731,7 +10731,7 @@ L 142 9 149 9 while
 
 === rust/crates/refs/testdata/targeted/extra.py.o
 -- o 8
-S 1 1 s
+S 1 2 s
 
 
 === rust/crates/refs/testdata/targeted/raw.cpp.o
@@ -13258,7 +13258,7 @@ S 27 27 HERE
 S 28 28 ROOT
 S 31 32 topics
 S 35 38 commands
-S 41 41 ALIASES
+S 41 42 ALIASES
 S 45 49 C
 S 52 81 front_cases
 S 84 84 BLOCK_OLD
@@ -13310,7 +13310,7 @@ S 59 59 kind
 S 60 60 args
 S 62 62 e
 S 63 63 g
-S 69 69 else
+S 69 70 else
 S 73 73 esc
 S 74 74 esc
 S 75 75 pat
@@ -13324,8 +13324,8 @@ L 84 9 86 34 for
 S 20 20 here
 S 21 21 symdump
 S 22 22 rng
-S 27 27 PARSE
-S 30 30 LANG
+S 27 29 PARSE
+S 30 33 LANG
 S 35 35 ls
 S 36 36 files
 S 38 38 f
@@ -13337,7 +13337,7 @@ S 49 49 exts
 S 55 55 dirs
 S 57 57 out
 S 58 58 syms
-S 60 60 try
+S 60 61 try
 S 61 61 d
 S 69 69 q
 S 70 70 name
@@ -13345,7 +13345,7 @@ S 73 79 path
 S 82 86 emit
 S 89 93 typo
 S 97 97 ss
-S 98 98 try
+S 98 99 try
 S 99 99 nlines
 S 101 101 nlines
 S 102 102 ext
@@ -13386,11 +13386,11 @@ S 35 35 nfiles
 S 36 36 sample
 S 42 42 syms
 S 44 44 out
-S 46 46 try
+S 46 47 try
 S 47 47 d
 S 52 52 word
 S 53 53 words
-S 55 55 try
+S 55 56 try
 S 56 56 data
 S 59 59 ws
 S 62 62 dirs
@@ -13404,7 +13404,7 @@ S 95 95 f
 S 96 96 names
 S 97 97 r
 S 99 99 name
-S 100 100 else
+S 100 101 else
 S 101 101 name
 S 102 102 sub
 S 104 104 d
@@ -13413,7 +13413,7 @@ S 106 106 args
 S 107 107 r
 S 108 108 fs
 S 110 110 s
-S 118 118 else
+S 118 119 else
 S 121 121 d
 S 122 122 choice
 S 124 124 scope
@@ -13421,9 +13421,9 @@ S 126 126 scope
 S 128 128 scope
 S 130 130 scope
 S 132 132 scope
-S 133 133 else
+S 133 134 else
 S 134 134 scope
-S 137 137 else
+S 137 138 else
 S 138 138 args
 S 142 142 line
 L 25 1 30 24 for
@@ -13459,7 +13459,7 @@ S 32 32 GO
 S 33 33 PY
 S 34 34 RB
 S 35 35 TXT
-S 37 37 FILES
+S 37 50 FILES
 S 53 53 WIN_EXCLUDE
 S 56 58 go_bytes
 S 61 85 main
@@ -13490,8 +13490,8 @@ S 78 80 run_go
 S 83 86 run_rust
 S 91 105 corpus_files
 S 108 139 mutate
-S 142 142 KEYS
-S 144 144 SCALARS
+S 142 143 KEYS
+S 144 146 SCALARS
 S 149 154 ykey
 S 157 197 synth_yaml
 S 200 219 synth_seq
@@ -13501,9 +13501,9 @@ S 281 300 path_join
 S 303 303 MISSING
 S 306 321 parse_detail
 S 324 366 probe
-S 371 371 VALUES
+S 371 380 VALUES
 S 383 419 make_ops
-S 424 424 EDGE_CASES
+S 424 457 EDGE_CASES
 S 460 467 edge_cases
 S 470 487 read_seeds
 S 490 559 main
@@ -13531,7 +13531,7 @@ L 359 17 363 29 for
 === rust/rsdiff/set_mutants.py.o
 -- o 58
 S 10 10 SRC
-S 11 11 MUTANTS
+S 11 28 MUTANTS
 S 31 66 main
 L 42 9 60 68 for
 
@@ -13539,7 +13539,7 @@ L 42 9 60 68 for
 === rust/rsdiff/set_oracle.py.o
 -- o 244
 S 20 20 HERE
-S 27 27 FIXTURES
+S 27 55 FIXTURES
 S 58 84 build
 S 87 89 set_targets
 S 92 96 probe_tree
@@ -13583,15 +13583,15 @@ L 16 5 21 38 for
 
 
 === rust/rsdiff/verify_diff.py.o
--- o 655
+-- o 656
 S 31 31 WINDOWS
 S 39 48 C
 S 51 54 V
-S 57 57 GO_SRC
+S 57 61 GO_SRC
 S 62 62 VET_BAD
 S 64 64 TEST_BAD
-S 67 67 FAIL_SRC
-S 83 83 FAIL_LINES
+S 67 81 FAIL_SRC
+S 83 106 FAIL_LINES
 S 109 112 fail_cmd
 S 115 252 cases
 S 255 263 write_files
@@ -13629,7 +13629,7 @@ S 22 81 TestEnsureIndex_HiddenEntryForTheRustFrontEnd
 
 === scripts/classify-diff/python_tokens.py.o
 -- o 275
-S 19 19 FSTRING_TOKENS
+S 19 23 FSTRING_TOKENS
 S 24 24 NONCODE
 S 27 31 byte_classes
 S 34 61 tokens
@@ -13652,7 +13652,7 @@ L 113 9 114 34 for
 S 15 15 fs
 S 16 16 ts
 S 18 18 K
-S 19 19 STRINGY
+S 19 22 STRINGY
 S 24 38 byteIndex
 S 40 45 scriptKind
 S 47 47 counts
@@ -16142,7 +16142,7 @@ S 3 5 run
 === scripts/eval/fixtures/ts-arrow/src/lib.ts.o
 -- o 26
 S 1 1 compute
-S 3 3 tools
+S 3 8 tools
 
 
 === scripts/eval/fixtures/ts-barrel/src/app.ts.o
@@ -16281,7 +16281,7 @@ S 1 3 Banner
 
 === scripts/eval/fixtures/ts-tsx/src/components.tsx.o
 -- o 15
-S 1 1 Greeting
+S 1 3 Greeting
 
 
 === scripts/eval/fixtures/ts-tsx/src/jsx.d.ts.o
@@ -16485,7 +16485,7 @@ S 34 34 i
 S 43 43 dt
 S 45 45 d
 S 50 50 i
-S 55 55 else
+S 55 56 else
 L 16 1 18 63 for
 L 32 9 38 40 for
 L 49 9 54 35 for
@@ -16543,15 +16543,15 @@ L 92 3 94 3 for
 
 === tools/winpathdump/gen.py.o
 -- o 298
-S 19 19 SOURCES
-S 29 29 UNIX_SOURCES
-S 38 38 UNIX_HEADER
-S 61 61 HEADER
+S 19 27 SOURCES
+S 29 36 UNIX_SOURCES
+S 38 59 UNIX_HEADER
+S 61 78 HEADER
 S 81 98 funcs
 S 101 110 gen
 S 113 154 corpus
 S 124 133 path
-S 162 162 else
+S 162 163 else
 L 85 5 97 33 for
 L 89 9 96 19 while
 L 103 5 104 44 for

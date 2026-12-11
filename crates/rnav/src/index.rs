@@ -25,7 +25,7 @@ const HEADER: usize = 72;
 pub const FLAG_SYMBOLS_COMPLETE: u32 = 1;
 /// The version of the symbol extractors that filled an index (part of the
 /// on-disk format: index_format_is_frozen pins it).
-pub const EXTRACTOR_VERSION: &str = "3";
+pub const EXTRACTOR_VERSION: &str = "4";
 /// The stamp file's content: "format <format version> extractor <ExtractorVersion>\n".
 pub fn index_stamp() -> String {
     format!("format {CURRENT_VERSION} extractor {EXTRACTOR_VERSION}\n")
@@ -1531,8 +1531,8 @@ mod tests {
         // The on-disk format (the stamp, the format version, the v4 header,
         // FlagSymbolsComplete, the tick lock): changing any of them is a
         // format change.
-        assert_eq!(index_stamp(), "format 4 extractor 3\n");
-        assert_eq!((CURRENT_VERSION, EXTRACTOR_VERSION), (4, "3"));
+        assert_eq!(index_stamp(), "format 4 extractor 4\n");
+        assert_eq!((CURRENT_VERSION, EXTRACTOR_VERSION), (4, "4"));
         assert_eq!(HEADER, 44 + 4 + 8 + 8 + 4 + 4);
         assert_eq!(FLAG_SYMBOLS_COMPLETE, 1);
         assert_eq!(TICK_LOCK_FILE, ".tick.lock");

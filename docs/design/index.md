@@ -16,7 +16,7 @@ it, as raw bytes ([paths.md](paths.md)), never through `fs::canonicalize`.
 | file | what |
 |---|---|
 | `trigram.idx` | header, file table, trigram postings, symbol table, name postings (format 4) |
-| `extractor-version` | the stamp: `format 4 extractor 3\n` |
+| `extractor-version` | the stamp: `format 4 extractor 4\n` |
 | `.walk.stamp` | when the tree was last checked, and the directories the tick watches |
 | `trigram.dirty` | the dirty tracker: files changed but not yet patched in |
 | `.tick.lock` | the writers' lock |

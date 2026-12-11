@@ -164,6 +164,24 @@ impl<'a> GoParser<'a> {
         }
     }
 
+    /// Whether a `{` following `before` opens a `struct` or `interface` type
+    /// literal (after optional spaces), as in `func f() map[string]struct{} {`.
+    fn go_type_literal_brace(before: &[u8]) -> bool {
+        let mut end = before.len();
+        while end > 0 && (before[end - 1] == b' ' || before[end - 1] == b'\t') {
+            end -= 1;
+        }
+        for kw in [&b"struct"[..], b"interface"] {
+            if end >= kw.len() && &before[end - kw.len()..end] == kw {
+                let i = end - kw.len();
+                if i == 0 || !IC[before[i - 1] as usize] {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     fn parse_func(&mut self) {
         let start_line = self.s.line;
         self.s.skip_spaces();
@@ -188,6 +206,11 @@ impl<'a> GoParser<'a> {
         }
         while !self.s.eof() {
             let c = self.s.peek();
+            if c == b'{' && Self::go_type_literal_brace(&self.s.src[..self.s.pos]) {
+                // `struct{}` or `interface{…}` in the result type, not the body.
+                self.s.skip_balanced(b'{', b'}', GS);
+                continue;
+            }
             if c == b'{' || c == b'\n' {
                 break;
             }

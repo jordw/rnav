@@ -62,8 +62,15 @@ allocation-bound, is about 85–95 MB/s.
   wins).
 - **PHP**: a multi-line `const` value makes later symbols' lines too small
   by its extra lines.
-- **Kotlin**: a newline inside brackets of a top-level property initializer
-  is not counted, so later symbols are off by those lines.
+- **Statement-end spans**: a top-level variable (TS/JS `const`/`let`/`var`,
+  Python and Ruby assignments and constants, Kotlin properties) spans its
+  whole statement, found by a bracket- and string-aware lookahead
+  (`Scanner::statement_end_line`, `lexkit.rs`). The lookahead is a heuristic:
+  a regex literal or string it cannot see makes it give up and keep the
+  first line; a heredoc, a Kotlin getter on the next line, a TS
+  `type X = {…}` or `enum` are still one line. Replace and insert by symbol
+  refuse a span that leaves a bracket open (edits.md), so a cut-short span
+  cannot corrupt a file.
 - **C/C++**: an enum whose last enumerator has an initializer and no
   trailing comma (`enum E { A = 1 };`) leaves its `}` unconsumed, so the
   enclosing scope ends there: in `namespace n { enum E { A = 1 }; int x; }`

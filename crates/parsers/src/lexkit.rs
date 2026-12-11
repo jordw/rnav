@@ -5,6 +5,10 @@ pub struct Scanner<'a> {
     pub src: &'a [u8],
     pub pos: usize,
     pub line: i64,
+    /// Bytes `statement_end_line` may still scan, summed over the whole parse:
+    /// each lookahead is short on real code, but a file of unclosed brackets
+    /// would otherwise rescan the rest of the file once per declaration.
+    pub look_budget: usize,
 }
 
 #[cfg(feature = "simd")]
@@ -69,7 +73,7 @@ pub type StringScanner = fn(&mut Scanner) -> bool;
 
 impl<'a> Scanner<'a> {
     pub fn new(src: &'a [u8]) -> Self {
-        Scanner { src, pos: 0, line: 1 }
+        Scanner { src, pos: 0, line: 1, look_budget: 4 * src.len() + 65536 }
     }
     #[inline]
     pub fn eof(&self) -> bool {
@@ -205,6 +209,98 @@ impl<'a> Scanner<'a> {
             }
         }
     }
+    /// The line on which the statement starting at the cursor ends, found on a
+    /// copy: the cursor and line count do not move, so a parser can look ahead
+    /// and keep its own scan flow.
+    ///
+    /// A statement ends at a newline or `;` met at bracket depth 0, at an
+    /// unmatched closing bracket, or at EOF. Newlines inside `()`, `[]` and
+    /// `{}` do not end it, nor does a backslash-newline, a trailing binary
+    /// operator (`=`, `,`, `+`, `&`, `?`, `:`) or a next line that opens
+    /// with `.`, `&&`, `||`, `??` or `?.` (a method chain or a wrapped
+    /// condition). `strs`, when given, gets the first chance to consume string
+    /// and comment tokens so brackets inside them are ignored. A bracket still
+    /// open at EOF means the scan lost track (a regex or string the caller's
+    /// scanner did not understand): the statement is taken to be one line,
+    /// since a runaway span is worse than a short one.
+    ///
+    /// This is what lets a multi-line initializer (`const x = {\n ... \n};`)
+    /// own all of its lines instead of just the first.
+    pub fn statement_end_line(&mut self, strs: Option<StringScanner>) -> i64 {
+        let start = self.pos;
+        let first = self.line;
+        let limit = self.look_budget;
+        let mut s = Scanner { src: self.src, pos: self.pos, line: self.line, look_budget: 0 };
+        let end = Self::statement_end(&mut s, strs, start, limit);
+        self.look_budget = limit.saturating_sub(s.pos - start);
+        end.unwrap_or(first)
+    }
+
+    /// The scan behind `statement_end_line`: None when it gave up (a bracket
+    /// open at EOF, or `limit` bytes scanned).
+    fn statement_end(s: &mut Scanner, strs: Option<StringScanner>, start: usize, limit: usize) -> Option<i64> {
+        let mut last = s.line;
+        let mut depth = 0i64;
+        // The last non-space, non-comment byte seen at depth 0.
+        let mut tail = 0u8;
+        while !s.eof() {
+            if s.pos - start > limit {
+                return None;
+            }
+            if let Some(f) = strs {
+                let before = s.pos;
+                if f(s) && s.pos > before {
+                    last = s.line;
+                    tail = b'"';
+                    continue;
+                }
+            }
+            let c = s.peek();
+            match c {
+                b'\\' if s.peek_at(1) == b'\n' => s.advance(2),
+                b'\n' => {
+                    if depth == 0 && !continues(tail) {
+                        match next_line_continues(s.src, s.pos + 1) {
+                            // Jump past the blank lines at once, so a run of
+                            // them is not rescanned at every newline.
+                            Some(at) => s.advance(at - s.pos),
+                            None => return Some(last),
+                        }
+                    } else {
+                        s.next();
+                    }
+                }
+                b';' if depth == 0 => return Some(last),
+                b'(' | b'[' | b'{' => {
+                    depth += 1;
+                    last = s.line;
+                    tail = c;
+                    s.pos += 1;
+                }
+                b')' | b']' | b'}' => {
+                    if depth == 0 {
+                        return Some(last);
+                    }
+                    depth -= 1;
+                    last = s.line;
+                    tail = c;
+                    s.pos += 1;
+                }
+                _ => {
+                    if c != b' ' && c != b'\t' && c != b'\r' {
+                        last = s.line;
+                        tail = c;
+                    }
+                    s.pos += 1;
+                }
+            }
+        }
+        if depth > 0 {
+            return None;
+        }
+        Some(last)
+    }
+
     pub fn skip_angles(&mut self) {
         if self.pos >= self.src.len() || self.src[self.pos] != b'<' {
             return;
@@ -376,4 +472,24 @@ impl<T: Copy> Default for ScopeStack<T> {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Whether a statement whose last byte was `tail` goes on past the newline.
+fn continues(tail: u8) -> bool {
+    matches!(tail, b'=' | b',' | b'+' | b'&' | b'?' | b':')
+}
+
+/// Where the statement carries on, when the line starting at `i` (past any
+/// blank lines) opens with a continuation token; None when it does not.
+fn next_line_continues(src: &[u8], mut i: usize) -> Option<usize> {
+    while i < src.len() && matches!(src[i], b' ' | b'\t' | b'\r' | b'\n') {
+        i += 1;
+    }
+    let rest = &src[i.min(src.len())..];
+    let cont = (rest.first() == Some(&b'.') && rest.get(1) != Some(&b'.'))
+        || rest.starts_with(b"&&")
+        || rest.starts_with(b"||")
+        || rest.starts_with(b"??")
+        || rest.starts_with(b"?.");
+    cont.then_some(i)
 }

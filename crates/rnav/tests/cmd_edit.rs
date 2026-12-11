@@ -78,22 +78,21 @@ fn load_arg_missing_file_exits_2() {
 }
 
 /// A symbol whose indexed span stops inside a bracket (the parsers end a
-/// multi-line TS `const` at its first line) is refused for replace and
+/// multi-line TS `type` alias at its first line) is refused for replace and
 /// insert, and the file is untouched. A line range is the way through.
 #[test]
 fn symbol_edit_refuses_a_span_that_leaves_a_bracket_open() {
-    let src = "export const routes = {\n  a: 1,\n};\n\nexport function after() {}\n";
+    let src = "export type Routes = {\n  a: 1;\n};\n\nexport function after() {}\n";
     let r = Repo::plain("spanguard", &[("c.ts", src)]);
-    let run = r.rnav_stdin("export const routes = {};\n", &["commit", "replace", "--in", "c.ts:routes", "--new", "@-"]);
+    let run = r.rnav_stdin("export type Routes = {};\n", &["commit", "replace", "--in", "c.ts:Routes", "--new", "@-"]);
     assert_eq!(run.code, 1, "{run:?}");
     assert!(run.stderr.contains("bracket still open") && run.stderr.contains("c.ts:1-"), "{}", run.stderr);
-    let run = r.rnav_stdin("const z = 1;\n", &["commit", "insert", "--after", "c.ts:routes", "--content", "@-"]);
+    let run = r.rnav_stdin("const z = 1;\n", &["commit", "insert", "--after", "c.ts:Routes", "--content", "@-"]);
     assert_eq!(run.code, 1, "{run:?}");
     assert_eq!(r.read("c.ts"), src, "a refused edit wrote the file");
-    r.rnav_stdin("export const routes = {};\n", &["commit", "replace", "--in", "c.ts:1-3", "--new", "@-"]).ok();
-    assert_eq!(r.read("c.ts"), "export const routes = {};\n\nexport function after() {}\n");
+    r.rnav_stdin("export type Routes = {};\n", &["commit", "replace", "--in", "c.ts:1-3", "--new", "@-"]).ok();
+    assert_eq!(r.read("c.ts"), "export type Routes = {};\n\nexport function after() {}\n");
 }
-
 
 fn five_funcs(body: [&str; 5]) -> String {
     let mut b = String::from("package p\n");

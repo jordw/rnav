@@ -466,7 +466,7 @@ fn parse_ts_function_expression_named_like_var() {
         (
             "later declarator",
             "var a = 1, isArray = function isArray(x) {\n  return x\n}\nfunction After() {}\n",
-            &["var a L1-1", "function isArray L1-3", "function After L4-4"],
+            &["var a L1-3", "function isArray L1-3", "function After L4-4"],
         ),
         ("object literal not merged", "const o = { f: function o() {} }\n", &["const o L1-1", "function o L1-1"]),
     ];
@@ -714,7 +714,7 @@ fn parse_ts_destructuring() {
 "var u = require('u')\n  , w = require('w');\nvar m = 1,\n  n = 2\nconst after = g(1, 2)\nh(3, 4), k = 5\n",
 ),
 			&["var x L1-1", "var y L1-1", "var z L1-1", "let p L2-2", "let q L2-2", "let r L2-2",
-				"var u L3-3", "var w L4-4", "var m L5-5", "var n L6-6", "const after L7-7"]),
+				"var u L3-3", "var w L4-4", "var m L5-6", "var n L6-6", "const after L7-7"]),
 		("generic arrows are not declarators",
 			"const fn = <T,>(a: T) => a, g = <T, U>(a: T, b: U) => a, after = 1;\nfunction last() {}\n",
 			&["const fn L1-1", "const g L1-1", "const after L1-1", "function last L2-2"]),
@@ -723,7 +723,7 @@ fn parse_ts_destructuring() {
 			&["function f L1-5", "const after L7-7"]),
 		("no dedupe with a function expression",
 			"const { P } = x, Q = memo(function P() {\n});\nconst R = memo(function R() {\n});\n",
-			&["const P L1-1", "const Q L1-1", "function P L1-2", "function R L3-4"]),
+			&["const P L1-1", "const Q L1-2", "function P L1-2", "function R L3-4"]),
 		("not a pattern",
 			"const { a.b } = x;\nconst [a + 1] = y;\nfunction after() {}\n",
 			&["function after L3-3"]),
@@ -737,7 +737,7 @@ fn parse_ts_destructuring() {
 "const fn = <A, B, C>(a: A) => a;\nconst f = <T = A, U = B>() => 1;\nconst g = <T, U,>(a: T) => a, h = 2;\n",
 "const nested = m<Map<A, B>, C>(), k = 3;\nconst lt = a < b, c = d;\nfunction after() {}\n",
 ),
-			&["const fetchUser L1-1", "const x L2-2", "const y L2-2", "let v L3-3", "const z L5-5", "const fn L6-6",
+			&["const fetchUser L1-1", "const x L2-2", "const y L2-2", "let v L3-4", "const z L5-5", "const fn L6-6",
 				"const f L7-7", "const g L8-8", "const h L8-8", "const nested L9-9", "const k L9-9",
 				"const lt L10-10", "const c L10-10", "function after L11-11"]),
 		("comparisons do not open type lists",
@@ -749,7 +749,7 @@ fn parse_ts_destructuring() {
 			&["const a L1-1", "const b L1-1", "const m L1-1", "const n L1-1", "function after L2-2"]),
 		("object type after an overload",
 			"export declare function f(a?: string): boolean;\ndeclare const K: {\n  readonly a: { b: 1 };\n};\nexport type T = {\n  [k in X]: true;\n};\nfunction after() {}\n",
-			&["function f L1-1", "const K L2-2", "type T L5-5", "function after L8-8"]),
+			&["function f L1-1", "const K L2-4", "type T L5-5", "function after L8-8"]),
     ];
     let mut c = Checks::default();
     for (name, src, want) in cases {

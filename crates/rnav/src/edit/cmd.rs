@@ -1248,7 +1248,6 @@ fn guard_symbol_span(a: &EditAddr, data: &[u8], verb: &str) {
     exit(1);
 }
 
-
 /// Replaces the symbol's lines (no --old), or a literal that
 /// must match once inside it.
 fn commit_symbol_replace(root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], all: bool) {

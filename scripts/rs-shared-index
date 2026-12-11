@@ -36,7 +36,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # FlagSymbolsComplete = 1. And the stamp a full build writes.
 HEADER = 72
 FLAG_SYMBOLS_COMPLETE = 1
-STAMP = b"format 4 extractor 3\n"
+STAMP = b"format 4 extractor 4\n"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "golden"))
 import golden  # noqa: E402
 GMODE = golden.mode()

@@ -213,3 +213,58 @@ fn scanner_skip_ws_and_cslash_comments() {
         assert_eq!(s.line, want_line, "{name}: line");
     }
 }
+
+fn stmt_end(src: &str, strs: Option<crate::lexkit::StringScanner>) -> i64 {
+    Scanner::new(src.as_bytes()).statement_end_line(strs)
+}
+
+fn quotes(s: &mut Scanner) -> bool {
+    match s.peek() {
+        q @ (b'"' | b'\'') => {
+            s.scan_simple_string(q);
+            true
+        }
+        b'#' => {
+            s.skip_line_comment();
+            true
+        }
+        _ => false,
+    }
+}
+
+#[test]
+fn statement_end_line_cases() {
+    for (name, src, want) in [
+        ("one line", "x = 1\ny = 2\n", 1),
+        ("semicolon", "x = 1; y = 2\n", 1),
+        ("object literal", "x = {\n  a: 1,\n  b: [\n    2,\n  ],\n}\nnext\n", 6),
+        ("call", "x = f(\n  1,\n  2)\nnext\n", 3),
+        ("trailing operator", "x =\n  5\nnext\n", 2),
+        ("trailing comma", "a = 1,\n  b = 2\nnext\n", 2),
+        ("method chain", "x = foo\n  .bar()\n  .baz()\nnext\n", 3),
+        ("leading &&", "x = a\n  && b\nnext\n", 2),
+        ("backslash", "x = 1 + \\\n  2\nnext\n", 2),
+        ("unmatched close ends it", "x = 1)\ny\n", 1),
+        ("eof", "x = 1", 1),
+    ] {
+        assert_eq!(stmt_end(src, Some(quotes)), want, "{name}");
+    }
+}
+
+#[test]
+fn statement_end_line_ignores_brackets_in_strings_and_comments() {
+    assert_eq!(stmt_end("x = \"{\" # (\ny\n", Some(quotes)), 1);
+    assert_eq!(stmt_end("x = '[' + {\n  a: ')',\n}\nz\n", Some(quotes)), 3);
+}
+
+#[test]
+fn statement_end_line_unterminated_bracket_is_one_line() {
+    assert_eq!(stmt_end("x = f(\n1\n2\n", None), 1);
+}
+
+#[test]
+fn statement_end_line_does_not_move_the_cursor() {
+    let mut s = Scanner::new(b"x = {\n}\n");
+    assert_eq!(s.statement_end_line(None), 2);
+    assert_eq!((s.pos, s.line), (0, 1));
+}

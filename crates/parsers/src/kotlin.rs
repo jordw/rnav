@@ -644,9 +644,13 @@ impl<'a> KotlinParser<'a> {
             return;
         }
         let name = self.s.scan_ident_table(&IS, &IC);
-        self.result.symbols.push(ksym("variable", name, start_line, start_line, -1));
+        let end_line = self.s.statement_end_line(Some(kotlin_string_scanner));
+        self.result.symbols.push(ksym("variable", name, start_line, end_line, -1));
         let mut depth = 0;
         while !self.s.eof() {
+            if kotlin_string_scanner(&mut self.s) {
+                continue;
+            }
             match self.s.peek() {
                 b'(' | b'[' | b'{' => {
                     depth += 1;
@@ -664,7 +668,7 @@ impl<'a> KotlinParser<'a> {
                     if depth == 0 {
                         return;
                     }
-                    self.s.pos += 1;
+                    self.s.next();
                 }
                 b';' => {
                     if depth == 0 {

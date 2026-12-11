@@ -386,12 +386,13 @@ impl<'a> RbParser<'a> {
             return;
         }
         self.s.pos = saved_pos;
+        let end_line = self.s.statement_end_line(Some(rb_string_scanner));
         let idx = self.result.symbols.len() as i64;
         self.result.symbols.push(RubySymbol {
             typ: "constant",
             name: name.to_vec(),
             start_line,
-            end_line: start_line,
+            end_line,
             parent: self.stack.nearest_sym(),
         });
         self.parse_value_class_members(idx);

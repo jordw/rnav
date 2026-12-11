@@ -39,6 +39,107 @@ pub fn parse_tsx(src: &[u8]) -> TSResult {
     parse(src, true)
 }
 
+/// A regex literal at the cursor (a `/` after an operator or an opening
+/// bracket, closed on the same line), skipped so a quote or bracket inside it
+/// doesn't count. False, with the cursor unmoved, when it is a division.
+fn ts_stmt_regex(s: &mut Scanner) -> bool {
+    let mut b = s.pos;
+    while b > 0 && matches!(s.src[b - 1], b' ' | b'\t') {
+        b -= 1;
+    }
+    if b > 0
+        && !matches!(
+            s.src[b - 1],
+            b'=' | b'(' | b',' | b':' | b'[' | b'!' | b'&' | b'|' | b'?' | b'{' | b'}' | b';' | b'\n'
+        )
+    {
+        return false;
+    }
+    let src = s.src;
+    let mut i = s.pos + 1;
+    let mut class = false;
+    while i < src.len() && src[i] != b'\n' {
+        match src[i] {
+            b'\\' => i += 1,
+            b'[' => class = true,
+            b']' => class = false,
+            b'/' if !class => {
+                s.pos = i + 1;
+                return true;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+/// The string and comment tokens of the statement-end lookahead
+/// (`Scanner::statement_end_line`): quotes, template literals (with their
+/// `${…}` holes) and comments, so brackets inside them don't count.
+fn ts_stmt_strings(s: &mut Scanner) -> bool {
+    match s.peek() {
+        q @ (b'\'' | b'"') => {
+            // A string ends on its line: an unclosed quote is an apostrophe
+            // in JSX text or the like, and is stepped over.
+            let src = s.src;
+            let mut i = s.pos + 1;
+            while i < src.len() && src[i] != b'\n' {
+                match src[i] {
+                    b'\\' => i += 1,
+                    c if c == q => {
+                        s.pos = i + 1;
+                        return true;
+                    }
+                    _ => {}
+                }
+                i += 1;
+            }
+            false
+        }
+        b'`' => {
+            s.pos += 1;
+            while !s.eof() {
+                match s.peek() {
+                    b'`' => {
+                        s.pos += 1;
+                        break;
+                    }
+                    b'\\' => s.advance(2),
+                    b'$' if s.peek_at(1) == b'{' => {
+                        s.advance(2);
+                        let mut depth = 1;
+                        while !s.eof() && depth > 0 {
+                            if ts_stmt_strings(s) {
+                                continue;
+                            }
+                            match s.peek() {
+                                b'{' => depth += 1,
+                                b'}' => depth -= 1,
+                                _ => {}
+                            }
+                            s.next();
+                        }
+                    }
+                    _ => s.next(),
+                }
+            }
+            true
+        }
+        b'/' if s.peek_at(1) == b'/' => {
+            s.skip_line_comment();
+            true
+        }
+        b'/' if s.peek_at(1) == b'*' => {
+            s.advance(2);
+            s.skip_block_comment(b"*/");
+            true
+        }
+        b'/' => ts_stmt_regex(s),
+        _ => false,
+    }
+}
+
 fn tsym(typ: &'static str, name: &[u8], start: i64, end: i64, parent: i64) -> RawSym {
     RawSym { typ, name: name.to_vec(), start_line: start, end_line: end, parent, receiver: Vec::new() }
 }
@@ -603,6 +704,12 @@ impl<'a> P<'a> {
             sym = self.result.symbols.len() as i64;
             self.result.symbols.push(tsym("function", name, start_line, start_line, parent));
         }
+        // Past the generics and parameter list, so a `{` in a parameter type
+        // is not taken for the body.
+        self.skip_ws();
+        self.s.skip_angles();
+        self.skip_ws();
+        self.s.skip_balanced(b'(', b')', Some(ts_stmt_strings));
         self.pending_scope = Some(Scope { data: K::Function, sym_idx: sym, open_line: start_line });
         self.member_start = false;
         self.regex_ok = false;
@@ -724,7 +831,8 @@ impl<'a> P<'a> {
             }
             self.var_sym = self.result.symbols.len() as i64;
             self.var_depth = 0;
-            self.result.symbols.push(tsym(self.decl_kind, name, start_line, save_line, parent));
+            let end_line = self.s.statement_end_line(Some(ts_stmt_strings));
+            self.result.symbols.push(tsym(self.decl_kind, name, start_line, end_line, parent));
             if next == b':' && self.decl_budget > 0 {
                 self.s.pos = after + 1;
                 self.skip_type_annotation();

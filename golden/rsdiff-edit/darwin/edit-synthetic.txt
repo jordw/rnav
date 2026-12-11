@@ -218,8 +218,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 7 focus crlf.go:B
 -- exit 1
 0
--- stdout 52
-crlf.go:9-11  function B
+-- stdout 83
+../../../../../../../..$CORPUS/crlf.go:9-11  function B
 func B() int {
 	return 7
 }
@@ -3108,7 +3108,7 @@ v2.txt	0o600 a1fce4363854ff888cff4b8e7875d600c2682390412a8cf79b37d0b11148b0fa
 0
 -- stdout 0
 
--- stderr 674
+-- stderr 705
 replaced 7 occurrence(s)
   now: bom.py:top  lines 12-13
   now: crlf.go:T  lines 12-12
@@ -3139,7 +3139,7 @@ replaced 7 occurrence(s)
     -same
     +other
 verify: OK ($RNAV_VERIFY_CMD)
-verify: note — the check created/removed 1 untracked file(s): seen.tmp
+verify: note — the check created/removed 1 untracked file(s): ../../../../../../../..$CORPUS/seen.tmp
 
 -- files 1647
 Makefile	0o644 3a559942fdc3276b71ab5625c3e43dacedecf6ab21e9018fee63901153ff1dc1
@@ -3246,7 +3246,7 @@ v2.txt	0o600 a1fce4363854ff888cff4b8e7875d600c2682390412a8cf79b37d0b11148b0fa
 1
 -- stdout 0
 
--- stderr 718
+-- stderr 1090
 replaced 1 occurrence(s) --in dup/a.go
   now: dup/a.go:D1  lines 3-3
   dup/a.go:3
@@ -3260,10 +3260,10 @@ verify: failures point at (1 location(s), first-party only):
       func D1() {}
   next: rnav focus dup/a.go:D1
 verify: WARNING — the check itself changed 2 tracked file(s) — these writes are the check's, not your edit's:
-  modified crlf.go
-  modified gen.pb.go   (generated code (.pb.go))
-  review before committing; to discard: git checkout -- crlf.go gen.pb.go
-verify: note — the check created/removed 10 untracked file(s): made1.tmp made2.tmp made3.tmp made4.tmp made5.tmp made6.tmp made7.tmp made8.tmp … (+2)
+  modified ../../../../../../../..$CORPUS/crlf.go
+  modified ../../../../../../../..$CORPUS/gen.pb.go   (generated code (.pb.go))
+  review before committing; to discard: git checkout -- ../../../../../../../..$CORPUS/crlf.go ../../../../../../../..$CORPUS/gen.pb.go
+verify: note — the check created/removed 10 untracked file(s): ../../../../../../../..$CORPUS/made1.tmp ../../../../../../../..$CORPUS/made2.tmp ../../../../../../../..$CORPUS/made3.tmp ../../../../../../../..$CORPUS/made4.tmp ../../../../../../../..$CORPUS/made5.tmp ../../../../../../../..$CORPUS/made6.tmp ../../../../../../../..$CORPUS/made7.tmp ../../../../../../../..$CORPUS/made8.tmp … (+2)
 
 -- files 2382
 .rnav/verify	0o755 e5ce65c61a1ef25445a5344ca56d4fdde8df447857063956fb2be3deef56bc92
