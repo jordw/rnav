@@ -119,7 +119,7 @@ impl Flavor {
                 return false;
             }
         }
-        !(p.len() > prefix.len() && !self.is_sep(p[prefix.len()]))
+        p.len() <= prefix.len() || self.is_sep(p[prefix.len()])
     }
 
     fn unc_len(self, p: &[u8], prefix_len: usize) -> usize {

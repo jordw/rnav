@@ -97,6 +97,11 @@ fn gmatch(p: &[u8], n: &[u8]) -> bool {
     globmatch::match_bytes(p, n).unwrap_or(false)
 }
 
+/// `path` is `prefix` followed by a `/`-separated remainder.
+fn is_under(path: &[u8], prefix: &[u8]) -> bool {
+    path.starts_with(prefix) && path[prefix.len()..].starts_with(b"/")
+}
+
 /// One pattern against a slash path: `**` spans directories; an anchored
 /// pattern matches the whole path, else the basename or the whole path.
 fn match_pattern(path: &[u8], pattern: &[u8], anchored: bool) -> bool {
@@ -104,8 +109,7 @@ fn match_pattern(path: &[u8], pattern: &[u8], anchored: bool) -> bool {
         let prefix = pattern[..i].strip_suffix(b"/").unwrap_or(&pattern[..i]);
         let suffix_raw = &pattern[i + 2..];
         let suffix = suffix_raw.strip_prefix(b"/").unwrap_or(suffix_raw);
-        if !prefix.is_empty() && !(path.starts_with(prefix) && path[prefix.len()..].starts_with(b"/")) && path != prefix
-        {
+        if !prefix.is_empty() && !is_under(path, prefix) && path != prefix {
             return false;
         }
         if suffix.is_empty() {

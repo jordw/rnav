@@ -357,7 +357,7 @@ fn go_check_translate(pat: &str) -> Result<String, String> {
                                     sign_neg = true;
                                     saw_flag = false;
                                 }
-                                ':' | ')' if !(sign_neg && !saw_flag) => break,
+                                ':' | ')' if !sign_neg || saw_flag => break,
                                 _ => return Err(err("invalid or unsupported Perl syntax", &pat[off..at(k + 1)])),
                             }
                             k += 1;
@@ -679,7 +679,7 @@ fn class(pat: &str, chars: &[(usize, char)], i: usize) -> Result<(String, usize)
             }
         }
         match c {
-            '[' | '&' | '~' | '-' if c != '-' || true => {
+            '[' | '&' | '~' | '-' => {
                 if c == '-' {
                     // keep '-' as range operator unless at an edge
                     out.push('-');

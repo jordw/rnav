@@ -420,7 +420,8 @@ impl<'a> RbParser<'a> {
         }
         self.s.pos += 1;
         let meth = self.scan_ident();
-        if !(recv == b"Data" && meth == b"define") && !(recv == b"Struct" && meth == b"new") {
+        let value_class = (recv == b"Data" && meth == b"define") || (recv == b"Struct" && meth == b"new");
+        if !value_class {
             return;
         }
         let paren = !self.s.eof() && self.s.peek() == b'(';
@@ -429,7 +430,8 @@ impl<'a> RbParser<'a> {
         }
         while !self.s.eof() {
             let c = self.s.peek();
-            if (c == b')' && paren) || (c == b'\n' && !paren) || (c == b'#' && !paren) {
+            let ends = if paren { c == b')' } else { c == b'\n' || c == b'#' };
+            if ends {
                 return;
             } else if c == b'\n' {
                 self.s.next();
