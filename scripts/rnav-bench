@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""Compare Codex workflows on pinned source snapshots. See bench/README.md."""
+import argparse
+import dataclasses
+import hashlib
+import json
+import os
+from pathlib import Path
+import random
+import re
+import shutil
+import signal
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import tarfile
+from contextlib import contextmanager
+
+ROOT = Path(__file__).resolve().parent.parent
+SOURCES = {
+    "rust": ("tokio", "tokio/src/sync", ".rs"),
+    "go": ("kubernetes", "pkg/scheduler", ".go"),
+    "python": ("pytorch", "torchgen", ".py"),
+    "ts": ("vscode", "src/vs/workbench/contrib/debug", ".ts"),
+}
+PINS = {repo["name"]: repo["commit"] for repo in json.loads((ROOT / "scripts/eval/repos.json").read_text())
+        if repo.get("commit")}
+
+
+@dataclasses.dataclass(frozen=True)
+class Task:
+    name: str
+    prompt: str
+    old: str
+    new: str = ""
+    scope: str = ""
+
+    @property
+    def lang(self):
+        return self.name.split("-")[0]
+
+    @property
+    def answer(self):
+        return SOURCES[self.lang][1] + "/" + self.scope
+
+
+TASKS = [
+    Task("rust-trace", "Which file defines the LIFO notification bit pattern NOTIFICATION_LAST?",
+         "const NOTIFICATION_LAST:", scope="notify.rs"),
+    Task("rust-guard", "Rename NotifyGuard to WaiterListGuard only in the Notify implementation, leaving broadcast alone.",
+         "NotifyGuard", "WaiterListGuard", "notify.rs"),
+    Task("rust-block", "Rename the MPSC block capacity constant BLOCK_CAP to BLOCK_CAPACITY throughout the snapshot.",
+         "BLOCK_CAP", "BLOCK_CAPACITY"),
+    Task("rust-limit", "Increase only the loom RwLock MAX_READS limit from 10 to 12.",
+         "const MAX_READS: u32 = 10;", "const MAX_READS: u32 = 12;", "rwlock.rs"),
+    Task("rust-wake", "Rename the notify_locked helper and all its callers to wake_locked.",
+         "notify_locked", "wake_locked"),
+    Task("go-trace", "Which file implements the SchedulingAlgorithm method that computes the target number of feasible nodes?",
+         "func (a *SchedulingAlgorithm) numFeasibleNodesToFind(", scope="algorithm.go"),
+    Task("go-floor", "Raise the scheduler minimum feasible node count constant from 100 to 120. Leave percentages alone.",
+         "minFeasibleNodesToFind = 100", "minFeasibleNodesToFind = 120", "schedule_one.go"),
+    Task("go-rate", "In adaptive node scoring change the divisor applied to numAllNodes from 125 to 150.",
+         "numAllNodes/125", "numAllNodes/150", "algorithm.go"),
+    Task("go-method", "Rename numFeasibleNodesToFind to feasibleNodeTarget throughout the scheduler.",
+         "numFeasibleNodesToFind", "feasibleNodeTarget"),
+    Task("go-constant", "Rename minFeasibleNodesToFind to minimumFeasibleNodes including its documentation.",
+         "minFeasibleNodesToFind", "minimumFeasibleNodes"),
+    Task("python-trace", "Which file defines the class that manages C++ namespaces for code generation?",
+         "class NamespaceHelper:", scope="utils.py"),
+    Task("python-namespace", "Rename DEFAULT_KERNEL_NAMESPACE to FALLBACK_KERNEL_NAMESPACE everywhere.",
+         "DEFAULT_KERNEL_NAMESPACE", "FALLBACK_KERNEL_NAMESPACE"),
+    Task("python-method", "Rename NamespaceHelper.get_cpp_namespace and its callers to resolve_cpp_namespace.",
+         "get_cpp_namespace", "resolve_cpp_namespace"),
+    Task("python-depth", "Increase both NamespaceHelper max_level argument defaults from 2 to 3. Preserve explicit calls.",
+         "max_level: int = 2,", "max_level: int = 3,", "utils.py"),
+    Task("python-index", "Rename BackendIndex.grow_index to extend_index and update its callers.",
+         "grow_index", "extend_index"),
+    Task("ts-trace", "Which file defines the Source method that decodes debug resource URIs?",
+         "static getEncodedDebugData(", scope="common/debugSource.ts"),
+    Task("ts-render", "Raise the watch expressions viewlet value rendering limit to 2048. Keep the expression renderer unchanged.",
+         "MAX_VALUE_RENDER_LENGTH_IN_VIEWLET = 1024", "MAX_VALUE_RENDER_LENGTH_IN_VIEWLET = 2048",
+         "browser/watchExpressionsView.ts"),
+    Task("ts-uri", "Rename Source.getEncodedDebugData to decodeDebugSourceUri including all callers and tests.",
+         "getEncodedDebugData", "decodeDebugSourceUri"),
+    Task("ts-breakpoints", "Rename getExpandedBodySize to computeBreakpointBodySize including imports and tests.",
+         "getExpandedBodySize", "computeBreakpointBodySize"),
+    Task("ts-boundary", "Skip tokenization for inline values at the maximum line length too. Change only the comparison.",
+         "lineLength > MAX_TOKENIZATION_LINE_LEN", "lineLength >= MAX_TOKENIZATION_LINE_LEN",
+         "browser/debugEditorContribution.ts"),
+]
+PROFILES = {
+    "baseline": "Use standard file reading, basic shell commands and patch editing. Avoid rg and rnav.",
+    "optimized": "Use ripgrep (rg), shell commands and patch editing. Avoid rnav.",
+    "rnav": "Use rnav for navigation and editing. Use the shell for verification.\n",
+}
+
+
+def git(cwd, *args):
+    return subprocess.check_output(["git", "-c", "core.hooksPath=/dev/null", *args], cwd=cwd, text=True).strip()
+
+
+def prepare(cache, lang, seed):
+    """Import only pinned source blobs. Never check out or execute project hooks."""
+    repo, prefix, suffix = SOURCES[lang]
+    sha = PINS[repo]
+    source = cache / repo
+    if not source.is_dir() or git(source, "rev-parse", "--show-toplevel") != str(source.resolve()):
+        raise ValueError(f"Missing clone {source}. See bench/README.md")
+    seed.mkdir()
+    with tempfile.TemporaryFile() as stream:
+        subprocess.run(["git", "archive", sha, prefix], cwd=source, stdout=stream, check=True)
+        stream.seek(0)
+        with tarfile.open(fileobj=stream) as archive:
+            for member in archive:
+                if member.isfile() and member.name.endswith(suffix):
+                    target = seed / member.name
+                    if not target.resolve().is_relative_to(seed.resolve()):
+                        raise ValueError(member.name)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(archive.extractfile(member).read())
+    git(seed, "init", "-q")
+    git(seed, "config", "core.autocrlf", "false")
+    git(seed, "add", "-f", ".")
+    git(seed, "-c", "user.name=Bench", "-c", "user.email=bench@example.invalid",
+        "commit", "--no-gpg-sign", "-qm", sha)
+    return snapshot(seed)
+
+
+@contextmanager
+def checkout(seed, parent):
+    with tempfile.TemporaryDirectory(dir=parent) as temp:
+        work = Path(temp) / "repo"
+        git(seed, "worktree", "add", "--quiet", "--detach", str(work), "HEAD")
+        try:
+            yield work
+        finally:
+            git(seed, "worktree", "remove", "--force", str(work))
+
+
+def snapshot(root):
+    result = {}
+    for path in root.rglob("*"):
+        rel = path.relative_to(root)
+        if rel.parts[0] == ".git":
+            continue
+        if path.is_symlink():
+            result[str(rel)] = ("link", os.readlink(path))
+        elif path.is_file():
+            result[str(rel)] = (path.stat().st_mode & 0o777, path.read_bytes())
+    return result
+
+
+def expected(task, before):
+    old = task.old.encode()
+    if not task.new:
+        if [p for p, (_, b) in before.items() if old in b] != [task.answer]:
+            raise ValueError(f"Ambiguous or missing trace target for {task.name}")
+        return {}
+    edits = {p: (mode, data.replace(old, task.new.encode()))
+             for p, (mode, data) in before.items()
+             if old in data and (not task.scope or p == task.answer)}
+    if not edits:
+        raise ValueError(f"Empty edit for {task.name}")
+    return edits
+
+
+def grade(task, before, after, answer):
+    edits = expected(task, before)
+    changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
+    extra = sorted(changed - edits.keys())
+    wrong = sorted(p for p in edits if after.get(p) != edits[p])
+    correct = bool(task.new) or answer.strip().strip(chr(96)) == task.answer
+    return dict(passed=correct and not extra and not wrong, extra=extra, wrong=wrong,
+                changed=sorted(changed), answer_ok=correct)
+
+
+SHORT_GUIDE = """rnav files TEXT [--in PATH] searches literally. Use --context 0 for matching lines.
+rnav orient NAME finds symbols. rnav focus FILE[:SYMBOL] reads outlines or definitions.
+rnav refs NAME lists lexical uses. Check scope and unrelated matches.
+rnav commit replace --in FILE --old TEXT --new TEXT [--all] --verify
+rnav plan rename OLD --to NEW [--in PATH] lists numbered candidates.
+rnav commit rename OLD --to NEW [--in PATH] MASK --verify
+Vote 1 to edit, 0 to skip. Omit MASK to accept all, including comments and strings.
+Use rnav help TOPIC for more. Verification failures leave edits in place.
+"""
+
+
+def prompt(task, profile, guide="compact"):
+    instruction = PROFILES[profile]
+    if profile == "rnav":
+        instruction += SHORT_GUIDE if guide == "compact" else (ROOT / "AGENTS.md").read_text()
+    rules = ("Apply only the literal substitutions requested, including exact matches in comments, "
+             "strings and tests within scope. Preserve all other bytes and files. No formatting changes."
+             if task.new else "Return only the repository-relative path. Do not edit any files.")
+    return (f"{instruction}\nThis is a source subset without a full build. Use git diff --check to verify. "
+            f"Do not commit or access outside this tree.\n{task.prompt}\n{rules}")
+
+
+def reference(task, before, work, env):
+    def call(*args):
+        result = subprocess.run(["rnav", *args], env=env, cwd=work, capture_output=True, text=True)
+        if result.returncode:
+            raise ValueError(f"{task.name}: {result.stderr}")
+        return result.stdout
+    if not task.new:
+        matches = json.loads(call("files", task.old, "--json"))["matches"]
+        return matches[0]["file"]
+    for path in expected(task, before):
+        call("commit", "replace", "--in", path, "--old", task.old, "--new", task.new, "--all", "--verify")
+    return ""
+
+
+def metrics(events, prices):
+    calls = {}
+    usage = []
+    for event in events:
+        if event.get("type") == "turn.completed":
+            usage.append(event["usage"])
+        item = event.get("item", {})
+        kind = item.get("type")
+        if kind in {"command_execution", "file_change", "mcp_tool_call", "web_search", "dynamic_tool_call"}:
+            calls[item["id"]] = item.get("command", "")
+    commands = list(calls.values())
+    def used(name):
+        return sum(bool(re.search(r"(?<![\w.-])" + name + r"(?=\s|$)", cmd)) for cmd in commands)
+    data = dict(calls=len(calls), rnav_calls=used("rnav"), rg_calls=used("rg"),
+                input=None, cached=None, output=None, usd=None)
+    if usage:
+        total = sum(u["input_tokens"] for u in usage)
+        cached = sum(u.get("cached_input_tokens", 0) for u in usage)
+        output = sum(u["output_tokens"] for u in usage)
+        data.update(input=total, cached=cached, output=output)
+        if prices:
+            data["usd"] = ((total - cached) * prices[0] + cached * prices[1] + output * prices[2]) / 1e6
+    return data
+
+
+def agent(args, work, env, folder, text):
+    answer = folder / "answer.txt"
+    Path(env["RNAV_HOME"]).mkdir()
+    cmd = ["codex", "exec", "--ephemeral", "--ignore-user-config", "-c", "project_doc_max_bytes=0",
+           "--add-dir", env["RNAV_HOME"],
+           "--sandbox", "workspace-write", "--json", "--model", args.model,
+           "--output-last-message", str(answer), "-"]
+    (folder / "prompt.txt").write_text(text)
+    events = folder / "events.jsonl"
+    error = None
+    with events.open("wb") as out, (folder / "stderr.txt").open("wb") as err:
+        start = time.monotonic()
+        proc = subprocess.Popen(cmd, cwd=work, env=env, stdin=subprocess.PIPE, stdout=out, stderr=err,
+                                start_new_session=True)
+        try:
+            proc.communicate(text.encode(), timeout=args.timeout)
+            if proc.returncode:
+                error = f"exit {proc.returncode}"
+        except BaseException as exc:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+            if not isinstance(exc, subprocess.TimeoutExpired):
+                raise
+            error = "timeout"
+        duration = time.monotonic() - start
+    parsed = []
+    for line in events.read_bytes().splitlines():
+        try:
+            parsed.append(json.loads(line))
+        except ValueError:
+            error = error or "invalid JSONL"
+    data = metrics(parsed, args.prices)
+    if data["input"] is None:
+        error = error or "missing usage"
+    if any(e.get("type") == "turn.failed" for e in parsed):
+        error = error or "turn failed"
+    data.update(seconds=round(duration, 3), error=error)
+    return data, answer.read_text() if answer.exists() else ""
+
+
+def report(rows, dest):
+    lines = ["# rnav-bench", "", f"Model **{rows[0]['model']}** · {len(rows)} trials", "",
+             "Means include failed trials. Missing measurements appear as a dash. First counts repetition 1.",
+             "", "| Workflow | Pass | First | Errors | Extra files | Input | Cached | Output | Calls | Seconds | USD | rnav used | rg used |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for profile in PROFILES:
+        group = [r for r in rows if r["profile"] == profile]
+        if not group:
+            continue
+        first = [r for r in group if r["repeat"] == 1]
+        def rate(items):
+            return f"{sum(r['passed'] for r in items)}/{len(items)}"
+        def mean(key):
+            if any(r[key] is None for r in group):
+                return "—"
+            return format(statistics.mean(r[key] for r in group), ".5f" if key == "usd" else ".1f")
+        cells = [profile, rate(group), rate(first), sum(bool(r["error"]) for r in group),
+                 sum(len(r["extra"]) for r in group)]
+        cells += [mean(k) for k in ("input", "cached", "output", "calls", "seconds", "usd")]
+        cells += [sum(r[k] > 0 for r in group) for k in ("rnav_calls", "rg_calls")]
+        lines.append("| " + " | ".join(map(str, cells)) + " |")
+    if all(r["usd"] is not None for r in rows):
+        lines += ["", f"Estimated total cost **${sum(r['usd'] for r in rows):.5f}**"]
+    lines += ["", "## Trial details", "",
+              "| Task | Workflow | Repeat | Result | Input | Output | Calls | Seconds | Extra paths | Wrong or missing paths |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+    def paths(names):
+        return ", ".join(p.replace("|", "&#124;").replace("\n", " ") for p in names)
+    for row in rows:
+        status = row["error"] or ("pass" if row["passed"] else "fail")
+        lines.append(f"| {row['task']} | {row['profile']} | {row['repeat']} | {status} | "
+                     f"{row['input']} | {row['output']} | {row['calls']} | {row['seconds']} | "
+                     f"{paths(row['extra'])} | {paths(row['wrong'])} |")
+    dest.write_text("\n".join(lines) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["list", "check", "run"])
+    parser.add_argument("--cache", type=Path, default=Path(os.getenv("RNAV_EVAL_CORPUS", "~/.cache/rnav-eval-corpus")).expanduser())
+    parser.add_argument("--task", action="append", choices=[t.name for t in TASKS])
+    parser.add_argument("--profile", action="append", choices=list(PROFILES))
+    parser.add_argument("--model")
+    parser.add_argument("--guide", choices=["compact", "full"], default="compact",
+                        help="rnav instructions only (default: compact)")
+    parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--timeout", type=int, default=300)
+    parser.add_argument("--prices", type=float, nargs=3, metavar=("INPUT", "CACHED", "OUTPUT"))
+    parser.add_argument("--out", type=Path)
+    args = parser.parse_args()
+    tasks = [t for t in TASKS if not args.task or t.name in args.task]
+    if args.action == "list":
+        for t in tasks:
+            print(t.name, t.prompt, sep="\t")
+        return 0
+    live = args.action == "run"
+    if live and not args.model:
+        parser.error("run requires --model and makes billable Codex requests")
+    if args.repeat < 1 or args.timeout < 1 or (args.prices and not all(0 <= x < float("inf") for x in args.prices)):
+        parser.error("use positive repeats and timeout, nonnegative prices")
+    profiles = list(dict.fromkeys(args.profile or PROFILES))
+    for binary in ["git", "rnav"] + (["codex", "rg"] if live else []):
+        if not shutil.which(binary):
+            parser.error(f"missing {binary}")
+    rows = []
+    rng = random.Random(args.seed)
+    with tempfile.TemporaryDirectory(prefix="rnav-bench-") as tmp:
+        parent = Path(tmp).resolve()
+        seeds = {}
+        for task in tasks:
+            if task.lang not in seeds:
+                seed = parent / task.lang
+                seeds[task.lang] = (seed, prepare(args.cache, task.lang, seed))
+            expected(task, seeds[task.lang][1])
+        if live:
+            dest = (args.out or ROOT / "target" / "bench" / time.strftime("%Y%m%d-%H%M%S")).resolve()
+            dest.mkdir(mode=0o700, parents=True, exist_ok=False)
+            meta = dict(options=vars(args), sources=SOURCES, revisions={v[0]: PINS[v[0]] for v in SOURCES.values()},
+                        suite=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                        codex=subprocess.check_output(["codex", "--version"], text=True).strip(),
+                        rnav=subprocess.check_output(["rnav", "version"], text=True).strip())
+            (dest / "config.json").write_text(json.dumps(meta, default=str, indent=2))
+            print(f"{len(tasks)*len(profiles)*args.repeat} trials → {dest}", flush=True)
+        for rep in range(1, (args.repeat if live else 1) + 1):
+            for task in tasks:
+                seed, before = seeds[task.lang]
+                order = profiles.copy() if live else ["reference"]
+                rng.shuffle(order)
+                for profile in order:
+                    label = f"{task.name}-{profile}-{rep}"
+                    with checkout(seed, parent) as work:
+                        env = dict(os.environ, PWD=str(work), RNAV_HOME=str(work.parent / "cache"),
+                                   RNAV_VERIFY_CMD="git diff --check")
+                        if not live:
+                            if grade(task, before, snapshot(work), "")["passed"]:
+                                raise ValueError(f"{label}: unchanged tree passed")
+                            answer = reference(task, before, work, env)
+                            if not grade(task, before, snapshot(work), answer)["passed"]:
+                                raise ValueError(f"{label}: reference failed")
+                            print("OK", task.name)
+                            continue
+                        folder = dest / label
+                        folder.mkdir()
+                        data, answer = agent(args, work, env, folder, prompt(task, profile, args.guide))
+                        patch = subprocess.check_output(["git", "diff", "--no-ext-diff", "HEAD", "--"], cwd=work)
+                        (folder / "changes.patch").write_bytes(patch)
+                        row = dict(task=task.name, profile=profile, repeat=rep, model=args.model,
+                                   **data, **grade(task, before, snapshot(work), answer))
+                        if row["error"]:
+                            row["passed"] = False
+                        rows.append(row)
+                        with (dest / "results.jsonl").open("a") as stream:
+                            print(json.dumps(row), file=stream)
+                        report(rows, dest / "report.md")
+                        print(label, row["error"] or ("PASS" if row["passed"] else "FAIL"), flush=True)
+                        if row["error"] and row["input"] is None and row["error"] != "timeout":
+                            sys.exit(f"Runner failed. Inspect {folder}/stderr.txt and events.jsonl before retrying.")
+    return int(any(r["error"] for r in rows))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

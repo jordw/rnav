@@ -113,6 +113,12 @@ rnav 1.x is stable. [STABILITY.md](STABILITY.md) lists what every 1.x release ke
 
 rnav isn't a language server or a type checker. It finds and edits code, and relies on the agent to understand it.
 
+## Agent benchmark
+
+Run `scripts/rnav-bench check` to validate 20 tasks on pinned source snapshots.
+The [benchmark guide](scripts/bench/README.md) covers corpus setup and comparing
+three Codex workflows by correctness, tokens, tool calls, time and estimated cost.
+
 ## More
 
 - [DESIGN.md](DESIGN.md): how rnav works inside, with per-component notes in [docs/design/](docs/design/README.md)
