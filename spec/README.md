@@ -44,6 +44,8 @@ non-standard axiom (19 of 19).
   digests are injective in the ballot (files, offsets, lengths, replacements,
   in order) when no file name or replacement holds a NUL byte. A proved
   counterexample shows two ballots colliding without that condition.
+  The Rust cache wrapper adds a version tag and source hashes to this encoding.
+  The proof covers the encoding alone.
 
 The generated splice is one forward pass, linear in the file: the loop it
 replaced copied the rest of the file for every hunk. Replacements are

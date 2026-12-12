@@ -7,7 +7,7 @@ Agents lose time in two places: finding the code they need, and changing it with
 rnav gives the agent a better pair of tools:
 
 - **Read precisely.** Outlines, single functions and search hits, instead of whole files.
-- **Edit safely.** Changes apply only if the file still matches exactly, and an edit either lands completely or not at all.
+- **Edit safely.** rnav checks source hashes before writing, publishes each file atomically and keeps backups during multi-file edits.
 
 It's one fast binary. It supports 16 languages and needs no language server, build step or configuration.
 
@@ -103,7 +103,9 @@ C, C++, C#, Go, Java, JavaScript, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, S
 
 Each file is written to a temporary file and renamed into place, so a file is never left half-written. Before writing, rnav checks that every file still holds exactly what it planned against, and it backs files up until the whole edit has landed. If two rnav processes edit the same file at once, the second waits and then refuses rather than overwriting the first.
 
-One limit: an edit across several files is safe per file but not one atomic transaction. If the machine crashes mid-edit, some files may be changed and others not.
+Use `commit create` for new paths only. It refuses existing files and symlinks. The filesystem must support hard links.
+
+A crash can leave a multi-file edit partly applied. On write errors, rnav attempts rollback and reports any backups retained for manual recovery.
 
 ## Status
 

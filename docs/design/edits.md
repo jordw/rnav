@@ -30,9 +30,10 @@ rollback) is hand-written.
 4. **Write** each file, in a fixed syscall order: backup (`.rnav-backup-*`,
    fsync), temp (`.rnav-edit-*`, write, fsync), chmod to the original mode,
    rename over the original, fsync the directory; then remove the backup.
-5. **Roll back** on any error: every file already written is restored from
-   its backup, and the error says so (and says if the rollback itself
-   failed).
+5. **Roll back** on a write error. For each published file, check that its
+   contents still match what rnav wrote, restore the backup's mode, and
+   rename the synced backup over the file. On failure, keep the backup and
+   report its path. External writers can still race the check and rename.
 
 **Crash rule.** Because of the order in step 4, a process killed at any
 point leaves each file with exactly its old bytes or its new bytes, its
@@ -50,19 +51,18 @@ batched replace produces a whole-file hunk, so the conversion then covers
 the whole file: a batch edit to a mixed-ending file normalises untouched
 lines too (a quirk, pinned by the goldens).
 
-**Created files** (`commit create`, atomic writes generally) are written
-mode 0600 through a temp file and renamed into place; parent directories
-are made 0700. A rename onto an existing directory is refused with "file
-exists" on every OS (`fsx::rename`), before the rename call.
+**Created files** (`commit create`) are written mode 0600 through a synced
+temp file and published with a hard link. An existing entry (including a
+dangling symlink) or a filesystem without hard links causes creation to fail.
+Parent directories are made 0700. Cache entries still use replacement by rename.
 
 ## Commit locks and concurrency
 
 Commits to one file serialize on an exclusive lock file per target:
 `$TMPDIR/rnav-locks-<uid>/<sha256(abs path)[:24 hex]>.lock`, the path
 lower-cased on macOS and Windows (case-insensitive file systems by
-default). Locks are taken best-effort (a lock that cannot be created is
-skipped: the hash guard still refuses a lost update) and released when the
-commit's file handles close.
+default). Failure to acquire any required lock stops the write. Closing the
+file handles releases any locks already acquired.
 
 Two processes committing to the same file at once therefore either both
 land, one after the other, or one is refused by the hash guard ("splice
@@ -91,8 +91,9 @@ hunk in a plan is relative to the exact bytes the transaction will verify.
 ## Votes, fingerprints and the plan cache
 
 A partial vote mask may only land on the ballot it was voted on. `plan`
-records the ballot's fingerprint (the generated preimage: every hunk's file,
-offset, length and replacement, hashed) in the plan cache; `commit`
+records a SHA-256 fingerprint over a version tag, the generated encoding of
+each hunk's file, offset, length and replacement, then each hunk's fixed-width
+source hash in ballot order. Older fingerprints require a fresh plan. `commit`
 re-derives the ballot from the tree as it is now and compares:
 
 - different fingerprint: "stale plan", nothing applied;

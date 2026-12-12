@@ -247,18 +247,36 @@ fn restore_backups_tries_every_file() {
     let good_bak = s.file(".rnav-backup-good", b"orig");
     let bad_bak = s.file(".rnav-backup-bad", b"orig-bad");
     let bad = OS.join(&[&s.0, "missing-dir", "bad.txt"]);
-    let gone = OS.join(&[&s.0, "gone.txt"]);
+    let gone = s.file("gone.txt", b"new");
+    let changed = s.file("changed.txt", b"external");
+    let changed_bak = s.file(".rnav-backup-changed", b"original");
+    let alias = OS.join(&[&s.0, "alias"]);
+    fs::hard_link(&good, &alias).unwrap();
     let cause = "invalid argument".to_string();
     let err = restore_backups(
         cause.clone(),
         &[
-            Written { file: bad.clone(), backup: bad_bak.clone(), mode: 0o644 },
-            Written { file: good.clone(), backup: good_bak.clone(), mode: 0o644 },
-            Written { file: gone.clone(), backup: OS.join(&[&s.0, "no-backup"]), mode: 0o644 },
+            Written { file: bad.clone(), backup: bad_bak.clone(), written_hash: hash_bytes(b"new"), mode: 0o644 },
+            Written { file: good.clone(), backup: good_bak.clone(), written_hash: hash_bytes(b"new"), mode: 0o644 },
+            Written {
+                file: changed.clone(),
+                backup: changed_bak.clone(),
+                written_hash: hash_bytes(b"new"),
+                mode: 0o644,
+            },
+            Written {
+                file: gone.clone(),
+                backup: OS.join(&[&s.0, "no-backup"]),
+                written_hash: hash_bytes(b"new"),
+                mode: 0o644,
+            },
         ],
     );
     assert!(err.starts_with(&cause), "err = {err}, want it to wrap the cause");
-    for want in [format!("restore {bad}"), format!("kept in {bad_bak}"), format!("read backup for {gone}")] {
+    assert_eq!(read(&alias), "new", "rollback must replace the destination without truncating its inode");
+    assert_eq!(read(&changed), "external");
+    assert_eq!(read(&changed_bak), "original");
+    for want in [format!("restore {bad}"), format!("kept in {bad_bak}"), format!("restore {gone}")] {
         assert!(err.contains(&want), "err missing {want:?}: {err}");
     }
     assert_eq!(read(&good), "orig", "good file restored after the earlier failure");

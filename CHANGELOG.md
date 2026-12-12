@@ -22,6 +22,15 @@ covered and may change in any release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Partial votes reject changed source files even when match offsets stay the
+  same. Re-plan any pending votes after upgrading.
+- `commit create` refuses existing paths and requires hard-link support.
+- Recursive globs respect directory prefixes and nested path components.
+- Writes stop on lock failure. Rollback restores each file by atomic rename
+  and keeps backups when it detects intervening changes.
+
 ### Changed
 
 - **rnav is now written in Rust, and ships as one binary.** It was rewritten

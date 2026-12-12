@@ -81,20 +81,20 @@ repo-relative paths are accepted from anywhere.
 - **`plan` is pure.** It computes the plan from the current tree and the
   intent, prints it, and writes nothing to the repo. For a voted edit it records
   the ballot's fingerprint (a hash of every hunk's file, offset, length and
-  replacement) in the per-repo plan cache.
+  replacement plus the source hashes) in the per-repo plan cache.
 - **`commit` re-derives the plan** from the same arguments. rnav is stateless:
   there is no staging buffer or plan handle. A partial vote mask is applied
   only if the re-derived ballot has the fingerprint `plan` recorded, so a mask
   can never land on a ballot it wasn't voted on; otherwise commit refuses
   ("stale plan") and asks for a re-plan.
-- **The splice is all-or-nothing across files.** The transaction
+- **Validation covers the full edit.** The transaction
   (`crates/rnav/src/edit/txn.rs`) reads every file, checks every hunk's
   expected content hash, computes every new file, and only then writes, each
   file by temp-file and rename, with a backup of each original. A file that
-  changed between the check and its write, or any failed write, rolls back
-  every file already written. Overlapping hunks are refused. The one gap: a
-  crash (not an error) in the middle of the writes can leave some files written
-  and others not, with backups beside them; there is no journal. Inserted text
+  changed at the final hash check or a failed write triggers rollback by
+  renaming backups over unchanged destinations. Recovery failures leave backups
+  for manual restoration. Overlapping hunks are refused. A crash can leave
+  some files written and others unchanged. There is no journal. Inserted text
   takes the file's line ending (CRLF files stay CRLF).
 - **The pure core is proved.** The vote-mask rules, the in-memory splice and
   the plan fingerprint's preimage are generated from a Lean model with

@@ -1570,7 +1570,7 @@ fn run_commit_create(args: &[Arg]) {
     let root = must_wd("commit");
     let abs = if OS.is_abs(&path) { path.clone() } else { OS.join(&[&getwd("commit"), &path]) };
     let body = load_arg("commit", "--content", &content);
-    if let Err(e) = txn::write_file(&abs, &body) {
+    if let Err(e) = txn::create_file(&abs, &body) {
         eout!("rnav commit: {e}\n");
         exit(1);
     }

@@ -368,11 +368,36 @@ pub(crate) fn match_glob(pattern: &[u8], rel: &str) -> bool {
     let base = &*crate::bstr::dec(path_base(rel));
     let rel = &*crate::bstr::dec(rel);
     let g = |p: &[u8], n: &[u8]| crate::globmatch::match_bytes(p, n).unwrap_or(false);
-    if let Some(i) = pattern.windows(3).rposition(|w| w == b"**/") {
-        let tail = &pattern[i + 3..];
-        return g(tail, base) || g(tail, rel);
+    // The common **/*.ext form only needs the basename.
+    if let Some(tail) = pattern.strip_prefix(b"**/").filter(|tail| !tail.contains(&b'/')) {
+        return g(tail, base);
     }
-    g(pattern, rel) || g(pattern, base)
+    if !pattern.split(|&b| b == b'/').any(|part| part == b"**") {
+        return g(pattern, rel) || g(pattern, base);
+    }
+    // Retry the most recent ** with one more component on mismatch.
+    let mut parts = pattern.split(|&b| b == b'/').peekable();
+    let mut names = rel.split(|&b| b == b'/').peekable();
+    let mut retry = None;
+    while let Some(&name) = names.peek() {
+        match parts.peek().copied() {
+            Some(b"**") => {
+                parts.next();
+                retry = Some((parts.clone(), names.clone()));
+            }
+            Some(part) if g(part, name) => {
+                parts.next();
+                names.next();
+            }
+            _ => {
+                let Some((suffix, remaining)) = &mut retry else { return false };
+                remaining.next();
+                parts = suffix.clone();
+                names = remaining.clone();
+            }
+        }
+    }
+    parts.all(|part| part == b"**")
 }
 
 /// bytes.Split(data, "\n") line iterator with 1-based numbers.

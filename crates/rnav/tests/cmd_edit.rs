@@ -5,6 +5,41 @@ use common::*;
 
 const TARGET_SRC: &str = "package p\n\nfunc keep() int { return 1 }\n\nfunc f() int {\n\tx := keep()\n\treturn x\n}\n";
 
+#[test]
+fn create_refuses_existing_files() {
+    let r = Repo::plain("existing", &[("existing.txt", "original")]);
+    let run = r.rnav(&["commit", "create", "existing.txt", "--content", "replacement"]);
+    assert!(run.code == 1 && run.stderr.contains("file exists"), "{run:?}");
+    assert_eq!(std::fs::read_to_string(r.path("existing.txt")).unwrap(), "original");
+}
+
+#[cfg(unix)]
+#[test]
+fn create_preserves_dangling_symlink() {
+    let r = Repo::plain("dangling", &[]);
+    let link = r.path("link");
+    std::os::unix::fs::symlink("missing", &link).unwrap();
+    let run = r.rnav(&["commit", "create", "link", "--content", "replacement"]);
+    assert_eq!(run.code, 1, "{run:?}");
+    assert_eq!(std::fs::read_link(link).unwrap(), std::path::Path::new("missing"));
+    assert!(!r.path("missing").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn lock_directory_failure_blocks_edits() {
+    let r = Repo::plain("lockfail", &[("file.txt", "original")]);
+    let tmp = r.path("file.txt");
+    let run = r.run(
+        &r.root,
+        &["commit", "replace", "--in", "file.txt", "--old", "original", "--new", "changed"],
+        None,
+        &[("TMPDIR", tmp.to_str().unwrap())],
+    );
+    assert!(run.code == 1 && run.stderr.contains("lock directory"), "{run:?}");
+    assert_eq!(std::fs::read_to_string(tmp).unwrap(), "original");
+}
+
 /// `replace --in file:Symbol` with
 /// edit blocks on stdin and no --new edits inside the symbol (it once read
 /// the missing --new as "" and deleted the symbol).

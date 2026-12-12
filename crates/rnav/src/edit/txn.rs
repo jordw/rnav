@@ -176,13 +176,10 @@ fn lock_key(f: &str) -> String {
 /// Held commit locks; dropping releases them (closing the file unlocks).
 pub struct Locks(#[allow(dead_code)] Vec<File>);
 
-/// An exclusive lock per file (sorted, deduplicated), best-effort: a lock
-/// that cannot be taken is skipped.
-pub fn lock_files(files: &[String]) -> Locks {
+/// Acquire all locks in sorted order or release the partial set on error.
+pub fn lock_files(files: &[String]) -> Result<Locks, String> {
     let dir = OS.join(&[&temp_dir(), &format!("rnav-locks-{}", uid())]);
-    if fsx::mkdir_all(&crate::bstr::os(&dir), 0o700).is_err() {
-        return Locks(Vec::new());
-    }
+    fsx::mkdir_all(&crate::bstr::os(&dir), 0o700).map_err(|e| path_err("mkdir lock directory", &dir, &e))?;
     let mut keys: Vec<String> = files.iter().map(|f| lock_key(f)).collect();
     keys.sort_by(|a, b| crate::bstr::cmp(a, b));
     keys.dedup();
@@ -191,19 +188,17 @@ pub fn lock_files(files: &[String]) -> Locks {
         let p = OS.join(&[&dir, &format!("{}.lock", hex(&Sha256::digest(crate::bstr::dec(&k))[..12]))]);
         let mut o = fs::OpenOptions::new();
         o.read(true).write(true).create(true).truncate(false);
-        let Ok(lf) = fs::open(fsx::with_mode(&mut o, 0o600), &p) else { continue };
-        if lf.lock().is_err() {
-            continue;
-        }
+        let lf = fs::open(fsx::with_mode(&mut o, 0o600), &p).map_err(|e| path_err("open lock", &p, &e))?;
+        lf.lock().map_err(|e| path_err("lock", &p, &e))?;
         held.push(lf);
     }
-    Locks(held)
+    Ok(Locks(held))
 }
 
-/// `read(path)` under the commit lock of path's real file.
+/// Reads may proceed without a lock. Writes always require the full lock set.
 pub fn read_locked<T>(path: &str, read: impl FnOnce(&str) -> T) -> T {
     let real = pathrules::eval_symlinks(path).unwrap_or_else(|| path.to_string());
-    let _l = lock_files(&[real]);
+    let _l = lock_files(&[real]).ok();
     read(path)
 }
 
@@ -375,6 +370,7 @@ fn splice_whole(file: &str, data: Vec<u8>, edits: &[(u32, u32, Vec<u8>, bool)]) 
 struct Written {
     file: String,
     backup: String,
+    written_hash: String,
     mode: u32,
 }
 
@@ -383,22 +379,22 @@ struct Written {
 fn restore_backups(cause: String, completed: &[Written]) -> String {
     let mut failed = String::new();
     for w in completed {
-        let orig = match read_file(&w.backup) {
-            Ok(d) => d,
-            Err((e, _)) => {
-                failed += &format!("; read backup for {}: {e}", w.file);
-                continue;
+        // The backup was already synced in the destination directory.
+        // Publish it in one rename, keeping it for recovery on any failure.
+        let r = (|| -> Result<(), String> {
+            if !fs::symlink_metadata(&w.file).is_ok_and(|m| m.is_file())
+                || !read_file(&w.file).is_ok_and(|d| hash_bytes(&d) == w.written_hash)
+            {
+                return Err("destination changed or unreadable".into());
             }
-        };
-        let r = match fsx::create_mode(&crate::bstr::os(&w.file), w.mode, true) {
-            Err(e) => Err(path_err("open", &w.file, &e)),
-            Ok(mut f) => f.write_all(&orig).map_err(|e| path_err("write", &w.file, &e)),
-        };
+            chmod(&w.backup, w.mode).map_err(|e| path_err("chmod", &w.backup, &e))?;
+            rename(&w.backup, &w.file).map_err(|e| path_err("rename", &w.file, &e))?;
+            sync_dir(&OS.dir(&w.file));
+            Ok(())
+        })();
         if let Err(e) = r {
             failed += &format!("; restore {}: {e} (original kept in {})", w.file, w.backup);
-            continue;
         }
-        let _ = fs::remove_file(&w.backup);
     }
     if !failed.is_empty() {
         return format!("{cause} (additionally, rollback failed: {})", &failed[2..]);
@@ -450,7 +446,7 @@ impl Transaction {
             }
             grouped.entry(e.file.clone()).or_default().push(e);
         }
-        let _locks = lock_files(&order);
+        let _locks = lock_files(&order)?;
         crash_point();
 
         struct Res {
@@ -541,7 +537,12 @@ impl Transaction {
             crash_point();
             sync_dir(&dir);
             crash_point();
-            completed.push(Written { file: file.clone(), backup: bname, mode: res.mode });
+            completed.push(Written {
+                file: file.clone(),
+                backup: bname,
+                written_hash: hash_bytes(&res.data),
+                mode: res.mode,
+            });
         }
         for w in &completed {
             let _ = fs::remove_file(&w.backup);
@@ -594,9 +595,18 @@ fn mkdir_all(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// A temp file (`<base>.*.tmp`, 0600) in the target's
-/// directory (made 0700 if missing), fsynced and renamed over the target.
+/// Cache writes replace an existing entry.
 pub fn write_file(path: &str, body: &[u8]) -> Result<(), String> {
+    publish_file(path, body, false)
+}
+
+/// User-facing creation must never replace an existing directory entry.
+pub fn create_file(path: &str, body: &[u8]) -> Result<(), String> {
+    let _locks = lock_files(&[path.to_owned()])?;
+    publish_file(path, body, true)
+}
+
+fn publish_file(path: &str, body: &[u8], exclusive: bool) -> Result<(), String> {
     let dir = OS.dir(path);
     mkdir_all(&dir).map_err(|e| format!("atomic: mkdir {dir}: {e}"))?;
     let base = OS.base(path);
@@ -618,6 +628,18 @@ pub fn write_file(path: &str, body: &[u8]) -> Result<(), String> {
     }
     drop(tmp);
     crash_point();
+    if exclusive {
+        // Linking the synced temporary file tests absence and publishes atomically.
+        if let Err(e) = std::fs::hard_link(crate::bstr::os(&tmp_path), crate::bstr::os(path)) {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                return fail(format!("create {path}: file exists"));
+            }
+            return fail(path_err("create", path, &e));
+        }
+        let _ = fs::remove_file(&tmp_path);
+        sync_dir(&dir);
+        return Ok(());
+    }
     if let Err(e) = rename(&tmp_path, path) {
         return fail(format!("atomic: rename {tmp_path} -> {path}: rename {tmp_path} {path}: {}", errno(&e)));
     }

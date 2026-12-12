@@ -148,9 +148,7 @@ fn rename_vote_bound_to_ballot() {
 }
 
 /// The plan cache's key and fingerprint: `plan` records sha256("rename\0Old\0New\0scope\0round\0[S]")[:16]
-/// holding the plan's fingerprint, sha256 over each hunk's
-/// "file\0offset\0len\0repl\0" [:12] — plan caches from older builds must
-/// still match.
+/// holding a versioned fingerprint of the ballot and its source hashes.
 #[test]
 fn rename_plan_cache_key_and_fingerprint() {
     use sha2::{Digest, Sha256};
@@ -165,14 +163,28 @@ fn rename_plan_cache_key_and_fingerprint() {
     let fp = std::fs::read_to_string(&entry).unwrap_or_else(|e| panic!("{}: {e}", entry.display()));
     let file = r.root.join("a.go");
     let mut h = Sha256::new();
+    h.update(b"rnav-ballot-v2\0");
     for off in [src.find("Greet").unwrap(), src.rfind("Greet").unwrap()] {
         h.update(format!("{}\0{off}\0{}\0Hello\0", file.display(), "Greet".len()).as_bytes());
     }
-    assert_eq!(fp.trim(), &hex(&h.finalize())[..12]);
+    h.update(hex(&Sha256::digest(src)[..8]).repeat(2));
+    assert_eq!(fp.trim(), hex(&h.finalize()));
     // Another intent field, another key.
     r.rnav(&["plan", "rename", "Greet", "--to", "Hello", "--substring"]).ok();
     let key_s = hex(&Sha256::digest(b"rename\0Greet\0Hello\0\0\0S"))[..16].to_string();
     assert!(dirs[0].join("plans").join(key_s).is_file());
+}
+
+#[test]
+fn rename_rejects_swapped_context_at_identical_offsets() {
+    let src = "fn a() { foo(); }\nfn b() { foo(); }\n";
+    let swapped = "fn b() { foo(); }\nfn a() { foo(); }\n";
+    let r = Repo::plain("swapped", &[("a.rs", src)]);
+    r.rnav(&["plan", "rename", "foo", "--to", "bar"]).ok();
+    std::fs::write(r.path("a.rs"), swapped).unwrap();
+    let run = r.rnav(&["commit", "rename", "foo", "--to", "bar", "10"]);
+    assert!(run.code == 1 && run.stderr.contains("stale plan"), "{run:?}");
+    assert_eq!(std::fs::read_to_string(r.path("a.rs")).unwrap(), swapped);
 }
 
 /// A plan cache entry older than an hour is no plan, and the next plan sweeps

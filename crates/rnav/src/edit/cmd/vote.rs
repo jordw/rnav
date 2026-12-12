@@ -521,7 +521,7 @@ pub(super) fn drop_match(root: &str, m: &[u8], scope: &str) -> Result<VPlan, Str
 // ------------------------------------------------- fingerprint, mask, apply
 
 impl VPlan {
-    /// The plan's fingerprint: sha256 of the generated preimage, 12 hex digits.
+    /// Bind the generated hunk encoding to the source snapshots in ballot order.
     pub fn fingerprint(&self) -> String {
         if self.hunks.is_empty() {
             return String::new();
@@ -538,7 +538,13 @@ impl VPlan {
             .collect();
         let pre: Vec<u8> = fingerprint::preimage(fp).iter().copied().collect();
         use sha2::Digest;
-        txn::hex(&sha2::Sha256::digest(&pre))[..12].to_string()
+        let mut digest = sha2::Sha256::new();
+        digest.update(b"rnav-ballot-v2\0");
+        digest.update(pre);
+        for h in &self.hunks {
+            digest.update(h.file_hash.as_bytes());
+        }
+        txn::hex(&digest.finalize())
     }
 
     /// Applies the hunks the mask accepts through the hash-guarded

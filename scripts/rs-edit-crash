@@ -31,7 +31,7 @@ COMMITS = [
     (["commit", "insert", "--after", "link.md", "--content", "tail"], None, ["c.md"]),
     (["commit", "replace", "--old", "two", "--new", "2", "--all"], None, ["a.txt", "run.sh", "c.md"]),
     (["commit", "create", "new/dir/x.txt", "--content", "hello\n"], None, ["new/dir/x.txt"]),
-    (["commit", "create", "c.md", "--content", "replaced\n"], None, ["c.md"]),
+    (["commit", "create", "new.md", "--content", "created\n"], None, ["new.md"]),
     # set (docs/design/commands.md): replace, delete in a CRLF file, insert
     # through a symlink, a 0755 file.
     (["commit", "set", "cfg.json", "a.b", "[1, 2]"], None, ["cfg.json"]),
