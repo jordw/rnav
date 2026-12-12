@@ -113,6 +113,26 @@ rnav 1.x is stable. [STABILITY.md](STABILITY.md) lists what every 1.x release ke
 
 rnav isn't a language server or a type checker. It finds and edits code, and relies on the agent to understand it.
 
+## Python SDK
+
+Use the [Python SDK](python/README.md) to filter references locally, preview
+changes and apply multiple edits with one verification run. Install from this
+checkout with `python -m pip install ./python` and use a matching rnav binary.
+
+```python
+from rnav import Repo
+
+repo = Repo(".")
+refs = repo.refs("OldClient").where(lambda ref: ref.path.startswith("src/"))
+if refs:
+    with repo.transaction() as tx:
+        tx.rename(refs, "NewClient")
+        print(tx.diff())
+        # Call tx.commit(verify=True) to apply the reviewed selection.
+```
+
+Other language clients can use the [batch JSON protocol](docs/batch.md).
+
 ## Agent benchmark
 
 Run `scripts/rnav-bench check` to validate 20 tasks on pinned source snapshots.

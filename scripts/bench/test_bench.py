@@ -25,7 +25,10 @@ def simulated_codex():
     assert Path(os.environ["RNAV_HOME"]).is_dir()
     src.write_text(src.read_text().replace("= 10;", "= 12;"))
     command = "sed"
-    if prompt.startswith("Use rnav"):
+    if prompt.startswith("Use the Python"):
+        assert Path(os.environ["PYTHONPATH"], "rnav", "__init__.py").exists()
+        command = "from rnav import Repo"
+    elif prompt.startswith("Use rnav"):
         command = "rnav commit replace"
     elif prompt.startswith("Use ripgrep"):
         command = "rg MAX_READS"
@@ -105,15 +108,18 @@ class Benchmark(unittest.TestCase):
             dest = root / "out"
             cmd = ["rnav-bench", "run", "--task", "rust-limit", "--cache", str(root),
                    "--model", "fake", "--prices", "2", "1", "5", "--repeat", "2", "--out", str(dest)]
+            for profile in ("baseline", "optimized", "rnav", "sdk"):
+                cmd.extend(["--profile", profile])
             with patch.dict(bench["PINS"], tokio=git(source, "rev-parse", "HEAD")), \
                     patch.object(sys, "argv", cmd), patch("shutil.which", return_value="mock"):
                 self.assertEqual(bench["main"](), 0)
             rows = [json.loads(line) for line in (dest / "results.jsonl").read_text().splitlines()]
-            self.assertEqual(len(rows), 6)
+            self.assertEqual(len(rows), 8)
             for row in rows:
                 self.assertEqual(row["passed"], row["profile"] != "optimized")
                 self.assertEqual(row["calls"], 1)
-                self.assertEqual(row["rnav_calls"], int(row["profile"] == "rnav"))
+                self.assertEqual(row["rnav_calls"], int(row["profile"] in ("rnav", "sdk")))
+                self.assertEqual(row["sdk_imports"], int(row["profile"] == "sdk"))
                 self.assertAlmostEqual(row["usd"], 0.00023)
             self.assertIn("| optimized | 0/2 | 0/1 |", (dest / "report.md").read_text())
             self.assertEqual(git(source, "status", "--porcelain"), "")

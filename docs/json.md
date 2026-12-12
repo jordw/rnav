@@ -1,5 +1,8 @@
 # rnav `--json` output
 
+For programmatic edits and snapshot-bearing queries, see
+[`rnav batch --json`](batch.md).
+
 `files`, `refs` and `changed` take `--json`. Their JSON is the part of rnav's
 output that scripts and agents may parse: it is covered by the 1.x
 compatibility promise ([STABILITY.md](../STABILITY.md)). The human-readable

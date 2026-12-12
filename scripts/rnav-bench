@@ -93,6 +93,15 @@ TASKS = [
 PROFILES = {
     "baseline": "Use standard file reading, basic shell commands and patch editing. Avoid rg and rnav.",
     "optimized": "Use ripgrep (rg), shell commands and patch editing. Avoid rnav.",
+    "sdk": """Use the Python rnav SDK in a python3 heredoc for navigation and edits.
+from rnav import Repo
+repo = Repo(".")
+repo.refs(name, include_noncode=True) yields references with path, line, text, role and is_test.
+repo.symbols(name=name) yields symbols with path, name and text.
+repo.files("**/*.py") yields files with path and contains(text).
+Filter in Python. repo.rename(selected_refs, new_name, verify=True) updates exactly those sites.
+Or use tx = repo.transaction(), tx.replace(file_or_path, old, new, all=True), tx.commit(verify=True).
+""",
     "rnav": "Use rnav for navigation and editing. Use the shell for verification.\n",
 }
 
@@ -212,6 +221,25 @@ def reference(task, before, work, env):
     return ""
 
 
+def sdk_reference(task, work, env):
+    """Exercise the checkout's SDK in a separate process with the trial environment."""
+    script = """import json, sys
+from rnav import Repo
+repo = Repo()
+old, new, paths = json.load(sys.stdin)
+if new:
+    with repo.transaction() as tx:
+        for path in paths or [f for f in repo.files() if f.contains(old)]:
+            tx.replace(path, old, new, all=True)
+        tx.commit(verify=True)
+else:
+    print(next(f.path for f in repo.files() if f.contains(old)))
+"""
+    paths = [task.answer] if task.scope else None
+    return subprocess.check_output([sys.executable, "-c", script], cwd=work, env=env, text=True,
+                                   input=json.dumps([task.old, task.new, paths])).strip()
+
+
 def metrics(events, prices):
     calls = {}
     usage = []
@@ -225,7 +253,8 @@ def metrics(events, prices):
     commands = list(calls.values())
     def used(name):
         return sum(bool(re.search(r"(?<![\w.-])" + name + r"(?=\s|$)", cmd)) for cmd in commands)
-    data = dict(calls=len(calls), rnav_calls=used("rnav"), rg_calls=used("rg"),
+    imports = sum(bool(re.search(r"\b(?:from rnav import|import rnav\b)", cmd)) for cmd in commands)
+    data = dict(calls=len(calls), rnav_calls=used("rnav"), rg_calls=used("rg"), sdk_imports=imports,
                 input=None, cached=None, output=None, usd=None)
     if usage:
         total = sum(u["input_tokens"] for u in usage)
@@ -283,8 +312,8 @@ def agent(args, work, env, folder, text):
 def report(rows, dest):
     lines = ["# rnav-bench", "", f"Model **{rows[0]['model']}** · {len(rows)} trials", "",
              "Means include failed trials. Missing measurements appear as a dash. First counts repetition 1.",
-             "", "| Workflow | Pass | First | Errors | Extra files | Input | Cached | Output | Calls | Seconds | USD | rnav used | rg used |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "", "| Workflow | Pass | First | Errors | Extra files | Input | Cached | Output | Calls | Seconds | USD | rnav used | rg used | SDK used |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for profile in PROFILES:
         group = [r for r in rows if r["profile"] == profile]
         if not group:
@@ -299,7 +328,7 @@ def report(rows, dest):
         cells = [profile, rate(group), rate(first), sum(bool(r["error"]) for r in group),
                  sum(len(r["extra"]) for r in group)]
         cells += [mean(k) for k in ("input", "cached", "output", "calls", "seconds", "usd")]
-        cells += [sum(r[k] > 0 for r in group) for k in ("rnav_calls", "rg_calls")]
+        cells += [sum(r[k] > 0 for r in group) for k in ("rnav_calls", "rg_calls", "sdk_imports")]
         lines.append("| " + " | ".join(map(str, cells)) + " |")
     if all(r["usd"] is not None for r in rows):
         lines += ["", f"Estimated total cost **${sum(r['usd'] for r in rows):.5f}**"]
@@ -341,7 +370,7 @@ def main():
         parser.error("run requires --model and makes billable Codex requests")
     if args.repeat < 1 or args.timeout < 1 or (args.prices and not all(0 <= x < float("inf") for x in args.prices)):
         parser.error("use positive repeats and timeout, nonnegative prices")
-    profiles = list(dict.fromkeys(args.profile or PROFILES))
+    profiles = list(dict.fromkeys(args.profile or ["baseline", "optimized", "rnav"]))
     for binary in ["git", "rnav"] + (["codex", "rg"] if live else []):
         if not shutil.which(binary):
             parser.error(f"missing {binary}")
@@ -367,17 +396,21 @@ def main():
         for rep in range(1, (args.repeat if live else 1) + 1):
             for task in tasks:
                 seed, before = seeds[task.lang]
-                order = profiles.copy() if live else ["reference"]
+                order = profiles.copy() if live else (["sdk"] if profiles == ["sdk"] else ["reference"])
                 rng.shuffle(order)
                 for profile in order:
                     label = f"{task.name}-{profile}-{rep}"
                     with checkout(seed, parent) as work:
                         env = dict(os.environ, PWD=str(work), RNAV_HOME=str(work.parent / "cache"),
                                    RNAV_VERIFY_CMD="git diff --check")
+                        if profile == "sdk":
+                            env.update(PYTHONPATH=str(ROOT / "python"), RNAV_BIN=shutil.which("rnav"),
+                                       PYTHONDONTWRITEBYTECODE="1")
                         if not live:
                             if grade(task, before, snapshot(work), "")["passed"]:
                                 raise ValueError(f"{label}: unchanged tree passed")
-                            answer = reference(task, before, work, env)
+                            answer = (sdk_reference(task, work, env) if profile == "sdk"
+                                      else reference(task, before, work, env))
                             if not grade(task, before, snapshot(work), answer)["passed"]:
                                 raise ValueError(f"{label}: reference failed")
                             print("OK", task.name)

@@ -13,3 +13,5 @@
 /spec/.lake
 /target
 __pycache__/
+/python/build/
+/python/*.egg-info/

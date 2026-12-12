@@ -62,11 +62,19 @@ repeated `--profile` flags.
 |---|---|
 | baseline | Ordinary file reads, basic shell and patch edits |
 | optimized | Ripgrep, shell and patch edits |
+| sdk | Opt-in Python scripts using the [rnav SDK](../../python/README.md) |
 | rnav | Compact navigation, editing and verification instructions from `SHORT_GUIDE` |
 
 Use `--guide full` to reproduce the original [agent guide](../../AGENTS.md)
 treatment. The default is `--guide compact`. The two options produce identical
 baseline and optimized prompts. Use separate output directories for each run.
+
+The default three workflows still exclude the SDK. Run
+`scripts/rnav-bench check --profile sdk` to exercise it offline. For a live
+four-way comparison pass `--profile baseline --profile optimized --profile rnav --profile sdk`
+(80 sessions per repetition). The SDK workflow sets PYTHONPATH to this checkout's
+Python package and RNAV_BIN to the selected executable. SDK use counts commands
+with Python imports. The rnav mention count can include those imports.
 
 These are prompt treatments. All workflows have the same installed tools.
 Codex runs with workspace-write sandboxing and project instruction loading

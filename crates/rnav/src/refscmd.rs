@@ -163,19 +163,21 @@ pub(crate) fn parse_file(abs: &str) -> Option<Vec<Sym>> {
         return Some(Vec::new());
     }
     let data = crate::fsx::read(crate::bstr::os(abs)).ok()?;
-    Some(
-        crate::extract::parse_symbols(abs, &data)
-            .into_iter()
-            .map(|s| Sym {
-                typ: s.typ,
-                name: s.name,
-                start_line: s.start_line,
-                end_line: s.end_line,
-                start_byte: s.start_byte,
-                end_byte: s.end_byte,
-            })
-            .collect(),
-    )
+    Some(parse_snapshot(abs, &data))
+}
+
+fn parse_snapshot(abs: &str, data: &[u8]) -> Vec<Sym> {
+    crate::extract::parse_symbols(abs, data)
+        .into_iter()
+        .map(|s| Sym {
+            typ: s.typ,
+            name: s.name,
+            start_line: s.start_line,
+            end_line: s.end_line,
+            start_byte: s.start_byte,
+            end_byte: s.end_byte,
+        })
+        .collect()
 }
 
 /// The per-file caches a refs run builds up (symbols, loops, lines and
@@ -189,6 +191,11 @@ pub(crate) struct Files {
 }
 
 impl Files {
+    /// Use the same bytes for role classification and the batch selection hash.
+    pub(crate) fn use_snapshot(&mut self, abs: &str, data: &[u8]) {
+        self.syms.insert(abs.to_owned(), Some(Arc::new(parse_snapshot(abs, data))));
+    }
+
     fn symbols(&mut self, abs: &str) -> Option<Arc<Vec<Sym>>> {
         self.syms.entry(abs.to_string()).or_insert_with(|| parse_file(abs).map(Arc::new)).clone()
     }
@@ -297,7 +304,7 @@ impl LoopHit {
 
 /// Where a hit is, on its absolute path (ToSlash'd): "test", "view" or "".
 /// An ancestor of the repo named test/ or spec/ counts.
-fn where_(abs: &str) -> &'static str {
+pub(crate) fn where_(abs: &str) -> &'static str {
     let f = OS.to_slash(abs);
     if is_test_file(&f)
         || f.starts_with("test/")
@@ -598,7 +605,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
 
 /// roler.role: def/decl from the file's symbols, else call when the name is
 /// followed by '(' (after blanks), else ref.
-fn role(files: &mut Files, h: &Hit, name: &[u8]) -> Result<&'static str, LineZero> {
+pub(crate) fn role(files: &mut Files, h: &Hit, name: &[u8]) -> Result<&'static str, LineZero> {
     if let Some(r) = files.def_lines(&h.abs, &h.data, name)?.get(&h.occ.line) {
         return Ok(r);
     }

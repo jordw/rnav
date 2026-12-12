@@ -241,6 +241,20 @@ fn rejects_overlap() {
 }
 
 #[test]
+fn create_failure_rolls_back_edits_and_new_files() {
+    let s = Scratch::new("mixed");
+    let existing = s.file("old", b"before");
+    let first = OS.join(&[&s.0, "first"]);
+    let blocked = OS.join(&[&first, "child"]);
+    let mut tx = Transaction::new();
+    tx.add(&existing, 0, 6, b"after", &hash_bytes(b"before"));
+    let result = tx.commit_with_creates(&[(first.clone(), b"new".to_vec()), (blocked, vec![])]);
+    assert!(result.is_err());
+    assert_eq!(read(&existing), "before");
+    assert!(fs::symlink_metadata(&first).is_err());
+}
+
+#[test]
 fn restore_backups_tries_every_file() {
     let s = Scratch::new("restore");
     let good = s.file("good.txt", b"new");

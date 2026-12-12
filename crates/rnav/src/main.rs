@@ -5,6 +5,7 @@
 //! (verify.rs, changed.rs), and the front (front.rs, install.rs): `help`,
 //! `--help`, the usage text, `version`, `install`; plus hidden `__` hooks the
 //! golden harnesses use.
+mod batch;
 mod bstr;
 #[allow(dead_code)] // build.rs's; the crate uses version_string (`__buildvcs`, tests)
 mod buildvcs;
@@ -69,6 +70,15 @@ fn main() {
     // Raw argv: os.Args are bytes, std::env::args() would panic on non-UTF-8.
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let raw: Vec<Vec<u8>> = args.iter().cloned().map(go_arg).collect();
+    // The SDK protocol has its own versioned JSON envelope.
+    if raw.first().is_some_and(|a| a == b"batch") {
+        if raw.len() == 2 && raw[1] == b"--json" {
+            extract::install_panic_hook();
+            std::process::exit(batch::run());
+        }
+        eprintln!("usage: rnav batch --json < request.json (see docs/batch.md)");
+        std::process::exit(if raw.len() == 2 && raw[1] == b"--help" { 0 } else { 2 });
+    }
     // Which entry this invocation falls under (front.rs): `help` covers the
     // usage text, `help`, `<x> --help` and unknown commands.
     let hooks = std::env::var_os("RNAV_HOOKS").is_some_and(|v| v == "1");

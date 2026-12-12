@@ -165,7 +165,7 @@ fn temp_dir() -> String {
 /// The lock file taken for `file`:
 /// $TMPDIR/rnav-locks-<uid>/<sha256(abs)[:12]>.lock, the path lower-cased on
 /// macOS and Windows (case-insensitive file systems by default).
-fn lock_key(f: &str) -> String {
+pub(crate) fn lock_key(f: &str) -> String {
     let mut k = pathrules::abs(f).unwrap_or_else(|| f.to_string());
     if cfg!(any(windows, target_os = "macos")) {
         k = crate::bstr::enc(&crate::textcompat::to_lower(&crate::bstr::dec(&k)));
@@ -434,6 +434,10 @@ impl Transaction {
     /// re-hash, backup + fsync, temp + fsync, chmod, rename, dir fsync; any
     /// failure restores the files already written (phase 2).
     pub fn commit(&self) -> Result<(), String> {
+        self.commit_with_creates(&[])
+    }
+
+    pub fn commit_with_creates(&self, creates: &[(String, Vec<u8>)]) -> Result<(), String> {
         let mut grouped: HashMap<String, Vec<Pending>> = HashMap::new();
         let mut order: Vec<String> = Vec::new();
         for e in &self.edits {
@@ -446,7 +450,12 @@ impl Transaction {
             }
             grouped.entry(e.file.clone()).or_default().push(e);
         }
-        let _locks = lock_files(&order)?;
+        let mut targets = order.clone();
+        targets.extend(creates.iter().map(|(path, _)| path.clone()));
+        let _locks = lock_files(&targets)?;
+        for (path, _) in creates {
+            require_absent(path)?;
+        }
         crash_point();
 
         struct Res {
@@ -544,6 +553,22 @@ impl Transaction {
                 mode: res.mode,
             });
         }
+        // Publish new paths last, while existing targets still have backups.
+        for (i, (path, body)) in creates.iter().enumerate() {
+            if let Err(mut cause) = publish_file(path, body, true) {
+                for (created, bytes) in creates[..i].iter().rev() {
+                    if fs::symlink_metadata(created).is_ok_and(|m| m.is_file())
+                        && read_file(created).is_ok_and(|d| d == *bytes)
+                        && fs::remove_file(created).is_ok()
+                    {
+                        sync_dir(&OS.dir(created));
+                    } else {
+                        cause += &format!("; rollback could not safely remove {created}");
+                    }
+                }
+                return Err(restore_backups(cause, &completed));
+            }
+        }
         for w in &completed {
             let _ = fs::remove_file(&w.backup);
             crash_point();
@@ -593,6 +618,14 @@ fn mkdir_all(path: &str) -> Result<(), String> {
         return Err(path_err("mkdir", path, &e));
     }
     Ok(())
+}
+
+pub fn require_absent(path: &str) -> Result<(), String> {
+    match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(path_err("stat", path, &e)),
+        Ok(_) => Err(format!("create {path}: file exists")),
+    }
 }
 
 /// Cache writes replace an existing entry.

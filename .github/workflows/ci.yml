@@ -63,6 +63,11 @@ jobs:
         run: cargo build --workspace --all-targets --locked
       - name: cargo test
         run: cargo test --workspace --locked
+      - name: Python SDK and benchmark tests
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          PYTHONPATH=python RNAV_BIN="$PWD/target/debug/rnav" python3 -m unittest discover -s python/tests
+          python3 scripts/bench/test_bench.py
       - name: cargo fmt --check
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check

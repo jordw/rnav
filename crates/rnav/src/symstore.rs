@@ -118,7 +118,7 @@ fn lower_ext(path: &str) -> Vec<u8> {
     to_lower(crate::signature::path_ext(path).as_bytes())
 }
 
-fn lang_of(path: &str) -> Option<(&'static str, bool)> {
+pub(crate) fn lang_of(path: &str) -> Option<(&'static str, bool)> {
     // (language id, file-scoped)
     let e = lower_ext(path);
     let id = match e.as_slice() {

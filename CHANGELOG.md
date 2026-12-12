@@ -22,6 +22,12 @@ covered and may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- The Python SDK and `rnav batch --json` support snapshot-based selections,
+  mixed edits and creates, preview diffs and a single post-commit check.
+- The benchmark includes an opt-in Python SDK workflow.
+
 ### Fixed
 
 - Partial votes reject changed source files even when match offsets stay the
