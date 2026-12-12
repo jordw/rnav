@@ -103,6 +103,20 @@ Each candidate:
 | `where` | string, optional | `test` or `view` for test and template files |
 | `loop` | object, optional | as in `files` (never set on `def`/`decl`) |
 
+### Occurrence syntax
+
+`rnav refs NAME --syntax` implies JSON and adds a `syntax` object to each candidate.
+Ordinary `--json` output stays unchanged. The hints describe spelling and nearby
+syntax. They cannot tell whether two occurrences refer to the same binding.
+
+- `kind` is `definition`, `call`, `import`, `assignment` or `reference`.
+- `scope` is the nearest enclosing parsed symbol, when known.
+- `receiver` and `alias` describe simple member access and single-line import aliases.
+- `arguments` contains pairs of zero-based byte offsets into the original file.
+  Each range excludes its end. An empty list denotes a call without arguments.
+  Unavailable information is null. Nested delimiters and quoted commas are
+  handled lexically, so check complex language-specific expressions before editing.
+
 ### The `loop` object
 
 | field | type | meaning |

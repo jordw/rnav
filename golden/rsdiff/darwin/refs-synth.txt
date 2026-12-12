@@ -12,8 +12,8 @@ rnav refs: needs a target (file:symbol | symbol)
 2
 -- stdout 0
 
--- stderr 78
-rnav refs: unknown flag "--bogus" (accepts --in, --ballot, --json, --in-loop)
+-- stderr 88
+rnav refs: unknown flag "--bogus" (accepts --in, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:6 refs -x
@@ -21,8 +21,8 @@ rnav refs: unknown flag "--bogus" (accepts --in, --ballot, --json, --in-loop)
 2
 -- stdout 0
 
--- stderr 73
-rnav refs: unknown flag "-x" (accepts --in, --ballot, --json, --in-loop)
+-- stderr 83
+rnav refs: unknown flag "-x" (accepts --in, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:7 refs -
@@ -102,7 +102,7 @@ rnav refs: needs a target (file:symbol | symbol)
 === refs.txt:15 refs --help
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -111,6 +111,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -132,6 +133,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -169,7 +171,7 @@ Symlinked files are skipped (their target is listed under its own path).
 === refs.txt:16 refs -h
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -178,6 +180,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -199,6 +202,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -238,8 +242,8 @@ Symlinked files are skipped (their target is listed under its own path).
 2
 -- stdout 0
 
--- stderr 77
-rnav refs: unknown flag "--help" (accepts --in, --ballot, --json, --in-loop)
+-- stderr 87
+rnav refs: unknown flag "--help" (accepts --in, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:18 refs --help foo
@@ -247,8 +251,8 @@ rnav refs: unknown flag "--help" (accepts --in, --ballot, --json, --in-loop)
 2
 -- stdout 0
 
--- stderr 77
-rnav refs: unknown flag "--help" (accepts --in, --ballot, --json, --in-loop)
+-- stderr 87
+rnav refs: unknown flag "--help" (accepts --in, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:19 refs --verify
@@ -256,8 +260,8 @@ rnav refs: unknown flag "--help" (accepts --in, --ballot, --json, --in-loop)
 2
 -- stdout 0
 
--- stderr 79
-rnav refs: unknown flag "--verify" (accepts --in, --ballot, --json, --in-loop)
+-- stderr 89
+rnav refs: unknown flag "--verify" (accepts --in, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:20 refs --in=foo bar
@@ -265,8 +269,8 @@ rnav refs: unknown flag "--verify" (accepts --in, --ballot, --json, --in-loop)
 2
 -- stdout 0
 
--- stderr 79
-rnav refs: unknown flag "--in=foo" (accepts --in, --ballot, --json, --in-loop)
+-- stderr 89
+rnav refs: unknown flag "--in=foo" (accepts --in, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:21 refs zzNoSuchNameAnywhere
@@ -417,8 +421,8 @@ a: 7 code candidates — 0 def, 0 call, 7 ref (0 in tests, 0 in views); filtered
 2
 -- stdout 0
 
--- stderr 73
-rnav refs: unknown flag "-a" (accepts --in, --ballot, --json, --in-loop)
+-- stderr 83
+rnav refs: unknown flag "-a" (accepts --in, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:35 refs a --in '' --in ' , ,'

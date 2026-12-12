@@ -77,6 +77,7 @@ pub const REGISTRY: &[Command] = &[
             Flag { name: "in", arg: "<scope>", help: "only files under this path" },
             Flag { name: "ballot", arg: "", help: "number the uses, so you can pick some by number" },
             Flag { name: "in-loop", arg: "", help: "only uses inside a loop or iterating block (N+1 hunting)" },
+            Flag { name: "syntax", arg: "", help: "JSON with lexical kind, receiver, scope, alias and argument spans" },
             Flag { name: "json", arg: "", help: "machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)" },
         ],
     },

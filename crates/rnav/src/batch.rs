@@ -23,6 +23,8 @@ enum Request {
         name: String,
         #[serde(default)]
         include_noncode: bool,
+        #[serde(default)]
+        syntax: bool,
     },
     Symbols {
         path: Option<String>,
@@ -93,7 +95,7 @@ fn checked_path(root: &str, path: &str) -> Result<String, String> {
     Ok(bstr::from_os(abs.as_os_str()))
 }
 
-fn references(root: &str, name: &str, include_noncode: bool) -> Result<Value, String> {
+fn references(root: &str, name: &str, include_noncode: bool, syntax: bool) -> Result<Value, String> {
     if name.is_empty() {
         return Err("empty reference name".into());
     }
@@ -120,10 +122,16 @@ fn references(root: &str, name: &str, include_noncode: bool) -> Result<Value, St
             class
         };
         let start = h.occ.byte;
-        rows.push(json!({"path":utf8(&h.rel)?,"hash":file_hash,"start":start,"end":start+name.len(),
+        let mut row = json!({"path":utf8(&h.rel)?,"hash":file_hash,"start":start,"end":start+name.len(),
             "line":h.occ.line,"col":h.occ.col,"name":name,"role":role,"classification":class,
             "language":language(&h.rel),"is_test":refscmd::where_(&h.abs)=="test",
-            "text":String::from_utf8_lossy(&plan::line_text_at(&h.data,start))}));
+            "text":String::from_utf8_lossy(&plan::line_text_at(&h.data,start))});
+        if syntax {
+            if let Value::Object(fields) = cache.syntax(&h, name.as_bytes(), role) {
+                row.as_object_mut().unwrap().extend(fields);
+            }
+        }
+        rows.push(row);
     }
     Ok(json!({"references":rows}))
 }
@@ -299,7 +307,7 @@ fn dispatch() -> Result<Value, String> {
             paths.sort();
             Ok(json!({"files":paths}))
         }
-        Request::Refs { name, include_noncode } => references(&root, &name, include_noncode),
+        Request::Refs { name, include_noncode, syntax } => references(&root, &name, include_noncode, syntax),
         Request::Symbols { path, kind, name } => symbols(&root, path, kind, name),
         Request::Plan { files } => apply(&root, files, false, false),
         Request::Commit { files, verify } => apply(&root, files, true, verify),

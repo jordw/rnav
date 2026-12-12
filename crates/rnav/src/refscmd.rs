@@ -78,7 +78,7 @@ pub fn run(args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
 }
 
 const VALUE_FLAGS: &[&str] = &["--in"];
-const BOOL_FLAGS: &[&str] = &["--ballot", "--json", "--in-loop"];
+const BOOL_FLAGS: &[&str] = &["--ballot", "--json", "--in-loop", "--syntax"];
 
 /// Rejects flags `refs` does not take.
 fn check_flags(args: &[String], o: &mut Out) -> R<()> {
@@ -198,6 +198,32 @@ impl Files {
 
     fn symbols(&mut self, abs: &str) -> Option<Arc<Vec<Sym>>> {
         self.syms.entry(abs.to_string()).or_insert_with(|| parse_file(abs).map(Arc::new)).clone()
+    }
+
+    /// Derive hints from the same bytes as the hit, without resolving bindings.
+    pub(crate) fn syntax(&mut self, h: &Hit, name: &[u8], role: &str) -> serde_json::Value {
+        let scope = self
+            .symbols(&h.abs)
+            .and_then(|syms| enclosing(&syms, h.occ.line).map(|s| String::from_utf8_lossy(&s.name).into_owned()));
+        if !matches!(h.occ.class, Class::Code) {
+            return serde_json::json!({"kind":"noncode","scope":scope,"receiver":null,"alias":null,"arguments":null});
+        }
+        let lines = self.file_lines(&h.abs, &h.data);
+        let line = &lines[h.occ.line - 1];
+        let start = h.occ.col - 1;
+        let end = start + name.len();
+        let ext = slash_ext(&h.rel).trim_start_matches('.').to_ascii_lowercase();
+        let ctx = parsers::occurrence::context(line, start, end, &ext, role);
+        let arguments = if ctx.kind == "call" {
+            let spaces = line[end..].iter().take_while(|&&c| c == b' ' || c == b'\t').count();
+            let open = h.occ.byte + name.len() + spaces;
+            parsers::arguments::argument_spans(&h.data, open, &ext)
+                .map(|args| args.into_iter().map(|r| [r.start, r.end]).collect::<Vec<_>>())
+        } else {
+            None
+        };
+        serde_json::json!({"kind":ctx.kind,"scope":scope,"receiver":ctx.receiver,
+            "alias":ctx.alias,"arguments":arguments})
     }
 
     /// The file split on "\n" (the bytes the scan read).
@@ -373,6 +399,11 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     let (args, scope) = take_scope(&root, &cwd, args.to_vec());
     let (args, ballot) = take_flag(args, "--ballot");
     let (args, as_json) = take_flag(args, "--json");
+    let (args, syntax) = take_flag(args, "--syntax");
+    if syntax && ballot {
+        return Err(die(o, "rnav refs: --syntax cannot be combined with --ballot\n", 2));
+    }
+    let as_json = as_json || syntax;
     let (args, in_loop) = take_flag(args, "--in-loop");
     let mut target = String::new();
     for a in &args {
@@ -498,6 +529,11 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
             }
             j.extend_from_slice(b",\"role\":");
             crate::textcompat::json_string(j, r.role.as_bytes());
+            if syntax {
+                j.extend_from_slice(b",\"syntax\":");
+                let detail = files.syntax(r.h, name_b, r.role);
+                j.extend_from_slice(detail.to_string().as_bytes());
+            }
             if !r.where_.is_empty() {
                 j.extend_from_slice(b",\"where\":");
                 crate::textcompat::json_string(j, r.where_.as_bytes());

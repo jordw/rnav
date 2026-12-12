@@ -287,6 +287,31 @@ fn json_files(line: &str) -> Vec<String> {
     v
 }
 
+#[test]
+fn refs_syntax_is_opt_in_and_uses_snapshot_bytes() {
+    let src = "def run():\r\n    return client.fetch('π,β',\r\n        nested(1, 2),)\r\n";
+    let r = Repo::git_repo("syntax", &[("client.py", src)]);
+    let read = |flag| {
+        let run = r.rnav(&["refs", "fetch", flag]);
+        run.ok();
+        serde_json::from_str::<serde_json::Value>(&run.stdout).unwrap()
+    };
+    let plain = read("--json");
+    let mut full = read("--syntax");
+    let detail = full["candidates"][0].as_object_mut().unwrap().remove("syntax").unwrap();
+    assert_eq!(plain, full);
+    assert_eq!(detail["receiver"], "client");
+    assert_eq!(detail["scope"], "run");
+    assert_eq!(detail["kind"], "call");
+    let spans = detail["arguments"].as_array().unwrap();
+    assert_eq!(spans.len(), 2);
+    for (span, expected) in spans.iter().zip(["'π,β'", "nested(1, 2)"]) {
+        let start = span[0].as_u64().unwrap() as usize;
+        let end = span[1].as_u64().unwrap() as usize;
+        assert_eq!(&src[start..end], expected);
+    }
+}
+
 /// Every --json output carries schema 1, and its paths are repo-relative
 /// slash form even when rnav runs from a subdirectory.
 #[test]

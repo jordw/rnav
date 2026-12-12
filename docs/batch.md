@@ -18,7 +18,7 @@ ignore additional response fields.
 | Action | Request fields | Result |
 |---|---|---|
 | `files` | `pattern` is a slash path glob | `files` contains sorted relative paths |
-| `refs` | `name`, optional `include_noncode` (default false) | `references` contains classified occurrences |
+| `refs` | `name`, optional `include_noncode` and `syntax` (both default false) | `references` contains classified occurrences. With `syntax`, each row also contains the [syntax fields](json.md#occurrence-syntax) directly. Comments and strings have kind `noncode`. |
 | `symbols` | Optional exact `path`, `name`, `kind` | `symbols` contains declarations and their source spans |
 
 References and symbols contain `path`, `hash`, `name`, `language`, `start`,

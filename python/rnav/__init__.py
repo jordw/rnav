@@ -121,6 +121,15 @@ class Reference(_Location):
     classification: str
     is_test: bool
     text: str
+    kind: str | None = None
+    receiver: str | None = None
+    scope: str | None = None
+    alias: str | None = None
+    arguments: tuple[tuple[int, int], ...] | None = None
+
+    def __post_init__(self):
+        if self.arguments is not None:
+            object.__setattr__(self, "arguments", tuple(tuple(span) for span in self.arguments))
 
     @property
     def is_code(self) -> bool:
@@ -169,7 +178,13 @@ class Repo:
         return result
 
     def refs(self, name: str, *, include_noncode: bool = False) -> Selection:
-        result = self._batch("refs", name=name, include_noncode=include_noncode)
+        try:
+            result = self._batch("refs", name=name, include_noncode=include_noncode, syntax=True)
+        except RnavError as exc:
+            message = str(exc).lower()
+            if "unknown field `syntax`" not in message:
+                raise
+            result = self._batch("refs", name=name, include_noncode=include_noncode)
         return Selection(Reference(self.root, **r) for r in result["references"])
 
     def symbols(self, *, kind: str | None = None, name: str | None = None,

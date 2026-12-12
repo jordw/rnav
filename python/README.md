@@ -35,8 +35,14 @@ for ref in calls:
 References are lexical. Calls, declarations and definitions can refer to
 different symbols with the same name. Inspect the selection before editing.
 By default `refs` returns code only. Set `include_noncode=True` to include
-comments and strings. Each reference records the source hash, byte offsets,
-line, column, role, classification, language and test-file flag.
+comments and strings. Each reference records the source hash, byte offsets, line, column, role,
+classification, language and test-file flag. Newer binaries also provide
+`kind` (definition, call, import, assignment, reference or noncode), `receiver`,
+`scope` (nearest enclosing symbol), and `alias`. `arguments` is `None` when the
+occurrence has no parsed call arguments; otherwise it is an immutable tuple of
+`(start, end)` byte offset pairs, measured from the beginning of the UTF-8 file.
+The SDK requests this syntax metadata when supported and falls back for older
+binaries.
 
 ## Preview and commit
 

@@ -26,6 +26,58 @@ class SdkTest(unittest.TestCase):
         self.other = self.root / "test_app.py"
         self.other.write_bytes(b"old()\n")
 
+    def test_richer_references(self):
+        source = (
+            "from mod import target as alias\n"
+            "def run():\n"
+            "    value = pkg.target(first, nested(second))\n"
+            "    other = value\n"
+        ).encode()
+        self.src.write_bytes(source)
+
+        call, = self.repo.refs("target").where(lambda ref: ref.kind == "call")
+        self.assertEqual(call.receiver, "pkg")
+        self.assertEqual(call.scope, "run")
+        args_start = source.index(b"first, nested")
+        nested_end = source.index(b"))", args_start) + 1
+        self.assertEqual(call.arguments, ((args_start, args_start + 5),
+                                          (args_start + 7, nested_end)))
+        self.assertIsInstance(call.arguments, tuple)
+        self.assertTrue(all(isinstance(span, tuple) for span in call.arguments))
+
+        imported, = self.repo.refs("target").where(lambda ref: ref.kind == "import")
+        self.assertEqual(imported.alias, "alias")
+        self.assertIsNone(imported.arguments)
+
+        assignment, = self.repo.refs("value").where(lambda ref: ref.line == 3)
+        self.assertEqual(assignment.kind, "assignment")
+        self.assertEqual(assignment.scope, "run")
+
+    def test_refs_fallback_for_old_binary(self):
+        original = self.repo._batch
+        calls = []
+
+        def old_binary(action, **fields):
+            calls.append(fields.copy())
+            if fields.get("syntax"):
+                raise RnavError("unknown field `syntax`, expected `name` or `include_noncode`")
+            return original(action, **fields)
+
+        with patch.object(self.repo, "_batch", side_effect=old_binary):
+            refs = self.repo.refs("old")
+        self.assertEqual(len(refs), 3)
+        self.assertEqual(calls, [
+            {"name": "old", "include_noncode": False, "syntax": True},
+            {"name": "old", "include_noncode": False},
+        ])
+        self.assertTrue(all(ref.kind is None for ref in refs))
+
+    def test_refs_propagates_other_errors(self):
+        with patch.object(self.repo, "_batch", side_effect=RnavError("unexpected syntax error")) as batch:
+            with self.assertRaisesRegex(RnavError, "unexpected syntax error"):
+                self.repo.refs("old")
+            batch.assert_called_once()
+
     def test_selection(self):
         refs = self.repo.refs("old")
         self.assertEqual(len(refs), 3)

@@ -17,6 +17,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,

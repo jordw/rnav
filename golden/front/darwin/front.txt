@@ -216,7 +216,7 @@ commands reuse it. Everything also works with no index.
 help all
 -- exit 1
 0
--- stdout 19329
+-- stdout 19405
 # rnav help changed — what changed, by symbol
 
 ```
@@ -479,6 +479,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -593,7 +594,7 @@ that you changed the right thing — a consistent over-rename compiles too.
 help ALL
 -- exit 1
 0
--- stdout 19329
+-- stdout 19405
 # rnav help changed — what changed, by symbol
 
 ```
@@ -856,6 +857,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -2345,7 +2347,7 @@ applied, but `--verify` had no check to run.
 help search
 -- exit 1
 0
--- stdout 2952
+-- stdout 3028
 # rnav help search — files and refs
 
 ```
@@ -2365,6 +2367,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -2406,7 +2409,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help SEARCH
 -- exit 1
 0
--- stdout 2952
+-- stdout 3028
 # rnav help search — files and refs
 
 ```
@@ -2426,6 +2429,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -3221,7 +3225,7 @@ commands reuse it. Everything also works with no index.
 help files
 -- exit 1
 0
--- stdout 3674
+-- stdout 3750
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -3254,6 +3258,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -3295,7 +3300,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help FILES
 -- exit 1
 0
--- stdout 3674
+-- stdout 3750
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -3328,6 +3333,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -3369,7 +3375,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help refs
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -3378,6 +3384,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -3399,6 +3406,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -3440,7 +3448,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help REFS
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -3449,6 +3457,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -3470,6 +3479,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -3511,7 +3521,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help grep
 -- exit 1
 0
--- stdout 2952
+-- stdout 3028
 # rnav help search — files and refs
 
 ```
@@ -3531,6 +3541,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -3572,7 +3583,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help GREP
 -- exit 1
 0
--- stdout 2952
+-- stdout 3028
 # rnav help search — files and refs
 
 ```
@@ -3592,6 +3603,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -5443,7 +5455,7 @@ commands reuse it. Everything also works with no index.
 help files
 -- exit 1
 0
--- stdout 3674
+-- stdout 3750
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -5476,6 +5488,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -5517,7 +5530,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help FILES
 -- exit 1
 0
--- stdout 3674
+-- stdout 3750
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -5550,6 +5563,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -5591,7 +5605,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help refs
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -5600,6 +5614,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -5621,6 +5636,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -5662,7 +5678,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help REFS
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -5671,6 +5687,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -5692,6 +5709,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -6959,7 +6977,7 @@ commands reuse it. Everything also works with no index.
 files --help
 -- exit 1
 0
--- stdout 3674
+-- stdout 3750
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -6992,6 +7010,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -7033,7 +7052,7 @@ Symlinked files are skipped (their target is listed under its own path).
 files -h
 -- exit 1
 0
--- stdout 3674
+-- stdout 3750
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -7066,6 +7085,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -7107,7 +7127,7 @@ Symlinked files are skipped (their target is listed under its own path).
 FILES --help
 -- exit 1
 0
--- stdout 3674
+-- stdout 3750
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -7140,6 +7160,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -7181,7 +7202,7 @@ Symlinked files are skipped (their target is listed under its own path).
 refs --help
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -7190,6 +7211,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -7211,6 +7233,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -7252,7 +7275,7 @@ Symlinked files are skipped (their target is listed under its own path).
 refs -h
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -7261,6 +7284,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -7282,6 +7306,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -7323,7 +7348,7 @@ Symlinked files are skipped (their target is listed under its own path).
 REFS --help
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -7332,6 +7357,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -7353,6 +7379,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -8827,7 +8854,7 @@ commands reuse it. Everything also works with no index.
 files -h
 -- exit 1
 0
--- stdout 3674
+-- stdout 3750
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -8860,6 +8887,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -8901,7 +8929,7 @@ Symlinked files are skipped (their target is listed under its own path).
 refs -h
 -- exit 1
 0
--- stdout 3409
+-- stdout 3567
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -8910,6 +8938,7 @@ Flags:
   --in <scope>  only files under this path
   --ballot      number the uses, so you can pick some by number
   --in-loop     only uses inside a loop or iterating block (N+1 hunting)
+  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
   --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -8931,6 +8960,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
@@ -8972,7 +9002,7 @@ Symlinked files are skipped (their target is listed under its own path).
 grep -h
 -- exit 1
 0
--- stdout 2952
+-- stdout 3028
 # rnav help search — files and refs
 
 ```
@@ -8992,6 +9022,7 @@ rnav refs <Symbol>                   # code occurrences, role-tagged def/decl/ca
 rnav refs <Symbol> --in <scope>      # only hits under a file or directory
 rnav refs <file>:<Symbol>            # checks <Symbol> is defined in <file>; hits stay lexical
 rnav refs <Symbol> --ballot          # the vote wire format
+rnav refs <Symbol> --syntax          # JSON with per-candidate syntax hints
 ```
 
 Both take `--json` for scripts: one JSON object with a `"schema"` version,
