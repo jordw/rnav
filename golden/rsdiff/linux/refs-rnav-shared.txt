@@ -1654,7 +1654,7 @@ t: 51 code candidates — 0 def, 0 call, 51 ref (46 in tests, 0 in views); filte
 scripts/classify-diff/README.md:10                                            ref   | Go | `go/scanner` | a regular test, `TestClassify_GoScannerDiff`, over `$GOROOT/src` (skipped if absent) |
 scripts/classify-diff/README.md:24                                            ref   kind with samples, then the files involved, and exits 1 if there are any.
 scripts/classify-diff/classify-diff.sh:35                                     ref   if [ ! -f "$cache/node_modules/typescript/lib/typescript.js" ]; then
-scripts/classify-diff/python_tokens.py:22                                     ref   if hasattr(tokenize, n)
+scripts/classify-diff/python_tokens.py:22 [FSTRING_TOKENS]                    ref   if hasattr(tokenize, n)
 scripts/classify-diff/python_tokens.py:54 [tokens] [in loop: for L53]         ref   if tok.type == getattr(tokenize, "FSTRING_START", -1):
 scripts/classify-diff/python_tokens.py:58 [tokens] [in loop: for L53]         ref   if tok.type in (tokenize.ENCODING, tokenize.ENDMARKER):
 scripts/classify-diff/python_tokens.py:71 [main]                              ref   rows = [json.loads(l) for l in f if l.strip()]

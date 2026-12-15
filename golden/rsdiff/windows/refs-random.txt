@@ -1,0 +1,104 @@
+=== list
+-- text 4497
+refs fingerprint --in .leanto-files --json
+refs case
+refs rust/crates/parsers/testdata/targeted/cs_using.cs:globa
+refs --in-loop a
+refs --in-loop last_of
+refs len
+refs ./scripts/eval/fixtures/lua-demo/app.lua:cll
+refs file
+refs any_big --json
+refs spec/Specs/Mask.lean:filtr
+refs b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20
+@scripts/eval/fixtures/csharp-method refs --json '..\cpp-hierarchy\src\Greeter.cpp:pp'
+refs a --json
+refs n
+refs h
+refs --in-loop scripts/eval/fixtures/python-classmethod/pkg/app.py:bx
+refs --in-loop cube
+refs --in-loop return
+refs --in internal/codeindex/ondemand/testdata/leanto/java qty
+refs compute --ballot
+refs php
+@rust/crates/rnav/testdata refs --in ./. Abb
+refs run
+refs compilerOptions
+refs rust/crates/rnav/testdata/winpath.golden:b
+@internal/editcore refs --in --ballot . fingerprint
+refs content_for
+refs --in ./scripts/eval/fixtures/python-classmethod/pkg scripts/eval/fixtures/python-classmethod/pkg/app.py:
+refs --in scripts/eval/fixtures/ts-cjs function
+refs rust/crates/parsers/testdata/targeted/php_heredoc_short.php: --in rust/crates/parsers/testdata/targeted
+refs go.mod:
+refs --json Foo
+refs ./scripts/eval/fixtures/c-extern/api.h:compute_doube
+@scripts/eval/fixtures/c-demo/src refs --in-loop '..\..\..\..\..\spec\Specs\Mask.lean:eactly' --ballot
+refs Exe
+refs --in ./scripts/eval/fixtures/python-classmethod/pkg scripts/eval/fixtures/python-classmethod/pkg/app.py:de
+@scripts/eval/fixtures/c-comment refs './..\..\..\..\experiments\agent\results-v5\results.jsonl:ful' --json
+refs --json --ballot Project
+refs go.mod:rna
+refs --in ./internal/codeindex/ondemand/testdata/leanto/rb internal/codeindex/ondemand/testdata/leanto/rb/Collections.rb:ele
+refs unitCents
+refs render --json
+refs spec/Specs/Mask.lean:nn
+refs Microsoft
+@scripts/eval/fixtures/cpp-hierarchy/src refs '..\..\..\..\..\rust\crates\parsers\testdata\targeted\contentfor.erb:sid'
+refs id --ballot --in .
+refs endif --ballot
+refs --json rust/crates/parsers/testdata/targeted/cs_using.cs:Zz
+@experiments/rust/src refs u32
+refs internal/editcore/.leanto-files:
+refs go.mod:jord
+refs --ballot mTests
+refs rnavcore
+refs --in internal/codeindex/ondemand/testdata/leanto/rb sumAll --json
+@scripts/eval/fixtures/python-ambig/pkg refs std --json
+refs --ballot cube
+refs --in scripts/eval/fixtures/ts-cjs scripts/eval/fixtures/ts-cjs/lib.js:functon
+refs _
+refs --json name --in-loop
+refs scripts/eval/fixtures/ts-cjs/lib.js:odule --json
+refs --in-loop scripts/eval/fixtures/csharp-record/Demo.csproj:Projet
+@scripts/eval/fixtures/python-classmethod/pkg refs add --in .
+refs x --in internal/output,scripts/eval/fixtures/cpp-operator/src
+refs bAb --in ./rust/crates/rnav/testdata
+refs scripts/eval/fixtures/c-demo/src/compute.c:
+@experiments/rust/src refs DecodeRune --in .
+@scripts/eval/fixtures/c-demo/src refs --in '..\..\java-demo\src\com\example\iface,..\..\c-shadow-param' ./compute.c:hz
+@scripts/eval/fixtures/ts-typealias/src refs '..\..\..\..\..\go.mod:githu' --ballot
+refs registry
+refs --ballot compute_double
+@spec/Specs refs ./Mask.lean:hz
+refs experiments/agent/results-v5/results.jsonl:sz --ballot
+refs Sdk
+refs type --json
+@scripts/eval/fixtures/java-multi/src/com/example/mu refs --ballot raises --in '..\..\..\..\..\lua-demo' --in-loop
+refs package --in-loop
+refs package
+@scripts/eval/fixtures/cpp-hierarchy/src refs tag
+refs rust/crates/parsers/testdata/targeted/typeeof.go.in: --in-loop
+refs rust/crates/parsers/testdata/targeted/php_heredoc_short.php:ONGLABEL
+refs ./internal/refs/classify_fuzz_test.go:tue --ballot --json
+refs internal/codeindex/ondemand/testdata/crlf/sample.kt:un
+refs internal/codeindex/ondemand/testdata/crlf/sample.kt:fn
+refs --in . a
+refs vote
+refs position --in Mask.lean
+refs internal/editcore/.leanto-files:r
+refs scripts/eval/fixtures/cpp-hierarchy/src/Greeter.cpp:h
+refs Exe --json
+refs is
+@scripts/eval/fixtures/ts-cjs refs --in lib.js lib.js:ompute
+refs Greeter --in-loop
+refs --json --in-loop rust/crates/parsers/testdata/targeted/php_heredoc_short.php:az
+refs --in-loop N
+refs render
+refs internal/refs/classify_fuzz_test.go:langBExt
+refs experiments/agent/results-v5/results.jsonl:aboe --in-loop --in experiments/agent/results-v5
+refs --json scripts/eval/fixtures/ts-paths/tsconfig.json:taget
+@scripts/eval/fixtures/lua-demo refs --in --in-loop ./. raises --json
+refs add --in scripts/eval/fixtures/python-classmethod/pkg
+
+

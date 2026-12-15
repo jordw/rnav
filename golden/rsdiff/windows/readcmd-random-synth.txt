@@ -1,0 +1,1289 @@
+=== list
+-- text 32295
+focus c/server.c
+focus c/server.c:server
+focus server
+focus c/server.c:port
+focus c/server.c:name
+focus name
+focus server:name
+focus c/server.c:server
+focus c/server.c:server
+focus c/server.c:server_t
+focus c/server.c:helper
+orient --address helper
+focus c/server.c:server_start
+focus c/server.c:MAX
+focus MAX
+orient MAX
+focus c/server.c:18
+focus c/server.c:8
+focus c/server.c:13
+focus c/server.c:17-36
+focus --pad 6 c/server.c:17-36
+focus c/server.c:MAX-name
+focus c/server.c:nosuchsymbolzz
+orient serv
+orient server --lang c
+orient server --in c
+orient server --glob 'c/*'
+orient --grep '^server' --kind struct
+orient server --ballot
+focus c/server.c:server c/server.c:MAX c/server.c:server zzNoSuchSymbol
+focus cpp/server.cpp
+@cpp focus server.cpp
+@cpp focus server.cpp:1-5
+focus cpp/server.cpp:net
+focus cpp/server.cpp:net
+focus cpp/server.cpp:Server
+focus cpp/server.cpp:ServerX
+focus cpp/server.cpp:Server
+orient Server
+focus cpp/server.cpp:close
+focus cpp/server.cpp:closeX
+focus Server:close
+focus cpp/server.cpp:port
+focus cpp/server.cpp:port_
+focus port_
+focus Server:port_
+focus cpp/server.cpp:Server
+focus cpp/server.cpp:close
+focus close
+focus cpp/server.cpp:overload
+focus ./cpp/server.cpp:overload
+focus cpp/server.cpp:overload
+focus overload
+focus net:overload
+focus net:ozverload
+focus cpp/server.cpp:helper
+focus helper
+focus cpp/server.cpp:Point
+focus cpp/server.cpp:POINT
+focus net:Point
+orient Point
+focus cpp/server.cpp:x
+focus cpp/server.cpp:zx
+orient x
+focus cpp/server.cpp:y
+focus y
+focus cpp/server.cpp:28
+focus cpp/server.cpp:14
+focus cpp/server.cpp:18
+focus cpp/server.cpp:22-25
+focus --pad 7 cpp/server.cpp:22-25
+focus cpp/server.cpp:y-overload
+focus cpp/server.cpp:999999-1000005
+orient close
+orient close --lang cpp
+orient close --in cpp
+orient close --glob '*.cpp'
+orient --grep '^close' --kind function
+orient close --ballot
+focus cpp/server.cpp:helper cpp/server.cpp:zzmissing cpp/server.cpp:net cpp/server.cpp:Server
+focus cs/Server.cs
+focus cs/Server.cs:X
+focus --pad 4 cs/Server.cs:X
+focus cs/Server.cs:Server
+focus cs/Server.cs:Port
+focus Port
+focus Server:Port
+focus Server:PortX
+focus cs/Server.cs:Server
+focus Server:Server
+focus Server:Sezrver
+focus cs/Server.cs:Close
+focus --pad 0 cs/Server.cs:Close
+orient Close
+focus cs/Server.cs:Create
+focus Server:Create
+focus cs/Server.cs:IClose
+focus IClose
+orient IClose
+focus cs/Server.cs:Close
+focus IClose:Close
+focus ./cs/Server.cs:Mode
+focus Mode
+focus cs/Server.cs:A
+focus A
+focus cs/Server.cs:B
+focus cs/Server.cs:Point
+focus X:Point
+orient Point
+focus cs/Server.cs:X
+focus cs/Server.cs:Y
+focus --pad 4 cs/Server.cs:Y
+focus cs/Server.cs:19
+focus cs/Server.cs:20
+focus cs/Server.cs:3
+focus cs/Server.cs:8-19
+focus --pad 1 cs/Server.cs:8-19
+focus cs/Server.cs:X-Server
+focus cs/Server.cs:-3
+orient M
+orient Mode --lang 'C#'
+orient Mode --in cs
+orient Mode --glob '*.cs'
+orient --grep '^Mode' --kind class
+orient Mode --ballot
+focus cs/Server.cs:B cs/Server.cs:X zzNoSuchSymbol cs/Server.cs:Close
+focus rb/show.html.erb
+focus rb/show.html.erb:content_for:sidebar
+focus rb/show.html.erb:render:x
+focus render:x
+focus rb/show.html.erb:content_for:title
+focus rb/show.html.erb:@items.each
+focus rb/show.html.erb:7
+focus rb/show.html.erb:6
+focus rb/show.html.erb:10
+focus rb/show.html.erb:7-38
+focus --pad 3 rb/show.html.erb:7-38
+focus rb/show.html.erb:content_for:sidebar-content_for:title
+focus rb/show.html.erb:
+orient con
+orient content_for:title --lang erb
+orient content_for:title --in show.html.erb
+orient content_for:title --glob '**/*.erb'
+orient --grep '^conten' --kind section
+orient content_for:title --ballot
+focus rb/show.html.erb:content_for:title rb/show.html.erb:@items.each rb/show.html.erb:render:x rb/show.html.erb:zzmissing
+focus 'sp ace/s p.go'
+focus 'sp ace/s p.go:Spaced'
+focus Spaced
+focus 'sp ace/s p.go:1'
+focus 'sp ace/s p.go:6'
+focus 'sp ace/s p.go:3'
+focus 'sp ace/s p.go:2-7'
+focus --pad 5 'sp ace/s p.go:2-7'
+focus 'sp ace/s p.go:-3'
+orient Space
+orient Spaced --lang go
+orient Spaced --in 's p.go'
+orient Spaced --glob '*.go'
+orient --grep '^Spaced' --kind function
+orient Spaced --ballot
+focus c/server.h
+focus ./c/server.h:server
+focus c/server.h:port
+focus server:port
+focus c/server.h:name
+orient --address name
+focus c/server.h:server
+focus c/server.h:server_t
+focus --pad 2 c/server.h:server_t
+focus c/server.h:helper
+focus c/server.h:server_start
+focus server_start
+focus c/server.h:MAX
+focus MAX
+focus c/server.h:17
+focus c/server.h:28
+focus c/server.h:6
+focus c/server.h:18-17
+focus --pad 2 c/server.h:18-17
+focus c/server.h:server_t-helper
+focus --pad 2 c/server.h:server_t-helper
+focus c/server.h:999999
+orient n
+orient name --lang C
+orient name --in server.h
+orient name --glob '*.h'
+orient --grep '^name' --kind field
+orient name --ballot
+focus c/server.h:server_start c/server.h:MAX c/server.h:server c/server.h:zzmissing
+focus java/Server.java
+focus java/Server.java:Server
+focus java/Server.java:Srver
+focus java/Server.java:port
+focus --pad 3 java/Server.java:port
+orient port
+focus ./java/Server.java:Server
+focus java/Server.java:close
+focus --pad 4 java/Server.java:close
+focus java/Server.java:Inner
+focus Inner
+focus Server:Inner
+focus java/Server.java:run
+orient run
+orient --address java/Server.java:run
+focus java/Server.java:Mode
+focus java/Server.java:10
+focus java/Server.java:14
+focus java/Server.java:17
+focus java/Server.java:12-42
+focus --pad 6 java/Server.java:12-42
+focus java/Server.java:Server-Mode
+focus java/Server.java.missing:x
+orient Ser
+orient Server --lang java
+orient Server --in Server.java
+orient Server --glob '**/*.java'
+orient --grep '^Server' --kind method
+orient Server --ballot
+focus java/Server.java:Mode java/Server.java:run java/Server.java:Inner java/Server.java:zzmissing
+focus js/util.js
+focus js/util.js:Util
+focus Util
+focus js/util.js:constructor
+focus js/util.js:run
+focus Util:run
+focus Util:RUN
+focus js/util.js:helper
+focus js/util.js:12
+focus js/util.js:12
+focus js/util.js:2
+focus js/util.js:4-16
+focus --pad 5 js/util.js:4-16
+focus js/util.js:Util-constructor
+focus js/util.js:5-2
+orient hel
+orient helper --lang javascript
+orient helper --in js
+orient helper --glob '*.js'
+orient --grep '^helper' --kind function
+orient helper --ballot
+focus js/util.js:Util js/util.js:constructor js/util.js:run js/util.js:3-6
+focus kt/Server.kt
+@kt focus Server.kt
+@kt focus Server.kt:1-5
+focus kt/Server.kt:Server
+focus kt/Server.kt:SERVER
+orient Server
+focus kt/Server.kt:port
+focus kt/Server.kt:3
+orient port
+focus kt/Server.kt:close
+focus kt/Server.kt:4
+focus kt/Server.kt:Companion
+focus --pad 0 kt/Server.kt:Companion
+focus kt/Server.kt:create
+focus create
+focus Companion:create
+focus kt/Server.kt:Registry
+focus kt/Server.kt:10
+focus kt/Server.kt:register
+focus Registry:register
+focus kt/Server.kt:helper
+focus kt/Server.kt:14
+focus kt/Server.kt:Point
+focus Point
+focus kt/Server.kt:x
+focus Point:x
+focus kt/Server.kt:y
+focus kt/Server.kt:16
+focus Point:y
+orient y
+focus kt/Server.kt:3
+focus kt/Server.kt:4
+focus kt/Server.kt:8
+focus kt/Server.kt:13-30
+focus --pad 8 kt/Server.kt:13-30
+focus kt/Server.kt:port-close
+focus --pad 2 kt/Server.kt:port-close
+focus kt/Server.kt:nosuchsymbolzz
+orient Se
+orient Server --lang kotlin
+orient Server --in kt
+orient Server --glob '**/*.kt'
+orient --grep '^Server' --kind class
+orient Server --ballot
+focus kt/Server.kt:Point kt/Server.kt:x kt/Server.kt:3-6 kt/Server.kt:helper
+focus lua/mod.lua
+@lua focus mod.lua
+@lua focus mod.lua:1-5
+focus lua/mod.lua:start
+focus start
+focus lua/mod.lua:close
+focus close
+focus lua/mod.lua:helper
+focus lua/mod.lua:3
+focus lua/mod.lua:2
+focus lua/mod.lua:1
+focus lua/mod.lua:13-10
+focus --pad 8 lua/mod.lua:13-10
+focus lua/mod.lua:close-helper
+focus lua/mod.lua:-3
+orient star
+orient start --lang lua
+orient start --in lua
+orient start --glob 'lua/*'
+orient --grep '^start' --kind function
+orient start --ballot
+focus lua/mod.lua:start lua/mod.lua:helper lua/mod.lua:close lua/mod.lua:zzmissing
+focus php/Server.php
+focus php/Server.php:Server
+focus --pad 0 php/Server.php:Server
+focus ./php/Server.php:port
+focus port
+orient port
+focus php/Server.php:__construct
+focus __construct
+focus php/Server.php:close
+focus php/Server.php:11
+focus ../rsyn/php/Server.php:create
+focus php/Server.php:Closer
+focus Closer
+focus php/Server.php:close
+focus php/Server.php:16
+focus php/Server.php:Helper
+focus --pad 0 php/Server.php:Helper
+focus php/Server.php:help
+focus help
+focus Helper:help
+focus ./php/Server.php:helper
+focus php/Server.php:23
+focus php/Server.php:15
+focus php/Server.php:1
+focus php/Server.php:17-31
+focus --pad 2 php/Server.php:17-31
+focus php/Server.php:create-Closer
+focus --pad 2 php/Server.php:create-Closer
+focus php/Server.php:0
+orient c
+orient close --lang PHP
+orient close --in Server.php
+orient close --glob '**/*.php'
+orient --grep '^close' --kind method
+orient close --ballot
+focus php/Server.php:3-6 php/Server.php:__construct php/Server.php:create php/Server.php:close
+focus 'odd/􏽁dir/􏿿.py'
+focus 'odd/􏽁dir/􏿿.py:4'
+focus 'odd/􏽁dir/􏿿.py:9'
+focus 'odd/􏽁dir/􏿿.py:9'
+focus 'odd/􏽁dir/􏿿.py:4-22'
+focus --pad 6 'odd/􏽁dir/􏿿.py:4-22'
+focus 'odd/􏽁dir/􏿿.py:999999-1000005'
+focus rb/server.rb
+focus rb/server.rb:Net
+focus Net
+focus rb/server.rb:Server
+focus rb/server.rb:port
+focus port
+focus Server:port
+orient port
+focus ./rb/server.rb:initialize
+focus rb/server.rb:close
+focus rb/server.rb:create
+focus --pad 0 rb/server.rb:create
+focus Server:create
+focus rb/server.rb:helper
+focus Net:helper
+orient helper
+orient helper --kind bogus
+focus rb/server.rb:9
+focus rb/server.rb:26
+focus rb/server.rb:8
+focus rb/server.rb:19-37
+focus --pad 6 rb/server.rb:19-37
+focus rb/server.rb:helper-create
+focus rb/server.rb:-3
+orient initialize
+orient initialize --lang ruby
+orient initialize --in server.rb
+orient initialize --glob 'rb/*'
+orient --grep '^initia' --kind method
+orient initialize --ballot
+focus rb/server.rb:close zzNoSuchSymbol rb/server.rb:Server rb/server.rb:Net
+focus rs/lib.rs
+focus rs/lib.rs:Server
+focus Server
+focus rs/lib.rs:Server
+focus rs/lib.rs:new
+focus Server:new
+focus Server:newX
+focus rs/lib.rs:close
+focus rs/lib.rs:closeX
+focus rs/lib.rs:Close
+focus rs/lib.rs:close
+focus rs/lib.rs:Kind
+focus rs/lib.rs:helper
+orient helper
+focus rs/lib.rs:m
+focus --pad 5 rs/lib.rs:m
+focus rs/lib.rs:17
+focus rs/lib.rs:24
+focus rs/lib.rs:11
+focus rs/lib.rs:18-56
+focus --pad 5 rs/lib.rs:18-56
+focus rs/lib.rs:m-Kind
+focus rs/lib.rs:999999-1000005
+orient Kin
+orient Kind --lang Rust
+orient Kind --in lib.rs
+orient Kind --glob '**/*.rs'
+orient --grep '^Kind' --kind type
+orient Kind --ballot
+focus rs/lib.rs:new rs/lib.rs:3-6 rs/lib.rs:helper rs/lib.rs:Close
+focus scala/Server.scala
+focus scala/Server.scala:Server
+focus Server
+orient --address scala/Server.scala:Server
+focus scala/Server.scala:close
+focus scala/Server.scala:start
+focus scala/Server.scala:5
+focus Server:start
+focus scala/Server.scala:Server
+focus scala/Server.scala:server
+orient --address Server
+focus scala/Server.scala:apply
+focus scala/Server.scala:9
+focus Server:apply
+focus scala/Server.scala:Closer
+focus scala/Server.scala:12
+focus scala/Server.scala:close
+focus scala/Server.scala:Point
+focus Point
+focus scala/Server.scala:4
+focus scala/Server.scala:13
+focus scala/Server.scala:21
+focus scala/Server.scala:6-3
+focus --pad 2 scala/Server.scala:6-3
+focus scala/Server.scala:close-apply
+focus scala/Server.scala:0
+orient Serve
+orient Server --lang scala
+orient Server --in Server.scala
+orient Server --glob '**/*.scala'
+orient --grep '^Server' --kind class
+orient Server --ballot
+focus scala/Server.scala:Server scala/Server.scala:Closer scala/Server.scala:Point scala/Server.scala:3-6
+focus swift/Server.swift
+focus swift/Server.swift:Server
+focus Server
+orient --address Server
+focus swift/Server.swift:port
+focus port
+focus Server:port
+focus swift/Server.swift:init
+focus Server:init
+focus swift/Server.swift:close
+focus swift/Server.swift:Server
+focus Server
+focus ./swift/Server.swift:start
+focus swift/Server.swift:Closer
+focus swift/Server.swift:17
+focus swift/Server.swift:close
+focus Closer:close
+focus Closer:close
+focus swift/Server.swift:Point
+focus swift/Server.swift:x
+focus --pad 1 swift/Server.swift:x
+focus Point:x
+focus swift/Server.swift:helper
+focus swift/Server.swift:17
+focus swift/Server.swift:23
+focus swift/Server.swift:5
+focus swift/Server.swift:21-31
+focus --pad 6 swift/Server.swift:21-31
+focus swift/Server.swift:x-close
+focus swift/Server.swift:999999
+orient in
+orient init --lang swift
+orient init --in Server.swift
+orient init --glob '*.swift'
+orient --grep '^init' --kind method
+orient init --ballot
+focus swift/Server.swift:port swift/Server.swift:3-6 swift/Server.swift:Point swift/Server.swift:Server
+focus ts/app.ts
+focus ts/app.ts:Props
+focus ts/app.ts:App
+focus ts/app.ts:render
+focus App:render
+focus ts/app.ts:create
+focus App:create
+focus ts/app.ts:main
+focus main
+focus ts/app.ts:arrow
+focus ts/app.ts:17
+focus ts/app.ts:Alias
+focus Alias
+focus ts/app.ts:overload
+focus ts/app.ts:overload
+focus overload
+focus ts/app.ts:overload
+focus ts/app.ts:5
+focus ts/app.ts:2
+focus ts/app.ts:20
+focus ts/app.ts:17-21
+focus --pad 3 ts/app.ts:17-21
+focus ts/app.ts:create-overload
+focus ts/app.ts:-3
+orient o
+orient overload --lang TypeScript
+orient overload --in app.ts
+orient overload --glob 'ts/*'
+orient --grep '^overlo' --kind function
+orient overload --ballot
+focus ts/app.ts:main ts/app.ts:overload ts/app.ts:overload ts/app.ts:zzmissing
+focus yml/config.yaml
+@yml focus config.yaml
+@yml focus config.yaml:1-5
+focus yml/config.yaml:version
+focus yml/config.yaml:server
+orient server
+focus yml/config.yaml:server.port
+focus yml/config.yaml:server.name
+focus yml/config.yaml:7
+focus yml/config.yaml:8
+focus yml/config.yaml:7
+focus yml/config.yaml:1-36
+focus --pad 3 yml/config.yaml:1-36
+focus yml/config.yaml:server.port-server
+focus yml/config.yaml:nosuchsymbolzz
+orient versi
+orient version --lang YAML
+orient version --in yml
+orient version --glob 'yml/*'
+orient --grep '^versio' --kind key
+orient version --ballot
+focus yml/config.yaml:server yml/config.yaml:server.name yml/config.yaml:version yml/config.yaml:zzmissing
+focus yml/deploy.yml
+focus yml/deploy.yml:name
+focus yml/deploy.yml:on
+focus on
+orient on --kind key
+focus yml/deploy.yml:on.push
+focus yml/deploy.yml:on.push.branches
+focus yml/deploy.yml:jobs
+orient jobs
+focus yml/deploy.yml:jobs.build
+focus jobs.build
+focus yml/deploy.yml:jobs.build.runs-on
+focus yml/deploy.yml:jobs.build.steps
+focus yml/deploy.yml:8
+focus 'yml/deploy.yml:jobs.build.steps[Verify rollout]'
+focus 'yml/deploy.yml:jobs.build.steps[Quoted '"'"'step'"'"']'
+focus yml/deploy.yml:jobs.deploy
+focus yml/deploy.yml:jobs.deploy.needs
+focus yml/deploy.yml:15
+focus yml/deploy.yml:jobs.deploy.steps
+focus jobs.deploy.steps
+focus 'yml/deploy.yml:jobs.deploy.steps[Verify rollout]'
+focus yml/deploy.yml:4
+focus yml/deploy.yml:19
+focus yml/deploy.yml:16
+focus yml/deploy.yml:9-14
+focus --pad 3 yml/deploy.yml:9-14
+focus yml/deploy.yml:1-
+orient o
+orient on --lang yaml
+orient on --in yml
+orient on --glob '*.yml'
+orient --grep '^on' --kind key
+orient on --ballot
+focus yml/deploy.yml:jobs.build.steps yml/deploy.yml:jobs.deploy.steps yml/deploy.yml:zzmissing yml/deploy.yml:jobs.build.runs-on
+focus zig/main.zig
+focus zig/main.zig:std
+focus --pad 3 zig/main.zig:std
+focus zig/main.zig:Server
+orient Server --kind STRUCT
+focus zig/main.zig:init
+focus Server:init
+focus zig/main.zig:close
+focus zig/main.zig:helper
+focus zig/main.zig:helper
+orient helper
+focus zig/main.zig:18
+focus zig/main.zig:4
+focus zig/main.zig:21
+focus zig/main.zig:16-15
+focus --pad 4 zig/main.zig:16-15
+focus zig/main.zig:std-helper
+focus zig/main.zig:-3
+orient clo
+orient close --lang zig
+orient close --in main.zig
+orient close --glob '*.zig'
+orient --grep '^close' --kind method
+orient close --ballot
+focus zig/main.zig:helper zig/main.zig:Server zig/main.zig:init zig/main.zig:3-6
+focus 'go/[x].go'
+focus 'go/[x].go:Bracketed'
+focus 'go/[x].go:3'
+focus 'go/[x].go:5'
+focus 'go/[x].go:5'
+focus 'go/[x].go:2-38'
+focus --pad 2 'go/[x].go:2-38'
+focus 'go/[x].go:+4'
+orient Bra
+orient Bracketed --lang go
+orient Bracketed --in '[x].go'
+orient Bracketed --glob '**/*.go'
+orient --grep '^Bracke' --kind function
+orient Bracketed --ballot
+focus js/min.js
+focus js/min.js:m2315
+orient --address min.js:m2315
+focus js/min.js:m1914
+focus js/min.js:m54
+focus --pad 1 js/min.js:m54
+focus js/min.js:m609
+focus js/min.js:m532
+focus js/min.js:m1034
+focus m1034
+orient --address m1034
+focus js/min.js:m924
+focus js/min.js:m803
+focus m803
+focus js/min.js:m287
+focus js/min.js:1
+focus js/min.js:m2372
+orient --address m2372
+focus js/min.js:m2200
+focus js/min.js:1
+focus js/min.js:m2532
+focus m2532
+focus js/min.js:m811
+focus m811
+focus js/min.js:m2223
+focus m2223
+focus js/min.js:m1757
+focus --pad 0 js/min.js:m1757
+focus js/min.js:m2932
+orient m2932 --kind function
+focus js/min.js:m981
+focus js/min.js:1
+focus js/min.js:m2364
+focus js/min.js:1
+focus js/min.js:m569
+focus js/min.js:m2267
+focus m2267
+focus js/min.js:m1885
+focus js/min.js:m1601
+orient m1601
+orient --address js/min.js:m1601
+focus js/min.js:m2913
+focus js/min.js:1
+focus js/min.js:m801
+focus js/min.js:m337
+focus m337
+focus js/min.js:m2560
+focus m2560
+orient m2560
+focus js/min.js:m315
+orient --address m315
+focus js/min.js:m626
+focus m626
+focus js/min.js:m2732
+orient m2732
+focus js/min.js:m234
+focus js/min.js:1
+focus js/min.js:m122
+focus m122
+orient m122 --kind function
+focus js/min.js:m1659
+focus m1659
+focus js/min.js:m1566
+orient m1566
+focus ./js/min.js:m1708
+focus js/min.js:m2794
+focus js/min.js:m562
+focus m562
+focus js/min.js:m2419
+focus js/min.js:zm2419
+focus js/min.js:m2443
+focus m2443
+orient m2443 --kind bogus
+orient --address js/min.js:m2443
+focus js/min.js:m528
+focus m528
+focus js/min.js:m2754
+focus js/min.js:m2204
+focus --pad 5 js/min.js:m2204
+orient m2204
+focus js/min.js:m2236
+focus js/min.js:m302
+focus js/min.js:m987
+focus js/min.js:m1562
+focus js/min.js:m570
+focus js/min.js:m1169
+focus js/min.js:m828
+focus --pad 3 js/min.js:m828
+focus js/min.js:m2709
+focus m2709
+focus js/min.js:m2943
+focus js/min.js:m1625
+focus js/min.js:1
+focus ./js/min.js:m1460
+orient --address js/min.js:m1460
+focus js/min.js:m729
+orient m729 --kind function
+focus js/min.js:m921
+orient m921
+focus js/min.js:m1218
+focus --pad 0 js/min.js:m1218
+focus js/min.js:m2904
+focus js/min.js:m588
+focus js/min.js:m1423
+focus js/min.js:m2014
+focus js/min.js:1
+focus js/min.js:m2191
+orient m2191
+focus js/min.js:4
+focus js/min.js:2
+focus js/min.js:6
+focus js/min.js:1--1
+focus --pad 6 js/min.js:1--1
+focus js/min.js:m1788-m2267
+focus js/min.js:999999-1000005
+orient m20
+orient m2004 --lang javascript
+orient m2004 --in js
+orient m2004 --glob 'js/*'
+orient --grep '^m2004' --kind function
+orient m2004 --ballot
+focus js/min.js:m2644 js/min.js:m1196 zzNoSuchSymbol js/min.js:m2243
+focus ./py/models.py
+focus py/models.py:Model
+focus py/models.py:ModelX
+focus py/models.py:save
+focus --pad 2 py/models.py:save
+orient save
+focus py/models.py:load
+focus --pad 0 py/models.py:load
+orient load
+orient load --kind method
+focus py/models.py:name
+focus name
+focus Model:name
+focus Model:nazme
+focus py/models.py:helper
+focus --pad 4 py/models.py:helper
+focus py/models.py:Model2
+focus py/models.py:save
+focus py/models.py:25
+focus Model2:save
+focus Model2:saveX
+focus py/models.py:7
+focus py/models.py:4
+focus py/models.py:21
+focus py/models.py:24-30
+focus --pad 2 py/models.py:24-30
+focus py/models.py:save-name
+focus --pad 2 py/models.py:save-name
+focus py/models.py:0
+orient Mod
+orient Model2 --lang python
+orient Model2 --in models.py
+orient Model2 --glob '*.py'
+orient --grep '^Model2' --kind class
+orient Model2 --ballot
+focus py/models.py:helper py/models.py:zzmissing py/models.py:Model py/models.py:name
+focus go/server.go
+@go focus server.go
+@go focus server.go:1-5
+focus go/server.go:Server
+orient Server
+focus go/server.go:Serve
+focus --pad 2 go/server.go:Serve
+focus go/server.go:Handler
+focus go/server.go:Close
+focus go/server.go:Start
+focus go/server.go:NewServer
+focus NewServer
+focus go/server.go:helper
+focus go/server.go:Version
+focus --pad 3 go/server.go:Version
+focus go/server.go:Default
+focus Default
+focus go/server.go:10
+focus go/server.go:9
+focus go/server.go:11
+focus go/server.go:6-42
+focus --pad 5 go/server.go:6-42
+focus go/server.go:Close-NewServer
+focus go/server.go:5-2
+orient Star
+orient Start --lang go
+orient Start --in server.go
+orient Start --glob '*.go'
+orient --grep '^Start' --kind method
+orient Start --ballot
+focus go/server.go:helper go/server.go:Handler zzNoSuchSymbol go/server.go:Start
+focus go/long.go
+focus go/long.go:G79
+focus go/long.go:385
+focus go/long.go:G16
+focus G16
+focus ./go/long.go:G46
+focus go/long.go:352
+focus go/long.go:G121
+focus go/long.go:G135
+orient G135 --kind function
+focus go/long.go:G7
+focus go/long.go:G10
+focus go/long.go:G48
+focus --pad 4 go/long.go:G48
+orient G48
+focus go/long.go:G90
+focus go/long.go:G92
+focus G92
+focus go/long.go:G128
+focus go/long.go:434
+orient G128
+focus go/long.go:G89
+focus go/long.go:395
+focus go/long.go:G127
+focus go/long.go:G127
+focus go/long.go:G94
+focus go/long.go:400
+focus go/long.go:G86
+focus G86
+orient --address long.go:G86
+focus go/long.go:G29
+orient G29
+focus go/long.go:G148
+focus ./go/long.go:G95
+focus go/long.go:G145
+focus G145
+focus go/long.go:G68
+focus go/long.go:G52
+focus G52
+focus go/long.go:G14
+orient --address G14
+focus go/long.go:G62
+focus go/long.go:G76
+focus go/long.go:Gz76
+focus go/long.go:G82
+focus go/long.go:G71
+focus go/long.go:G50
+focus go/long.go:G30
+focus --pad 3 go/long.go:G30
+focus go/long.go:G45
+focus go/long.go:351
+focus ../rsyn/go/long.go:G97
+orient G97
+focus go/long.go:G5
+focus go/long.go:311
+orient G5 --kind FUNCTION
+focus go/long.go:G28
+focus go/long.go:Gz28
+focus go/long.go:G36
+focus go/long.go:G88
+focus G88
+focus go/long.go:G125
+focus G125
+focus go/long.go:Long
+focus Long
+focus go/long.go:G24
+focus go/long.go:zG24
+focus go/long.go:G11
+focus go/long.go:G149
+focus G149
+orient G149
+focus go/long.go:G27
+focus --pad 0 go/long.go:G27
+focus go/long.go:G134
+focus go/long.go:G63
+focus G63
+focus go/long.go:G33
+focus go/long.go:G17
+focus go/long.go:G19
+focus go/long.go:G119
+orient G119
+focus ../rsyn/go/long.go:G8
+focus go/long.go:314
+orient G8
+focus go/long.go:G38
+focus go/long.go:G72
+focus --pad 5 go/long.go:G72
+orient --address long.go:G72
+focus go/long.go:G64
+focus go/long.go:G101
+focus G101
+focus go/long.go:G131
+focus go/long.go:437
+focus go/long.go:G75
+focus go/long.go:G99
+focus go/long.go:405
+focus go/long.go:G54
+focus go/long.go:G55
+orient G55
+focus go/long.go:G73
+focus --pad 5 go/long.go:G73
+focus go/long.go:G100
+focus G100
+focus go/long.go:G59
+focus G59
+focus go/long.go:G22
+focus G22
+focus go/long.go:244
+focus go/long.go:16
+focus go/long.go:271
+focus go/long.go:237-246
+focus --pad 4 go/long.go:237-246
+focus go/long.go:G51-G0
+focus go/long.go:-3
+orient G9
+orient G9 --lang go
+orient G9 --in go
+orient G9 --glob '*.go'
+orient --grep '^G9' --kind function
+orient G9 --ballot
+focus go/long.go:G26 go/long.go:G27 go/long.go:zzmissing go/long.go:G101
+focus 'go/ab.go'
+focus 'go/ab.go:9'
+focus 'go/ab.go:8'
+focus 'go/ab.go:5'
+focus 'go/ab.go:2-26'
+focus --pad 6 'go/ab.go:2-26'
+focus 'go/ab.go:+4'
+focus go/link.go
+focus go/link.go:Server
+focus go/link.go:Serve
+focus Serve
+focus go/link.go:Handler
+focus Handler
+orient --address go/link.go:Handler
+focus go/link.go:Close
+focus go/link.go:Start
+orient Start
+focus go/link.go:NewServer
+focus go/link.go:helper
+focus go/link.go:28
+orient helper --kind FUNCTION
+focus ./go/link.go:Version
+focus go/link.go:Default
+focus Default
+focus go/link.go:26
+focus go/link.go:35
+focus go/link.go:27
+focus go/link.go:16-46
+focus --pad 7 go/link.go:16-46
+focus go/link.go:Version-NewServer
+focus go/link.go:999999
+orient Close
+orient Close --lang go
+orient Close --in link.go
+orient Close --glob '*.go'
+orient --grep '^Close' --kind method
+orient Close --ballot
+focus go/link.go:Serve go/link.go:zzmissing go/link.go:NewServer go/link.go:Server
+focus go/hundred.go
+focus ./go/hundred.go:F0
+focus go/hundred.go:3
+focus ../rsyn/go/hundred.go:F1
+focus go/hundred.go:6
+focus ./go/hundred.go:F2
+focus go/hundred.go:F3
+focus go/hundred.go:F4
+focus go/hundred.go:F5
+focus go/hundred.go:F6
+focus ./go/hundred.go:F7
+focus go/hundred.go:F8
+focus go/hundred.go:F9
+orient --address go/hundred.go:F9
+focus go/hundred.go:F10
+focus go/hundred.go:F11
+focus ./go/hundred.go:F12
+focus --pad 4 go/hundred.go:F12
+focus go/hundred.go:F13
+focus go/hundred.go:F14
+focus go/hundred.go:F15
+focus F15
+orient F15
+orient F15 --kind function
+focus go/hundred.go:F16
+focus go/hundred.go:F17
+focus go/hundred.go:F18
+focus F18
+focus go/hundred.go:F19
+focus ../rsyn/go/hundred.go:F20
+focus F20
+focus go/hundred.go:F21
+focus go/hundred.go:F22
+focus F22
+focus ../rsyn/go/hundred.go:F23
+focus go/hundred.go:72
+focus go/hundred.go:F24
+focus go/hundred.go:F25
+focus go/hundred.go:F26
+focus go/hundred.go:F27
+orient --address F27
+focus go/hundred.go:F28
+focus go/hundred.go:F29
+focus F29
+focus go/hundred.go:F30
+focus go/hundred.go:F31
+focus go/hundred.go:96
+focus go/hundred.go:19
+focus go/hundred.go:55
+focus go/hundred.go:17
+focus go/hundred.go:8-23
+focus --pad 7 go/hundred.go:8-23
+focus go/hundred.go:F27-F6
+focus --pad 2 go/hundred.go:F27-F6
+focus go/hundred.go:-3
+orient F30
+orient F30 --lang go
+orient F30 --in hundred.go
+orient F30 --glob '**/*.go'
+orient --grep '^F30' --kind function
+orient F30 --ballot
+focus go/hundred.go:F6 go/hundred.go:F20 go/hundred.go:3-6 go/hundred.go:F9
+focus go/sub/sub.go
+@go/sub focus sub.go
+@go/sub focus sub.go:1-5
+focus go/sub/sub.go:Close
+focus go/sub/sub.go:Server
+orient --address sub.go:Server
+focus go/sub/sub.go:3
+focus go/sub/sub.go:9
+focus go/sub/sub.go:7
+focus go/sub/sub.go:4-15
+focus --pad 1 go/sub/sub.go:4-15
+focus go/sub/sub.go:Server-Close
+focus go/sub/sub.go:999999
+orient C
+orient Close --lang go
+orient Close --in sub.go
+orient Close --glob '*.go'
+orient --grep '^Close' --kind function
+orient Close --ballot
+focus go/client.go
+@go focus client.go
+@go focus client.go:1-5
+focus go/client.go:Client
+focus Client
+focus go/client.go:Close
+focus go/client.go:Clzose
+focus go/client.go:NewServer2
+focus NewServer2
+focus go/client.go:FileHash
+focus --pad 2 go/client.go:FileHash
+focus ./go/client.go:fileHash
+focus go/client.go:fileHashX
+focus go/client.go:Start
+focus Start
+focus go/client.go:3
+focus go/client.go:11
+focus go/client.go:13
+focus go/client.go:12-22
+focus --pad 3 go/client.go:12-22
+focus go/client.go:Client-FileHash
+focus --pad 2 go/client.go:Client-FileHash
+focus go/client.go:999999
+orient Sta
+orient Start --lang go
+orient Start --in go
+orient Start --glob 'go/*'
+orient --grep '^Start' --kind function
+orient Start --ballot
+focus go/client.go:Start go/client.go:NewServer2 go/client.go:zzmissing go/client.go:FileHash
+focus ../rsyn/go/nonl.go
+focus go/nonl.go:NoNewline
+focus go/nonl.go:nonewline
+orient NoNewline
+focus go/nonl.go:9
+focus go/nonl.go:2
+focus go/nonl.go:4
+focus go/nonl.go:1-13
+focus --pad 5 go/nonl.go:1-13
+focus go/nonl.go:
+orient NoNew
+orient NoNewline --lang go
+orient NoNewline --in nonl.go
+orient NoNewline --glob '**/*.go'
+orient --grep '^NoNewl' --kind function
+orient NoNewline --ballot
+focus go/empty.go
+@go focus empty.go
+@go focus empty.go:1-5
+focus go/empty.go:1
+focus go/empty.go:6
+focus go/empty.go:4
+focus go/empty.go:1-11
+focus --pad 2 go/empty.go:1-11
+focus go/empty.go:+4
+focus go/untracked.go
+focus go/untracked.go:Untracked
+focus go/untracked.go:1
+focus go/untracked.go:8
+focus go/untracked.go:1
+focus go/untracked.go:2-29
+focus --pad 3 go/untracked.go:2-29
+focus go/untracked.go:999999-1000005
+orient Untr
+orient Untracked --lang go
+orient Untracked --in go
+orient Untracked --glob '*.go'
+orient --grep '^Untrac' --kind function
+orient Untracked --ballot
+focus ./odd/plain.go
+@odd focus plain.go
+@odd focus plain.go:1-5
+focus odd/plain.go:ZzOdd
+focus ZzOdd
+orient --address odd/plain.go:ZzOdd
+focus odd/plain.go:ZzOddCaller
+focus odd/plain.go:15
+focus odd/plain.go:9
+focus odd/plain.go:3
+focus odd/plain.go:3-30
+focus --pad 7 odd/plain.go:3-30
+focus odd/plain.go:ZzOdd-ZzOddCaller
+focus odd/plain.go:999999-1000005
+orient ZzO
+orient ZzOdd --lang go
+orient ZzOdd --in odd
+orient ZzOdd --glob '*.go'
+orient --grep '^ZzOdd' --kind function
+orient ZzOdd --ballot
+focus go/latin1.go
+@go focus latin1.go
+@go focus latin1.go:1-5
+focus go/latin1.go:Latin
+focus 'go/latin1.go:été'
+focus 'été'
+focus 'go/latin1.go:Kâªelvin'
+focus 'Kâªelvin'
+focus 'go/latin1.go:Å¿ort'
+focus go/latin1.go:6
+focus go/latin1.go:8
+focus go/latin1.go:3
+focus go/latin1.go:4-31
+focus --pad 3 go/latin1.go:4-31
+focus 'go/latin1.go:Latin-Kâªelvin'
+focus go/latin1.go:-3
+orient La
+orient Latin --lang go
+orient Latin --in go
+orient Latin --glob '*.go'
+orient --grep '^Latin' --kind function
+orient Latin --ballot
+focus 'go/latin1.go:Å¿ort' go/latin1.go:3-6 'go/latin1.go:été' go/latin1.go:Latin
+focus go/crlf.go
+focus go/crlf.go:Crlf
+focus go/crlf.go:CrT
+focus go/crlf.go:CrzT
+focus go/crlf.go:M
+focus --pad 3 go/crlf.go:M
+focus go/crlf.go:13
+focus go/crlf.go:4
+focus go/crlf.go:6
+focus go/crlf.go:11-46
+focus --pad 6 go/crlf.go:11-46
+focus go/crlf.go:Crlf-M
+focus go/crlf.go:nosuchsymbolzz
+orient C
+orient CrT --lang go
+orient CrT --in crlf.go
+orient CrT --glob '*.go'
+orient --grep '^CrT' --kind struct
+orient CrT --ballot
+focus go/crlf.go:M go/crlf.go:Crlf go/crlf.go:3-6 go/crlf.go:CrT
+focus go/hundred1.go
+focus ./go/hundred1.go:F0
+focus go/hundred1.go:F1
+focus go/hundred1.go:6
+focus go/hundred1.go:F2
+focus F2
+focus go/hundred1.go:F3
+focus --pad 4 go/hundred1.go:F3
+focus go/hundred1.go:F4
+focus go/hundred1.go:15
+focus go/hundred1.go:F5
+focus go/hundred1.go:F5
+focus ../rsyn/go/hundred1.go:F6
+focus --pad 2 go/hundred1.go:F6
+focus go/hundred1.go:F7
+focus F7
+focus go/hundred1.go:F8
+orient F8 --kind FUNCTION
+focus go/hundred1.go:F9
+focus F9
+orient --address hundred1.go:F9
+focus go/hundred1.go:F10
+orient F10
+focus go/hundred1.go:F11
+orient --address hundred1.go:F11
+focus go/hundred1.go:F12
+focus go/hundred1.go:39
+focus ./go/hundred1.go:F13
+focus go/hundred1.go:f13
+focus go/hundred1.go:F14
+focus go/hundred1.go:F15
+focus --pad 2 go/hundred1.go:F15
+focus go/hundred1.go:F16
+focus F16
+focus go/hundred1.go:F17
+focus --pad 5 go/hundred1.go:F17
+orient F17
+focus go/hundred1.go:F18
+focus go/hundred1.go:F19
+focus F19
+orient F19
+focus go/hundred1.go:F20
+orient F20 --kind function
+focus go/hundred1.go:F21
+focus go/hundred1.go:F22
+focus go/hundred1.go:F23
+focus go/hundred1.go:72
+focus go/hundred1.go:F24
+focus go/hundred1.go:75
+focus go/hundred1.go:F25
+orient F25
+focus go/hundred1.go:F26
+focus go/hundred1.go:F27
+focus F27
+focus go/hundred1.go:F28
+focus go/hundred1.go:F29
+focus go/hundred1.go:90
+orient --address F29
+focus ./go/hundred1.go:F30
+focus F30
+focus go/hundred1.go:F31
+focus go/hundred1.go:76
+focus go/hundred1.go:79
+focus go/hundred1.go:8
+focus go/hundred1.go:100-105
+focus --pad 8 go/hundred1.go:100-105
+focus go/hundred1.go:F11-F5
+focus --pad 2 go/hundred1.go:F11-F5
+focus go/hundred1.go:0
+orient F1
+orient F11 --lang go
+orient F11 --in go
+orient F11 --glob 'go/*'
+orient --grep '^F11' --kind function
+orient F11 --ballot
+focus go/hundred1.go:F29 go/hundred1.go:F25 go/hundred1.go:3-6 go/hundred1.go:F17
+focus noise/n10.txt
+@noise focus n10.txt
+@noise focus n10.txt:1-5
+focus noise/n10.txt:6477
+focus noise/n10.txt:7592
+focus noise/n10.txt:3956
+focus noise/n10.txt:1167-1184
+focus --pad 3 noise/n10.txt:1167-1184
+focus noise/n10.txt:nosuchsymbolzz
+focus ./noise/n25.txt
+focus noise/n25.txt:10443
+focus noise/n25.txt:924
+focus noise/n25.txt:4759
+focus noise/n25.txt:5653-5692
+focus --pad 1 noise/n25.txt:5653-5692
+focus noise/n25.txt:nosuchsymbolzz
+focus noise/n14.txt
+focus noise/n14.txt:12486
+focus noise/n14.txt:8727
+focus noise/n14.txt:5174
+focus noise/n14.txt:15068-15090
+focus --pad 1 noise/n14.txt:15068-15090
+focus noise/n14.txt:nosuchsymbolzz
+focus Makefile
+focus Makefile:2
+focus Makefile:7
+focus Makefile:7
+focus Makefile:3-7
+focus --pad 1 Makefile:3-7
+focus Makefile:0
+orient --in scala --kind struct
+orient --glob '**/*.rb' --in scala
+orient --in odd --kind method
+orient --glob '**/*.rb' --in odd
+orient --in cpp --kind method
+orient --glob '*.ts' --in cpp
+orient --in rs --kind struct
+orient --glob '**/*.rb' --in rs
+
+

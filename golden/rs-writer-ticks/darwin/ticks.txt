@@ -6,7 +6,7 @@
 -- trigram.idx header 60
 files=1293 trigrams=56881 symbols=8820 namekeys=4717 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -21,7 +21,7 @@ format 4 extractor 4
 -- trigram.idx header 60
 files=1293 trigrams=56881 symbols=8820 namekeys=4717 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -36,7 +36,7 @@ format 4 extractor 4
 -- trigram.idx header 60
 files=1297 trigrams=56856 symbols=8819 namekeys=4722 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -53,7 +53,7 @@ scripts/eval/fixtures/php-closure/zz_newdir_0/deeper
 -- trigram.idx header 60
 files=1301 trigrams=56855 symbols=8807 namekeys=4718 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -70,7 +70,7 @@ internal/codeindex/ondemand/testdata/leanto/rb/zz_newdir_1/deeper
 -- trigram.idx header 60
 files=1305 trigrams=56869 symbols=8802 namekeys=4725 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -87,7 +87,7 @@ ae84604d918816bdb80046b68cdab70c894580f9899d4dba1a9e2765f72481da
 -- trigram.idx header 60
 files=1309 trigrams=56799 symbols=8787 namekeys=4718 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -104,7 +104,7 @@ d2bc0f64b77429a47b9120f493b1f06b1404dbbd7e23fabf8ffea4cfbe027330
 -- trigram.idx header 60
 files=1308 trigrams=56797 symbols=8782 namekeys=4717 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -121,7 +121,7 @@ d2bc0f64b77429a47b9120f493b1f06b1404dbbd7e23fabf8ffea4cfbe027330
 -- trigram.idx header 60
 files=1308 trigrams=56797 symbols=8782 namekeys=4717 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -138,7 +138,7 @@ scripts/eval/fixtures/c-macro/zz_newdir_3/deeper
 -- trigram.idx header 60
 files=1312 trigrams=56786 symbols=8771 namekeys=4713 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -188,7 +188,7 @@ rnav: parser panic on $CORPUS/rust/crates/rnav/src/trigram.rs: injected parser p
 -- trigram.idx header 60
 files=1312 trigrams=56789 symbols=8772 namekeys=4714 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -203,7 +203,7 @@ format 4 extractor 4
 -- trigram.idx header 60
 files=1313 trigrams=56790 symbols=8773 namekeys=4715 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -218,7 +218,7 @@ f7a3ed1a090e5cbc19a3248dae48b49eb0e5d0d57a03230f7ff0be76bd0bdd28
 -- trigram.idx header 60
 files=1313 trigrams=56790 symbols=8774 namekeys=4716 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -233,7 +233,7 @@ f7a3ed1a090e5cbc19a3248dae48b49eb0e5d0d57a03230f7ff0be76bd0bdd28
 -- trigram.idx header 60
 files=1313 trigrams=56790 symbols=8774 namekeys=4716 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>
@@ -248,7 +248,7 @@ format 4 extractor 4
 -- trigram.idx header 60
 files=1312 trigrams=56789 symbols=8772 namekeys=4714 flags=1
 -- extractor-version 21
-format 4 extractor 4
+format 4 extractor 5
 
 -- trigram.dirty 6
 <none>

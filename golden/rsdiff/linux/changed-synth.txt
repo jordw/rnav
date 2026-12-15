@@ -50,7 +50,7 @@ changed in HEAD (7c0bed9 c9 delete, binary add)
 === changed-synthetic.txt:10 changed c1
 -- exit 1
 0
--- stdout 3715
+-- stdout 3746
 changed in c1 (3a0e654 c1 root)
 
 A .gitignore  +3/-0  (no symbol support)
@@ -61,7 +61,7 @@ A erb/show.html.erb  +3/-0
   + section  content_for:title    erb/show.html.erb:content_for:title
 
 A go/badÿ.go  +3/-0
-  + function	Bad		'go/badÿ.go:Bad'
+  + function  Bad    'go/badÿ.go:Bad'
 
 A go/client.go  +5/-0
   + struct  Client       go/client.go:Client
@@ -102,15 +102,15 @@ A notes.txt  +1/-0  (no symbol support)
 A odd/.gitignore  +1/-0  (no symbol support)
 
 A odd/cafÿ.go  +11/-0
-  + function	ZzOdd		'odd/cafÿ.go:ZzOdd'
+  + function  ZzOdd          'odd/cafÿ.go:ZzOdd'
   + function  ZzOddCaller    'odd/cafÿ.go:ZzOddCaller'
 
 A odd/dÿir/deeper/x.rb  +6/-0
-  + class     ZzOdd          'odd/dÿir/deeper/x.rb:ZzOdd'
-  + method	ZzOdd.ZzOddCaller		'odd/dÿir/deeper/x.rb:ZzOddCaller'
+  + class   ZzOdd                'odd/dÿir/deeper/x.rb:ZzOdd'
+  + method  ZzOdd.ZzOddCaller    'odd/dÿir/deeper/x.rb:ZzOddCaller'
 
 A odd/dÿir/inner.go  +11/-0
-  + function	ZzOdd		'odd/dÿir/inner.go:ZzOdd'
+  + function  ZzOdd          'odd/dÿir/inner.go:ZzOdd'
   + function  ZzOddCaller    'odd/dÿir/inner.go:ZzOddCaller'
 
 A odd/hiô½.txt  +2/-0  (no symbol support)
@@ -119,7 +119,7 @@ A odd/ignplain.txt  +2/-0  (no symbol support)
 
 A odd/mixô½ÿ.go  +11/-0
   + function  ZzOdd          'odd/mixô½ÿ.go:ZzOdd'
-  + function	ZzOddCaller		'odd/mixô½ÿ.go:ZzOddCaller'
+  + function  ZzOddCaller    'odd/mixô½ÿ.go:ZzOddCaller'
 
 A odd/plain.go  +11/-0
   + function  ZzOdd          odd/plain.go:ZzOdd
@@ -226,7 +226,7 @@ changed in c1 (3a0e654 c1 root)
 === changed-synthetic.txt:12 changed c2
 -- exit 1
 0
--- stdout 1562
+-- stdout 1576
 changed in c2 (6d00dc8 c2 edits, renames, delete, binary, mode, symlink)
 
 M bin/blob.bin  binary
@@ -254,12 +254,12 @@ M java/A.java  +2/-1
   ~ method  A.f  +1/-1  java/A.java:2-4
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -315,7 +315,7 @@ changed in c2 (6d00dc8 c2 edits, renames, delete, binary, mode, symlink)
 === changed-synthetic.txt:14 changed c3
 -- exit 1
 0
--- stdout 622
+-- stdout 625
 changed in c3 (d6663ab c3 move, duplicates)
 
 M go/client2.go  +4/-0
@@ -325,7 +325,7 @@ M go/server.go  +0/-4
   - function  Moved    was c3^:go/server.go:27  (moved to go/client2.go)
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A py/dup.py  +8/-0
@@ -507,7 +507,7 @@ M go/big.go  +2100/-2100
 === changed-synthetic.txt:27 changed c1..c2
 -- exit 1
 0
--- stdout 1500
+-- stdout 1514
 changed c1..c2
 
 M bin/blob.bin  binary
@@ -535,12 +535,12 @@ M java/A.java  +2/-1
   ~ method  A.f  +1/-1  java/A.java:2-4
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -570,7 +570,7 @@ M yml/ci.yml  +1/-1
 === changed-synthetic.txt:28 changed c1..c9
 -- exit 1
 0
--- stdout 2690
+-- stdout 2707
 changed c1..c9
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -614,7 +614,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was c1:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -624,12 +624,12 @@ M java/A.java  +2/-1
 A mods/sub  +1/-0  (no symbol support)
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -719,7 +719,7 @@ changed c2..c3
 === changed-synthetic.txt:31 changed c9..c1
 -- exit 1
 0
--- stdout 2658
+-- stdout 2757
 changed c9..c1
 
 D .gitmodules  +0/-3  (no symbol support)
@@ -763,52 +763,52 @@ M go/server.go  +4/-6
   - function  Added                was c9:go/server.go:27
 
 D go/weird.go  +0/-5
-  - function  Wÿx		was c9:go/weird.go:3
-  - function	Norm		was c9:go/weird.go:5
+  - function  Wÿx     was c9:go/weird.go:3
+  - function  Norm    was c9:go/weird.go:5
 
 M java/A.java  +1/-2
-  ~ method	A.f	+1/-1	java/A.java:2-4
-  - method	A.f		was c9:java/A.java:8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+  - method  A.f         was c9:java/A.java:8
 
 D mods/sub  +0/-1  (no symbol support)
 
 M odd/cafÿ.go  +1/-3
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
-  - function	ZzOddNew		was c9:odd/cafÿ.go:13
+  - function  ZzOddNew            was c9:odd/cafÿ.go:13
 
 M odd/dÿir/inner.go  +1/-3
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
-  - function  ZzOddNew    was c9:odd/dÿir/inner.go:13
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
+  - function  ZzOddNew            was c9:odd/dÿir/inner.go:13
 
 R odd/movedô½.txt -> odd/hiô½.txt  +0/-0  (no symbol support)
 
 A odd/€lead.py  +7/-0
-  + function	ZzOdd		'odd/€lead.py:ZzOdd'
-  + function	ZzOddCaller		'odd/€lead.py:ZzOddCaller'
+  + function  ZzOdd          'odd/€lead.py:ZzOdd'
+  + function  ZzOddCaller    'odd/€lead.py:ZzOddCaller'
 
 M py/app.py  +1/-1
-  ~ method	App.run	+1/-1	py/app.py:run
+  ~ method  App.run  +1/-1  py/app.py:run
 
 D py/dup.py  +0/-8
-  - class	X		was c9:py/dup.py:1
-  - method	X.same		was c9:py/dup.py:2
-  - class	Y		was c9:py/dup.py:6
-  - method	Y.same		was c9:py/dup.py:7
+  - class   X         was c9:py/dup.py:1
+  - method  X.same    was c9:py/dup.py:2
+  - class   Y         was c9:py/dup.py:6
+  - method  Y.same    was c9:py/dup.py:7
 
 M rb/model.rb  +1/-5
-  ~ method	Shop.Cart.total	+1/-1	rb/model.rb:total
-  - method	Shop.Cart.count		was c9:rb/model.rb:7
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+  - method  Shop.Cart.count         was c9:rb/model.rb:7
 
 A rename-me.txt  +1/-0  (no symbol support)
 
 M tool.sh  +0/-0  (no symbol support)
 
 M ts/util.ts  +2/-2
-  ~ function	pad	+1/-1	ts/util.ts:pad
-  ~ function	pad2	+1/-1	ts/util.ts:16-18
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
 
 M yml/ci.yml  +1/-1
-  ~ item	jobs.build.steps[Test it]	+1/-1	'yml/ci.yml:jobs.build.steps[Test it]'
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
 
 -- stderr 61
 
@@ -882,7 +882,7 @@ no changes
 === changed-synthetic.txt:35 changed c2...side
 -- exit 1
 0
--- stdout 659
+-- stdout 662
 changed c2...side
 
 M go/client2.go  +4/-0
@@ -895,7 +895,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A py/dup.py  +8/-0
@@ -965,7 +965,7 @@ no changes
 === changed-synthetic.txt:39 changed c1...
 -- exit 1
 0
--- stdout 2733
+-- stdout 2750
 changed c1...HEAD
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1009,7 +1009,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was 3a0e654:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -1019,12 +1019,12 @@ M java/A.java  +2/-1
 A mods/sub  +1/-0  (no symbol support)
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -1074,7 +1074,7 @@ no changes
 === changed-synthetic.txt:41 changed --since c1
 -- exit 1
 0
--- stdout 3042
+-- stdout 3059
 changed since c1 (working tree: includes uncommitted and untracked changes)
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1124,7 +1124,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was c1:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -1134,12 +1134,12 @@ M java/A.java  +2/-1
 A mods/sub  +1/-0  (no symbol support)
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -1214,7 +1214,7 @@ changed since c1 (working tree: includes uncommitted and untracked changes)
 === changed-synthetic.txt:43 changed --since c2 --in go
 -- exit 1
 0
--- stdout 608
+-- stdout 611
 changed since c2 (working tree: includes uncommitted and untracked changes) --in go
 
 A go/big.go  +2104/-0
@@ -1234,7 +1234,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 -- stderr 58
@@ -1245,7 +1245,7 @@ A go/weird.go  +5/-0
 === changed-synthetic.txt:44 changed --since c2 --in go/
 -- exit 1
 0
--- stdout 609
+-- stdout 612
 changed since c2 (working tree: includes uncommitted and untracked changes) --in go/
 
 A go/big.go  +2104/-0
@@ -1265,7 +1265,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 -- stderr 58
@@ -1317,7 +1317,7 @@ no changes
 === changed-synthetic.txt:48 changed --since c2 --in /
 -- exit 1
 0
--- stdout 1003
+-- stdout 1006
 changed since c2 (working tree: includes uncommitted and untracked changes) --in /
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1341,7 +1341,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A mods/sub  +1/-0  (no symbol support)
@@ -1364,7 +1364,7 @@ M rb/model.rb  +5/-1
 === changed-synthetic.txt:49 changed --since c2 --in ..
 -- exit 1
 0
--- stdout 1004
+-- stdout 1007
 changed since c2 (working tree: includes uncommitted and untracked changes) --in ..
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1388,7 +1388,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A mods/sub  +1/-0  (no symbol support)
@@ -1411,7 +1411,7 @@ M rb/model.rb  +5/-1
 === changed-synthetic.txt:50 changed --since c2 --in "$corpus/go"
 -- exit 1
 0
--- stdout 616
+-- stdout 619
 changed since c2 (working tree: includes uncommitted and untracked changes) --in $CORPUS/go
 
 A go/big.go  +2104/-0
@@ -1431,7 +1431,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 -- stderr 58
@@ -1582,7 +1582,7 @@ M go/server.go  +6/-4
 === changed-synthetic.txt:59 @go changed --since c1
 -- exit 1
 0
--- stdout 3042
+-- stdout 3059
 changed since c1 (working tree: includes uncommitted and untracked changes)
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1632,7 +1632,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was c1:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -1642,12 +1642,12 @@ M java/A.java  +2/-1
 A mods/sub  +1/-0  (no symbol support)
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -1857,7 +1857,7 @@ rnav changed: unknown flag --since (usage: rnav changed [--since <rev> | <rev> |
 === changed-synthetic.txt:78 changed --since c1 --since c2
 -- exit 1
 0
--- stdout 996
+-- stdout 999
 changed since c2 (working tree: includes uncommitted and untracked changes)
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1881,7 +1881,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A mods/sub  +1/-0  (no symbol support)
@@ -2031,7 +2031,7 @@ R go/crlf.go -> go/crlf2.go  +1/-1
 === changed-synthetic.txt:88 @shallow changed HEAD~1
 -- exit 1
 0
--- stdout 4325
+-- stdout 4348
 changed in HEAD~1 (f484583 c8 submodule moved)
 
 A .gitignore  +3/-0  (no symbol support)
@@ -2044,7 +2044,7 @@ A erb/show.html.erb  +3/-0
   + section  content_for:title    erb/show.html.erb:content_for:title
 
 A go/badÿ.go  +3/-0
-  + function	Bad		'go/badÿ.go:Bad'
+  + function  Bad    'go/badÿ.go:Bad'
 
 A go/big.go  +2104/-0
   + function  Big    go/big.go:Big
@@ -2080,7 +2080,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A go/Ã¼.go  +3/-0
@@ -2099,24 +2099,24 @@ A notes.txt  +1/-0  (no symbol support)
 A odd/.gitignore  +1/-0  (no symbol support)
 
 A odd/cafÿ.go  +13/-0
-  + function	ZzOdd		'odd/cafÿ.go:ZzOdd'
+  + function  ZzOdd          'odd/cafÿ.go:ZzOdd'
   + function  ZzOddCaller    'odd/cafÿ.go:ZzOddCaller'
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew       'odd/cafÿ.go:ZzOddNew'
 
 A odd/dÿir/deeper/x.rb  +6/-0
-  + class	ZzOdd		'odd/dÿir/deeper/x.rb:ZzOdd'
-  + method    ZzOdd.ZzOddCaller    'odd/dÿir/deeper/x.rb:ZzOddCaller'
+  + class   ZzOdd                'odd/dÿir/deeper/x.rb:ZzOdd'
+  + method  ZzOdd.ZzOddCaller    'odd/dÿir/deeper/x.rb:ZzOddCaller'
 
 A odd/dÿir/inner.go  +13/-0
-  + function  ZzOdd                'odd/dÿir/inner.go:ZzOdd'
-  + function	ZzOddCaller		'odd/dÿir/inner.go:ZzOddCaller'
-  + function  ZzOddNew             'odd/dÿir/inner.go:ZzOddNew'
+  + function  ZzOdd          'odd/dÿir/inner.go:ZzOdd'
+  + function  ZzOddCaller    'odd/dÿir/inner.go:ZzOddCaller'
+  + function  ZzOddNew       'odd/dÿir/inner.go:ZzOddNew'
 
 A odd/ignplain.txt  +2/-0  (no symbol support)
 
 A odd/mixô½ÿ.go  +11/-0
-  + function  ZzOdd                'odd/mixô½ÿ.go:ZzOdd'
-  + function	ZzOddCaller		'odd/mixô½ÿ.go:ZzOddCaller'
+  + function  ZzOdd          'odd/mixô½ÿ.go:ZzOdd'
+  + function  ZzOddCaller    'odd/mixô½ÿ.go:ZzOddCaller'
 
 A odd/movedô½.txt  +2/-0  (no symbol support)
 
@@ -2330,7 +2330,7 @@ changed in HEAD (d6663ab c3 move, duplicates)
 === changed-synthetic.txt:102 changed --since c1
 -- exit 1
 0
--- stdout 2739
+-- stdout 2756
 changed since c1 (working tree: includes uncommitted and untracked changes)
 
 M bin/blob.bin  binary
@@ -2368,7 +2368,7 @@ M go/server.go  +6/-4
   - function  Moved                was c1:go/server.go:23  (moved to go/client2.go)
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -2378,12 +2378,12 @@ M java/A.java  +2/-1
 A mods/sub/  +0/-0  (untracked)
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -2466,7 +2466,7 @@ changed since HEAD (working tree: includes uncommitted and untracked changes)
 === changed-synthetic.txt:116 changed --since c1
 -- exit 1
 0
--- stdout 3399
+-- stdout 3416
 changed since c1 (working tree: includes uncommitted and untracked changes)
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -2524,7 +2524,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was c1:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -2538,12 +2538,12 @@ A loose.txt  +2/-0  (untracked)
 A mods/sub  +1/-0  (no symbol support)
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -2731,8 +2731,8 @@ changed since HEAD (working tree: includes uncommitted and untracked changes)
 1
 -- stdout 0
 
--- stderr 53
-rnav changed: read $CORPUS/go/dir.go: is a directory
+-- stderr 67
+rnav changed: read $CORPUS/go/dir.go: Is a directory (os error 21)
 
 
 === changed-synthetic.txt:132 changed
@@ -2740,8 +2740,8 @@ rnav changed: read $CORPUS/go/dir.go: is a directory
 1
 -- stdout 0
 
--- stderr 64
-rnav changed: open $CORPUS/go/dir.go: no such file or directory
+-- stderr 77
+rnav changed: open $CORPUS/go/dir.go: No such file or directory (os error 2)
 
 
 === changed-synthetic.txt:133 changed --json
@@ -2749,8 +2749,8 @@ rnav changed: open $CORPUS/go/dir.go: no such file or directory
 1
 -- stdout 0
 
--- stderr 64
-rnav changed: open $CORPUS/go/dir.go: no such file or directory
+-- stderr 77
+rnav changed: open $CORPUS/go/dir.go: No such file or directory (os error 2)
 
 
 === changed-synthetic.txt:140 changed
@@ -2981,7 +2981,7 @@ no changes
 === bytepaths-changed.txt:5 changed c1..c2
 -- exit 1
 0
--- stdout 1500
+-- stdout 1514
 changed c1..c2
 
 M bin/blob.bin  binary
@@ -3009,12 +3009,12 @@ M java/A.java  +2/-1
   ~ method  A.f  +1/-1  java/A.java:2-4
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -3070,16 +3070,16 @@ changed c1..c2
 === bytepaths-changed.txt:7 changed c1..c2 --in odd
 -- exit 1
 0
--- stdout 498
+-- stdout 512
 changed c1..c2 --in odd
 
 M odd/cafÿ.go  +3/-1
-  + function	ZzOddNew		'odd/cafÿ.go:ZzOddNew'
+  + function  ZzOddNew            'odd/cafÿ.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/cafÿ.go:ZzOddCaller'
 
 M odd/dÿir/inner.go  +3/-1
   + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
-  ~ function	ZzOddCaller	+1/-1	'odd/dÿir/inner.go:ZzOddCaller'
+  ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 R odd/hiô½.txt -> odd/movedô½.txt  +0/-0  (no symbol support)
 
@@ -3095,11 +3095,11 @@ D odd/€lead.py  +0/-7
 === bytepaths-changed.txt:8 changed c1..c2 --in $'odd/d\xffir'
 -- exit 1
 0
--- stdout 175
+-- stdout 186
 changed c1..c2 --in odd/dÿir
 
 M odd/dÿir/inner.go  +3/-1
-  + function	ZzOddNew		'odd/dÿir/inner.go:ZzOddNew'
+  + function  ZzOddNew            'odd/dÿir/inner.go:ZzOddNew'
   ~ function  ZzOddCaller  +1/-1  'odd/dÿir/inner.go:ZzOddCaller'
 
 -- stderr 58
@@ -3137,7 +3137,7 @@ rnav changed: give one of --since <rev>, <rev>, or <a>..<b>
 === bytepaths-changed.txt:12 changed c1
 -- exit 1
 0
--- stdout 3715
+-- stdout 3746
 changed in c1 (3a0e654 c1 root)
 
 A .gitignore  +3/-0  (no symbol support)
@@ -3148,7 +3148,7 @@ A erb/show.html.erb  +3/-0
   + section  content_for:title    erb/show.html.erb:content_for:title
 
 A go/badÿ.go  +3/-0
-  + function	Bad		'go/badÿ.go:Bad'
+  + function  Bad    'go/badÿ.go:Bad'
 
 A go/client.go  +5/-0
   + struct  Client       go/client.go:Client
@@ -3189,15 +3189,15 @@ A notes.txt  +1/-0  (no symbol support)
 A odd/.gitignore  +1/-0  (no symbol support)
 
 A odd/cafÿ.go  +11/-0
-  + function	ZzOdd		'odd/cafÿ.go:ZzOdd'
+  + function  ZzOdd          'odd/cafÿ.go:ZzOdd'
   + function  ZzOddCaller    'odd/cafÿ.go:ZzOddCaller'
 
 A odd/dÿir/deeper/x.rb  +6/-0
-  + class     ZzOdd          'odd/dÿir/deeper/x.rb:ZzOdd'
-  + method	ZzOdd.ZzOddCaller		'odd/dÿir/deeper/x.rb:ZzOddCaller'
+  + class   ZzOdd                'odd/dÿir/deeper/x.rb:ZzOdd'
+  + method  ZzOdd.ZzOddCaller    'odd/dÿir/deeper/x.rb:ZzOddCaller'
 
 A odd/dÿir/inner.go  +11/-0
-  + function	ZzOdd		'odd/dÿir/inner.go:ZzOdd'
+  + function  ZzOdd          'odd/dÿir/inner.go:ZzOdd'
   + function  ZzOddCaller    'odd/dÿir/inner.go:ZzOddCaller'
 
 A odd/hiô½.txt  +2/-0  (no symbol support)
@@ -3206,7 +3206,7 @@ A odd/ignplain.txt  +2/-0  (no symbol support)
 
 A odd/mixô½ÿ.go  +11/-0
   + function  ZzOdd          'odd/mixô½ÿ.go:ZzOdd'
-  + function	ZzOddCaller		'odd/mixô½ÿ.go:ZzOddCaller'
+  + function  ZzOddCaller    'odd/mixô½ÿ.go:ZzOddCaller'
 
 A odd/plain.go  +11/-0
   + function  ZzOdd          odd/plain.go:ZzOdd
@@ -3291,20 +3291,20 @@ changed in c1 (3a0e654 c1 root) --in odd
 === bytepaths-changed.txt:16 changed
 -- exit 1
 0
--- stdout 375
+-- stdout 384
 changed since HEAD (working tree: includes uncommitted and untracked changes)
 
 M odd/cafÿ.go  +2/-0
-  + function	ZzWork		'odd/cafÿ.go:ZzWork'
+  + function  ZzWork    'odd/cafÿ.go:ZzWork'
 
 M odd/mixô½ÿ.go  +2/-0
-  + function	ZzWork		'odd/mixô½ÿ.go:ZzWork'
+  + function  ZzWork    'odd/mixô½ÿ.go:ZzWork'
 
 A odd/uô½.go  +3/-0  (untracked)
   + function  ZzHi    'odd/uô½.go:ZzHi'
 
 A odd/uÿ.go  +3/-0  (untracked)
-  + function	ZzUntracked		'odd/uÿ.go:ZzUntracked'
+  + function  ZzUntracked    'odd/uÿ.go:ZzUntracked'
 
 -- stderr 58
 
@@ -3328,20 +3328,20 @@ changed since HEAD (working tree: includes uncommitted and untracked changes)
 === bytepaths-changed.txt:18 changed --in odd
 -- exit 1
 0
--- stdout 384
+-- stdout 393
 changed since HEAD (working tree: includes uncommitted and untracked changes) --in odd
 
 M odd/cafÿ.go  +2/-0
-  + function	ZzWork		'odd/cafÿ.go:ZzWork'
+  + function  ZzWork    'odd/cafÿ.go:ZzWork'
 
 M odd/mixô½ÿ.go  +2/-0
-  + function	ZzWork		'odd/mixô½ÿ.go:ZzWork'
+  + function  ZzWork    'odd/mixô½ÿ.go:ZzWork'
 
 A odd/uô½.go  +3/-0  (untracked)
   + function  ZzHi    'odd/uô½.go:ZzHi'
 
 A odd/uÿ.go  +3/-0  (untracked)
-  + function	ZzUntracked		'odd/uÿ.go:ZzUntracked'
+  + function  ZzUntracked    'odd/uÿ.go:ZzUntracked'
 
 -- stderr 58
 
@@ -3360,20 +3360,20 @@ rnav changed: unknown revision "odd/u\xff.go"
 === bytepaths-changed.txt:20 @odd changed
 -- exit 1
 0
--- stdout 375
+-- stdout 384
 changed since HEAD (working tree: includes uncommitted and untracked changes)
 
 M odd/cafÿ.go  +2/-0
-  + function	ZzWork		'odd/cafÿ.go:ZzWork'
+  + function  ZzWork    'odd/cafÿ.go:ZzWork'
 
 M odd/mixô½ÿ.go  +2/-0
-  + function	ZzWork		'odd/mixô½ÿ.go:ZzWork'
+  + function  ZzWork    'odd/mixô½ÿ.go:ZzWork'
 
 A odd/uô½.go  +3/-0  (untracked)
   + function  ZzHi    'odd/uô½.go:ZzHi'
 
 A odd/uÿ.go  +3/-0  (untracked)
-  + function	ZzUntracked		'odd/uÿ.go:ZzUntracked'
+  + function  ZzUntracked    'odd/uÿ.go:ZzUntracked'
 
 -- stderr 58
 
@@ -3383,20 +3383,20 @@ A odd/uÿ.go  +3/-0  (untracked)
 === bytepaths-changed.txt:22 changed
 -- exit 1
 0
--- stdout 349
+-- stdout 358
 changed since HEAD (working tree: includes uncommitted and untracked changes)
 
 M odd/cafÿ.go  +2/-0
-  + function	ZzWork		'odd/cafÿ.go:ZzWork'
+  + function  ZzWork    'odd/cafÿ.go:ZzWork'
 
 M odd/mixô½ÿ.go  +2/-0
-  + function	ZzWork		'odd/mixô½ÿ.go:ZzWork'
+  + function  ZzWork    'odd/mixô½ÿ.go:ZzWork'
 
 A odd/uô½.go  +3/-0
   + function  ZzHi    'odd/uô½.go:ZzHi'
 
 A odd/uÿ.go  +3/-0
-  + function	ZzUntracked		'odd/uÿ.go:ZzUntracked'
+  + function  ZzUntracked    'odd/uÿ.go:ZzUntracked'
 
 -- stderr 58
 

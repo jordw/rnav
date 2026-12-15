@@ -1,0 +1,2436 @@
+=== alternate 0: files EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 4523
+internal/codeindex/codeindex.go:4                                                                       // (no longer stubbed): EnsureFreshTrigram builds/refreshes it, and ondemand uses
+internal/codeindex/codeindex.go:73                                                                      // EnsureFreshTrigram builds or incrementally refreshes the trigram+symbol index
+internal/codeindex/codeindex.go:97 [EnsureFreshTrigram]                                                 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
+internal/codeindex/codeindex_test.go:11                                                                 // TestEnsureFreshTrigram_FirstBuildRunsOnce verifies the per-rnavDir sync.Once
+internal/codeindex/codeindex_test.go:16 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     func TestEnsureFreshTrigram_FirstBuildRunsOnce(t *testing.T) {
+internal/codeindex/codeindex_test.go:38 [TestEnsureFreshTrigram_FirstBuildRunsOnce] [in loop: for L35]  EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/codeindex_test.go:44 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     t.Fatal("expected a symbol index to exist after EnsureFreshTrigram")
+internal/codeindex/codeindex_test.go:53                                                                 // TestEnsureFreshTrigram_DistinctDirsBuildIndependently confirms the once-gate
+internal/codeindex/codeindex_test.go:55 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         func TestEnsureFreshTrigram_DistinctDirsBuildIndependently(t *testing.T) {
+internal/codeindex/codeindex_test.go:69 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/store/format.go:117                                                                  // (codeindex.EnsureFreshTrigram). Bump it on any layout change.
+internal/codeindex/store/format.go:148                                                                  // trusted and ticked (codeindex.EnsureFreshTrigram).
+internal/codeindex/version_test.go:15 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    func TestEnsureFreshTrigram_ForeignIndexIsRebuilt(t *testing.T) {
+internal/codeindex/version_test.go:30 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    EnsureFreshTrigram(root, rnavDir, extractor)
+internal/dispatch/dispatch.go:239 [ensureIndex]                                                         codeindex.EnsureFreshTrigram(root, od.RnavDir(), indexExtractor())
+rust/README.md:148                                                                                      - otherwise does what Go's `EnsureFreshTrigram` does, natively, with the
+rust/SPIKE-files.md:40                                                                                  `LoadFileTable`, `EnsureFreshTrigram`, `IncrementalTick` (Staleness gate:
+rust/SPIKE-writer.md:42                                                                                 | `IncrementalTick` and `EnsureFreshTrigram` with the extractor; Go's dir modes (0700) and stamp mode (0644) | `index.rs`: `incremental_tick`, `ensure_fresh`, `ensure_fresh_native` |
+rust/crates/rnav/src/index.rs:2                                                                         //! EnsureFreshTrigram facade: rnav's on-disk trigram index, **in Go's exact
+rust/crates/rnav/src/index.rs:1452                                                                      /// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
+rust/crates/rnav/src/index.rs:1459                                                                      /// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
+rust/crates/rnav/src/index.rs:1491                                                                      /// EnsureFreshTrigram's body, Go's rule exactly, with the production
+rust/rsdiff/rnav.txt:2                                                                                  files EnsureFreshTrigram
+scripts/rs-shared-index:178                                                                             """Go's rule (EnsureFreshTrigram): stamp + FlagSymbolsComplete."""
+scripts/rs-shared-index:240                                                                             ["files", "EnsureFreshTrigram"],
+scripts/rs-shared-index:409                                                                             for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 55
+
+26 matches in 11 files (fulltext: EnsureFreshTrigram)
+
+
+=== alternate 1: files zzmarker
+-- exit 1
+0
+-- stdout 2461
+internal/dispatch/zz_alt.go:3  // zzmarker step 1
+scripts/rs-shared-index:241    ["files", "zzmarker"],
+scripts/rs-shared-index:244    ["files", "zzmarker", "--context", "1", "--in", "internal"],
+scripts/rs-shared-index:251    lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:252    lambda i: repo.write("scripts/zz_new_%d.py" % i, "def zzpy_%d():\n    return 'zzmarker'\n" % i),
+scripts/rs-shared-index:254    lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md"), encoding="utf-8", newline="").read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
+scripts/rs-shared-index:255    lambda i: [repo.write("newdir%d/f%d.ts" % (i, k), "export function zzts_%d_%d() { return 'zzmarker' }\n" % (i, k)) for k in range(30)],
+scripts/rs-shared-index:256    lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:289    "README.md": "# zztext\n\nalpha bravo zzmarker\n",
+scripts/rs-shared-index:290    "docs/guide.md": "## guide\n\ncharlie zzmarker delta\n",
+scripts/rs-shared-index:291    "docs/notes.txt": "echo foxtrot\nzzmarker golf\n",
+scripts/rs-shared-index:292    "LICENSE": "no symbols here zzmarker\n",
+scripts/rs-shared-index:300    queries = [["files", "zzmarker"], ["files", "--regex", "zz[a-z]+_[0-9]+"], ["files", "zzmarker", "--context", "1"]]
+scripts/rs-shared-index:302    lambda i: repo.write("docs/notes.txt", "echo foxtrot\nzzmarker golf zzstep_%d\n" % i),
+scripts/rs-shared-index:303    lambda i: repo.write("docs/new_%d.md" % i, "zzmarker zznew_%d\n" % i),
+scripts/rs-shared-index:304    lambda i: (repo.write("README.md", "# zztext\n\nalpha bravo zzmarker zzcommit_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "t%d" % i)),
+scripts/rs-shared-index:349    states = ["package internal\n\n// zzmarker flip A\nfunc zzFlip_1() {}\n",
+scripts/rs-shared-index:350    "package internal\n\n// zzmarker flip B\nfunc zzFlip_2() {}\nfunc zzFlip_3() {}\n"]
+scripts/rs-shared-index:362    repo.write("internal/zz_stale_%d.go" % i, "package internal\n\n// zzmarker stale\nfunc zzStale_%d() {}\n" % i)
+scripts/rs-shared-index:363    repo.write("docs/zz_%d.md" % i, "zzmarker zzdoc_%d\n" % i)
+scripts/rs-shared-index:409    for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 44
+
+21 matches in 2 files (fulltext: zzmarker)
+
+
+=== alternate 2: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 78
+
+scripts/zz_new_2.py:1-3  [zzpy_2]
+1	def zzpy_2():
+2	    return 'zzmarker'
+3	
+
+-- stderr 74
+
+1 regions (±3 lines), 1 matches in 1 files (regex: "'zz[a-z]+_[0-9]+'")
+
+
+=== alternate 3: files func (o *OnDemand) --json
+-- exit 1
+0
+-- stdout 4909
+{"files":3,"matches":[{"file":"internal/codeindex/ondemand/ondemand.go","line":53,"symbol":"Root","text":"func (o *OnDemand) Root() string    { return o.root }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":54,"symbol":"RnavDir","text":"func (o *OnDemand) RnavDir() string { return o.rnavDir }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":55,"symbol":"Close","text":"func (o *OnDemand) Close() error    { return nil }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":57,"symbol":"ResolvePath","text":"func (o *OnDemand) ResolvePath(path string) (string, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":61,"symbol":"ResolvePathReadOnly","text":"func (o *OnDemand) ResolvePathReadOnly(path string) (string, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":66,"symbol":"parseFile","text":"func (o *OnDemand) parseFile(absPath string) (*cachedFile, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":120,"symbol":"absPath","text":"func (o *OnDemand) absPath(relOrAbs string) string {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":129,"symbol":"GetSymbol","text":"func (o *OnDemand) GetSymbol(ctx context.Context, file, name string) (*SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":190,"symbol":"GetSymbolsByFile","text":"func (o *OnDemand) GetSymbolsByFile(ctx context.Context, file string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":200,"symbol":"GetContainerAt","text":"func (o *OnDemand) GetContainerAt(ctx context.Context, file string, line int) (*SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":226,"symbol":"GetFileHash","text":"func (o *OnDemand) GetFileHash(ctx context.Context, path string) (string, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":238,"symbol":"parseAll","text":"func (o *OnDemand) parseAll(ctx context.Context) map[string]*cachedFile {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":286,"symbol":"parseDir","text":"func (o *OnDemand) parseDir(ctx context.Context, dir string) map[string]*cachedFile {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":331,"symbol":"ResolveSymbol","text":"func (o *OnDemand) ResolveSymbol(ctx context.Context, name string) (*SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":392,"symbol":"SearchSymbols","text":"func (o *OnDemand) SearchSymbols(ctx context.Context, pattern string, limit ...int) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":421,"symbol":"AllSymbols","text":"func (o *OnDemand) AllSymbols(ctx context.Context) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":442,"symbol":"symbolsWithDirty","text":"func (o *OnDemand) symbolsWithDirty(match func(name string) bool, limit int) (results []SymbolInfo, ok bool) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":494,"symbol":"FilteredSymbols","text":"func (o *OnDemand) FilteredSymbols(ctx context.Context, dir, symbolType, namePattern string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":567,"symbol":"filteredSymbolsDirtyPatch","text":"func (o *OnDemand) filteredSymbolsDirtyPatch(ctx context.Context, absDir, symbolType, namePattern string, dirtyFiles []string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":680,"symbol":"filteredSymbolsFromIndex","text":"func (o *OnDemand) filteredSymbolsFromIndex(namePattern, symbolType string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":710,"symbol":"Stats","text":"func (o *OnDemand) Stats(ctx context.Context) (files int, symbols int, err error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":739,"symbol":"parseCandidateFiles","text":"func (o *OnDemand) parseCandidateFiles(ctx context.Context, text string) map[string]*cachedFile {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":885,"symbol":"FileCountExceeds","text":"func (o *OnDemand) FileCountExceeds(n int) bool {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":899,"symbol":"IndexWarnings","text":"func (o *OnDemand) IndexWarnings() []FileError { return nil }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":903,"symbol":"InvalidateFiles","text":"func (o *OnDemand) InvalidateFiles(_ context.Context, paths []string) error {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":914,"symbol":"symbolNotFoundError","text":"func (o *OnDemand) symbolNotFoundError(_ context.Context, name, file string) error {"},{"file":"rust/rsdiff/rnav.txt","line":3,"text":"files 'func (o *OnDemand)'"},{"file":"scripts/rs-shared-index","line":243,"text":"    [\"files\", \"func (o *OnDemand)\", \"--json\"],"}],"mode":"fulltext","patterns":["func (o *OnDemand)"],"schema":1}
+
+-- stderr 0
+
+
+=== alternate 4: files zzmarker --context 1 --in internal
+-- exit 1
+0
+-- stdout 88
+
+internal/dispatch/zz_alt.go:2-4  [zzAlt_1]
+2	
+3	// zzmarker step 1
+4	func zzAlt_1() {}
+
+-- stderr 81
+
+1 regions (±1 lines), 1 matches in 1 files (fulltext, in internal: "zzmarker")
+
+
+=== alternate 5: files EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 4523
+internal/codeindex/codeindex.go:4                                                                       // (no longer stubbed): EnsureFreshTrigram builds/refreshes it, and ondemand uses
+internal/codeindex/codeindex.go:73                                                                      // EnsureFreshTrigram builds or incrementally refreshes the trigram+symbol index
+internal/codeindex/codeindex.go:97 [EnsureFreshTrigram]                                                 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
+internal/codeindex/codeindex_test.go:11                                                                 // TestEnsureFreshTrigram_FirstBuildRunsOnce verifies the per-rnavDir sync.Once
+internal/codeindex/codeindex_test.go:16 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     func TestEnsureFreshTrigram_FirstBuildRunsOnce(t *testing.T) {
+internal/codeindex/codeindex_test.go:38 [TestEnsureFreshTrigram_FirstBuildRunsOnce] [in loop: for L35]  EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/codeindex_test.go:44 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     t.Fatal("expected a symbol index to exist after EnsureFreshTrigram")
+internal/codeindex/codeindex_test.go:53                                                                 // TestEnsureFreshTrigram_DistinctDirsBuildIndependently confirms the once-gate
+internal/codeindex/codeindex_test.go:55 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         func TestEnsureFreshTrigram_DistinctDirsBuildIndependently(t *testing.T) {
+internal/codeindex/codeindex_test.go:69 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/store/format.go:117                                                                  // (codeindex.EnsureFreshTrigram). Bump it on any layout change.
+internal/codeindex/store/format.go:148                                                                  // trusted and ticked (codeindex.EnsureFreshTrigram).
+internal/codeindex/version_test.go:15 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    func TestEnsureFreshTrigram_ForeignIndexIsRebuilt(t *testing.T) {
+internal/codeindex/version_test.go:30 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    EnsureFreshTrigram(root, rnavDir, extractor)
+internal/dispatch/dispatch.go:239 [ensureIndex]                                                         codeindex.EnsureFreshTrigram(root, od.RnavDir(), indexExtractor())
+rust/README.md:148                                                                                      - otherwise does what Go's `EnsureFreshTrigram` does, natively, with the
+rust/SPIKE-files.md:40                                                                                  `LoadFileTable`, `EnsureFreshTrigram`, `IncrementalTick` (Staleness gate:
+rust/SPIKE-writer.md:42                                                                                 | `IncrementalTick` and `EnsureFreshTrigram` with the extractor; Go's dir modes (0700) and stamp mode (0644) | `index.rs`: `incremental_tick`, `ensure_fresh`, `ensure_fresh_native` |
+rust/crates/rnav/src/index.rs:2                                                                         //! EnsureFreshTrigram facade: rnav's on-disk trigram index, **in Go's exact
+rust/crates/rnav/src/index.rs:1452                                                                      /// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
+rust/crates/rnav/src/index.rs:1459                                                                      /// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
+rust/crates/rnav/src/index.rs:1491                                                                      /// EnsureFreshTrigram's body, Go's rule exactly, with the production
+rust/rsdiff/rnav.txt:2                                                                                  files EnsureFreshTrigram
+scripts/rs-shared-index:178                                                                             """Go's rule (EnsureFreshTrigram): stamp + FlagSymbolsComplete."""
+scripts/rs-shared-index:240                                                                             ["files", "EnsureFreshTrigram"],
+scripts/rs-shared-index:409                                                                             for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 55
+
+26 matches in 11 files (fulltext: EnsureFreshTrigram)
+
+
+=== alternate 6: files zzmarker
+-- exit 1
+0
+-- stdout 4977
+README.md:237                  zzmarker zzreadme_4
+internal/dispatch/zz_alt.go:3  // zzmarker step 1
+newdir5/f0.ts:1 [zzts_5_0]     export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]     export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]   export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]   export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]   export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]   export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]   export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]   export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]   export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]   export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]   export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]   export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]     export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]   export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]   export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]   export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]   export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]   export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]   export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]   export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]   export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]   export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]   export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]     export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]     export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]     export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]     export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]     export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]     export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]     export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:1   // zzmarker 6
+scripts/rs-shared-index:241    ["files", "zzmarker"],
+scripts/rs-shared-index:244    ["files", "zzmarker", "--context", "1", "--in", "internal"],
+scripts/rs-shared-index:251    lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:252    lambda i: repo.write("scripts/zz_new_%d.py" % i, "def zzpy_%d():\n    return 'zzmarker'\n" % i),
+scripts/rs-shared-index:254    lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md"), encoding="utf-8", newline="").read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
+scripts/rs-shared-index:255    lambda i: [repo.write("newdir%d/f%d.ts" % (i, k), "export function zzts_%d_%d() { return 'zzmarker' }\n" % (i, k)) for k in range(30)],
+scripts/rs-shared-index:256    lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:289    "README.md": "# zztext\n\nalpha bravo zzmarker\n",
+scripts/rs-shared-index:290    "docs/guide.md": "## guide\n\ncharlie zzmarker delta\n",
+scripts/rs-shared-index:291    "docs/notes.txt": "echo foxtrot\nzzmarker golf\n",
+scripts/rs-shared-index:292    "LICENSE": "no symbols here zzmarker\n",
+scripts/rs-shared-index:300    queries = [["files", "zzmarker"], ["files", "--regex", "zz[a-z]+_[0-9]+"], ["files", "zzmarker", "--context", "1"]]
+scripts/rs-shared-index:302    lambda i: repo.write("docs/notes.txt", "echo foxtrot\nzzmarker golf zzstep_%d\n" % i),
+scripts/rs-shared-index:303    lambda i: repo.write("docs/new_%d.md" % i, "zzmarker zznew_%d\n" % i),
+scripts/rs-shared-index:304    lambda i: (repo.write("README.md", "# zztext\n\nalpha bravo zzmarker zzcommit_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "t%d" % i)),
+scripts/rs-shared-index:349    states = ["package internal\n\n// zzmarker flip A\nfunc zzFlip_1() {}\n",
+scripts/rs-shared-index:350    "package internal\n\n// zzmarker flip B\nfunc zzFlip_2() {}\nfunc zzFlip_3() {}\n"]
+scripts/rs-shared-index:362    repo.write("internal/zz_stale_%d.go" % i, "package internal\n\n// zzmarker stale\nfunc zzStale_%d() {}\n" % i)
+scripts/rs-shared-index:363    repo.write("docs/zz_%d.md" % i, "zzmarker zzdoc_%d\n" % i)
+scripts/rs-shared-index:409    for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 45
+
+53 matches in 34 files (fulltext: zzmarker)
+
+
+=== alternate 7: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 2773
+README.md:237                          zzmarker zzreadme_4
+newdir5/f0.ts:1 [zzts_5_0]             export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]             export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]           export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]           export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]           export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]           export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]           export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]           export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]           export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]           export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]           export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]           export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]             export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]           export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]           export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]           export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]           export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]           export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]           export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]           export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]           export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]           export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]           export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]             export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]             export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]             export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]             export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]             export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]             export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]             export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:2 [zzrs_6]  fn zzrs_6() {}
+
+-- stderr 51
+
+32 matches in 32 files (regex: 'zz[a-z]+_[0-9]+')
+
+
+=== alternate 8: files func (o *OnDemand) --json
+-- exit 1
+0
+-- stdout 4909
+{"files":3,"matches":[{"file":"internal/codeindex/ondemand/ondemand.go","line":53,"symbol":"Root","text":"func (o *OnDemand) Root() string    { return o.root }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":54,"symbol":"RnavDir","text":"func (o *OnDemand) RnavDir() string { return o.rnavDir }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":55,"symbol":"Close","text":"func (o *OnDemand) Close() error    { return nil }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":57,"symbol":"ResolvePath","text":"func (o *OnDemand) ResolvePath(path string) (string, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":61,"symbol":"ResolvePathReadOnly","text":"func (o *OnDemand) ResolvePathReadOnly(path string) (string, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":66,"symbol":"parseFile","text":"func (o *OnDemand) parseFile(absPath string) (*cachedFile, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":120,"symbol":"absPath","text":"func (o *OnDemand) absPath(relOrAbs string) string {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":129,"symbol":"GetSymbol","text":"func (o *OnDemand) GetSymbol(ctx context.Context, file, name string) (*SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":190,"symbol":"GetSymbolsByFile","text":"func (o *OnDemand) GetSymbolsByFile(ctx context.Context, file string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":200,"symbol":"GetContainerAt","text":"func (o *OnDemand) GetContainerAt(ctx context.Context, file string, line int) (*SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":226,"symbol":"GetFileHash","text":"func (o *OnDemand) GetFileHash(ctx context.Context, path string) (string, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":238,"symbol":"parseAll","text":"func (o *OnDemand) parseAll(ctx context.Context) map[string]*cachedFile {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":286,"symbol":"parseDir","text":"func (o *OnDemand) parseDir(ctx context.Context, dir string) map[string]*cachedFile {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":331,"symbol":"ResolveSymbol","text":"func (o *OnDemand) ResolveSymbol(ctx context.Context, name string) (*SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":392,"symbol":"SearchSymbols","text":"func (o *OnDemand) SearchSymbols(ctx context.Context, pattern string, limit ...int) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":421,"symbol":"AllSymbols","text":"func (o *OnDemand) AllSymbols(ctx context.Context) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":442,"symbol":"symbolsWithDirty","text":"func (o *OnDemand) symbolsWithDirty(match func(name string) bool, limit int) (results []SymbolInfo, ok bool) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":494,"symbol":"FilteredSymbols","text":"func (o *OnDemand) FilteredSymbols(ctx context.Context, dir, symbolType, namePattern string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":567,"symbol":"filteredSymbolsDirtyPatch","text":"func (o *OnDemand) filteredSymbolsDirtyPatch(ctx context.Context, absDir, symbolType, namePattern string, dirtyFiles []string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":680,"symbol":"filteredSymbolsFromIndex","text":"func (o *OnDemand) filteredSymbolsFromIndex(namePattern, symbolType string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":710,"symbol":"Stats","text":"func (o *OnDemand) Stats(ctx context.Context) (files int, symbols int, err error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":739,"symbol":"parseCandidateFiles","text":"func (o *OnDemand) parseCandidateFiles(ctx context.Context, text string) map[string]*cachedFile {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":885,"symbol":"FileCountExceeds","text":"func (o *OnDemand) FileCountExceeds(n int) bool {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":899,"symbol":"IndexWarnings","text":"func (o *OnDemand) IndexWarnings() []FileError { return nil }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":903,"symbol":"InvalidateFiles","text":"func (o *OnDemand) InvalidateFiles(_ context.Context, paths []string) error {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":914,"symbol":"symbolNotFoundError","text":"func (o *OnDemand) symbolNotFoundError(_ context.Context, name, file string) error {"},{"file":"rust/rsdiff/rnav.txt","line":3,"text":"files 'func (o *OnDemand)'"},{"file":"scripts/rs-shared-index","line":243,"text":"    [\"files\", \"func (o *OnDemand)\", \"--json\"],"}],"mode":"fulltext","patterns":["func (o *OnDemand)"],"schema":1}
+
+-- stderr 0
+
+
+=== alternate 9: files zzmarker --context 1 --in internal
+-- exit 1
+0
+-- stdout 88
+
+internal/dispatch/zz_alt.go:2-4  [zzAlt_7]
+2	
+3	// zzmarker step 7
+4	func zzAlt_7() {}
+
+-- stderr 81
+
+1 regions (±1 lines), 1 matches in 1 files (fulltext, in internal: "zzmarker")
+
+
+=== alternate 10: files EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 4523
+internal/codeindex/codeindex.go:4                                                                       // (no longer stubbed): EnsureFreshTrigram builds/refreshes it, and ondemand uses
+internal/codeindex/codeindex.go:73                                                                      // EnsureFreshTrigram builds or incrementally refreshes the trigram+symbol index
+internal/codeindex/codeindex.go:97 [EnsureFreshTrigram]                                                 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
+internal/codeindex/codeindex_test.go:11                                                                 // TestEnsureFreshTrigram_FirstBuildRunsOnce verifies the per-rnavDir sync.Once
+internal/codeindex/codeindex_test.go:16 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     func TestEnsureFreshTrigram_FirstBuildRunsOnce(t *testing.T) {
+internal/codeindex/codeindex_test.go:38 [TestEnsureFreshTrigram_FirstBuildRunsOnce] [in loop: for L35]  EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/codeindex_test.go:44 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     t.Fatal("expected a symbol index to exist after EnsureFreshTrigram")
+internal/codeindex/codeindex_test.go:53                                                                 // TestEnsureFreshTrigram_DistinctDirsBuildIndependently confirms the once-gate
+internal/codeindex/codeindex_test.go:55 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         func TestEnsureFreshTrigram_DistinctDirsBuildIndependently(t *testing.T) {
+internal/codeindex/codeindex_test.go:69 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/store/format.go:117                                                                  // (codeindex.EnsureFreshTrigram). Bump it on any layout change.
+internal/codeindex/store/format.go:148                                                                  // trusted and ticked (codeindex.EnsureFreshTrigram).
+internal/codeindex/version_test.go:15 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    func TestEnsureFreshTrigram_ForeignIndexIsRebuilt(t *testing.T) {
+internal/codeindex/version_test.go:30 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    EnsureFreshTrigram(root, rnavDir, extractor)
+internal/dispatch/dispatch.go:239 [ensureIndex]                                                         codeindex.EnsureFreshTrigram(root, od.RnavDir(), indexExtractor())
+rust/README.md:148                                                                                      - otherwise does what Go's `EnsureFreshTrigram` does, natively, with the
+rust/SPIKE-files.md:40                                                                                  `LoadFileTable`, `EnsureFreshTrigram`, `IncrementalTick` (Staleness gate:
+rust/SPIKE-writer.md:42                                                                                 | `IncrementalTick` and `EnsureFreshTrigram` with the extractor; Go's dir modes (0700) and stamp mode (0644) | `index.rs`: `incremental_tick`, `ensure_fresh`, `ensure_fresh_native` |
+rust/crates/rnav/src/index.rs:2                                                                         //! EnsureFreshTrigram facade: rnav's on-disk trigram index, **in Go's exact
+rust/crates/rnav/src/index.rs:1452                                                                      /// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
+rust/crates/rnav/src/index.rs:1459                                                                      /// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
+rust/crates/rnav/src/index.rs:1491                                                                      /// EnsureFreshTrigram's body, Go's rule exactly, with the production
+rust/rsdiff/rnav.txt:2                                                                                  files EnsureFreshTrigram
+scripts/rs-shared-index:178                                                                             """Go's rule (EnsureFreshTrigram): stamp + FlagSymbolsComplete."""
+scripts/rs-shared-index:240                                                                             ["files", "EnsureFreshTrigram"],
+scripts/rs-shared-index:409                                                                             for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 55
+
+26 matches in 11 files (fulltext: EnsureFreshTrigram)
+
+
+=== alternate 11: files zzmarker
+-- exit 1
+0
+-- stdout 7563
+README.md:237                   zzmarker zzreadme_4
+README.md:239                   zzmarker zzreadme_10
+internal/dispatch/zz_alt.go:3   // zzmarker step 7
+newdir11/f0.ts:1 [zzts_11_0]    export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]    export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]  export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]  export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]  export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]  export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]  export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]  export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]  export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]  export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]  export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]  export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]    export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]  export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]  export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]  export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]  export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]  export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]  export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]  export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]  export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]  export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]  export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]    export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]    export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]    export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]    export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]    export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]    export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]    export function zzts_11_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]      export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]      export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]    export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]    export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]    export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]    export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]    export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]    export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]    export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]    export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]    export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]    export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]      export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]    export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]    export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]    export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]    export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]    export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]    export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]    export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]    export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]    export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]    export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]      export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]      export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]      export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]      export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]      export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]      export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]      export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:1    // zzmarker 6
+scripts/rs-shared-index:241     ["files", "zzmarker"],
+scripts/rs-shared-index:244     ["files", "zzmarker", "--context", "1", "--in", "internal"],
+scripts/rs-shared-index:251     lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:252     lambda i: repo.write("scripts/zz_new_%d.py" % i, "def zzpy_%d():\n    return 'zzmarker'\n" % i),
+scripts/rs-shared-index:254     lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md"), encoding="utf-8", newline="").read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
+scripts/rs-shared-index:255     lambda i: [repo.write("newdir%d/f%d.ts" % (i, k), "export function zzts_%d_%d() { return 'zzmarker' }\n" % (i, k)) for k in range(30)],
+scripts/rs-shared-index:256     lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:289     "README.md": "# zztext\n\nalpha bravo zzmarker\n",
+scripts/rs-shared-index:290     "docs/guide.md": "## guide\n\ncharlie zzmarker delta\n",
+scripts/rs-shared-index:291     "docs/notes.txt": "echo foxtrot\nzzmarker golf\n",
+scripts/rs-shared-index:292     "LICENSE": "no symbols here zzmarker\n",
+scripts/rs-shared-index:300     queries = [["files", "zzmarker"], ["files", "--regex", "zz[a-z]+_[0-9]+"], ["files", "zzmarker", "--context", "1"]]
+scripts/rs-shared-index:302     lambda i: repo.write("docs/notes.txt", "echo foxtrot\nzzmarker golf zzstep_%d\n" % i),
+scripts/rs-shared-index:303     lambda i: repo.write("docs/new_%d.md" % i, "zzmarker zznew_%d\n" % i),
+scripts/rs-shared-index:304     lambda i: (repo.write("README.md", "# zztext\n\nalpha bravo zzmarker zzcommit_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "t%d" % i)),
+scripts/rs-shared-index:349     states = ["package internal\n\n// zzmarker flip A\nfunc zzFlip_1() {}\n",
+scripts/rs-shared-index:350     "package internal\n\n// zzmarker flip B\nfunc zzFlip_2() {}\nfunc zzFlip_3() {}\n"]
+scripts/rs-shared-index:362     repo.write("internal/zz_stale_%d.go" % i, "package internal\n\n// zzmarker stale\nfunc zzStale_%d() {}\n" % i)
+scripts/rs-shared-index:363     repo.write("docs/zz_%d.md" % i, "zzmarker zzdoc_%d\n" % i)
+scripts/rs-shared-index:409     for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 45
+
+84 matches in 64 files (fulltext: zzmarker)
+
+
+=== alternate 12: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 5587
+README.md:237                           zzmarker zzreadme_4
+README.md:239                           zzmarker zzreadme_10
+newdir11/f0.ts:1 [zzts_11_0]            export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]            export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]          export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]          export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]          export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]          export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]          export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]          export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]          export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]          export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]          export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]          export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]            export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]          export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]          export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]          export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]          export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]          export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]          export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]          export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]          export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]          export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]          export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]            export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]            export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]            export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]            export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]            export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]            export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]            export function zzts_11_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]              export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]              export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]            export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]            export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]            export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]            export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]            export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]            export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]            export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]            export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]            export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]            export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]              export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]            export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]            export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]            export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]            export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]            export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]            export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]            export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]            export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]            export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]            export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]              export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]              export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]              export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]              export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]              export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]              export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]              export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:2 [zzrs_12]  fn zzrs_12() {}
+
+-- stderr 51
+
+63 matches in 62 files (regex: 'zz[a-z]+_[0-9]+')
+
+
+=== alternate 13: files func (o *OnDemand) --json
+-- exit 1
+0
+-- stdout 4909
+{"files":3,"matches":[{"file":"internal/codeindex/ondemand/ondemand.go","line":53,"symbol":"Root","text":"func (o *OnDemand) Root() string    { return o.root }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":54,"symbol":"RnavDir","text":"func (o *OnDemand) RnavDir() string { return o.rnavDir }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":55,"symbol":"Close","text":"func (o *OnDemand) Close() error    { return nil }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":57,"symbol":"ResolvePath","text":"func (o *OnDemand) ResolvePath(path string) (string, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":61,"symbol":"ResolvePathReadOnly","text":"func (o *OnDemand) ResolvePathReadOnly(path string) (string, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":66,"symbol":"parseFile","text":"func (o *OnDemand) parseFile(absPath string) (*cachedFile, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":120,"symbol":"absPath","text":"func (o *OnDemand) absPath(relOrAbs string) string {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":129,"symbol":"GetSymbol","text":"func (o *OnDemand) GetSymbol(ctx context.Context, file, name string) (*SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":190,"symbol":"GetSymbolsByFile","text":"func (o *OnDemand) GetSymbolsByFile(ctx context.Context, file string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":200,"symbol":"GetContainerAt","text":"func (o *OnDemand) GetContainerAt(ctx context.Context, file string, line int) (*SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":226,"symbol":"GetFileHash","text":"func (o *OnDemand) GetFileHash(ctx context.Context, path string) (string, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":238,"symbol":"parseAll","text":"func (o *OnDemand) parseAll(ctx context.Context) map[string]*cachedFile {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":286,"symbol":"parseDir","text":"func (o *OnDemand) parseDir(ctx context.Context, dir string) map[string]*cachedFile {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":331,"symbol":"ResolveSymbol","text":"func (o *OnDemand) ResolveSymbol(ctx context.Context, name string) (*SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":392,"symbol":"SearchSymbols","text":"func (o *OnDemand) SearchSymbols(ctx context.Context, pattern string, limit ...int) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":421,"symbol":"AllSymbols","text":"func (o *OnDemand) AllSymbols(ctx context.Context) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":442,"symbol":"symbolsWithDirty","text":"func (o *OnDemand) symbolsWithDirty(match func(name string) bool, limit int) (results []SymbolInfo, ok bool) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":494,"symbol":"FilteredSymbols","text":"func (o *OnDemand) FilteredSymbols(ctx context.Context, dir, symbolType, namePattern string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":567,"symbol":"filteredSymbolsDirtyPatch","text":"func (o *OnDemand) filteredSymbolsDirtyPatch(ctx context.Context, absDir, symbolType, namePattern string, dirtyFiles []string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":680,"symbol":"filteredSymbolsFromIndex","text":"func (o *OnDemand) filteredSymbolsFromIndex(namePattern, symbolType string) ([]SymbolInfo, error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":710,"symbol":"Stats","text":"func (o *OnDemand) Stats(ctx context.Context) (files int, symbols int, err error) {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":739,"symbol":"parseCandidateFiles","text":"func (o *OnDemand) parseCandidateFiles(ctx context.Context, text string) map[string]*cachedFile {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":885,"symbol":"FileCountExceeds","text":"func (o *OnDemand) FileCountExceeds(n int) bool {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":899,"symbol":"IndexWarnings","text":"func (o *OnDemand) IndexWarnings() []FileError { return nil }"},{"file":"internal/codeindex/ondemand/ondemand.go","line":903,"symbol":"InvalidateFiles","text":"func (o *OnDemand) InvalidateFiles(_ context.Context, paths []string) error {"},{"file":"internal/codeindex/ondemand/ondemand.go","line":914,"symbol":"symbolNotFoundError","text":"func (o *OnDemand) symbolNotFoundError(_ context.Context, name, file string) error {"},{"file":"rust/rsdiff/rnav.txt","line":3,"text":"files 'func (o *OnDemand)'"},{"file":"scripts/rs-shared-index","line":243,"text":"    [\"files\", \"func (o *OnDemand)\", \"--json\"],"}],"mode":"fulltext","patterns":["func (o *OnDemand)"],"schema":1}
+
+-- stderr 0
+
+
+=== alternate 14: files zzmarker --context 1 --in internal
+-- exit 1
+0
+-- stdout 91
+
+internal/dispatch/zz_alt.go:2-4  [zzAlt_13]
+2	
+3	// zzmarker step 13
+4	func zzAlt_13() {}
+
+-- stderr 81
+
+1 regions (±1 lines), 1 matches in 1 files (fulltext, in internal: "zzmarker")
+
+
+=== alternate 15: files EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 4523
+internal/codeindex/codeindex.go:4                                                                       // (no longer stubbed): EnsureFreshTrigram builds/refreshes it, and ondemand uses
+internal/codeindex/codeindex.go:73                                                                      // EnsureFreshTrigram builds or incrementally refreshes the trigram+symbol index
+internal/codeindex/codeindex.go:97 [EnsureFreshTrigram]                                                 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
+internal/codeindex/codeindex_test.go:11                                                                 // TestEnsureFreshTrigram_FirstBuildRunsOnce verifies the per-rnavDir sync.Once
+internal/codeindex/codeindex_test.go:16 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     func TestEnsureFreshTrigram_FirstBuildRunsOnce(t *testing.T) {
+internal/codeindex/codeindex_test.go:38 [TestEnsureFreshTrigram_FirstBuildRunsOnce] [in loop: for L35]  EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/codeindex_test.go:44 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     t.Fatal("expected a symbol index to exist after EnsureFreshTrigram")
+internal/codeindex/codeindex_test.go:53                                                                 // TestEnsureFreshTrigram_DistinctDirsBuildIndependently confirms the once-gate
+internal/codeindex/codeindex_test.go:55 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         func TestEnsureFreshTrigram_DistinctDirsBuildIndependently(t *testing.T) {
+internal/codeindex/codeindex_test.go:69 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/store/format.go:117                                                                  // (codeindex.EnsureFreshTrigram). Bump it on any layout change.
+internal/codeindex/store/format.go:148                                                                  // trusted and ticked (codeindex.EnsureFreshTrigram).
+internal/codeindex/version_test.go:15 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    func TestEnsureFreshTrigram_ForeignIndexIsRebuilt(t *testing.T) {
+internal/codeindex/version_test.go:30 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    EnsureFreshTrigram(root, rnavDir, extractor)
+internal/dispatch/dispatch.go:239 [ensureIndex]                                                         codeindex.EnsureFreshTrigram(root, od.RnavDir(), indexExtractor())
+rust/README.md:148                                                                                      - otherwise does what Go's `EnsureFreshTrigram` does, natively, with the
+rust/SPIKE-files.md:40                                                                                  `LoadFileTable`, `EnsureFreshTrigram`, `IncrementalTick` (Staleness gate:
+rust/SPIKE-writer.md:42                                                                                 | `IncrementalTick` and `EnsureFreshTrigram` with the extractor; Go's dir modes (0700) and stamp mode (0644) | `index.rs`: `incremental_tick`, `ensure_fresh`, `ensure_fresh_native` |
+rust/crates/rnav/src/index.rs:2                                                                         //! EnsureFreshTrigram facade: rnav's on-disk trigram index, **in Go's exact
+rust/crates/rnav/src/index.rs:1452                                                                      /// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
+rust/crates/rnav/src/index.rs:1459                                                                      /// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
+rust/crates/rnav/src/index.rs:1491                                                                      /// EnsureFreshTrigram's body, Go's rule exactly, with the production
+rust/rsdiff/rnav.txt:2                                                                                  files EnsureFreshTrigram
+scripts/rs-shared-index:178                                                                             """Go's rule (EnsureFreshTrigram): stamp + FlagSymbolsComplete."""
+scripts/rs-shared-index:240                                                                             ["files", "EnsureFreshTrigram"],
+scripts/rs-shared-index:409                                                                             for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 55
+
+26 matches in 11 files (fulltext: EnsureFreshTrigram)
+
+
+=== alternate 16: files zzmarker
+-- exit 1
+0
+-- stdout 7618
+README.md:237                   zzmarker zzreadme_4
+README.md:239                   zzmarker zzreadme_10
+README.md:241                   zzmarker zzreadme_16
+internal/dispatch/zz_alt.go:3   // zzmarker step 13
+newdir11/f0.ts:1 [zzts_11_0]    export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]    export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]  export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]  export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]  export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]  export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]  export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]  export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]  export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]  export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]  export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]  export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]    export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]  export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]  export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]  export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]  export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]  export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]  export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]  export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]  export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]  export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]  export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]    export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]    export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]    export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]    export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]    export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]    export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]    export function zzts_11_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]      export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]      export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]    export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]    export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]    export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]    export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]    export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]    export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]    export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]    export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]    export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]    export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]      export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]    export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]    export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]    export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]    export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]    export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]    export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]    export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]    export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]    export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]    export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]      export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]      export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]      export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]      export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]      export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]      export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]      export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:1    // zzmarker 12
+scripts/rs-shared-index:241     ["files", "zzmarker"],
+scripts/rs-shared-index:244     ["files", "zzmarker", "--context", "1", "--in", "internal"],
+scripts/rs-shared-index:251     lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:252     lambda i: repo.write("scripts/zz_new_%d.py" % i, "def zzpy_%d():\n    return 'zzmarker'\n" % i),
+scripts/rs-shared-index:254     lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md"), encoding="utf-8", newline="").read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
+scripts/rs-shared-index:255     lambda i: [repo.write("newdir%d/f%d.ts" % (i, k), "export function zzts_%d_%d() { return 'zzmarker' }\n" % (i, k)) for k in range(30)],
+scripts/rs-shared-index:256     lambda i: repo.write("rust/crates/rnav/src/zz.rs", "// zzmarker %d\nfn zzrs_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:289     "README.md": "# zztext\n\nalpha bravo zzmarker\n",
+scripts/rs-shared-index:290     "docs/guide.md": "## guide\n\ncharlie zzmarker delta\n",
+scripts/rs-shared-index:291     "docs/notes.txt": "echo foxtrot\nzzmarker golf\n",
+scripts/rs-shared-index:292     "LICENSE": "no symbols here zzmarker\n",
+scripts/rs-shared-index:300     queries = [["files", "zzmarker"], ["files", "--regex", "zz[a-z]+_[0-9]+"], ["files", "zzmarker", "--context", "1"]]
+scripts/rs-shared-index:302     lambda i: repo.write("docs/notes.txt", "echo foxtrot\nzzmarker golf zzstep_%d\n" % i),
+scripts/rs-shared-index:303     lambda i: repo.write("docs/new_%d.md" % i, "zzmarker zznew_%d\n" % i),
+scripts/rs-shared-index:304     lambda i: (repo.write("README.md", "# zztext\n\nalpha bravo zzmarker zzcommit_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "t%d" % i)),
+scripts/rs-shared-index:349     states = ["package internal\n\n// zzmarker flip A\nfunc zzFlip_1() {}\n",
+scripts/rs-shared-index:350     "package internal\n\n// zzmarker flip B\nfunc zzFlip_2() {}\nfunc zzFlip_3() {}\n"]
+scripts/rs-shared-index:362     repo.write("internal/zz_stale_%d.go" % i, "package internal\n\n// zzmarker stale\nfunc zzStale_%d() {}\n" % i)
+scripts/rs-shared-index:363     repo.write("docs/zz_%d.md" % i, "zzmarker zzdoc_%d\n" % i)
+scripts/rs-shared-index:409     for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 45
+
+85 matches in 64 files (fulltext: zzmarker)
+
+
+=== alternate 17: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 8368
+README.md:237                           zzmarker zzreadme_4
+README.md:239                           zzmarker zzreadme_10
+README.md:241                           zzmarker zzreadme_16
+newdir11/f0.ts:1 [zzts_11_0]            export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]            export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]          export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]          export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]          export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]          export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]          export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]          export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]          export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]          export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]          export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]          export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]            export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]          export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]          export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]          export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]          export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]          export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]          export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]          export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]          export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]          export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]          export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]            export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]            export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]            export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]            export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]            export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]            export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]            export function zzts_11_9() { return 'zzmarker' }
+newdir17/f0.ts:1 [zzts_17_0]            export function zzts_17_0() { return 'zzmarker' }
+newdir17/f1.ts:1 [zzts_17_1]            export function zzts_17_1() { return 'zzmarker' }
+newdir17/f10.ts:1 [zzts_17_10]          export function zzts_17_10() { return 'zzmarker' }
+newdir17/f11.ts:1 [zzts_17_11]          export function zzts_17_11() { return 'zzmarker' }
+newdir17/f12.ts:1 [zzts_17_12]          export function zzts_17_12() { return 'zzmarker' }
+newdir17/f13.ts:1 [zzts_17_13]          export function zzts_17_13() { return 'zzmarker' }
+newdir17/f14.ts:1 [zzts_17_14]          export function zzts_17_14() { return 'zzmarker' }
+newdir17/f15.ts:1 [zzts_17_15]          export function zzts_17_15() { return 'zzmarker' }
+newdir17/f16.ts:1 [zzts_17_16]          export function zzts_17_16() { return 'zzmarker' }
+newdir17/f17.ts:1 [zzts_17_17]          export function zzts_17_17() { return 'zzmarker' }
+newdir17/f18.ts:1 [zzts_17_18]          export function zzts_17_18() { return 'zzmarker' }
+newdir17/f19.ts:1 [zzts_17_19]          export function zzts_17_19() { return 'zzmarker' }
+newdir17/f2.ts:1 [zzts_17_2]            export function zzts_17_2() { return 'zzmarker' }
+newdir17/f20.ts:1 [zzts_17_20]          export function zzts_17_20() { return 'zzmarker' }
+newdir17/f21.ts:1 [zzts_17_21]          export function zzts_17_21() { return 'zzmarker' }
+newdir17/f22.ts:1 [zzts_17_22]          export function zzts_17_22() { return 'zzmarker' }
+newdir17/f23.ts:1 [zzts_17_23]          export function zzts_17_23() { return 'zzmarker' }
+newdir17/f24.ts:1 [zzts_17_24]          export function zzts_17_24() { return 'zzmarker' }
+newdir17/f25.ts:1 [zzts_17_25]          export function zzts_17_25() { return 'zzmarker' }
+newdir17/f26.ts:1 [zzts_17_26]          export function zzts_17_26() { return 'zzmarker' }
+newdir17/f27.ts:1 [zzts_17_27]          export function zzts_17_27() { return 'zzmarker' }
+newdir17/f28.ts:1 [zzts_17_28]          export function zzts_17_28() { return 'zzmarker' }
+newdir17/f29.ts:1 [zzts_17_29]          export function zzts_17_29() { return 'zzmarker' }
+newdir17/f3.ts:1 [zzts_17_3]            export function zzts_17_3() { return 'zzmarker' }
+newdir17/f4.ts:1 [zzts_17_4]            export function zzts_17_4() { return 'zzmarker' }
+newdir17/f5.ts:1 [zzts_17_5]            export function zzts_17_5() { return 'zzmarker' }
+newdir17/f6.ts:1 [zzts_17_6]            export function zzts_17_6() { return 'zzmarker' }
+newdir17/f7.ts:1 [zzts_17_7]            export function zzts_17_7() { return 'zzmarker' }
+newdir17/f8.ts:1 [zzts_17_8]            export function zzts_17_8() { return 'zzmarker' }
+newdir17/f9.ts:1 [zzts_17_9]            export function zzts_17_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]              export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]              export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]            export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]            export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]            export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]            export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]            export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]            export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]            export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]            export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]            export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]            export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]              export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]            export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]            export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]            export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]            export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]            export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]            export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]            export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]            export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]            export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]            export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]              export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]              export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]              export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]              export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]              export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]              export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]              export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:2 [zzrs_12]  fn zzrs_12() {}
+
+-- stderr 51
+
+94 matches in 92 files (regex: 'zz[a-z]+_[0-9]+')
+
+
+=== text-only 0: files zzmarker
+-- exit 1
+0
+-- stdout 213
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker
+4	
+
+docs/guide.md:1-4
+1	## guide
+2	
+3	charlie zzmarker delta
+4	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf
+3	
+
+-- stderr 68
+
+4 regions (±3 lines), 4 matches in 4 files (fulltext: "zzmarker")
+
+
+=== text-only 1: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 63
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_1
+3	
+
+-- stderr 74
+
+1 regions (±3 lines), 1 matches in 1 files (regex: "'zz[a-z]+_[0-9]+'")
+
+
+=== text-only 2: files zzmarker --context 1
+-- exit 1
+0
+-- stdout 200
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:2-4
+2	
+3	alpha bravo zzmarker
+4	
+
+docs/guide.md:2-4
+2	
+3	charlie zzmarker delta
+4	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_1
+3	
+
+-- stderr 68
+
+4 regions (±1 lines), 4 matches in 4 files (fulltext: "zzmarker")
+
+
+=== text-only 3: files zzmarker
+-- exit 1
+0
+-- stdout 263
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker
+4	
+
+docs/guide.md:1-4
+1	## guide
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_1
+3	
+
+-- stderr 68
+
+5 regions (±3 lines), 5 matches in 5 files (fulltext: "zzmarker")
+
+
+=== text-only 4: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 104
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_1
+3	
+
+-- stderr 74
+
+2 regions (±3 lines), 2 matches in 2 files (regex: "'zz[a-z]+_[0-9]+'")
+
+
+=== text-only 5: files zzmarker --context 1
+-- exit 1
+0
+-- stdout 252
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:2-4
+2	
+3	alpha bravo zzmarker zzcommit_5
+4	
+
+docs/guide.md:2-4
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_1
+3	
+
+-- stderr 68
+
+5 regions (±1 lines), 5 matches in 5 files (fulltext: "zzmarker")
+
+
+=== text-only 6: files zzmarker
+-- exit 1
+0
+-- stdout 274
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker zzcommit_5
+4	
+
+docs/guide.md:1-4
+1	## guide
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_1
+3	
+
+-- stderr 68
+
+5 regions (±3 lines), 5 matches in 5 files (fulltext: "zzmarker")
+
+
+=== text-only 7: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 170
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker zzcommit_5
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_7
+3	
+
+-- stderr 74
+
+3 regions (±3 lines), 3 matches in 3 files (regex: "'zz[a-z]+_[0-9]+'")
+
+
+=== text-only 8: files zzmarker --context 1
+-- exit 1
+0
+-- stdout 252
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:2-4
+2	
+3	alpha bravo zzmarker zzcommit_5
+4	
+
+docs/guide.md:2-4
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_7
+3	
+
+-- stderr 68
+
+5 regions (±1 lines), 5 matches in 5 files (fulltext: "zzmarker")
+
+
+=== text-only 9: files zzmarker
+-- exit 1
+0
+-- stdout 315
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker zzcommit_5
+4	
+
+docs/guide.md:1-4
+1	## guide
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/new_9.md:1-2
+1	zzmarker zznew_9
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_7
+3	
+
+-- stderr 68
+
+6 regions (±3 lines), 6 matches in 6 files (fulltext: "zzmarker")
+
+
+=== text-only 10: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 211
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker zzcommit_5
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/new_9.md:1-2
+1	zzmarker zznew_9
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_7
+3	
+
+-- stderr 74
+
+4 regions (±3 lines), 4 matches in 4 files (regex: "'zz[a-z]+_[0-9]+'")
+
+
+=== text-only 11: files zzmarker --context 1
+-- exit 1
+0
+-- stdout 294
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:2-4
+2	
+3	alpha bravo zzmarker zzcommit_11
+4	
+
+docs/guide.md:2-4
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/new_9.md:1-2
+1	zzmarker zznew_9
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_7
+3	
+
+-- stderr 68
+
+6 regions (±1 lines), 6 matches in 6 files (fulltext: "zzmarker")
+
+
+=== text-only 12: files zzmarker
+-- exit 1
+0
+-- stdout 316
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker zzcommit_11
+4	
+
+docs/guide.md:1-4
+1	## guide
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/new_9.md:1-2
+1	zzmarker zznew_9
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_7
+3	
+
+-- stderr 68
+
+6 regions (±3 lines), 6 matches in 6 files (fulltext: "zzmarker")
+
+
+=== text-only 13: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 213
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker zzcommit_11
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/new_9.md:1-2
+1	zzmarker zznew_9
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_13
+3	
+
+-- stderr 74
+
+4 regions (±3 lines), 4 matches in 4 files (regex: "'zz[a-z]+_[0-9]+'")
+
+
+=== text-only 14: files zzmarker --context 1
+-- exit 1
+0
+-- stdout 295
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:2-4
+2	
+3	alpha bravo zzmarker zzcommit_11
+4	
+
+docs/guide.md:2-4
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/new_9.md:1-2
+1	zzmarker zznew_9
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_13
+3	
+
+-- stderr 68
+
+6 regions (±1 lines), 6 matches in 6 files (fulltext: "zzmarker")
+
+
+=== text-only 15: files zzmarker
+-- exit 1
+0
+-- stdout 360
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker zzcommit_11
+4	
+
+docs/guide.md:1-4
+1	## guide
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_15.md:1-2
+1	zzmarker zznew_15
+2	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/new_9.md:1-2
+1	zzmarker zznew_9
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_13
+3	
+
+-- stderr 68
+
+7 regions (±3 lines), 7 matches in 7 files (fulltext: "zzmarker")
+
+
+=== text-only 16: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 256
+
+README.md:1-4
+1	# zztext
+2	
+3	alpha bravo zzmarker zzcommit_11
+4	
+
+docs/new_15.md:1-2
+1	zzmarker zznew_15
+2	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/new_9.md:1-2
+1	zzmarker zznew_9
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_13
+3	
+
+-- stderr 74
+
+5 regions (±3 lines), 5 matches in 5 files (regex: "'zz[a-z]+_[0-9]+'")
+
+
+=== text-only 17: files zzmarker --context 1
+-- exit 1
+0
+-- stdout 338
+
+LICENSE:1-2
+1	no symbols here zzmarker
+2	
+
+README.md:2-4
+2	
+3	alpha bravo zzmarker zzcommit_17
+4	
+
+docs/guide.md:2-4
+2	
+3	charlie zzmarker delta
+4	
+
+docs/new_15.md:1-2
+1	zzmarker zznew_15
+2	
+
+docs/new_3.md:1-2
+1	zzmarker zznew_3
+2	
+
+docs/new_9.md:1-2
+1	zzmarker zznew_9
+2	
+
+docs/notes.txt:1-3
+1	echo foxtrot
+2	zzmarker golf zzstep_13
+3	
+
+-- stderr 68
+
+7 regions (±1 lines), 7 matches in 7 files (fulltext: "zzmarker")
+
+
+=== race 1 cold: files zzmarker
+-- exit 1
+0
+-- stdout 8352
+README.md:237                   zzmarker zzreadme_4
+README.md:239                   zzmarker zzreadme_10
+README.md:241                   zzmarker zzreadme_16
+internal/dispatch/zz_alt.go:3   // zzmarker step 13
+newdir11/f0.ts:1 [zzts_11_0]    export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]    export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]  export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]  export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]  export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]  export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]  export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]  export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]  export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]  export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]  export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]  export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]    export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]  export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]  export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]  export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]  export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]  export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]  export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]  export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]  export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]  export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]  export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]    export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]    export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]    export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]    export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]    export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]    export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]    export function zzts_11_9() { return 'zzmarker' }
+newdir17/f0.ts:1 [zzts_17_0]    export function zzts_17_0() { return 'zzmarker' }
+newdir17/f1.ts:1 [zzts_17_1]    export function zzts_17_1() { return 'zzmarker' }
+newdir17/f10.ts:1 [zzts_17_10]  export function zzts_17_10() { return 'zzmarker' }
+newdir17/f11.ts:1 [zzts_17_11]  export function zzts_17_11() { return 'zzmarker' }
+newdir17/f12.ts:1 [zzts_17_12]  export function zzts_17_12() { return 'zzmarker' }
+newdir17/f13.ts:1 [zzts_17_13]  export function zzts_17_13() { return 'zzmarker' }
+newdir17/f14.ts:1 [zzts_17_14]  export function zzts_17_14() { return 'zzmarker' }
+newdir17/f15.ts:1 [zzts_17_15]  export function zzts_17_15() { return 'zzmarker' }
+newdir17/f16.ts:1 [zzts_17_16]  export function zzts_17_16() { return 'zzmarker' }
+newdir17/f17.ts:1 [zzts_17_17]  export function zzts_17_17() { return 'zzmarker' }
+newdir17/f18.ts:1 [zzts_17_18]  export function zzts_17_18() { return 'zzmarker' }
+newdir17/f19.ts:1 [zzts_17_19]  export function zzts_17_19() { return 'zzmarker' }
+newdir17/f2.ts:1 [zzts_17_2]    export function zzts_17_2() { return 'zzmarker' }
+newdir17/f20.ts:1 [zzts_17_20]  export function zzts_17_20() { return 'zzmarker' }
+newdir17/f21.ts:1 [zzts_17_21]  export function zzts_17_21() { return 'zzmarker' }
+newdir17/f22.ts:1 [zzts_17_22]  export function zzts_17_22() { return 'zzmarker' }
+newdir17/f23.ts:1 [zzts_17_23]  export function zzts_17_23() { return 'zzmarker' }
+newdir17/f24.ts:1 [zzts_17_24]  export function zzts_17_24() { return 'zzmarker' }
+newdir17/f25.ts:1 [zzts_17_25]  export function zzts_17_25() { return 'zzmarker' }
+newdir17/f26.ts:1 [zzts_17_26]  export function zzts_17_26() { return 'zzmarker' }
+newdir17/f27.ts:1 [zzts_17_27]  export function zzts_17_27() { return 'zzmarker' }
+newdir17/f28.ts:1 [zzts_17_28]  export function zzts_17_28() { return 'zzmarker' }
+newdir17/f29.ts:1 [zzts_17_29]  export function zzts_17_29() { return 'zzmarker' }
+newdir17/f3.ts:1 [zzts_17_3]    export function zzts_17_3() { return 'zzmarker' }
+newdir17/f4.ts:1 [zzts_17_4]    export function zzts_17_4() { return 'zzmarker' }
+newdir17/f5.ts:1 [zzts_17_5]    export function zzts_17_5() { return 'zzmarker' }
+newdir17/f6.ts:1 [zzts_17_6]    export function zzts_17_6() { return 'zzmarker' }
+newdir17/f7.ts:1 [zzts_17_7]    export function zzts_17_7() { return 'zzmarker' }
+newdir17/f8.ts:1 [zzts_17_8]    export function zzts_17_8() { return 'zzmarker' }
+newdir17/f9.ts:1 [zzts_17_9]    export function zzts_17_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]      export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]      export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]    export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]    export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]    export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]    export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]    export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]    export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]    export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]    export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]    export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]    export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]      export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]    export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]    export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]    export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]    export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]    export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]    export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]    export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]    export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]    export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]    export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]      export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]      export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]      export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]      export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]      export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]      export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]      export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:1    // zzmarker 12
+scripts/rs-shared-index:241     ["files", "zzmarker"],
+scripts/rs-shared-index:244     ["files", "zzmarker", "--context", "1", "--in", "internal"],
+scripts/rs-shared-index:251     lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:252     lambda i: repo.write("scripts/zz_new_%d.py" % i, "def zzpy_%d():\n    return 'zzmarker'\n" % i),
+scripts/rs-shared-index:254     lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md"), encoding="utf-8", newline="").read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
+
+-- stderr 102
+
+115 matches in 94 files (fulltext: zzmarker) (showing first 100 — narrow the pattern for the rest)
+
+
+=== after race 1 cold: files zzmarker
+-- exit 1
+0
+-- stdout 8352
+README.md:237                   zzmarker zzreadme_4
+README.md:239                   zzmarker zzreadme_10
+README.md:241                   zzmarker zzreadme_16
+internal/dispatch/zz_alt.go:3   // zzmarker step 13
+newdir11/f0.ts:1 [zzts_11_0]    export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]    export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]  export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]  export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]  export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]  export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]  export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]  export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]  export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]  export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]  export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]  export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]    export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]  export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]  export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]  export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]  export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]  export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]  export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]  export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]  export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]  export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]  export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]    export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]    export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]    export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]    export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]    export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]    export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]    export function zzts_11_9() { return 'zzmarker' }
+newdir17/f0.ts:1 [zzts_17_0]    export function zzts_17_0() { return 'zzmarker' }
+newdir17/f1.ts:1 [zzts_17_1]    export function zzts_17_1() { return 'zzmarker' }
+newdir17/f10.ts:1 [zzts_17_10]  export function zzts_17_10() { return 'zzmarker' }
+newdir17/f11.ts:1 [zzts_17_11]  export function zzts_17_11() { return 'zzmarker' }
+newdir17/f12.ts:1 [zzts_17_12]  export function zzts_17_12() { return 'zzmarker' }
+newdir17/f13.ts:1 [zzts_17_13]  export function zzts_17_13() { return 'zzmarker' }
+newdir17/f14.ts:1 [zzts_17_14]  export function zzts_17_14() { return 'zzmarker' }
+newdir17/f15.ts:1 [zzts_17_15]  export function zzts_17_15() { return 'zzmarker' }
+newdir17/f16.ts:1 [zzts_17_16]  export function zzts_17_16() { return 'zzmarker' }
+newdir17/f17.ts:1 [zzts_17_17]  export function zzts_17_17() { return 'zzmarker' }
+newdir17/f18.ts:1 [zzts_17_18]  export function zzts_17_18() { return 'zzmarker' }
+newdir17/f19.ts:1 [zzts_17_19]  export function zzts_17_19() { return 'zzmarker' }
+newdir17/f2.ts:1 [zzts_17_2]    export function zzts_17_2() { return 'zzmarker' }
+newdir17/f20.ts:1 [zzts_17_20]  export function zzts_17_20() { return 'zzmarker' }
+newdir17/f21.ts:1 [zzts_17_21]  export function zzts_17_21() { return 'zzmarker' }
+newdir17/f22.ts:1 [zzts_17_22]  export function zzts_17_22() { return 'zzmarker' }
+newdir17/f23.ts:1 [zzts_17_23]  export function zzts_17_23() { return 'zzmarker' }
+newdir17/f24.ts:1 [zzts_17_24]  export function zzts_17_24() { return 'zzmarker' }
+newdir17/f25.ts:1 [zzts_17_25]  export function zzts_17_25() { return 'zzmarker' }
+newdir17/f26.ts:1 [zzts_17_26]  export function zzts_17_26() { return 'zzmarker' }
+newdir17/f27.ts:1 [zzts_17_27]  export function zzts_17_27() { return 'zzmarker' }
+newdir17/f28.ts:1 [zzts_17_28]  export function zzts_17_28() { return 'zzmarker' }
+newdir17/f29.ts:1 [zzts_17_29]  export function zzts_17_29() { return 'zzmarker' }
+newdir17/f3.ts:1 [zzts_17_3]    export function zzts_17_3() { return 'zzmarker' }
+newdir17/f4.ts:1 [zzts_17_4]    export function zzts_17_4() { return 'zzmarker' }
+newdir17/f5.ts:1 [zzts_17_5]    export function zzts_17_5() { return 'zzmarker' }
+newdir17/f6.ts:1 [zzts_17_6]    export function zzts_17_6() { return 'zzmarker' }
+newdir17/f7.ts:1 [zzts_17_7]    export function zzts_17_7() { return 'zzmarker' }
+newdir17/f8.ts:1 [zzts_17_8]    export function zzts_17_8() { return 'zzmarker' }
+newdir17/f9.ts:1 [zzts_17_9]    export function zzts_17_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]      export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]      export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]    export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]    export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]    export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]    export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]    export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]    export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]    export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]    export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]    export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]    export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]      export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]    export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]    export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]    export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]    export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]    export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]    export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]    export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]    export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]    export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]    export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]      export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]      export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]      export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]      export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]      export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]      export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]      export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:1    // zzmarker 12
+scripts/rs-shared-index:241     ["files", "zzmarker"],
+scripts/rs-shared-index:244     ["files", "zzmarker", "--context", "1", "--in", "internal"],
+scripts/rs-shared-index:251     lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
+scripts/rs-shared-index:252     lambda i: repo.write("scripts/zz_new_%d.py" % i, "def zzpy_%d():\n    return 'zzmarker'\n" % i),
+scripts/rs-shared-index:254     lambda i: (repo.write("README.md", open(os.path.join(repo.root, "README.md"), encoding="utf-8", newline="").read() + "\nzzmarker zzreadme_%d\n" % i), repo.git("add", "-A"), repo.git("commit", "-q", "-m", "s%d" % i)),
+
+-- stderr 102
+
+115 matches in 94 files (fulltext: zzmarker) (showing first 100 — narrow the pattern for the rest)
+
+
+=== after race 1 cold: orient EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 413
+function  EnsureFreshTrigram                                     internal/codeindex/codeindex.go:97
+function  TestEnsureFreshTrigram_ForeignIndexIsRebuilt           internal/codeindex/version_test.go:15
+function  TestEnsureFreshTrigram_FirstBuildRunsOnce              internal/codeindex/codeindex_test.go:16
+function  TestEnsureFreshTrigram_DistinctDirsBuildIndependently  internal/codeindex/codeindex_test.go:55
+
+-- stderr 11
+
+4 symbols
+
+
+=== after race 1 cold: orient zzmarker
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 11
+
+0 symbols
+
+
+=== race 1 stale: files zzmarker
+-- exit 1
+0
+-- stdout 8077
+README.md:237                   zzmarker zzreadme_4
+README.md:239                   zzmarker zzreadme_10
+README.md:241                   zzmarker zzreadme_16
+docs/zz_98418.md:1              zzmarker zzdoc_98418
+internal/dispatch/zz_alt.go:3   // zzmarker step 13
+internal/zz_stale_98418.go:3    // zzmarker stale
+newdir11/f0.ts:1 [zzts_11_0]    export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]    export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]  export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]  export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]  export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]  export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]  export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]  export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]  export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]  export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]  export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]  export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]    export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]  export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]  export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]  export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]  export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]  export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]  export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]  export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]  export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]  export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]  export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]    export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]    export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]    export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]    export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]    export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]    export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]    export function zzts_11_9() { return 'zzmarker' }
+newdir17/f0.ts:1 [zzts_17_0]    export function zzts_17_0() { return 'zzmarker' }
+newdir17/f1.ts:1 [zzts_17_1]    export function zzts_17_1() { return 'zzmarker' }
+newdir17/f10.ts:1 [zzts_17_10]  export function zzts_17_10() { return 'zzmarker' }
+newdir17/f11.ts:1 [zzts_17_11]  export function zzts_17_11() { return 'zzmarker' }
+newdir17/f12.ts:1 [zzts_17_12]  export function zzts_17_12() { return 'zzmarker' }
+newdir17/f13.ts:1 [zzts_17_13]  export function zzts_17_13() { return 'zzmarker' }
+newdir17/f14.ts:1 [zzts_17_14]  export function zzts_17_14() { return 'zzmarker' }
+newdir17/f15.ts:1 [zzts_17_15]  export function zzts_17_15() { return 'zzmarker' }
+newdir17/f16.ts:1 [zzts_17_16]  export function zzts_17_16() { return 'zzmarker' }
+newdir17/f17.ts:1 [zzts_17_17]  export function zzts_17_17() { return 'zzmarker' }
+newdir17/f18.ts:1 [zzts_17_18]  export function zzts_17_18() { return 'zzmarker' }
+newdir17/f19.ts:1 [zzts_17_19]  export function zzts_17_19() { return 'zzmarker' }
+newdir17/f2.ts:1 [zzts_17_2]    export function zzts_17_2() { return 'zzmarker' }
+newdir17/f20.ts:1 [zzts_17_20]  export function zzts_17_20() { return 'zzmarker' }
+newdir17/f21.ts:1 [zzts_17_21]  export function zzts_17_21() { return 'zzmarker' }
+newdir17/f22.ts:1 [zzts_17_22]  export function zzts_17_22() { return 'zzmarker' }
+newdir17/f23.ts:1 [zzts_17_23]  export function zzts_17_23() { return 'zzmarker' }
+newdir17/f24.ts:1 [zzts_17_24]  export function zzts_17_24() { return 'zzmarker' }
+newdir17/f25.ts:1 [zzts_17_25]  export function zzts_17_25() { return 'zzmarker' }
+newdir17/f26.ts:1 [zzts_17_26]  export function zzts_17_26() { return 'zzmarker' }
+newdir17/f27.ts:1 [zzts_17_27]  export function zzts_17_27() { return 'zzmarker' }
+newdir17/f28.ts:1 [zzts_17_28]  export function zzts_17_28() { return 'zzmarker' }
+newdir17/f29.ts:1 [zzts_17_29]  export function zzts_17_29() { return 'zzmarker' }
+newdir17/f3.ts:1 [zzts_17_3]    export function zzts_17_3() { return 'zzmarker' }
+newdir17/f4.ts:1 [zzts_17_4]    export function zzts_17_4() { return 'zzmarker' }
+newdir17/f5.ts:1 [zzts_17_5]    export function zzts_17_5() { return 'zzmarker' }
+newdir17/f6.ts:1 [zzts_17_6]    export function zzts_17_6() { return 'zzmarker' }
+newdir17/f7.ts:1 [zzts_17_7]    export function zzts_17_7() { return 'zzmarker' }
+newdir17/f8.ts:1 [zzts_17_8]    export function zzts_17_8() { return 'zzmarker' }
+newdir17/f9.ts:1 [zzts_17_9]    export function zzts_17_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]      export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]      export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]    export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]    export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]    export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]    export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]    export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]    export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]    export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]    export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]    export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]    export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]      export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]    export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]    export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]    export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]    export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]    export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]    export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]    export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]    export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]    export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]    export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]      export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]      export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]      export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]      export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]      export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]      export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]      export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:1    // zzmarker 12
+scripts/rs-shared-index:241     ["files", "zzmarker"],
+scripts/rs-shared-index:244     ["files", "zzmarker", "--context", "1", "--in", "internal"],
+scripts/rs-shared-index:251     lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
+
+-- stderr 102
+
+117 matches in 96 files (fulltext: zzmarker) (showing first 100 — narrow the pattern for the rest)
+
+
+=== after race 1 stale: files zzmarker
+-- exit 1
+0
+-- stdout 8077
+README.md:237                   zzmarker zzreadme_4
+README.md:239                   zzmarker zzreadme_10
+README.md:241                   zzmarker zzreadme_16
+docs/zz_98418.md:1              zzmarker zzdoc_98418
+internal/dispatch/zz_alt.go:3   // zzmarker step 13
+internal/zz_stale_98418.go:3    // zzmarker stale
+newdir11/f0.ts:1 [zzts_11_0]    export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]    export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]  export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]  export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]  export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]  export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]  export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]  export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]  export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]  export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]  export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]  export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]    export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]  export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]  export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]  export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]  export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]  export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]  export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]  export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]  export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]  export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]  export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]    export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]    export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]    export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]    export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]    export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]    export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]    export function zzts_11_9() { return 'zzmarker' }
+newdir17/f0.ts:1 [zzts_17_0]    export function zzts_17_0() { return 'zzmarker' }
+newdir17/f1.ts:1 [zzts_17_1]    export function zzts_17_1() { return 'zzmarker' }
+newdir17/f10.ts:1 [zzts_17_10]  export function zzts_17_10() { return 'zzmarker' }
+newdir17/f11.ts:1 [zzts_17_11]  export function zzts_17_11() { return 'zzmarker' }
+newdir17/f12.ts:1 [zzts_17_12]  export function zzts_17_12() { return 'zzmarker' }
+newdir17/f13.ts:1 [zzts_17_13]  export function zzts_17_13() { return 'zzmarker' }
+newdir17/f14.ts:1 [zzts_17_14]  export function zzts_17_14() { return 'zzmarker' }
+newdir17/f15.ts:1 [zzts_17_15]  export function zzts_17_15() { return 'zzmarker' }
+newdir17/f16.ts:1 [zzts_17_16]  export function zzts_17_16() { return 'zzmarker' }
+newdir17/f17.ts:1 [zzts_17_17]  export function zzts_17_17() { return 'zzmarker' }
+newdir17/f18.ts:1 [zzts_17_18]  export function zzts_17_18() { return 'zzmarker' }
+newdir17/f19.ts:1 [zzts_17_19]  export function zzts_17_19() { return 'zzmarker' }
+newdir17/f2.ts:1 [zzts_17_2]    export function zzts_17_2() { return 'zzmarker' }
+newdir17/f20.ts:1 [zzts_17_20]  export function zzts_17_20() { return 'zzmarker' }
+newdir17/f21.ts:1 [zzts_17_21]  export function zzts_17_21() { return 'zzmarker' }
+newdir17/f22.ts:1 [zzts_17_22]  export function zzts_17_22() { return 'zzmarker' }
+newdir17/f23.ts:1 [zzts_17_23]  export function zzts_17_23() { return 'zzmarker' }
+newdir17/f24.ts:1 [zzts_17_24]  export function zzts_17_24() { return 'zzmarker' }
+newdir17/f25.ts:1 [zzts_17_25]  export function zzts_17_25() { return 'zzmarker' }
+newdir17/f26.ts:1 [zzts_17_26]  export function zzts_17_26() { return 'zzmarker' }
+newdir17/f27.ts:1 [zzts_17_27]  export function zzts_17_27() { return 'zzmarker' }
+newdir17/f28.ts:1 [zzts_17_28]  export function zzts_17_28() { return 'zzmarker' }
+newdir17/f29.ts:1 [zzts_17_29]  export function zzts_17_29() { return 'zzmarker' }
+newdir17/f3.ts:1 [zzts_17_3]    export function zzts_17_3() { return 'zzmarker' }
+newdir17/f4.ts:1 [zzts_17_4]    export function zzts_17_4() { return 'zzmarker' }
+newdir17/f5.ts:1 [zzts_17_5]    export function zzts_17_5() { return 'zzmarker' }
+newdir17/f6.ts:1 [zzts_17_6]    export function zzts_17_6() { return 'zzmarker' }
+newdir17/f7.ts:1 [zzts_17_7]    export function zzts_17_7() { return 'zzmarker' }
+newdir17/f8.ts:1 [zzts_17_8]    export function zzts_17_8() { return 'zzmarker' }
+newdir17/f9.ts:1 [zzts_17_9]    export function zzts_17_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]      export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]      export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]    export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]    export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]    export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]    export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]    export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]    export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]    export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]    export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]    export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]    export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]      export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]    export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]    export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]    export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]    export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]    export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]    export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]    export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]    export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]    export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]    export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]      export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]      export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]      export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]      export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]      export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]      export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]      export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:1    // zzmarker 12
+scripts/rs-shared-index:241     ["files", "zzmarker"],
+scripts/rs-shared-index:244     ["files", "zzmarker", "--context", "1", "--in", "internal"],
+scripts/rs-shared-index:251     lambda i: repo.write("internal/dispatch/zz_alt.go", "package dispatch\n\n// zzmarker step %d\nfunc zzAlt_%d() {}\n" % (i, i)),
+
+-- stderr 102
+
+117 matches in 96 files (fulltext: zzmarker) (showing first 100 — narrow the pattern for the rest)
+
+
+=== after race 1 stale: orient EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 413
+function  EnsureFreshTrigram                                     internal/codeindex/codeindex.go:97
+function  TestEnsureFreshTrigram_ForeignIndexIsRebuilt           internal/codeindex/version_test.go:15
+function  TestEnsureFreshTrigram_FirstBuildRunsOnce              internal/codeindex/codeindex_test.go:16
+function  TestEnsureFreshTrigram_DistinctDirsBuildIndependently  internal/codeindex/codeindex_test.go:55
+
+-- stderr 11
+
+4 symbols
+
+
+=== after race 1 stale: orient zzmarker
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 11
+
+0 symbols
+
+
+=== race 1 writer, state 0: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 8429
+README.md:237                           zzmarker zzreadme_4
+README.md:239                           zzmarker zzreadme_10
+README.md:241                           zzmarker zzreadme_16
+docs/zz_98418.md:1                      zzmarker zzdoc_98418
+newdir11/f0.ts:1 [zzts_11_0]            export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]            export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]          export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]          export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]          export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]          export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]          export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]          export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]          export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]          export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]          export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]          export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]            export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]          export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]          export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]          export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]          export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]          export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]          export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]          export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]          export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]          export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]          export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]            export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]            export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]            export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]            export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]            export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]            export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]            export function zzts_11_9() { return 'zzmarker' }
+newdir17/f0.ts:1 [zzts_17_0]            export function zzts_17_0() { return 'zzmarker' }
+newdir17/f1.ts:1 [zzts_17_1]            export function zzts_17_1() { return 'zzmarker' }
+newdir17/f10.ts:1 [zzts_17_10]          export function zzts_17_10() { return 'zzmarker' }
+newdir17/f11.ts:1 [zzts_17_11]          export function zzts_17_11() { return 'zzmarker' }
+newdir17/f12.ts:1 [zzts_17_12]          export function zzts_17_12() { return 'zzmarker' }
+newdir17/f13.ts:1 [zzts_17_13]          export function zzts_17_13() { return 'zzmarker' }
+newdir17/f14.ts:1 [zzts_17_14]          export function zzts_17_14() { return 'zzmarker' }
+newdir17/f15.ts:1 [zzts_17_15]          export function zzts_17_15() { return 'zzmarker' }
+newdir17/f16.ts:1 [zzts_17_16]          export function zzts_17_16() { return 'zzmarker' }
+newdir17/f17.ts:1 [zzts_17_17]          export function zzts_17_17() { return 'zzmarker' }
+newdir17/f18.ts:1 [zzts_17_18]          export function zzts_17_18() { return 'zzmarker' }
+newdir17/f19.ts:1 [zzts_17_19]          export function zzts_17_19() { return 'zzmarker' }
+newdir17/f2.ts:1 [zzts_17_2]            export function zzts_17_2() { return 'zzmarker' }
+newdir17/f20.ts:1 [zzts_17_20]          export function zzts_17_20() { return 'zzmarker' }
+newdir17/f21.ts:1 [zzts_17_21]          export function zzts_17_21() { return 'zzmarker' }
+newdir17/f22.ts:1 [zzts_17_22]          export function zzts_17_22() { return 'zzmarker' }
+newdir17/f23.ts:1 [zzts_17_23]          export function zzts_17_23() { return 'zzmarker' }
+newdir17/f24.ts:1 [zzts_17_24]          export function zzts_17_24() { return 'zzmarker' }
+newdir17/f25.ts:1 [zzts_17_25]          export function zzts_17_25() { return 'zzmarker' }
+newdir17/f26.ts:1 [zzts_17_26]          export function zzts_17_26() { return 'zzmarker' }
+newdir17/f27.ts:1 [zzts_17_27]          export function zzts_17_27() { return 'zzmarker' }
+newdir17/f28.ts:1 [zzts_17_28]          export function zzts_17_28() { return 'zzmarker' }
+newdir17/f29.ts:1 [zzts_17_29]          export function zzts_17_29() { return 'zzmarker' }
+newdir17/f3.ts:1 [zzts_17_3]            export function zzts_17_3() { return 'zzmarker' }
+newdir17/f4.ts:1 [zzts_17_4]            export function zzts_17_4() { return 'zzmarker' }
+newdir17/f5.ts:1 [zzts_17_5]            export function zzts_17_5() { return 'zzmarker' }
+newdir17/f6.ts:1 [zzts_17_6]            export function zzts_17_6() { return 'zzmarker' }
+newdir17/f7.ts:1 [zzts_17_7]            export function zzts_17_7() { return 'zzmarker' }
+newdir17/f8.ts:1 [zzts_17_8]            export function zzts_17_8() { return 'zzmarker' }
+newdir17/f9.ts:1 [zzts_17_9]            export function zzts_17_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]              export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]              export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]            export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]            export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]            export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]            export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]            export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]            export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]            export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]            export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]            export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]            export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]              export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]            export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]            export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]            export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]            export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]            export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]            export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]            export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]            export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]            export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]            export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]              export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]              export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]              export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]              export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]              export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]              export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]              export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:2 [zzrs_12]  fn zzrs_12() {}
+
+-- stderr 51
+
+95 matches in 93 files (regex: 'zz[a-z]+_[0-9]+')
+
+
+=== race 1 writer, state 1: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 8429
+README.md:237                           zzmarker zzreadme_4
+README.md:239                           zzmarker zzreadme_10
+README.md:241                           zzmarker zzreadme_16
+docs/zz_98418.md:1                      zzmarker zzdoc_98418
+newdir11/f0.ts:1 [zzts_11_0]            export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]            export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]          export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]          export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]          export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]          export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]          export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]          export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]          export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]          export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]          export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]          export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]            export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]          export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]          export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]          export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]          export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]          export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]          export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]          export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]          export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]          export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]          export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]            export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]            export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]            export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]            export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]            export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]            export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]            export function zzts_11_9() { return 'zzmarker' }
+newdir17/f0.ts:1 [zzts_17_0]            export function zzts_17_0() { return 'zzmarker' }
+newdir17/f1.ts:1 [zzts_17_1]            export function zzts_17_1() { return 'zzmarker' }
+newdir17/f10.ts:1 [zzts_17_10]          export function zzts_17_10() { return 'zzmarker' }
+newdir17/f11.ts:1 [zzts_17_11]          export function zzts_17_11() { return 'zzmarker' }
+newdir17/f12.ts:1 [zzts_17_12]          export function zzts_17_12() { return 'zzmarker' }
+newdir17/f13.ts:1 [zzts_17_13]          export function zzts_17_13() { return 'zzmarker' }
+newdir17/f14.ts:1 [zzts_17_14]          export function zzts_17_14() { return 'zzmarker' }
+newdir17/f15.ts:1 [zzts_17_15]          export function zzts_17_15() { return 'zzmarker' }
+newdir17/f16.ts:1 [zzts_17_16]          export function zzts_17_16() { return 'zzmarker' }
+newdir17/f17.ts:1 [zzts_17_17]          export function zzts_17_17() { return 'zzmarker' }
+newdir17/f18.ts:1 [zzts_17_18]          export function zzts_17_18() { return 'zzmarker' }
+newdir17/f19.ts:1 [zzts_17_19]          export function zzts_17_19() { return 'zzmarker' }
+newdir17/f2.ts:1 [zzts_17_2]            export function zzts_17_2() { return 'zzmarker' }
+newdir17/f20.ts:1 [zzts_17_20]          export function zzts_17_20() { return 'zzmarker' }
+newdir17/f21.ts:1 [zzts_17_21]          export function zzts_17_21() { return 'zzmarker' }
+newdir17/f22.ts:1 [zzts_17_22]          export function zzts_17_22() { return 'zzmarker' }
+newdir17/f23.ts:1 [zzts_17_23]          export function zzts_17_23() { return 'zzmarker' }
+newdir17/f24.ts:1 [zzts_17_24]          export function zzts_17_24() { return 'zzmarker' }
+newdir17/f25.ts:1 [zzts_17_25]          export function zzts_17_25() { return 'zzmarker' }
+newdir17/f26.ts:1 [zzts_17_26]          export function zzts_17_26() { return 'zzmarker' }
+newdir17/f27.ts:1 [zzts_17_27]          export function zzts_17_27() { return 'zzmarker' }
+newdir17/f28.ts:1 [zzts_17_28]          export function zzts_17_28() { return 'zzmarker' }
+newdir17/f29.ts:1 [zzts_17_29]          export function zzts_17_29() { return 'zzmarker' }
+newdir17/f3.ts:1 [zzts_17_3]            export function zzts_17_3() { return 'zzmarker' }
+newdir17/f4.ts:1 [zzts_17_4]            export function zzts_17_4() { return 'zzmarker' }
+newdir17/f5.ts:1 [zzts_17_5]            export function zzts_17_5() { return 'zzmarker' }
+newdir17/f6.ts:1 [zzts_17_6]            export function zzts_17_6() { return 'zzmarker' }
+newdir17/f7.ts:1 [zzts_17_7]            export function zzts_17_7() { return 'zzmarker' }
+newdir17/f8.ts:1 [zzts_17_8]            export function zzts_17_8() { return 'zzmarker' }
+newdir17/f9.ts:1 [zzts_17_9]            export function zzts_17_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]              export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]              export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]            export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]            export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]            export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]            export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]            export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]            export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]            export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]            export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]            export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]            export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]              export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]            export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]            export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]            export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]            export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]            export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]            export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]            export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]            export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]            export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]            export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]              export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]              export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]              export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]              export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]              export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]              export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]              export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:2 [zzrs_12]  fn zzrs_12() {}
+
+-- stderr 51
+
+95 matches in 93 files (regex: 'zz[a-z]+_[0-9]+')
+
+
+=== after race 1 writer: files --regex zz[a-z]+_[0-9]+
+-- exit 1
+0
+-- stdout 8429
+README.md:237                           zzmarker zzreadme_4
+README.md:239                           zzmarker zzreadme_10
+README.md:241                           zzmarker zzreadme_16
+docs/zz_98418.md:1                      zzmarker zzdoc_98418
+newdir11/f0.ts:1 [zzts_11_0]            export function zzts_11_0() { return 'zzmarker' }
+newdir11/f1.ts:1 [zzts_11_1]            export function zzts_11_1() { return 'zzmarker' }
+newdir11/f10.ts:1 [zzts_11_10]          export function zzts_11_10() { return 'zzmarker' }
+newdir11/f11.ts:1 [zzts_11_11]          export function zzts_11_11() { return 'zzmarker' }
+newdir11/f12.ts:1 [zzts_11_12]          export function zzts_11_12() { return 'zzmarker' }
+newdir11/f13.ts:1 [zzts_11_13]          export function zzts_11_13() { return 'zzmarker' }
+newdir11/f14.ts:1 [zzts_11_14]          export function zzts_11_14() { return 'zzmarker' }
+newdir11/f15.ts:1 [zzts_11_15]          export function zzts_11_15() { return 'zzmarker' }
+newdir11/f16.ts:1 [zzts_11_16]          export function zzts_11_16() { return 'zzmarker' }
+newdir11/f17.ts:1 [zzts_11_17]          export function zzts_11_17() { return 'zzmarker' }
+newdir11/f18.ts:1 [zzts_11_18]          export function zzts_11_18() { return 'zzmarker' }
+newdir11/f19.ts:1 [zzts_11_19]          export function zzts_11_19() { return 'zzmarker' }
+newdir11/f2.ts:1 [zzts_11_2]            export function zzts_11_2() { return 'zzmarker' }
+newdir11/f20.ts:1 [zzts_11_20]          export function zzts_11_20() { return 'zzmarker' }
+newdir11/f21.ts:1 [zzts_11_21]          export function zzts_11_21() { return 'zzmarker' }
+newdir11/f22.ts:1 [zzts_11_22]          export function zzts_11_22() { return 'zzmarker' }
+newdir11/f23.ts:1 [zzts_11_23]          export function zzts_11_23() { return 'zzmarker' }
+newdir11/f24.ts:1 [zzts_11_24]          export function zzts_11_24() { return 'zzmarker' }
+newdir11/f25.ts:1 [zzts_11_25]          export function zzts_11_25() { return 'zzmarker' }
+newdir11/f26.ts:1 [zzts_11_26]          export function zzts_11_26() { return 'zzmarker' }
+newdir11/f27.ts:1 [zzts_11_27]          export function zzts_11_27() { return 'zzmarker' }
+newdir11/f28.ts:1 [zzts_11_28]          export function zzts_11_28() { return 'zzmarker' }
+newdir11/f29.ts:1 [zzts_11_29]          export function zzts_11_29() { return 'zzmarker' }
+newdir11/f3.ts:1 [zzts_11_3]            export function zzts_11_3() { return 'zzmarker' }
+newdir11/f4.ts:1 [zzts_11_4]            export function zzts_11_4() { return 'zzmarker' }
+newdir11/f5.ts:1 [zzts_11_5]            export function zzts_11_5() { return 'zzmarker' }
+newdir11/f6.ts:1 [zzts_11_6]            export function zzts_11_6() { return 'zzmarker' }
+newdir11/f7.ts:1 [zzts_11_7]            export function zzts_11_7() { return 'zzmarker' }
+newdir11/f8.ts:1 [zzts_11_8]            export function zzts_11_8() { return 'zzmarker' }
+newdir11/f9.ts:1 [zzts_11_9]            export function zzts_11_9() { return 'zzmarker' }
+newdir17/f0.ts:1 [zzts_17_0]            export function zzts_17_0() { return 'zzmarker' }
+newdir17/f1.ts:1 [zzts_17_1]            export function zzts_17_1() { return 'zzmarker' }
+newdir17/f10.ts:1 [zzts_17_10]          export function zzts_17_10() { return 'zzmarker' }
+newdir17/f11.ts:1 [zzts_17_11]          export function zzts_17_11() { return 'zzmarker' }
+newdir17/f12.ts:1 [zzts_17_12]          export function zzts_17_12() { return 'zzmarker' }
+newdir17/f13.ts:1 [zzts_17_13]          export function zzts_17_13() { return 'zzmarker' }
+newdir17/f14.ts:1 [zzts_17_14]          export function zzts_17_14() { return 'zzmarker' }
+newdir17/f15.ts:1 [zzts_17_15]          export function zzts_17_15() { return 'zzmarker' }
+newdir17/f16.ts:1 [zzts_17_16]          export function zzts_17_16() { return 'zzmarker' }
+newdir17/f17.ts:1 [zzts_17_17]          export function zzts_17_17() { return 'zzmarker' }
+newdir17/f18.ts:1 [zzts_17_18]          export function zzts_17_18() { return 'zzmarker' }
+newdir17/f19.ts:1 [zzts_17_19]          export function zzts_17_19() { return 'zzmarker' }
+newdir17/f2.ts:1 [zzts_17_2]            export function zzts_17_2() { return 'zzmarker' }
+newdir17/f20.ts:1 [zzts_17_20]          export function zzts_17_20() { return 'zzmarker' }
+newdir17/f21.ts:1 [zzts_17_21]          export function zzts_17_21() { return 'zzmarker' }
+newdir17/f22.ts:1 [zzts_17_22]          export function zzts_17_22() { return 'zzmarker' }
+newdir17/f23.ts:1 [zzts_17_23]          export function zzts_17_23() { return 'zzmarker' }
+newdir17/f24.ts:1 [zzts_17_24]          export function zzts_17_24() { return 'zzmarker' }
+newdir17/f25.ts:1 [zzts_17_25]          export function zzts_17_25() { return 'zzmarker' }
+newdir17/f26.ts:1 [zzts_17_26]          export function zzts_17_26() { return 'zzmarker' }
+newdir17/f27.ts:1 [zzts_17_27]          export function zzts_17_27() { return 'zzmarker' }
+newdir17/f28.ts:1 [zzts_17_28]          export function zzts_17_28() { return 'zzmarker' }
+newdir17/f29.ts:1 [zzts_17_29]          export function zzts_17_29() { return 'zzmarker' }
+newdir17/f3.ts:1 [zzts_17_3]            export function zzts_17_3() { return 'zzmarker' }
+newdir17/f4.ts:1 [zzts_17_4]            export function zzts_17_4() { return 'zzmarker' }
+newdir17/f5.ts:1 [zzts_17_5]            export function zzts_17_5() { return 'zzmarker' }
+newdir17/f6.ts:1 [zzts_17_6]            export function zzts_17_6() { return 'zzmarker' }
+newdir17/f7.ts:1 [zzts_17_7]            export function zzts_17_7() { return 'zzmarker' }
+newdir17/f8.ts:1 [zzts_17_8]            export function zzts_17_8() { return 'zzmarker' }
+newdir17/f9.ts:1 [zzts_17_9]            export function zzts_17_9() { return 'zzmarker' }
+newdir5/f0.ts:1 [zzts_5_0]              export function zzts_5_0() { return 'zzmarker' }
+newdir5/f1.ts:1 [zzts_5_1]              export function zzts_5_1() { return 'zzmarker' }
+newdir5/f10.ts:1 [zzts_5_10]            export function zzts_5_10() { return 'zzmarker' }
+newdir5/f11.ts:1 [zzts_5_11]            export function zzts_5_11() { return 'zzmarker' }
+newdir5/f12.ts:1 [zzts_5_12]            export function zzts_5_12() { return 'zzmarker' }
+newdir5/f13.ts:1 [zzts_5_13]            export function zzts_5_13() { return 'zzmarker' }
+newdir5/f14.ts:1 [zzts_5_14]            export function zzts_5_14() { return 'zzmarker' }
+newdir5/f15.ts:1 [zzts_5_15]            export function zzts_5_15() { return 'zzmarker' }
+newdir5/f16.ts:1 [zzts_5_16]            export function zzts_5_16() { return 'zzmarker' }
+newdir5/f17.ts:1 [zzts_5_17]            export function zzts_5_17() { return 'zzmarker' }
+newdir5/f18.ts:1 [zzts_5_18]            export function zzts_5_18() { return 'zzmarker' }
+newdir5/f19.ts:1 [zzts_5_19]            export function zzts_5_19() { return 'zzmarker' }
+newdir5/f2.ts:1 [zzts_5_2]              export function zzts_5_2() { return 'zzmarker' }
+newdir5/f20.ts:1 [zzts_5_20]            export function zzts_5_20() { return 'zzmarker' }
+newdir5/f21.ts:1 [zzts_5_21]            export function zzts_5_21() { return 'zzmarker' }
+newdir5/f22.ts:1 [zzts_5_22]            export function zzts_5_22() { return 'zzmarker' }
+newdir5/f23.ts:1 [zzts_5_23]            export function zzts_5_23() { return 'zzmarker' }
+newdir5/f24.ts:1 [zzts_5_24]            export function zzts_5_24() { return 'zzmarker' }
+newdir5/f25.ts:1 [zzts_5_25]            export function zzts_5_25() { return 'zzmarker' }
+newdir5/f26.ts:1 [zzts_5_26]            export function zzts_5_26() { return 'zzmarker' }
+newdir5/f27.ts:1 [zzts_5_27]            export function zzts_5_27() { return 'zzmarker' }
+newdir5/f28.ts:1 [zzts_5_28]            export function zzts_5_28() { return 'zzmarker' }
+newdir5/f29.ts:1 [zzts_5_29]            export function zzts_5_29() { return 'zzmarker' }
+newdir5/f3.ts:1 [zzts_5_3]              export function zzts_5_3() { return 'zzmarker' }
+newdir5/f4.ts:1 [zzts_5_4]              export function zzts_5_4() { return 'zzmarker' }
+newdir5/f5.ts:1 [zzts_5_5]              export function zzts_5_5() { return 'zzmarker' }
+newdir5/f6.ts:1 [zzts_5_6]              export function zzts_5_6() { return 'zzmarker' }
+newdir5/f7.ts:1 [zzts_5_7]              export function zzts_5_7() { return 'zzmarker' }
+newdir5/f8.ts:1 [zzts_5_8]              export function zzts_5_8() { return 'zzmarker' }
+newdir5/f9.ts:1 [zzts_5_9]              export function zzts_5_9() { return 'zzmarker' }
+rust/crates/rnav/src/zz.rs:2 [zzrs_12]  fn zzrs_12() {}
+
+-- stderr 51
+
+95 matches in 93 files (regex: 'zz[a-z]+_[0-9]+')
+
+
+=== after race 1 writer: orient EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 413
+function  EnsureFreshTrigram                                     internal/codeindex/codeindex.go:97
+function  TestEnsureFreshTrigram_ForeignIndexIsRebuilt           internal/codeindex/version_test.go:15
+function  TestEnsureFreshTrigram_FirstBuildRunsOnce              internal/codeindex/codeindex_test.go:16
+function  TestEnsureFreshTrigram_DistinctDirsBuildIndependently  internal/codeindex/codeindex_test.go:55
+
+-- stderr 11
+
+4 symbols
+
+
+=== after race 1 writer: orient zzmarker
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 11
+
+0 symbols
+
+
+=== race 2 cold: files EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 4523
+internal/codeindex/codeindex.go:4                                                                       // (no longer stubbed): EnsureFreshTrigram builds/refreshes it, and ondemand uses
+internal/codeindex/codeindex.go:73                                                                      // EnsureFreshTrigram builds or incrementally refreshes the trigram+symbol index
+internal/codeindex/codeindex.go:97 [EnsureFreshTrigram]                                                 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
+internal/codeindex/codeindex_test.go:11                                                                 // TestEnsureFreshTrigram_FirstBuildRunsOnce verifies the per-rnavDir sync.Once
+internal/codeindex/codeindex_test.go:16 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     func TestEnsureFreshTrigram_FirstBuildRunsOnce(t *testing.T) {
+internal/codeindex/codeindex_test.go:38 [TestEnsureFreshTrigram_FirstBuildRunsOnce] [in loop: for L35]  EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/codeindex_test.go:44 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     t.Fatal("expected a symbol index to exist after EnsureFreshTrigram")
+internal/codeindex/codeindex_test.go:53                                                                 // TestEnsureFreshTrigram_DistinctDirsBuildIndependently confirms the once-gate
+internal/codeindex/codeindex_test.go:55 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         func TestEnsureFreshTrigram_DistinctDirsBuildIndependently(t *testing.T) {
+internal/codeindex/codeindex_test.go:69 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/store/format.go:117                                                                  // (codeindex.EnsureFreshTrigram). Bump it on any layout change.
+internal/codeindex/store/format.go:148                                                                  // trusted and ticked (codeindex.EnsureFreshTrigram).
+internal/codeindex/version_test.go:15 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    func TestEnsureFreshTrigram_ForeignIndexIsRebuilt(t *testing.T) {
+internal/codeindex/version_test.go:30 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    EnsureFreshTrigram(root, rnavDir, extractor)
+internal/dispatch/dispatch.go:239 [ensureIndex]                                                         codeindex.EnsureFreshTrigram(root, od.RnavDir(), indexExtractor())
+rust/README.md:148                                                                                      - otherwise does what Go's `EnsureFreshTrigram` does, natively, with the
+rust/SPIKE-files.md:40                                                                                  `LoadFileTable`, `EnsureFreshTrigram`, `IncrementalTick` (Staleness gate:
+rust/SPIKE-writer.md:42                                                                                 | `IncrementalTick` and `EnsureFreshTrigram` with the extractor; Go's dir modes (0700) and stamp mode (0644) | `index.rs`: `incremental_tick`, `ensure_fresh`, `ensure_fresh_native` |
+rust/crates/rnav/src/index.rs:2                                                                         //! EnsureFreshTrigram facade: rnav's on-disk trigram index, **in Go's exact
+rust/crates/rnav/src/index.rs:1452                                                                      /// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
+rust/crates/rnav/src/index.rs:1459                                                                      /// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
+rust/crates/rnav/src/index.rs:1491                                                                      /// EnsureFreshTrigram's body, Go's rule exactly, with the production
+rust/rsdiff/rnav.txt:2                                                                                  files EnsureFreshTrigram
+scripts/rs-shared-index:178                                                                             """Go's rule (EnsureFreshTrigram): stamp + FlagSymbolsComplete."""
+scripts/rs-shared-index:240                                                                             ["files", "EnsureFreshTrigram"],
+scripts/rs-shared-index:409                                                                             for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 55
+
+26 matches in 11 files (fulltext: EnsureFreshTrigram)
+
+
+=== after race 2 cold: files EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 4523
+internal/codeindex/codeindex.go:4                                                                       // (no longer stubbed): EnsureFreshTrigram builds/refreshes it, and ondemand uses
+internal/codeindex/codeindex.go:73                                                                      // EnsureFreshTrigram builds or incrementally refreshes the trigram+symbol index
+internal/codeindex/codeindex.go:97 [EnsureFreshTrigram]                                                 func EnsureFreshTrigram(root, rnavDir string, extractor SymbolExtractFn) {
+internal/codeindex/codeindex_test.go:11                                                                 // TestEnsureFreshTrigram_FirstBuildRunsOnce verifies the per-rnavDir sync.Once
+internal/codeindex/codeindex_test.go:16 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     func TestEnsureFreshTrigram_FirstBuildRunsOnce(t *testing.T) {
+internal/codeindex/codeindex_test.go:38 [TestEnsureFreshTrigram_FirstBuildRunsOnce] [in loop: for L35]  EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/codeindex_test.go:44 [TestEnsureFreshTrigram_FirstBuildRunsOnce]                     t.Fatal("expected a symbol index to exist after EnsureFreshTrigram")
+internal/codeindex/codeindex_test.go:53                                                                 // TestEnsureFreshTrigram_DistinctDirsBuildIndependently confirms the once-gate
+internal/codeindex/codeindex_test.go:55 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         func TestEnsureFreshTrigram_DistinctDirsBuildIndependently(t *testing.T) {
+internal/codeindex/codeindex_test.go:69 [TestEnsureFreshTrigram_DistinctDirsBuildIndependently]         EnsureFreshTrigram(root, rnavDir, extractor)
+internal/codeindex/store/format.go:117                                                                  // (codeindex.EnsureFreshTrigram). Bump it on any layout change.
+internal/codeindex/store/format.go:148                                                                  // trusted and ticked (codeindex.EnsureFreshTrigram).
+internal/codeindex/version_test.go:15 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    func TestEnsureFreshTrigram_ForeignIndexIsRebuilt(t *testing.T) {
+internal/codeindex/version_test.go:30 [TestEnsureFreshTrigram_ForeignIndexIsRebuilt]                    EnsureFreshTrigram(root, rnavDir, extractor)
+internal/dispatch/dispatch.go:239 [ensureIndex]                                                         codeindex.EnsureFreshTrigram(root, od.RnavDir(), indexExtractor())
+rust/README.md:148                                                                                      - otherwise does what Go's `EnsureFreshTrigram` does, natively, with the
+rust/SPIKE-files.md:40                                                                                  `LoadFileTable`, `EnsureFreshTrigram`, `IncrementalTick` (Staleness gate:
+rust/SPIKE-writer.md:42                                                                                 | `IncrementalTick` and `EnsureFreshTrigram` with the extractor; Go's dir modes (0700) and stamp mode (0644) | `index.rs`: `incremental_tick`, `ensure_fresh`, `ensure_fresh_native` |
+rust/crates/rnav/src/index.rs:2                                                                         //! EnsureFreshTrigram facade: rnav's on-disk trigram index, **in Go's exact
+rust/crates/rnav/src/index.rs:1452                                                                      /// Whether Go's EnsureFreshTrigram would trust this index as it is (and only
+rust/crates/rnav/src/index.rs:1459                                                                      /// codeindex.EnsureFreshTrigram: nothing to do when the index is trusted
+rust/crates/rnav/src/index.rs:1491                                                                      /// EnsureFreshTrigram's body, Go's rule exactly, with the production
+rust/rsdiff/rnav.txt:2                                                                                  files EnsureFreshTrigram
+scripts/rs-shared-index:178                                                                             """Go's rule (EnsureFreshTrigram): stamp + FlagSymbolsComplete."""
+scripts/rs-shared-index:240                                                                             ["files", "EnsureFreshTrigram"],
+scripts/rs-shared-index:409                                                                             for qq in (q, ["orient", "EnsureFreshTrigram"], ["orient", "zzmarker"]):
+
+-- stderr 55
+
+26 matches in 11 files (fulltext: EnsureFreshTrigram)
+
+
+=== after race 2 cold: orient EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 413
+function  EnsureFreshTrigram                                     internal/codeindex/codeindex.go:97
+function  TestEnsureFreshTrigram_ForeignIndexIsRebuilt           internal/codeindex/version_test.go:15
+function  TestEnsureFreshTrigram_FirstBuildRunsOnce              internal/codeindex/codeindex_test.go:16
+function  TestEnsureFreshTrigram_DistinctDirsBuildIndependently  internal/codeindex/codeindex_test.go:55
+
+-- stderr 11
+
+4 symbols
+
+
+=== after race 2 cold: orient zzmarker
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 11
+
+0 symbols
+
+
+=== race 2 stale: files zzmarker --context 1 --in internal
+-- exit 1
+0
+-- stdout 372
+
+internal/dispatch/zz_alt.go:2-4  [zzAlt_13]
+2	
+3	// zzmarker step 13
+4	func zzAlt_13() {}
+
+internal/zz_flip.go:2-4  [zzFlip_2]
+2	
+3	// zzmarker flip B
+4	func zzFlip_2() {}
+
+internal/zz_stale_98418.go:2-4  [zzStale_98418]
+2	
+3	// zzmarker stale
+4	func zzStale_98418() {}
+
+internal/zz_stale_984787.go:2-4  [zzStale_984787]
+2	
+3	// zzmarker stale
+4	func zzStale_984787() {}
+
+-- stderr 81
+
+4 regions (±1 lines), 4 matches in 4 files (fulltext, in internal: "zzmarker")
+
+
+=== after race 2 stale: files zzmarker --context 1 --in internal
+-- exit 1
+0
+-- stdout 372
+
+internal/dispatch/zz_alt.go:2-4  [zzAlt_13]
+2	
+3	// zzmarker step 13
+4	func zzAlt_13() {}
+
+internal/zz_flip.go:2-4  [zzFlip_2]
+2	
+3	// zzmarker flip B
+4	func zzFlip_2() {}
+
+internal/zz_stale_98418.go:2-4  [zzStale_98418]
+2	
+3	// zzmarker stale
+4	func zzStale_98418() {}
+
+internal/zz_stale_984787.go:2-4  [zzStale_984787]
+2	
+3	// zzmarker stale
+4	func zzStale_984787() {}
+
+-- stderr 81
+
+4 regions (±1 lines), 4 matches in 4 files (fulltext, in internal: "zzmarker")
+
+
+=== after race 2 stale: orient EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 413
+function  EnsureFreshTrigram                                     internal/codeindex/codeindex.go:97
+function  TestEnsureFreshTrigram_ForeignIndexIsRebuilt           internal/codeindex/version_test.go:15
+function  TestEnsureFreshTrigram_FirstBuildRunsOnce              internal/codeindex/codeindex_test.go:16
+function  TestEnsureFreshTrigram_DistinctDirsBuildIndependently  internal/codeindex/codeindex_test.go:55
+
+-- stderr 11
+
+4 symbols
+
+
+=== after race 2 stale: orient zzmarker
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 11
+
+0 symbols
+
+
+=== race 2 writer, state 0: files zzmarker --context 1 --in internal
+-- exit 1
+0
+-- stdout 372
+
+internal/dispatch/zz_alt.go:2-4  [zzAlt_13]
+2	
+3	// zzmarker step 13
+4	func zzAlt_13() {}
+
+internal/zz_flip.go:2-4  [zzFlip_1]
+2	
+3	// zzmarker flip A
+4	func zzFlip_1() {}
+
+internal/zz_stale_98418.go:2-4  [zzStale_98418]
+2	
+3	// zzmarker stale
+4	func zzStale_98418() {}
+
+internal/zz_stale_984787.go:2-4  [zzStale_984787]
+2	
+3	// zzmarker stale
+4	func zzStale_984787() {}
+
+-- stderr 81
+
+4 regions (±1 lines), 4 matches in 4 files (fulltext, in internal: "zzmarker")
+
+
+=== race 2 writer, state 1: files zzmarker --context 1 --in internal
+-- exit 1
+0
+-- stdout 372
+
+internal/dispatch/zz_alt.go:2-4  [zzAlt_13]
+2	
+3	// zzmarker step 13
+4	func zzAlt_13() {}
+
+internal/zz_flip.go:2-4  [zzFlip_2]
+2	
+3	// zzmarker flip B
+4	func zzFlip_2() {}
+
+internal/zz_stale_98418.go:2-4  [zzStale_98418]
+2	
+3	// zzmarker stale
+4	func zzStale_98418() {}
+
+internal/zz_stale_984787.go:2-4  [zzStale_984787]
+2	
+3	// zzmarker stale
+4	func zzStale_984787() {}
+
+-- stderr 81
+
+4 regions (±1 lines), 4 matches in 4 files (fulltext, in internal: "zzmarker")
+
+
+=== after race 2 writer: files zzmarker --context 1 --in internal
+-- exit 1
+0
+-- stdout 372
+
+internal/dispatch/zz_alt.go:2-4  [zzAlt_13]
+2	
+3	// zzmarker step 13
+4	func zzAlt_13() {}
+
+internal/zz_flip.go:2-4  [zzFlip_2]
+2	
+3	// zzmarker flip B
+4	func zzFlip_2() {}
+
+internal/zz_stale_98418.go:2-4  [zzStale_98418]
+2	
+3	// zzmarker stale
+4	func zzStale_98418() {}
+
+internal/zz_stale_984787.go:2-4  [zzStale_984787]
+2	
+3	// zzmarker stale
+4	func zzStale_984787() {}
+
+-- stderr 81
+
+4 regions (±1 lines), 4 matches in 4 files (fulltext, in internal: "zzmarker")
+
+
+=== after race 2 writer: orient EnsureFreshTrigram
+-- exit 1
+0
+-- stdout 413
+function  EnsureFreshTrigram                                     internal/codeindex/codeindex.go:97
+function  TestEnsureFreshTrigram_ForeignIndexIsRebuilt           internal/codeindex/version_test.go:15
+function  TestEnsureFreshTrigram_FirstBuildRunsOnce              internal/codeindex/codeindex_test.go:16
+function  TestEnsureFreshTrigram_DistinctDirsBuildIndependently  internal/codeindex/codeindex_test.go:55
+
+-- stderr 11
+
+4 symbols
+
+
+=== after race 2 writer: orient zzmarker
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 11
+
+0 symbols
+
+

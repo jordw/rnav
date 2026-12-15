@@ -1,0 +1,3087 @@
+=== none 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== none 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 64
+configured: none (--verify exits 3, edit applied but unchecked)
+
+-- stderr 0
+
+
+=== none 2: rnav verify --related
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== none: after
+-- tree 30
+README	file  73cb3858a687a849
+
+-- RNAV_HOME 0
+
+
+=== detect-rails 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 261
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: bin/rails test $RNAV_RELATED_TESTS   (bin/rails present)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-rails 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 133
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   bin/rails test $RNAV_RELATED_TESTS   (bin/rails present)
+
+-- stderr 0
+
+
+=== detect-rails: after
+-- tree 42
+bin	dir 
+bin/rails	file  a8076d3d28d21e02
+
+-- RNAV_HOME 0
+
+
+=== detect-rails-web 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 360
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: docker compose run --rm web bin/rails test $RNAV_RELATED_TESTS   (bin/rails + a compose file with a 'web' service; use `bin/rails test` to run on the host)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-rails-web 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 232
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   docker compose run --rm web bin/rails test $RNAV_RELATED_TESTS   (bin/rails + a compose file with a 'web' service; use `bin/rails test` to run on the host)
+
+-- stderr 0
+
+
+=== detect-rails-web: after
+-- tree 84
+bin	dir 
+docker-compose.yml	file  37fa65fdde10c906
+bin/rails	file  2d711642b726b044
+
+-- RNAV_HOME 0
+
+
+=== detect-rails-app 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 360
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: docker compose run --rm app bin/rails test $RNAV_RELATED_TESTS   (bin/rails + a compose file with a 'app' service; use `bin/rails test` to run on the host)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-rails-app 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 232
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   docker compose run --rm app bin/rails test $RNAV_RELATED_TESTS   (bin/rails + a compose file with a 'app' service; use `bin/rails test` to run on the host)
+
+-- stderr 0
+
+
+=== detect-rails-app: after
+-- tree 78
+bin	dir 
+compose.yaml	file  edc2dacffcd4e00c
+bin/rails	file  2d711642b726b044
+
+-- RNAV_HOME 0
+
+
+=== detect-rails-nosvc 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 261
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: bin/rails test $RNAV_RELATED_TESTS   (bin/rails present)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-rails-nosvc 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 133
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   bin/rails test $RNAV_RELATED_TESTS   (bin/rails present)
+
+-- stderr 0
+
+
+=== detect-rails-nosvc: after
+-- tree 77
+bin	dir 
+compose.yml	file  e8173de705727c17
+bin/rails	file  2d711642b726b044
+
+-- RNAV_HOME 0
+
+
+=== detect-rspec 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 262
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: bundle exec rspec $RNAV_RELATED_TESTS   (Gemfile + spec/)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-rspec 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 134
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   bundle exec rspec $RNAV_RELATED_TESTS   (Gemfile + spec/)
+
+-- stderr 0
+
+
+=== detect-rspec: after
+-- tree 41
+Gemfile	file  2d711642b726b044
+spec	dir 
+
+-- RNAV_HOME 0
+
+
+=== detect-gemfile-only 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== detect-gemfile-only 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 64
+configured: none (--verify exits 3, edit applied but unchecked)
+
+-- stderr 0
+
+
+=== detect-gemfile-only: after
+-- tree 31
+Gemfile	file  2d711642b726b044
+
+-- RNAV_HOME 0
+
+
+=== detect-npm 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 276
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: npm test -- $RNAV_RELATED_TESTS   (package.json test script: jest --ci)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-npm 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 148
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   npm test -- $RNAV_RELATED_TESTS   (package.json test script: jest --ci)
+
+-- stderr 0
+
+
+=== detect-npm: after
+-- tree 36
+package.json	file  fc80360c0d9e1f0b
+
+-- RNAV_HOME 0
+
+
+=== detect-pnpm 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 271
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: pnpm test $RNAV_RELATED_TESTS   (package.json test script: vitest)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-pnpm 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 143
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   pnpm test $RNAV_RELATED_TESTS   (package.json test script: vitest)
+
+-- stderr 0
+
+
+=== detect-pnpm: after
+-- tree 74
+package.json	file  e3d485ea8f65c2cd
+pnpm-lock.yaml	file  e3b0c44298fc1c14
+
+-- RNAV_HOME 0
+
+
+=== detect-yarn 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 270
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: yarn test $RNAV_RELATED_TESTS   (package.json test script: mocha)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-yarn 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 142
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   yarn test $RNAV_RELATED_TESTS   (package.json test script: mocha)
+
+-- stderr 0
+
+
+=== detect-yarn: after
+-- tree 69
+package.json	file  b19ebea8b3eae437
+yarn.lock	file  e3b0c44298fc1c14
+
+-- RNAV_HOME 0
+
+
+=== detect-bun 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 276
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: bun run test $RNAV_RELATED_TESTS   (package.json test script: bun test)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-bun 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 148
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   bun run test $RNAV_RELATED_TESTS   (package.json test script: bun test)
+
+-- stderr 0
+
+
+=== detect-bun: after
+-- tree 68
+bun.lock	file  e3b0c44298fc1c14
+package.json	file  24ccbe6c4d71637c
+
+-- RNAV_HOME 0
+
+
+=== detect-bunb 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 276
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: bun run test $RNAV_RELATED_TESTS   (package.json test script: bun test)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-bunb 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 148
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   bun run test $RNAV_RELATED_TESTS   (package.json test script: bun test)
+
+-- stderr 0
+
+
+=== detect-bunb: after
+-- tree 69
+bun.lockb	file  e3b0c44298fc1c14
+package.json	file  24ccbe6c4d71637c
+
+-- RNAV_HOME 0
+
+
+=== detect-npm-placeholder 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== detect-npm-placeholder 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 64
+configured: none (--verify exits 3, edit applied but unchecked)
+
+-- stderr 0
+
+
+=== detect-npm-placeholder: after
+-- tree 36
+package.json	file  a1c87443806c9f87
+
+-- RNAV_HOME 0
+
+
+=== detect-npm-placeholder-ts 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 273
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: npx tsc --noEmit   (tsconfig.json (package.json has no test script))
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-npm-placeholder-ts 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 145
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   npx tsc --noEmit   (tsconfig.json (package.json has no test script))
+
+-- stderr 0
+
+
+=== detect-npm-placeholder-ts: after
+-- tree 73
+package.json	file  05cd1d078069fadc
+tsconfig.json	file  44136fa355b3678a
+
+-- RNAV_HOME 0
+
+
+=== detect-npm-badjson 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 245
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: make test   (Makefile has a test target)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-npm-badjson 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 117
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   make test   (Makefile has a test target)
+
+-- stderr 0
+
+
+=== detect-npm-badjson: after
+-- tree 68
+Makefile	file  5b284bbcfbf6a132
+package.json	file  29d90b5fd9da541c
+
+-- RNAV_HOME 0
+
+
+=== detect-npm-type 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== detect-npm-type 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 64
+configured: none (--verify exits 3, edit applied but unchecked)
+
+-- stderr 0
+
+
+=== detect-npm-type: after
+-- tree 36
+package.json	file  b873b5de6df4347d
+
+-- RNAV_HOME 0
+
+
+=== detect-npm-case 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 270
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: npm test -- $RNAV_RELATED_TESTS   (package.json test script: ava)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-npm-case 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 142
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   npm test -- $RNAV_RELATED_TESTS   (package.json test script: ava)
+
+-- stderr 0
+
+
+=== detect-npm-case: after
+-- tree 36
+package.json	file  d77eafd1e890fe1e
+
+-- RNAV_HOME 0
+
+
+=== detect-npm-null 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 273
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: npx tsc --noEmit   (tsconfig.json (package.json has no test script))
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-npm-null 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 145
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   npx tsc --noEmit   (tsconfig.json (package.json has no test script))
+
+-- stderr 0
+
+
+=== detect-npm-null: after
+-- tree 73
+package.json	file  74686efe95bc678c
+tsconfig.json	file  e3b0c44298fc1c14
+
+-- RNAV_HOME 0
+
+
+=== detect-npm-escape 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 281
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: npm test -- $RNAV_RELATED_TESTS   (package.json test script: tést 😀 �)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-npm-escape 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 153
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   npm test -- $RNAV_RELATED_TESTS   (package.json test script: tést 😀 �)
+
+-- stderr 0
+
+
+=== detect-npm-escape: after
+-- tree 36
+package.json	file  412739437e5fe8d2
+
+-- RNAV_HOME 0
+
+
+=== detect-npm-noscripts 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 245
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: make test   (Makefile has a test target)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-npm-noscripts 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 117
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   make test   (Makefile has a test target)
+
+-- stderr 0
+
+
+=== detect-npm-noscripts: after
+-- tree 68
+Makefile	file  3012c77268c35450
+package.json	file  44136fa355b3678a
+
+-- RNAV_HOME 0
+
+
+=== detect-cargo 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 245
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: cargo check --all-targets   (Cargo.toml)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-cargo 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 117
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   cargo check --all-targets   (Cargo.toml)
+
+-- stderr 0
+
+
+=== detect-cargo: after
+-- tree 34
+Cargo.toml	file  e3b0c44298fc1c14
+
+-- RNAV_HOME 0
+
+
+=== detect-swift 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 234
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: swift build   (Package.swift)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-swift 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 106
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   swift build   (Package.swift)
+
+-- stderr 0
+
+
+=== detect-swift: after
+-- tree 37
+Package.swift	file  e3b0c44298fc1c14
+
+-- RNAV_HOME 0
+
+
+=== detect-py 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 270
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: python -m pytest -q $RNAV_RELATED_TESTS   (Python project config)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-py 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 142
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   python -m pytest -q $RNAV_RELATED_TESTS   (Python project config)
+
+-- stderr 0
+
+
+=== detect-py: after
+-- tree 38
+pyproject.toml	file  e3b0c44298fc1c14
+
+-- RNAV_HOME 0
+
+
+=== detect-setupcfg 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 270
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: python -m pytest -q $RNAV_RELATED_TESTS   (Python project config)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-setupcfg 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 142
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   python -m pytest -q $RNAV_RELATED_TESTS   (Python project config)
+
+-- stderr 0
+
+
+=== detect-setupcfg: after
+-- tree 33
+setup.cfg	file  e3b0c44298fc1c14
+
+-- RNAV_HOME 0
+
+
+=== detect-tox 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 270
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: python -m pytest -q $RNAV_RELATED_TESTS   (Python project config)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-tox 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 142
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   python -m pytest -q $RNAV_RELATED_TESTS   (Python project config)
+
+-- stderr 0
+
+
+=== detect-tox: after
+-- tree 31
+tox.ini	file  e3b0c44298fc1c14
+
+-- RNAV_HOME 0
+
+
+=== detect-make 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 245
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: make test   (Makefile has a test target)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
+
+
+=== detect-make 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 117
+configured: none (--verify exits 3, edit applied but unchecked)
+detected:   make test   (Makefile has a test target)
+
+-- stderr 0
+
+
+=== detect-make: after
+-- tree 32
+Makefile	file  933d2ed092df75ad
+
+-- RNAV_HOME 0
+
+
+=== detect-make-notest 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== detect-make-notest 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 64
+configured: none (--verify exits 3, edit applied but unchecked)
+
+-- stderr 0
+
+
+=== detect-make-notest: after
+-- tree 32
+Makefile	file  881831cc84b38d5e
+
+-- RNAV_HOME 0
+
+
+=== detect-configured 0: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 78
+configured: go vet ./...
+detected:   cargo check --all-targets   (Cargo.toml)
+
+-- stderr 0
+
+
+=== detect-configured 1: rnav verify --detect
+-- env 27
+{"RNAV_VERIFY_CMD": "make"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 82
+configured: $RNAV_VERIFY_CMD
+detected:   cargo check --all-targets   (Cargo.toml)
+
+-- stderr 0
+
+
+=== detect-configured 2: rnav verify --detect
+-- env 26
+{"RNAV_VERIFY_CMD": "   "}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 78
+configured: go vet ./...
+detected:   cargo check --all-targets   (Cargo.toml)
+
+-- stderr 0
+
+
+=== detect-configured 3: rnav verify --detect
+-- env 27
+{"RNAV_VERIFY_CMD": "\t\n"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 78
+configured: go vet ./...
+detected:   cargo check --all-targets   (Cargo.toml)
+
+-- stderr 0
+
+
+=== detect-configured: after
+-- tree 64
+Cargo.toml	file  e3b0c44298fc1c14
+go.mod	file  fc4a3fdfa1b8230e
+
+-- RNAV_HOME 0
+
+
+=== detect-hook 0: rnav verify --detect
+-- env 27
+{"RNAV_VERIFY_CMD": "make"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 25
+configured: .rnav/verify
+
+-- stderr 0
+
+
+=== detect-hook: after
+-- tree 47
+.rnav	dir 
+.rnav/verify	file  306c6ca740756034
+
+-- RNAV_HOME 0
+
+
+=== hook-dir 0: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 25
+configured: go vet ./...
+
+-- stderr 0
+
+
+=== hook-dir 1: rnav verify --detect
+-- env 27
+{"RNAV_VERIFY_CMD": "make"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 29
+configured: $RNAV_VERIFY_CMD
+
+-- stderr 0
+
+
+=== hook-dir: after
+-- tree 59
+.rnav	dir 
+go.mod	file  fc4a3fdfa1b8230e
+.rnav/verify	dir 
+
+-- RNAV_HOME 0
+
+
+=== save-given 0: rnav verify --save make check
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 31
+saved .rnav/verify: make check
+
+
+=== save-given 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 25
+configured: .rnav/verify
+
+-- stderr 0
+
+
+=== save-given 2: rnav verify --save go test -run X ./...
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 41
+saved .rnav/verify: go test -run X ./...
+
+
+=== save-given 3: rnav verify --save --bogus --related
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 28
+saved .rnav/verify: --bogus
+
+
+=== save-given: after
+-- tree 77
+.rnav	dir 
+README	file  73cb3858a687a849
+.rnav/verify	file  d8ed3025d4d4d36f
+
+-- RNAV_HOME 0
+
+
+=== save-detected 0: rnav verify --save
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 46
+saved .rnav/verify: cargo check --all-targets
+
+
+=== save-detected 1: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 78
+configured: .rnav/verify
+detected:   cargo check --all-targets   (Cargo.toml)
+
+-- stderr 0
+
+
+=== save-detected: after
+-- tree 81
+.rnav	dir 
+Cargo.toml	file  e3b0c44298fc1c14
+.rnav/verify	file  305d40844df3b0bc
+
+-- RNAV_HOME 0
+
+
+=== save-nothing 0: rnav verify --save
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 87
+rnav verify: nothing detected to save — pass the command: rnav verify --save '<cmd>'
+
+
+=== save-nothing 1: rnav verify --save verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 87
+rnav verify: nothing detected to save — pass the command: rnav verify --save '<cmd>'
+
+
+=== save-nothing: after
+-- tree 30
+README	file  73cb3858a687a849
+
+-- RNAV_HOME 0
+
+
+=== save-rnav-is-file 0: rnav verify --save true
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 75
+rnav verify: atomic: mkdir $WORK\.rnav: mkdir $WORK\.rnav: not a directory
+
+
+=== save-rnav-is-file: after
+-- tree 29
+.rnav	file  80391507b9742c74
+
+-- RNAV_HOME 0
+
+
+=== save-overwrite 0: rnav verify --save new
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 24
+saved .rnav/verify: new
+
+
+=== save-overwrite: after
+-- tree 47
+.rnav	dir 
+.rnav/verify	file  a6f66fd1e16e9cdf
+
+-- RNAV_HOME 0
+
+
+=== flags 0: rnav verify --bogus
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 74
+rnav verify: unknown flag "--bogus" (accepts --detect, --save, --related)
+
+
+=== flags 1: rnav verify -x
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 69
+rnav verify: unknown flag "-x" (accepts --detect, --save, --related)
+
+
+=== flags 2: rnav verify --json
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 73
+rnav verify: unknown flag "--json" (accepts --detect, --save, --related)
+
+
+=== flags 3: rnav verify --detect --bogus
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 74
+rnav verify: unknown flag "--bogus" (accepts --detect, --save, --related)
+
+
+=== flags 4: rnav verify -- -x
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== flags 5: rnav verify verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 64
+configured: none (--verify exits 3, edit applied but unchecked)
+
+-- stderr 0
+
+
+=== flags 6: rnav verify -
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== flags 7: rnav verify --related --related
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== flags 8: rnav verify --verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+2
+-- stdout 0
+
+-- stderr 75
+rnav verify: unknown flag "--verify" (accepts --detect, --save, --related)
+
+
+=== flags: after
+-- tree 30
+README	file  73cb3858a687a849
+
+-- RNAV_HOME 0
+
+
+=== cmd-ok 0: rnav verify
+-- env 27
+{"RNAV_VERIFY_CMD": "true"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 30
+verify: OK ($RNAV_VERIFY_CMD)
+
+
+=== cmd-ok 1: rnav verify
+-- env 37
+{"RNAV_VERIFY_CMD": "echo out; true"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 30
+verify: OK ($RNAV_VERIFY_CMD)
+
+
+=== cmd-ok 2: rnav verify --related
+-- env 27
+{"RNAV_VERIFY_CMD": "true"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 95
+verify: OK ($RNAV_VERIFY_CMD (related: no tests mapped from the changed files — full check))
+
+
+=== cmd-ok 3: rnav verify x.go y.py
+-- env 27
+{"RNAV_VERIFY_CMD": "true"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 30
+verify: OK ($RNAV_VERIFY_CMD)
+
+
+=== cmd-ok: after
+-- tree 30
+README	file  73cb3858a687a849
+
+-- RNAV_HOME 0
+
+
+=== cmd-fail-quiet 0: rnav verify
+-- env 29
+{"RNAV_VERIFY_CMD": "exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 34
+verify: FAILED ($RNAV_VERIFY_CMD)
+
+
+=== cmd-fail-quiet 1: rnav verify
+-- env 29
+{"RNAV_VERIFY_CMD": "exit 7"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 34
+verify: FAILED ($RNAV_VERIFY_CMD)
+
+
+=== cmd-fail-quiet 2: rnav verify
+-- env 50
+{"RNAV_VERIFY_CMD": "printf 'no newline'; exit 2"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 45
+verify: FAILED ($RNAV_VERIFY_CMD)
+no newline
+
+
+=== cmd-fail-quiet 3: rnav verify
+-- env 35
+{"RNAV_VERIFY_CMD": "echo; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 35
+verify: FAILED ($RNAV_VERIFY_CMD)
+
+
+
+=== cmd-fail-quiet: after
+-- tree 30
+README	file  73cb3858a687a849
+
+-- RNAV_HOME 0
+
+
+=== cmd-env 0: rnav verify app/models/user.rb pkg/m.py
+-- env 98
+{"RNAV_VERIFY_CMD": "echo \"C=[$RNAV_CHANGED_FILES] R=[$RNAV_RELATED_TESTS] P=[$(pwd)]\"; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 114
+verify: FAILED ($RNAV_VERIFY_CMD)
+C=[app/models/user.rb pkg/m.py] R=[] P=[D:\a/_temp/rs-ci-diff/verify/work/repo]
+
+
+=== cmd-env 1: rnav verify --related app/models/user.rb pkg/m.py
+-- env 87
+{"RNAV_VERIFY_CMD": "echo \"C=[$RNAV_CHANGED_FILES] R=[$RNAV_RELATED_TESTS]\"; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 191
+verify: FAILED ($RNAV_VERIFY_CMD (related: pkg/test_m.py test/models/user_test.rb tests/test_m.py))
+C=[app/models/user.rb pkg/m.py] R=[pkg/test_m.py test/models/user_test.rb tests/test_m.py]
+
+
+=== cmd-env 2: rnav verify --related nothing.go
+-- env 63
+{"RNAV_VERIFY_CMD": "echo \"R=[$RNAV_RELATED_TESTS]\"; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 104
+verify: FAILED ($RNAV_VERIFY_CMD (related: no tests mapped from the changed files — full check))
+R=[]
+
+
+=== cmd-env 3: rnav verify --related
+-- env 63
+{"RNAV_VERIFY_CMD": "echo \"R=[$RNAV_RELATED_TESTS]\"; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 104
+verify: FAILED ($RNAV_VERIFY_CMD (related: no tests mapped from the changed files — full check))
+R=[]
+
+
+=== cmd-env 4: rnav verify --related app/models/user.rb
+-- env 63
+{"RNAV_VERIFY_CMD": "echo \"C=[$RNAV_CHANGED_FILES]\"; exit 1"}
+-- cwd 3
+pkg
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 93
+verify: FAILED ($RNAV_VERIFY_CMD (related: test/models/user_test.rb))
+C=[app/models/user.rb]
+
+
+=== cmd-env 5: rnav verify ./a.go ../x/y.go /abs/z.go a b.go
+-- env 63
+{"RNAV_VERIFY_CMD": "echo \"C=[$RNAV_CHANGED_FILES]\"; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 72
+verify: FAILED ($RNAV_VERIFY_CMD)
+C=[./a.go ../x/y.go /abs/z.go a b.go]
+
+
+=== cmd-env: after
+-- tree 300
+README	file  73cb3858a687a849
+app	dir 
+pkg	dir 
+test	dir 
+tests	dir 
+app/models	dir 
+app/models/user.rb	file  2d711642b726b044
+pkg/m.py	file  2d711642b726b044
+pkg/test_m.py	file  2d711642b726b044
+test/models	dir 
+test/models/user_test.rb	file  2d711642b726b044
+tests/test_m.py	file  2d711642b726b044
+
+-- RNAV_HOME 0
+
+
+=== related-map 0: rnav verify --related app/models/user.rb lib/tools/x.rb app/views/errors/show.html.erb pkg/m.py src/a.ts web/c.vue z_test.go spec/thing_spec.rb q.test.js test_solo.py missing.rb x.svelte
+-- env 63
+{"RNAV_VERIFY_CMD": "echo \"R=[$RNAV_RELATED_TESTS]\"; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 871
+verify: FAILED ($RNAV_VERIFY_CMD (related: pkg/m_test.py pkg/test_m.py q.test.js spec/lib/tools/x_spec.rb spec/models/user_spec.rb spec/requests/errors_spec.rb spec/thing_spec.rb src/__tests__/a.test.mjs src/__tests__/a.tsx src/a.spec.js src/a.test.ts test/controllers/errors_controller_test.rb test/lib/tools/x_test.rb test/models/user_test.rb test/test_m.py test/tools/x_test.rb test_solo.py tests/pkg/test_m.py tests/test_m.py web/c.spec.ts z_test.go))
+R=[pkg/m_test.py pkg/test_m.py q.test.js spec/lib/tools/x_spec.rb spec/models/user_spec.rb spec/requests/errors_spec.rb spec/thing_spec.rb src/__tests__/a.test.mjs src/__tests__/a.tsx src/a.spec.js src/a.test.ts test/controllers/errors_controller_test.rb test/lib/tools/x_test.rb test/models/user_test.rb test/test_m.py test/tools/x_test.rb test_solo.py tests/pkg/test_m.py tests/test_m.py web/c.spec.ts z_test.go]
+
+
+=== related-map 1: rnav verify --related app/models/user.rb lib/tools/x.rb app/views/errors/show.html.erb pkg/m.py src/a.ts web/c.vue z_test.go spec/thing_spec.rb q.test.js test_solo.py missing.rb x.svelte
+-- env 27
+{"RNAV_VERIFY_CMD": "true"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 452
+verify: OK ($RNAV_VERIFY_CMD (related: pkg/m_test.py pkg/test_m.py q.test.js spec/lib/tools/x_spec.rb spec/models/user_spec.rb spec/requests/errors_spec.rb spec/thing_spec.rb src/__tests__/a.test.mjs src/__tests__/a.tsx src/a.spec.js src/a.test.ts test/controllers/errors_controller_test.rb test/lib/tools/x_test.rb test/models/user_test.rb test/test_m.py test/tools/x_test.rb test_solo.py tests/pkg/test_m.py tests/test_m.py web/c.spec.ts z_test.go))
+
+
+=== related-map 2: rnav verify --related README
+-- env 27
+{"RNAV_VERIFY_CMD": "true"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 95
+verify: OK ($RNAV_VERIFY_CMD (related: no tests mapped from the changed files — full check))
+
+
+=== related-map: after
+-- tree 1515
+README	file  73cb3858a687a849
+app	dir 
+lib	dir 
+pkg	dir 
+q.test.js	file  2d711642b726b044
+spec	dir 
+src	dir 
+test	dir 
+test_solo.py	file  2d711642b726b044
+tests	dir 
+web	dir 
+z_test.go	file  2d711642b726b044
+app/models	dir 
+app/views	dir 
+app/models/user.rb	file  2d711642b726b044
+app/views/errors	dir 
+app/views/errors/show.html.erb	file  2d711642b726b044
+lib/tools	dir 
+lib/tools/x.rb	file  2d711642b726b044
+pkg/m.py	file  2d711642b726b044
+pkg/m_test.py	file  2d711642b726b044
+pkg/test_m.py	file  2d711642b726b044
+spec/lib	dir 
+spec/models	dir 
+spec/requests	dir 
+spec/thing_spec.rb	file  2d711642b726b044
+spec/lib/tools	dir 
+spec/lib/tools/x_spec.rb	file  2d711642b726b044
+spec/models/user_spec.rb	file  2d711642b726b044
+spec/requests/errors_spec.rb	file  2d711642b726b044
+src/__tests__	dir 
+src/a.spec.js	file  2d711642b726b044
+src/a.test.ts	file  2d711642b726b044
+src/a.test.ts.dir	dir 
+src/a.ts	file  2d711642b726b044
+src/__tests__/a.test.mjs	file  2d711642b726b044
+src/__tests__/a.tsx	file  2d711642b726b044
+test/controllers	dir 
+test/lib	dir 
+test/models	dir 
+test/test_m.py	file  2d711642b726b044
+test/tools	dir 
+test/controllers/errors_controller_test.rb	file  2d711642b726b044
+test/lib/tools	dir 
+test/lib/tools/x_test.rb	file  2d711642b726b044
+test/models/user_test.rb	file  2d711642b726b044
+test/tools/x_test.rb	file  2d711642b726b044
+tests/pkg	dir 
+tests/test_m.py	file  2d711642b726b044
+tests/pkg/test_m.py	file  2d711642b726b044
+web/c.spec.ts	file  2d711642b726b044
+web/c.vue	file  2d711642b726b044
+
+-- RNAV_HOME 0
+
+
+=== related-hook 0: rnav verify --related pkg/m.py
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 208
+verify: FAILED (.rnav/verify (related: pkg/m_test.py pkg/test_m.py test/test_m.py tests/pkg/test_m.py tests/test_m.py))
+hook R=[pkg/m_test.py pkg/test_m.py test/test_m.py tests/pkg/test_m.py tests/test_m.py]
+
+
+=== related-hook 1: rnav verify --related README
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 105
+verify: FAILED (.rnav/verify (related: no tests mapped from the changed files — full check))
+hook R=[]
+
+
+=== related-hook 2: rnav verify pkg/m.py
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 40
+verify: FAILED (.rnav/verify)
+hook R=[]
+
+
+=== related-hook: after
+-- tree 1562
+.rnav	dir 
+README	file  73cb3858a687a849
+app	dir 
+lib	dir 
+pkg	dir 
+q.test.js	file  2d711642b726b044
+spec	dir 
+src	dir 
+test	dir 
+test_solo.py	file  2d711642b726b044
+tests	dir 
+web	dir 
+z_test.go	file  2d711642b726b044
+.rnav/verify	file  3204406e6edb3a3d
+app/models	dir 
+app/views	dir 
+app/models/user.rb	file  2d711642b726b044
+app/views/errors	dir 
+app/views/errors/show.html.erb	file  2d711642b726b044
+lib/tools	dir 
+lib/tools/x.rb	file  2d711642b726b044
+pkg/m.py	file  2d711642b726b044
+pkg/m_test.py	file  2d711642b726b044
+pkg/test_m.py	file  2d711642b726b044
+spec/lib	dir 
+spec/models	dir 
+spec/requests	dir 
+spec/thing_spec.rb	file  2d711642b726b044
+spec/lib/tools	dir 
+spec/lib/tools/x_spec.rb	file  2d711642b726b044
+spec/models/user_spec.rb	file  2d711642b726b044
+spec/requests/errors_spec.rb	file  2d711642b726b044
+src/__tests__	dir 
+src/a.spec.js	file  2d711642b726b044
+src/a.test.ts	file  2d711642b726b044
+src/a.test.ts.dir	dir 
+src/a.ts	file  2d711642b726b044
+src/__tests__/a.test.mjs	file  2d711642b726b044
+src/__tests__/a.tsx	file  2d711642b726b044
+test/controllers	dir 
+test/lib	dir 
+test/models	dir 
+test/test_m.py	file  2d711642b726b044
+test/tools	dir 
+test/controllers/errors_controller_test.rb	file  2d711642b726b044
+test/lib/tools	dir 
+test/lib/tools/x_test.rb	file  2d711642b726b044
+test/models/user_test.rb	file  2d711642b726b044
+test/tools/x_test.rb	file  2d711642b726b044
+tests/pkg	dir 
+tests/test_m.py	file  2d711642b726b044
+tests/pkg/test_m.py	file  2d711642b726b044
+web/c.spec.ts	file  2d711642b726b044
+web/c.vue	file  2d711642b726b044
+
+-- RNAV_HOME 0
+
+
+=== hook-dir-falls-through 0: rnav verify
+-- env 43
+{"RNAV_VERIFY_CMD": "echo env-cmd; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 42
+verify: FAILED ($RNAV_VERIFY_CMD)
+env-cmd
+
+
+=== hook-dir-falls-through 1: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+3
+-- stdout 0
+
+-- stderr 186
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  set one:  rnav verify --save '<build or test command>'   (or export RNAV_VERIFY_CMD)
+
+
+=== hook-dir-falls-through: after
+-- tree 29
+.rnav	dir 
+.rnav/verify	dir 
+
+-- RNAV_HOME 0
+
+
+=== fail-addresses 0: rnav verify one/util.go
+-- env 763
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'a.go:4:2: x declared and not used' './sub/b.go:6: something' 'sub\\b.go:5:1: backslashes' 'C:\\nowhere\\x.go:3: drive path' 'x_test.go:3: bare test file name' 'util.go:3: ambiguous basename' 'vendor/v.go:3: vendored' '../outside.go:1: outside' 'missing.go:7: no such file' 'src/a.ts(2,3): error TS2322: tsc' '  File \"pkg/m.py\", line 7, in g' 'FAILED tests/test_m.py::test_y - assert False' 'ERROR pkg/m.py::K::f[param-1] - boom' 'a.go:999999999999999999999: overflow' 'a.go:0: zero' 'a.go:4:2: duplicate' 'ci.yml:4: yaml step' 'long.go:4: long line' 'data.bin:2: binary' 'plain.txt:2: no symbol' 'see (a.go:8) and [sub/b.go:3] and '\\''a.go:3'\\'' and \"a.go:5\" and x=a.go:6' 'a.go:1:1: a.go:3:1: two on one line'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 1297
+verify: FAILED ($RNAV_VERIFY_CMD)
+a.go:4:2: x declared and not used
+./sub/b.go:6: something
+sub\b.go:5:1: backslashes
+C:\nowhere\x.go:3: drive path
+x_test.go:3: bare test file name
+util.go:3: ambiguous basename
+vendor/v.go:3: vendored
+../outside.go:1: outside
+missing.go:7: no such file
+src/a.ts(2,3): error TS2322: tsc
+  File "pkg/m.py", line 7, in g
+FAILED tests/test_m.py::test_y - assert False
+ERROR pkg/m.py::K::f[param-1] - boom
+a.go:999999999999999999999: overflow
+a.go:0: zero
+a.go:4:2: duplicate
+ci.yml:4: yaml step
+long.go:4: long line
+data.bin:2: binary
+plain.txt:2: no symbol
+see (a.go:8) and [sub/b.go:3] and 'a.go:3' and "a.go:5" and x=a.go:6
+a.go:1:1: a.go:3:1: two on one line
+verify: failures point at (21 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  sub/b.go:Method  (line 6)
+      println(1)
+  sub/b.go:Method  (line 5)
+      func (t *T) Method() {
+  sub/x_test.go:TestX  (line 3)
+      func TestX() {
+  one/util.go:U1  (line 3)
+      func U1() {
+  src/a.ts:f  (line 2)
+      return 'x';
+  pkg/m.py:g  (line 7)
+      raise ValueError()
+  tests/test_m.py:test_y
+  pkg/m.py:f
+  a.go:9223372036854775807
+  a.go:
+  'ci.yml:jobs.build.steps[Run the tests]'  (line 4)
+      - name: Run the tests
+  … (+9 more in the log above)
+  next: rnav focus a.go:Alpha
+
+
+=== fail-addresses 1: rnav verify two/x.go
+-- env 390
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'a.go:4:2: x declared and not used' './sub/b.go:6: something' 'sub\\b.go:5:1: backslashes' 'C:\\nowhere\\x.go:3: drive path' 'x_test.go:3: bare test file name' 'util.go:3: ambiguous basename' 'vendor/v.go:3: vendored' '../outside.go:1: outside' 'missing.go:7: no such file' 'src/a.ts(2,3): error TS2322: tsc' '  File \"pkg/m.py\", line 7, in g'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 768
+verify: FAILED ($RNAV_VERIFY_CMD)
+a.go:4:2: x declared and not used
+./sub/b.go:6: something
+sub\b.go:5:1: backslashes
+C:\nowhere\x.go:3: drive path
+x_test.go:3: bare test file name
+util.go:3: ambiguous basename
+vendor/v.go:3: vendored
+../outside.go:1: outside
+missing.go:7: no such file
+src/a.ts(2,3): error TS2322: tsc
+  File "pkg/m.py", line 7, in g
+verify: failures point at (7 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  sub/b.go:Method  (line 6)
+      println(1)
+  sub/b.go:Method  (line 5)
+      func (t *T) Method() {
+  sub/x_test.go:TestX  (line 3)
+      func TestX() {
+  two/util.go:U2  (line 3)
+      func U2() {
+  src/a.ts:f  (line 2)
+      return 'x';
+  pkg/m.py:g  (line 7)
+      raise ValueError()
+  next: rnav focus a.go:Alpha
+
+
+=== fail-addresses 2: rnav verify
+-- env 418
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'FAILED tests/test_m.py::test_y - assert False' 'ERROR pkg/m.py::K::f[param-1] - boom' 'a.go:999999999999999999999: overflow' 'a.go:0: zero' 'a.go:4:2: duplicate' 'ci.yml:4: yaml step' 'long.go:4: long line' 'data.bin:2: binary' 'plain.txt:2: no symbol' 'see (a.go:8) and [sub/b.go:3] and '\\''a.go:3'\\'' and \"a.go:5\" and x=a.go:6' 'a.go:1:1: a.go:3:1: two on one line'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 1014
+verify: FAILED ($RNAV_VERIFY_CMD)
+FAILED tests/test_m.py::test_y - assert False
+ERROR pkg/m.py::K::f[param-1] - boom
+a.go:999999999999999999999: overflow
+a.go:0: zero
+a.go:4:2: duplicate
+ci.yml:4: yaml step
+long.go:4: long line
+data.bin:2: binary
+plain.txt:2: no symbol
+see (a.go:8) and [sub/b.go:3] and 'a.go:3' and "a.go:5" and x=a.go:6
+a.go:1:1: a.go:3:1: two on one line
+verify: failures point at (15 location(s), first-party only):
+  tests/test_m.py:test_y
+  pkg/m.py:f
+  a.go:9223372036854775807
+  a.go:
+  a.go:Alpha  (line 4)
+      x := 1
+  'ci.yml:jobs.build.steps[Run the tests]'  (line 4)
+      - name: Run the tests
+  long.go:Long  (line 4)
+      _ = "ééééééééééééééééééééééééééééééééééééééééééééééé�…
+  data.bin:2
+      
+  plain.txt:2
+      two
+  a.go:Beta  (line 8)
+      func Beta() {}
+  sub/b.go:T  (line 3)
+      type T struct{}
+  a.go:Alpha  (line 3)
+      func Alpha() {
+  … (+3 more in the log above)
+  next: rnav focus tests/test_m.py:test_y
+
+
+=== fail-addresses 3: rnav verify
+-- env 763
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'a.go:4:2: x declared and not used' './sub/b.go:6: something' 'sub\\b.go:5:1: backslashes' 'C:\\nowhere\\x.go:3: drive path' 'x_test.go:3: bare test file name' 'util.go:3: ambiguous basename' 'vendor/v.go:3: vendored' '../outside.go:1: outside' 'missing.go:7: no such file' 'src/a.ts(2,3): error TS2322: tsc' '  File \"pkg/m.py\", line 7, in g' 'FAILED tests/test_m.py::test_y - assert False' 'ERROR pkg/m.py::K::f[param-1] - boom' 'a.go:999999999999999999999: overflow' 'a.go:0: zero' 'a.go:4:2: duplicate' 'ci.yml:4: yaml step' 'long.go:4: long line' 'data.bin:2: binary' 'plain.txt:2: no symbol' 'see (a.go:8) and [sub/b.go:3] and '\\''a.go:3'\\'' and \"a.go:5\" and x=a.go:6' 'a.go:1:1: a.go:3:1: two on one line'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 1387
+verify: FAILED ($RNAV_VERIFY_CMD)
+a.go:4:2: x declared and not used
+./sub/b.go:6: something
+sub\b.go:5:1: backslashes
+C:\nowhere\x.go:3: drive path
+x_test.go:3: bare test file name
+util.go:3: ambiguous basename
+vendor/v.go:3: vendored
+../outside.go:1: outside
+missing.go:7: no such file
+src/a.ts(2,3): error TS2322: tsc
+  File "pkg/m.py", line 7, in g
+FAILED tests/test_m.py::test_y - assert False
+ERROR pkg/m.py::K::f[param-1] - boom
+a.go:999999999999999999999: overflow
+a.go:0: zero
+a.go:4:2: duplicate
+ci.yml:4: yaml step
+long.go:4: long line
+data.bin:2: binary
+plain.txt:2: no symbol
+see (a.go:8) and [sub/b.go:3] and 'a.go:3' and "a.go:5" and x=a.go:6
+a.go:1:1: a.go:3:1: two on one line
+verify: failures point at (20 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  sub/b.go:Method  (line 6)
+      println(1)
+  sub/b.go:Method  (line 5)
+      func (t *T) Method() {
+  sub/x_test.go:TestX  (line 3)
+      func TestX() {
+  src/a.ts:f  (line 2)
+      return 'x';
+  pkg/m.py:g  (line 7)
+      raise ValueError()
+  tests/test_m.py:test_y
+  pkg/m.py:f
+  a.go:9223372036854775807
+  a.go:
+  'ci.yml:jobs.build.steps[Run the tests]'  (line 4)
+      - name: Run the tests
+  long.go:Long  (line 4)
+      _ = "ééééééééééééééééééééééééééééééééééééééééééééééé�…
+  … (+8 more in the log above)
+  next: rnav focus a.go:Alpha
+
+
+=== fail-addresses 4: rnav verify
+-- env 80
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'a.go:4: crlf\r' 'sub/b.go:6: x\r'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 233
+verify: FAILED ($RNAV_VERIFY_CMD)
+a.go:4: crlf
+sub/b.go:6: x
+verify: failures point at (2 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  sub/b.go:Method  (line 6)
+      println(1)
+  next: rnav focus a.go:Alpha
+
+
+=== fail-addresses 5: rnav verify
+-- env 94
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'a.go:4: no newline at end'; printf 'sub/b.go:6'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 243
+verify: FAILED ($RNAV_VERIFY_CMD)
+a.go:4: no newline at end
+sub/b.go:6
+verify: failures point at (2 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  sub/b.go:Method  (line 6)
+      println(1)
+  next: rnav focus a.go:Alpha
+
+
+=== fail-addresses: after
+-- tree 499
+a.go	file  2c41c2824d6545b4
+ci.yml	file  90523ebb19855ba1
+data.bin	file  81ae55a4793cf241
+long.go	file  b35a1aa3b0d1d686
+one	dir 
+pkg	dir 
+plain.txt	file  b6285c57e8797db5
+src	dir 
+sub	dir 
+tests	dir 
+two	dir 
+vendor	dir 
+one/util.go	file  b5595a24752ad33f
+pkg/m.py	file  ccd59b509bb0bc28
+src/a.ts	file  6994f49dd5683196
+sub/b.go	file  5f5d85ddf99d9f22
+sub/x_test.go	file  e73e661b55e431be
+tests/test_m.py	file  d4b901477fa15035
+two/util.go	file  f753b1adfac9da96
+vendor/v.go	file  921c6ec8c6b1d288
+
+-- RNAV_HOME 159
+repos	dir 
+repos/<home:$WORK>	dir 
+repos/<home:$WORK>/last-verify.log	file  36
+a.go:4: no newline at end
+sub/b.go:6
+repos/<home:$WORK>/root.txt	file  6
+$WORK
+
+
+
+=== fail-many 0: rnav verify
+-- env 253
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'a.go:1: e' 'a.go:2: e' 'a.go:3: e' 'a.go:4: e' 'a.go:5: e' 'a.go:6: e' 'a.go:7: e' 'a.go:8: e' 'sub/b.go:1: e' 'sub/b.go:2: e' 'sub/b.go:3: e' 'sub/b.go:4: e' 'sub/b.go:5: e' 'sub/b.go:6: e' 'sub/b.go:7: e'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 667
+verify: FAILED ($RNAV_VERIFY_CMD)
+a.go:1: e
+a.go:2: e
+a.go:3: e
+a.go:4: e
+a.go:5: e
+a.go:6: e
+a.go:7: e
+a.go:8: e
+sub/b.go:1: e
+sub/b.go:2: e
+sub/b.go:3: e
+sub/b.go:4: e
+sub/b.go:5: e
+sub/b.go:6: e
+sub/b.go:7: e
+verify: failures point at (15 location(s), first-party only):
+  a.go:1
+      package m
+  a.go:2
+  a.go:Alpha  (line 3)
+      func Alpha() {
+  a.go:Alpha  (line 4)
+      x := 1
+  a.go:Alpha  (line 5)
+      _ = x
+  a.go:Alpha  (line 6)
+      }
+  a.go:7
+  a.go:Beta  (line 8)
+      func Beta() {}
+  sub/b.go:1
+      package sub
+  sub/b.go:2
+  sub/b.go:T  (line 3)
+      type T struct{}
+  sub/b.go:4
+  … (+3 more in the log above)
+  next: rnav focus a.go:1
+
+
+=== fail-many 1: rnav verify
+-- env 817
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'noise 0' 'noise 1' 'noise 2' 'noise 3' 'noise 4' 'noise 5' 'noise 6' 'noise 7' 'noise 8' 'noise 9' 'noise 10' 'noise 11' 'noise 12' 'noise 13' 'noise 14' 'noise 15' 'noise 16' 'noise 17' 'noise 18' 'noise 19' 'noise 20' 'noise 21' 'noise 22' 'noise 23' 'noise 24' 'noise 25' 'noise 26' 'noise 27' 'noise 28' 'noise 29' 'noise 30' 'noise 31' 'noise 32' 'noise 33' 'noise 34' 'noise 35' 'noise 36' 'noise 37' 'noise 38' 'noise 39' 'noise 40' 'noise 41' 'noise 42' 'noise 43' 'noise 44' 'noise 45' 'noise 46' 'noise 47' 'noise 48' 'noise 49' 'noise 50' 'noise 51' 'noise 52' 'noise 53' 'noise 54' 'noise 55' 'noise 56' 'noise 57' 'noise 58' 'noise 59' 'noise 60' 'noise 61' 'noise 62' 'noise 63' 'noise 64' 'noise 65' 'noise 66' 'noise 67' 'noise 68' 'noise 69' 'a.go:4: x'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 792
+verify: FAILED ($RNAV_VERIFY_CMD)
+… (11 earlier line(s) omitted; full log: $RNAV_HOME\repos\<home:$WORK>\last-verify.log)
+noise 11
+noise 12
+noise 13
+noise 14
+noise 15
+noise 16
+noise 17
+noise 18
+noise 19
+noise 20
+noise 21
+noise 22
+noise 23
+noise 24
+noise 25
+noise 26
+noise 27
+noise 28
+noise 29
+noise 30
+noise 31
+noise 32
+noise 33
+noise 34
+noise 35
+noise 36
+noise 37
+noise 38
+noise 39
+noise 40
+noise 41
+noise 42
+noise 43
+noise 44
+noise 45
+noise 46
+noise 47
+noise 48
+noise 49
+noise 50
+noise 51
+noise 52
+noise 53
+noise 54
+noise 55
+noise 56
+noise 57
+noise 58
+noise 59
+noise 60
+noise 61
+noise 62
+noise 63
+noise 64
+noise 65
+noise 66
+noise 67
+noise 68
+noise 69
+a.go:4: x
+verify: failures point at (1 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  next: rnav focus a.go:Alpha
+
+
+=== fail-many 2: rnav verify
+-- env 805
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'noise 0' 'noise 1' 'noise 2' 'noise 3' 'noise 4' 'noise 5' 'noise 6' 'noise 7' 'noise 8' 'noise 9' 'noise 10' 'noise 11' 'noise 12' 'noise 13' 'noise 14' 'noise 15' 'noise 16' 'noise 17' 'noise 18' 'noise 19' 'noise 20' 'noise 21' 'noise 22' 'noise 23' 'noise 24' 'noise 25' 'noise 26' 'noise 27' 'noise 28' 'noise 29' 'noise 30' 'noise 31' 'noise 32' 'noise 33' 'noise 34' 'noise 35' 'noise 36' 'noise 37' 'noise 38' 'noise 39' 'noise 40' 'noise 41' 'noise 42' 'noise 43' 'noise 44' 'noise 45' 'noise 46' 'noise 47' 'noise 48' 'noise 49' 'noise 50' 'noise 51' 'noise 52' 'noise 53' 'noise 54' 'noise 55' 'noise 56' 'noise 57' 'noise 58' 'noise 59' 'noise 60' 'noise 61' 'noise 62' 'noise 63' 'noise 64' 'noise 65' 'noise 66' 'noise 67' 'noise 68' 'noise 69'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 654
+verify: FAILED ($RNAV_VERIFY_CMD)
+noise 0
+noise 1
+noise 2
+noise 3
+noise 4
+noise 5
+noise 6
+noise 7
+noise 8
+noise 9
+noise 10
+noise 11
+noise 12
+noise 13
+noise 14
+noise 15
+noise 16
+noise 17
+noise 18
+noise 19
+noise 20
+noise 21
+noise 22
+noise 23
+noise 24
+noise 25
+noise 26
+noise 27
+noise 28
+noise 29
+noise 30
+noise 31
+noise 32
+noise 33
+noise 34
+noise 35
+noise 36
+noise 37
+noise 38
+noise 39
+noise 40
+noise 41
+noise 42
+noise 43
+noise 44
+noise 45
+noise 46
+noise 47
+noise 48
+noise 49
+noise 50
+noise 51
+noise 52
+noise 53
+noise 54
+noise 55
+noise 56
+noise 57
+noise 58
+noise 59
+noise 60
+noise 61
+noise 62
+noise 63
+noise 64
+noise 65
+noise 66
+noise 67
+noise 68
+noise 69
+
+
+=== fail-many 3: rnav verify
+-- env 696
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'noise 0' 'noise 1' 'noise 2' 'noise 3' 'noise 4' 'noise 5' 'noise 6' 'noise 7' 'noise 8' 'noise 9' 'noise 10' 'noise 11' 'noise 12' 'noise 13' 'noise 14' 'noise 15' 'noise 16' 'noise 17' 'noise 18' 'noise 19' 'noise 20' 'noise 21' 'noise 22' 'noise 23' 'noise 24' 'noise 25' 'noise 26' 'noise 27' 'noise 28' 'noise 29' 'noise 30' 'noise 31' 'noise 32' 'noise 33' 'noise 34' 'noise 35' 'noise 36' 'noise 37' 'noise 38' 'noise 39' 'noise 40' 'noise 41' 'noise 42' 'noise 43' 'noise 44' 'noise 45' 'noise 46' 'noise 47' 'noise 48' 'noise 49' 'noise 50' 'noise 51' 'noise 52' 'noise 53' 'noise 54' 'noise 55' 'noise 56' 'noise 57' 'noise 58' 'a.go:4: x'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 692
+verify: FAILED ($RNAV_VERIFY_CMD)
+noise 0
+noise 1
+noise 2
+noise 3
+noise 4
+noise 5
+noise 6
+noise 7
+noise 8
+noise 9
+noise 10
+noise 11
+noise 12
+noise 13
+noise 14
+noise 15
+noise 16
+noise 17
+noise 18
+noise 19
+noise 20
+noise 21
+noise 22
+noise 23
+noise 24
+noise 25
+noise 26
+noise 27
+noise 28
+noise 29
+noise 30
+noise 31
+noise 32
+noise 33
+noise 34
+noise 35
+noise 36
+noise 37
+noise 38
+noise 39
+noise 40
+noise 41
+noise 42
+noise 43
+noise 44
+noise 45
+noise 46
+noise 47
+noise 48
+noise 49
+noise 50
+noise 51
+noise 52
+noise 53
+noise 54
+noise 55
+noise 56
+noise 57
+noise 58
+a.go:4: x
+verify: failures point at (1 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  next: rnav focus a.go:Alpha
+
+
+=== fail-many: after
+-- tree 499
+a.go	file  2c41c2824d6545b4
+ci.yml	file  90523ebb19855ba1
+data.bin	file  81ae55a4793cf241
+long.go	file  b35a1aa3b0d1d686
+one	dir 
+pkg	dir 
+plain.txt	file  b6285c57e8797db5
+src	dir 
+sub	dir 
+tests	dir 
+two	dir 
+vendor	dir 
+one/util.go	file  b5595a24752ad33f
+pkg/m.py	file  ccd59b509bb0bc28
+src/a.ts	file  6994f49dd5683196
+sub/b.go	file  5f5d85ddf99d9f22
+sub/x_test.go	file  e73e661b55e431be
+tests/test_m.py	file  d4b901477fa15035
+two/util.go	file  f753b1adfac9da96
+vendor/v.go	file  921c6ec8c6b1d288
+
+-- RNAV_HOME 655
+repos	dir 
+repos/<home:$WORK>	dir 
+repos/<home:$WORK>/last-verify.log	file  531
+noise 0
+noise 1
+noise 2
+noise 3
+noise 4
+noise 5
+noise 6
+noise 7
+noise 8
+noise 9
+noise 10
+noise 11
+noise 12
+noise 13
+noise 14
+noise 15
+noise 16
+noise 17
+noise 18
+noise 19
+noise 20
+noise 21
+noise 22
+noise 23
+noise 24
+noise 25
+noise 26
+noise 27
+noise 28
+noise 29
+noise 30
+noise 31
+noise 32
+noise 33
+noise 34
+noise 35
+noise 36
+noise 37
+noise 38
+noise 39
+noise 40
+noise 41
+noise 42
+noise 43
+noise 44
+noise 45
+noise 46
+noise 47
+noise 48
+noise 49
+noise 50
+noise 51
+noise 52
+noise 53
+noise 54
+noise 55
+noise 56
+noise 57
+noise 58
+a.go:4: x
+
+repos/<home:$WORK>/root.txt	file  6
+$WORK
+
+
+
+=== fail-abs 0: rnav verify
+-- env 103
+{"RNAV_VERIFY_CMD": "echo \"$(pwd)/a.go:4: abs\"; echo \"$(pwd)/vendor/v.go:3: abs vendored\"; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 279
+verify: FAILED ($RNAV_VERIFY_CMD)
+D:\a/_temp/rs-ci-diff/verify/work/repo/a.go:4: abs
+D:\a/_temp/rs-ci-diff/verify/work/repo/vendor/v.go:3: abs vendored
+verify: failures point at (1 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  next: rnav focus a.go:Alpha
+
+
+=== fail-abs: after
+-- tree 499
+a.go	file  2c41c2824d6545b4
+ci.yml	file  90523ebb19855ba1
+data.bin	file  81ae55a4793cf241
+long.go	file  b35a1aa3b0d1d686
+one	dir 
+pkg	dir 
+plain.txt	file  b6285c57e8797db5
+src	dir 
+sub	dir 
+tests	dir 
+two	dir 
+vendor	dir 
+one/util.go	file  b5595a24752ad33f
+pkg/m.py	file  ccd59b509bb0bc28
+src/a.ts	file  6994f49dd5683196
+sub/b.go	file  5f5d85ddf99d9f22
+sub/x_test.go	file  e73e661b55e431be
+tests/test_m.py	file  d4b901477fa15035
+two/util.go	file  f753b1adfac9da96
+vendor/v.go	file  921c6ec8c6b1d288
+
+-- RNAV_HOME 242
+repos	dir 
+repos/<home:$WORK>	dir 
+repos/<home:$WORK>/last-verify.log	file  118
+D:\a/_temp/rs-ci-diff/verify/work/repo/a.go:4: abs
+D:\a/_temp/rs-ci-diff/verify/work/repo/vendor/v.go:3: abs vendored
+
+repos/<home:$WORK>/root.txt	file  6
+$WORK
+
+
+
+=== fail-bytes 0: rnav verify
+-- env 128
+{"RNAV_VERIFY_CMD": "printf 'a.go:4: \\377\\376 bad utf8\\nsub/b.go:6 \\303\\251\\n\\v a.go:8 vtab\\n\\f a.go:3 ff\\n'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 353
+verify: FAILED ($RNAV_VERIFY_CMD)
+a.go:4: �� bad utf8
+sub/b.go:6 é
+ a.go:8 vtab
+ a.go:3 ff
+verify: failures point at (4 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  sub/b.go:Method  (line 6)
+      println(1)
+  a.go:Beta  (line 8)
+      func Beta() {}
+  a.go:Alpha  (line 3)
+      func Alpha() {
+  next: rnav focus a.go:Alpha
+
+
+=== fail-bytes 1: rnav verify
+-- env 66
+{"RNAV_VERIFY_CMD": "printf 'K\\342\\204\\252 a.go:4\\n'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 173
+verify: FAILED ($RNAV_VERIFY_CMD)
+KK a.go:4
+verify: failures point at (1 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  next: rnav focus a.go:Alpha
+
+
+=== fail-bytes: after
+-- tree 499
+a.go	file  2c41c2824d6545b4
+ci.yml	file  90523ebb19855ba1
+data.bin	file  81ae55a4793cf241
+long.go	file  b35a1aa3b0d1d686
+one	dir 
+pkg	dir 
+plain.txt	file  b6285c57e8797db5
+src	dir 
+sub	dir 
+tests	dir 
+two	dir 
+vendor	dir 
+one/util.go	file  b5595a24752ad33f
+pkg/m.py	file  ccd59b509bb0bc28
+src/a.ts	file  6994f49dd5683196
+sub/b.go	file  5f5d85ddf99d9f22
+sub/x_test.go	file  e73e661b55e431be
+tests/test_m.py	file  d4b901477fa15035
+two/util.go	file  f753b1adfac9da96
+vendor/v.go	file  921c6ec8c6b1d288
+
+-- RNAV_HOME 135
+repos	dir 
+repos/<home:$WORK>	dir 
+repos/<home:$WORK>/last-verify.log	file  12
+KK a.go:4
+
+repos/<home:$WORK>/root.txt	file  6
+$WORK
+
+
+
+=== fail-outside-git 0: rnav verify
+-- env 74
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'a.go:4: x' 'x_test.go:3: y'; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 186
+verify: FAILED ($RNAV_VERIFY_CMD)
+a.go:4: x
+x_test.go:3: y
+verify: failures point at (1 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  next: rnav focus a.go:Alpha
+
+
+=== fail-outside-git 1: rnav verify
+-- env 44
+{"RNAV_VERIFY_CMD": "touch new.txt; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 34
+verify: FAILED ($RNAV_VERIFY_CMD)
+
+
+=== fail-outside-git: after
+-- tree 530
+a.go	file  2c41c2824d6545b4
+ci.yml	file  90523ebb19855ba1
+data.bin	file  81ae55a4793cf241
+long.go	file  b35a1aa3b0d1d686
+new.txt	file  e3b0c44298fc1c14
+one	dir 
+pkg	dir 
+plain.txt	file  b6285c57e8797db5
+src	dir 
+sub	dir 
+tests	dir 
+two	dir 
+vendor	dir 
+one/util.go	file  b5595a24752ad33f
+pkg/m.py	file  ccd59b509bb0bc28
+src/a.ts	file  6994f49dd5683196
+sub/b.go	file  5f5d85ddf99d9f22
+sub/x_test.go	file  e73e661b55e431be
+tests/test_m.py	file  d4b901477fa15035
+two/util.go	file  f753b1adfac9da96
+vendor/v.go	file  921c6ec8c6b1d288
+
+-- RNAV_HOME 148
+repos	dir 
+repos/<home:$WORK>	dir 
+repos/<home:$WORK>/last-verify.log	file  25
+a.go:4: x
+x_test.go:3: y
+
+repos/<home:$WORK>/root.txt	file  6
+$WORK
+
+
+
+=== fail-subdir-cwd 0: rnav verify sub/b.go
+-- env 69
+{"RNAV_VERIFY_CMD": "printf '%s\\n' 'a.go:4: x' 'b.go:6: y'; exit 1"}
+-- cwd 3
+sub
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 226
+verify: FAILED ($RNAV_VERIFY_CMD)
+a.go:4: x
+b.go:6: y
+verify: failures point at (2 location(s), first-party only):
+  a.go:Alpha  (line 4)
+      x := 1
+  sub/b.go:Method  (line 6)
+      println(1)
+  next: rnav focus a.go:Alpha
+
+
+=== fail-subdir-cwd: after
+-- tree 499
+a.go	file  2c41c2824d6545b4
+ci.yml	file  90523ebb19855ba1
+data.bin	file  81ae55a4793cf241
+long.go	file  b35a1aa3b0d1d686
+one	dir 
+pkg	dir 
+plain.txt	file  b6285c57e8797db5
+src	dir 
+sub	dir 
+tests	dir 
+two	dir 
+vendor	dir 
+one/util.go	file  b5595a24752ad33f
+pkg/m.py	file  ccd59b509bb0bc28
+src/a.ts	file  6994f49dd5683196
+sub/b.go	file  5f5d85ddf99d9f22
+sub/x_test.go	file  e73e661b55e431be
+tests/test_m.py	file  d4b901477fa15035
+two/util.go	file  f753b1adfac9da96
+vendor/v.go	file  921c6ec8c6b1d288
+
+-- RNAV_HOME 143
+repos	dir 
+repos/<home:$WORK>	dir 
+repos/<home:$WORK>/last-verify.log	file  20
+a.go:4: x
+b.go:6: y
+
+repos/<home:$WORK>/root.txt	file  6
+$WORK
+
+
+
+=== effects 0: rnav verify
+-- env 142
+{"RNAV_VERIFY_CMD": "echo y >> a.go; echo z >> go.sum; echo g >> gen.go; echo q >> \"b c.txt\"; echo r >> \"it's.txt\"; echo m >> lib.min.js"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 471
+verify: OK ($RNAV_VERIFY_CMD)
+verify: WARNING — the check itself changed 6 tracked file(s) — these writes are the check's, not your edit's:
+  modified a.go
+  modified b c.txt
+  modified gen.go   (marked generated in its header)
+  modified go.sum   (checksum file — change via go mod)
+  modified it's.txt
+  modified lib.min.js   (generated code (.min.js))
+  review before committing; to discard: git checkout -- a.go 'b c.txt' gen.go go.sum 'it'\''s.txt' lib.min.js
+
+
+=== effects 1: rnav verify
+-- env 112
+{"RNAV_VERIFY_CMD": "for i in 1 2 3 4 5 6 7 8 9 10; do echo $i > new$i.tmp; done; rm untracked-old.txt; exit 1"}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 181
+verify: FAILED ($RNAV_VERIFY_CMD)
+verify: note — the check created/removed 11 untracked file(s): new1.tmp new10.tmp new2.tmp new3.tmp new4.tmp new5.tmp new6.tmp new7.tmp … (+3)
+
+
+=== effects 2: rnav verify
+-- env 63
+{"RNAV_VERIFY_CMD": "git checkout -q -- dirty.txt; rm del.txt"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 258
+verify: OK ($RNAV_VERIFY_CMD)
+verify: WARNING — the check itself changed 2 tracked file(s) — these writes are the check's, not your edit's:
+  modified del.txt
+  restored dirty.txt
+  review before committing; to discard: git checkout -- del.txt dirty.txt
+
+
+=== effects 3: rnav verify
+-- env 81
+{"RNAV_VERIFY_CMD": "echo again >> keep.txt; mkdir -p d/e && echo x > d/e/f.txt"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 303
+verify: OK ($RNAV_VERIFY_CMD)
+verify: WARNING — the check itself changed 1 tracked file(s) — these writes are the check's, not your edit's:
+  modified keep.txt
+  review before committing; to discard: git checkout -- keep.txt
+verify: note — the check created/removed 1 untracked file(s): d/e/f.txt
+
+
+=== effects 4: rnav verify
+-- env 27
+{"RNAV_VERIFY_CMD": "true"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 30
+verify: OK ($RNAV_VERIFY_CMD)
+
+
+=== effects: after
+-- tree 620
+a.go	file  26c2a900fcd2c0ad
+b c.txt	file  113e85bb16207599
+d	dir 
+dirty.txt	file  2e22da2ab1371330
+gen.go	file  a331d121e93e163a
+go.sum	file  1d2d996e4a229055
+it's.txt	file  c3d42810a1742b18
+keep.txt	file  c763595b7ddfbb62
+lib.min.js	file  e2fd2f7fd6d3e7c0
+new1.tmp	file  4355a46b19d348dc
+new10.tmp	file  917df3320d778ddb
+new2.tmp	file  53c234e5e8472b6a
+new3.tmp	file  1121cfccd5913f0a
+new4.tmp	file  7de1555df0c27003
+new5.tmp	file  f0b5c2c2211c8d67
+new6.tmp	file  06e9d52c1720fca4
+new7.tmp	file  10159baf262b43a9
+new8.tmp	file  aa67a169b0bba217
+new9.tmp	file  2e6d31a5983a9125
+d/e	dir 
+d/e/f.txt	file  73cb3858a687a849
+
+-- RNAV_HOME 0
+
+
+=== effects-none 0: rnav verify
+-- env 43
+{"RNAV_VERIFY_CMD": "cat a.txt >/dev/null"}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 0
+
+-- stderr 30
+verify: OK ($RNAV_VERIFY_CMD)
+
+
+=== effects-none: after
+-- tree 58
+a.txt	file  87428fc522803d31
+u.txt	file  ea46748e171abd2d
+
+-- RNAV_HOME 0
+
+
+=== govet-ok 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 30
+verify: FAILED (go vet ./...)
+
+
+=== govet-ok 1: rnav verify --related a.go sub/b.go README.md
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 49
+verify: FAILED (go vet ./... && go test . ./sub)
+
+
+=== govet-ok 2: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 25
+configured: go vet ./...
+
+-- stderr 0
+
+
+=== govet-ok: after
+-- tree 99
+a.go	file  94779808a270c0df
+go.mod	file  83b7b22d0c65b90d
+sub	dir 
+sub/b.go	file  72af32e2fb93ca38
+
+-- RNAV_HOME 0
+
+
+=== govet-bad 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 30
+verify: FAILED (go vet ./...)
+
+
+=== govet-bad 1: rnav verify --related a.go
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 43
+verify: FAILED (go vet ./... && go test .)
+
+
+=== govet-bad: after
+-- tree 99
+a.go	file  0f31597188b806bf
+go.mod	file  83b7b22d0c65b90d
+sub	dir 
+sub/b.go	file  72af32e2fb93ca38
+
+-- RNAV_HOME 0
+
+
+=== gotest-bad 0: rnav verify --related sub/b.go
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 47
+verify: FAILED (go vet ./... && go test ./sub)
+
+
+=== gotest-bad 1: rnav verify --related sub/b_test.go a.go
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 49
+verify: FAILED (go vet ./... && go test . ./sub)
+
+
+=== gotest-bad: after
+-- tree 136
+a.go	file  94779808a270c0df
+go.mod	file  83b7b22d0c65b90d
+sub	dir 
+sub/b.go	file  72af32e2fb93ca38
+sub/b_test.go	file  a5b8439cf9c7b365
+
+-- RNAV_HOME 0
+
+
+=== govet-missing 0: rnav verify
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 30
+verify: FAILED (go vet ./...)
+
+
+=== govet-missing 1: rnav verify --related a.go
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+1
+-- stdout 0
+
+-- stderr 43
+verify: FAILED (go vet ./... && go test .)
+
+
+=== govet-missing 2: rnav verify --detect
+-- env 2
+{}
+-- cwd 0
+
+-- exit 1
+0
+-- stdout 25
+configured: go vet ./...
+
+-- stderr 0
+
+
+=== govet-missing: after
+-- tree 99
+a.go	file  94779808a270c0df
+go.mod	file  83b7b22d0c65b90d
+sub	dir 
+sub/b.go	file  72af32e2fb93ca38
+
+-- RNAV_HOME 0
+
+

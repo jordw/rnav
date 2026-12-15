@@ -263,7 +263,7 @@ changed in c2 (21ba0c1 c2 edits, renames, delete, binary, mode, symlink)
 === changed-synthetic.txt:14 changed c3
 -- exit 1
 0
--- stdout 622
+-- stdout 625
 changed in c3 (b8ace91 c3 move, duplicates)
 
 M go/client2.go  +4/-0
@@ -273,7 +273,7 @@ M go/server.go  +0/-4
   - function  Moved    was c3^:go/server.go:27  (moved to go/client2.go)
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A py/dup.py  +8/-0
@@ -506,7 +506,7 @@ M yml/ci.yml  +1/-1
 === changed-synthetic.txt:28 changed c1..c9
 -- exit 1
 0
--- stdout 2283
+-- stdout 2286
 changed c1..c9
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -550,7 +550,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was c1:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -640,7 +640,7 @@ changed c2..c3
 === changed-synthetic.txt:31 changed c9..c1
 -- exit 1
 0
--- stdout 2269
+-- stdout 2334
 changed c9..c1
 
 D .gitmodules  +0/-3  (no symbol support)
@@ -684,40 +684,40 @@ M go/server.go  +4/-6
   - function  Added                was c9:go/server.go:27
 
 D go/weird.go  +0/-5
-  - function  Wÿx		was c9:go/weird.go:3
-  - function	Norm		was c9:go/weird.go:5
+  - function  Wÿx     was c9:go/weird.go:3
+  - function  Norm    was c9:go/weird.go:5
 
 M java/A.java  +1/-2
-  ~ method	A.f	+1/-1	java/A.java:2-4
-  - method	A.f		was c9:java/A.java:8
+  ~ method  A.f  +1/-1  java/A.java:2-4
+  - method  A.f         was c9:java/A.java:8
 
 D mods/sub  +0/-1  (no symbol support)
 
 R odd/movedô½.txt -> odd/hiô½.txt  +0/-0  (no symbol support)
 
 M py/app.py  +1/-1
-  ~ method	App.run	+1/-1	py/app.py:run
+  ~ method  App.run  +1/-1  py/app.py:run
 
 D py/dup.py  +0/-8
-  - class	X		was c9:py/dup.py:1
-  - method	X.same		was c9:py/dup.py:2
-  - class	Y		was c9:py/dup.py:6
-  - method	Y.same		was c9:py/dup.py:7
+  - class   X         was c9:py/dup.py:1
+  - method  X.same    was c9:py/dup.py:2
+  - class   Y         was c9:py/dup.py:6
+  - method  Y.same    was c9:py/dup.py:7
 
 M rb/model.rb  +1/-5
-  ~ method	Shop.Cart.total	+1/-1	rb/model.rb:total
-  - method	Shop.Cart.count		was c9:rb/model.rb:7
+  ~ method  Shop.Cart.total  +1/-1  rb/model.rb:total
+  - method  Shop.Cart.count         was c9:rb/model.rb:7
 
 A rename-me.txt  +1/-0  (no symbol support)
 
 M tool.sh  +0/-0  (no symbol support)
 
 M ts/util.ts  +2/-2
-  ~ function	pad	+1/-1	ts/util.ts:pad
-  ~ function	pad2	+1/-1	ts/util.ts:16-18
+  ~ function  pad   +1/-1  ts/util.ts:pad
+  ~ function  pad2  +1/-1  ts/util.ts:16-18
 
 M yml/ci.yml  +1/-1
-  ~ item	jobs.build.steps[Test it]	+1/-1	'yml/ci.yml:jobs.build.steps[Test it]'
+  ~ item  jobs.build.steps[Test it]  +1/-1  'yml/ci.yml:jobs.build.steps[Test it]'
 
 -- stderr 60
 
@@ -791,7 +791,7 @@ no changes
 === changed-synthetic.txt:35 changed c2...side
 -- exit 1
 0
--- stdout 659
+-- stdout 662
 changed c2...side
 
 M go/client2.go  +4/-0
@@ -804,7 +804,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A py/dup.py  +8/-0
@@ -874,7 +874,7 @@ no changes
 === changed-synthetic.txt:39 changed c1...
 -- exit 1
 0
--- stdout 2316
+-- stdout 2319
 changed c1...HEAD
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -918,7 +918,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was 5211ee4:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -971,7 +971,7 @@ no changes
 === changed-synthetic.txt:41 changed --since c1
 -- exit 1
 0
--- stdout 2635
+-- stdout 2638
 changed since c1 (working tree: includes uncommitted and untracked changes)
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1021,7 +1021,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was c1:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -1096,7 +1096,7 @@ changed since c1 (working tree: includes uncommitted and untracked changes)
 === changed-synthetic.txt:43 changed --since c2 --in go
 -- exit 1
 0
--- stdout 608
+-- stdout 611
 changed since c2 (working tree: includes uncommitted and untracked changes) --in go
 
 A go/big.go  +2104/-0
@@ -1116,7 +1116,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 -- stderr 58
@@ -1127,7 +1127,7 @@ A go/weird.go  +5/-0
 === changed-synthetic.txt:44 changed --since c2 --in go/
 -- exit 1
 0
--- stdout 609
+-- stdout 612
 changed since c2 (working tree: includes uncommitted and untracked changes) --in go/
 
 A go/big.go  +2104/-0
@@ -1147,7 +1147,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 -- stderr 58
@@ -1199,7 +1199,7 @@ no changes
 === changed-synthetic.txt:48 changed --since c2 --in /
 -- exit 1
 0
--- stdout 1003
+-- stdout 1006
 changed since c2 (working tree: includes uncommitted and untracked changes) --in /
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1223,7 +1223,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A mods/sub  +1/-0  (no symbol support)
@@ -1246,7 +1246,7 @@ M rb/model.rb  +5/-1
 === changed-synthetic.txt:49 changed --since c2 --in ..
 -- exit 1
 0
--- stdout 1004
+-- stdout 1007
 changed since c2 (working tree: includes uncommitted and untracked changes) --in ..
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1270,7 +1270,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A mods/sub  +1/-0  (no symbol support)
@@ -1293,11 +1293,32 @@ M rb/model.rb  +5/-1
 === changed-synthetic.txt:50 changed --since c2 --in "$corpus/go"
 -- exit 1
 0
--- stdout 103
+-- stdout 619
 changed since c2 (working tree: includes uncommitted and untracked changes) --in $CORPUS/go
-no changes
 
--- stderr 0
+A go/big.go  +2104/-0
+  + function  Big    go/big.go:Big
+
+M go/client2.go  +4/-0
+  + function  Moved    go/client2.go:Moved  (moved from go/server.go)
+
+R go/crlf.go -> go/crlf2.go  +1/-1
+  + function  Crlf2    go/crlf2.go:Crlf2
+  - function  Crlf     was c2:go/crlf.go:3
+
+M go/server.go  +0/-4
+  - function  Moved    was c2:go/server.go:27  (moved to go/client2.go)
+
+A go/side.go  +3/-0
+  + function  Side    go/side.go:Side
+
+A go/weird.go  +5/-0
+  + function  Wÿx     'go/weird.go:Wÿx'
+  + function  Norm    go/weird.go:Norm
+
+-- stderr 58
+
+6 files changed; symbols: 6 added, 2 removed, 0 modified
 
 
 === changed-synthetic.txt:51 changed --since c1 --in 'sp ace'
@@ -1443,7 +1464,7 @@ M go/server.go  +6/-4
 === changed-synthetic.txt:59 @go changed --since c1
 -- exit 1
 0
--- stdout 2635
+-- stdout 2638
 changed since c1 (working tree: includes uncommitted and untracked changes)
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1493,7 +1514,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was c1:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -1703,7 +1724,7 @@ rnav changed: unknown flag --since (usage: rnav changed [--since <rev> | <rev> |
 === changed-synthetic.txt:78 changed --since c1 --since c2
 -- exit 1
 0
--- stdout 996
+-- stdout 999
 changed since c2 (working tree: includes uncommitted and untracked changes)
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -1727,7 +1748,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A mods/sub  +1/-0  (no symbol support)
@@ -1874,7 +1895,7 @@ R go/crlf.go -> go/crlf2.go  +1/-1
 === changed-synthetic.txt:88 @shallow changed HEAD~1
 -- exit 1
 0
--- stdout 3413
+-- stdout 3416
 changed in HEAD~1 (76ef82b c8 submodule moved)
 
 A .gitignore  +3/-0  (no symbol support)
@@ -1920,7 +1941,7 @@ A go/side.go  +3/-0
   + function  Side    go/side.go:Side
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 A go/Ã¼.go  +3/-0
@@ -2139,7 +2160,7 @@ changed in HEAD (b8ace91 c3 move, duplicates)
 === changed-synthetic.txt:102 changed --since c1
 -- exit 1
 0
--- stdout 2332
+-- stdout 2335
 changed since c1 (working tree: includes uncommitted and untracked changes)
 
 M bin/blob.bin  binary
@@ -2177,7 +2198,7 @@ M go/server.go  +6/-4
   - function  Moved                was c1:go/server.go:23  (moved to go/client2.go)
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -2263,7 +2284,7 @@ changed since HEAD (working tree: includes uncommitted and untracked changes)
 === changed-synthetic.txt:116 changed --since c1
 -- exit 1
 0
--- stdout 2992
+-- stdout 2995
 changed since c1 (working tree: includes uncommitted and untracked changes)
 
 A .gitmodules  +3/-0  (no symbol support)
@@ -2321,7 +2342,7 @@ R go/gone.go -> go/side.go  +1/-1
   - function  Gone    was c1:go/gone.go:3
 
 A go/weird.go  +5/-0
-  + function  Wÿx		'go/weird.go:Wÿx'
+  + function  Wÿx     'go/weird.go:Wÿx'
   + function  Norm    go/weird.go:Norm
 
 M java/A.java  +2/-1
@@ -2516,8 +2537,8 @@ changed since HEAD (working tree: includes uncommitted and untracked changes)
 1
 -- stdout 0
 
--- stderr 53
-rnav changed: read $CORPUS/go/dir.go: is a directory
+-- stderr 67
+rnav changed: read $CORPUS/go/dir.go: Is a directory (os error 21)
 
 
 === changed-synthetic.txt:132 changed
@@ -2525,8 +2546,8 @@ rnav changed: read $CORPUS/go/dir.go: is a directory
 1
 -- stdout 0
 
--- stderr 64
-rnav changed: open $CORPUS/go/dir.go: no such file or directory
+-- stderr 77
+rnav changed: open $CORPUS/go/dir.go: No such file or directory (os error 2)
 
 
 === changed-synthetic.txt:133 changed --json
@@ -2534,8 +2555,8 @@ rnav changed: open $CORPUS/go/dir.go: no such file or directory
 1
 -- stdout 0
 
--- stderr 64
-rnav changed: open $CORPUS/go/dir.go: no such file or directory
+-- stderr 77
+rnav changed: open $CORPUS/go/dir.go: No such file or directory (os error 2)
 
 
 === changed-synthetic.txt:140 changed

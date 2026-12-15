@@ -1252,8 +1252,8 @@ tsconfig.json	0o644 f1fdb5735f2918392f7447badc842960c5ea8baa426ca5dcb97e21330197
 === 37 focus deploy.yml:jobs.build
 -- exit 1
 0
--- stdout 128
-../../../../../../../..$CORPUS/deploy.yml:2-5  key jobs.build
+-- stdout 97
+deploy.yml:2-5  key jobs.build
   build:
     steps:
       - name: Test it
@@ -2326,8 +2326,8 @@ tsconfig.json	0o644 f1fdb5735f2918392f7447badc842960c5ea8baa426ca5dcb97e21330197
 1
 -- stdout 0
 
--- stderr 88
-rnav commit set: ../package.json: open $SCRATCH/package.json: no such file or directory
+-- stderr 101
+rnav commit set: ../package.json: open $SCRATCH/package.json: No such file or directory (os error 2)
 
 -- files 2100
 anchors.yaml	0o644 580aa1553f635139817a8620f36f866b3eb3bd9088f9c268eb89d947381de1df
@@ -2364,8 +2364,8 @@ tsconfig.json	0o644 f1fdb5735f2918392f7447badc842960c5ea8baa426ca5dcb97e21330197
 1
 -- stdout 0
 
--- stderr 84
-rnav commit set: missing.json: open $CORPUS/missing.json: no such file or directory
+-- stderr 97
+rnav commit set: missing.json: open $CORPUS/missing.json: No such file or directory (os error 2)
 
 -- files 2100
 anchors.yaml	0o644 580aa1553f635139817a8620f36f866b3eb3bd9088f9c268eb89d947381de1df
@@ -2402,8 +2402,8 @@ tsconfig.json	0o644 f1fdb5735f2918392f7447badc842960c5ea8baa426ca5dcb97e21330197
 1
 -- stdout 0
 
--- stderr 55
-rnav commit set: sub: read $CORPUS/sub: is a directory
+-- stderr 69
+rnav commit set: sub: read $CORPUS/sub: Is a directory (os error 21)
 
 -- files 2100
 anchors.yaml	0o644 580aa1553f635139817a8620f36f866b3eb3bd9088f9c268eb89d947381de1df

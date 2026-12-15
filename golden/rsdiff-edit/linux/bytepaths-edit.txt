@@ -1,29 +1,29 @@
 === 1 plan replace --old zzodd --new zzODD
 -- exit 1
 0
--- stdout 1314
-odd/cafÿ.go:3	// ZzOdd: zzodd
-odd/cafÿ.go:6              ZzOddCaller() // zzodd in a loop
-odd/dÿir/deeper/x.rb:1	# zzodd
-odd/dÿir/deeper/x.rb:4    zzodd
-odd/dÿir/inner.go:3	// ZzOdd: zzodd
-odd/dÿir/inner.go:6  ZzOddCaller() // zzodd in a loop
-odd/hiô½.txt:1                                          zzodd plain text
-odd/hiô½.txt:2                                          another zzodd line
-odd/ignplain.txt:1                                     zzodd plain text
-odd/ignplain.txt:2                                     another zzodd line
-odd/ignÿx.txt:1	zzodd plain text
+-- stdout 970
+odd/cafÿ.go:3           // ZzOdd: zzodd
+odd/cafÿ.go:6           ZzOddCaller() // zzodd in a loop
+odd/dÿir/deeper/x.rb:1  # zzodd
+odd/dÿir/deeper/x.rb:4  zzodd
+odd/dÿir/inner.go:3     // ZzOdd: zzodd
+odd/dÿir/inner.go:6     ZzOddCaller() // zzodd in a loop
+odd/hiô½.txt:1           zzodd plain text
+odd/hiô½.txt:2           another zzodd line
+odd/ignplain.txt:1      zzodd plain text
+odd/ignplain.txt:2      another zzodd line
+odd/ignÿx.txt:1         zzodd plain text
 odd/ignÿx.txt:2         another zzodd line
-odd/mixô½ÿ.go:3	// ZzOdd: zzodd
-odd/mixô½ÿ.go:6            ZzOddCaller() // zzodd in a loop
-odd/plain.go:3                                         // ZzOdd: zzodd
-odd/plain.go:6                                         ZzOddCaller() // zzodd in a loop
-odd/tailÃ:1                                            zzodd plain text
-odd/tailÃ:2                                            another zzodd line
-odd/€lead.py:1                                         # zzodd
-odd/€lead.py:4                                         ZzOddCaller(x)  # zzodd
-odd/ô½dir/ô¿¿.py:1                                        # zzodd
-odd/ô½dir/ô¿¿.py:4                                        ZzOddCaller(x)  # zzodd
+odd/mixô½ÿ.go:3          // ZzOdd: zzodd
+odd/mixô½ÿ.go:6          ZzOddCaller() // zzodd in a loop
+odd/plain.go:3          // ZzOdd: zzodd
+odd/plain.go:6          ZzOddCaller() // zzodd in a loop
+odd/tailÃ:1             zzodd plain text
+odd/tailÃ:2             another zzodd line
+odd/€lead.py:1          # zzodd
+odd/€lead.py:4          ZzOddCaller(x)  # zzodd
+odd/ô½dir/ô¿¿.py:1         # zzodd
+odd/ô½dir/ô¿¿.py:4         ZzOddCaller(x)  # zzodd
 
 -- stderr 226
 
@@ -63,29 +63,29 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 2 plan replace --old zzodd --new zzODD --in odd
 -- exit 1
 0
--- stdout 1314
-odd/cafÿ.go:3	// ZzOdd: zzodd
-odd/cafÿ.go:6              ZzOddCaller() // zzodd in a loop
-odd/dÿir/deeper/x.rb:1	# zzodd
-odd/dÿir/deeper/x.rb:4    zzodd
-odd/dÿir/inner.go:3	// ZzOdd: zzodd
-odd/dÿir/inner.go:6  ZzOddCaller() // zzodd in a loop
-odd/hiô½.txt:1                                          zzodd plain text
-odd/hiô½.txt:2                                          another zzodd line
-odd/ignplain.txt:1                                     zzodd plain text
-odd/ignplain.txt:2                                     another zzodd line
-odd/ignÿx.txt:1	zzodd plain text
+-- stdout 970
+odd/cafÿ.go:3           // ZzOdd: zzodd
+odd/cafÿ.go:6           ZzOddCaller() // zzodd in a loop
+odd/dÿir/deeper/x.rb:1  # zzodd
+odd/dÿir/deeper/x.rb:4  zzodd
+odd/dÿir/inner.go:3     // ZzOdd: zzodd
+odd/dÿir/inner.go:6     ZzOddCaller() // zzodd in a loop
+odd/hiô½.txt:1           zzodd plain text
+odd/hiô½.txt:2           another zzodd line
+odd/ignplain.txt:1      zzodd plain text
+odd/ignplain.txt:2      another zzodd line
+odd/ignÿx.txt:1         zzodd plain text
 odd/ignÿx.txt:2         another zzodd line
-odd/mixô½ÿ.go:3	// ZzOdd: zzodd
-odd/mixô½ÿ.go:6            ZzOddCaller() // zzodd in a loop
-odd/plain.go:3                                         // ZzOdd: zzodd
-odd/plain.go:6                                         ZzOddCaller() // zzodd in a loop
-odd/tailÃ:1                                            zzodd plain text
-odd/tailÃ:2                                            another zzodd line
-odd/€lead.py:1                                         # zzodd
-odd/€lead.py:4                                         ZzOddCaller(x)  # zzodd
-odd/ô½dir/ô¿¿.py:1                                        # zzodd
-odd/ô½dir/ô¿¿.py:4                                        ZzOddCaller(x)  # zzodd
+odd/mixô½ÿ.go:3          // ZzOdd: zzodd
+odd/mixô½ÿ.go:6          ZzOddCaller() // zzodd in a loop
+odd/plain.go:3          // ZzOdd: zzodd
+odd/plain.go:6          ZzOddCaller() // zzodd in a loop
+odd/tailÃ:1             zzodd plain text
+odd/tailÃ:2             another zzodd line
+odd/€lead.py:1          # zzodd
+odd/€lead.py:4          ZzOddCaller(x)  # zzodd
+odd/ô½dir/ô¿¿.py:1         # zzodd
+odd/ô½dir/ô¿¿.py:4         ZzOddCaller(x)  # zzodd
 
 -- stderr 244
 
@@ -1228,8 +1228,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 68
-rnav commit: open $CORPUS/odd/nosuchÿ.go: no such file or directory
+-- stderr 81
+rnav commit: open $CORPUS/odd/nosuchÿ.go: No such file or directory (os error 2)
 
 -- files 2287
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -1267,8 +1267,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 82
-rnav plan set: odd/noÿ.json: open $CORPUS/odd/noÿ.json: no such file or directory
+-- stderr 95
+rnav plan set: odd/noÿ.json: open $CORPUS/odd/noÿ.json: No such file or directory (os error 2)
 
 -- files 2287
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -1671,18 +1671,18 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 43 plan rename ZzOddCaller --to ZzOddCaller3
 -- exit 1
 0
--- stdout 583
-[0] odd/cafÿ.go:6	Â«ZzOddCallerÂ»() // zzodd looped
-[1] odd/cafÿ.go:13  func Â«ZzOddCallerÂ»() { _ = 1 }
-[2] odd/dÿir/deeper/x.rb:5	def Â«ZzOddCallerÂ»
-[3] odd/dÿir/inner.go:6  Â«ZzOddCallerÂ»() // zzODD in a loop
-[4] odd/dÿir/inner.go:11	func Â«ZzOddCallerÂ»() {}
-[5] odd/mixô½ÿ.go:6   Â«ZzOddCallerÂ»() // zzodd in a loop
-[6] odd/mixô½ÿ.go:11	func Â«ZzOddCallerÂ»() { return }
-[7] odd/€lead.py:4	Â«ZzOddCallerÂ»(x)  # zzodd
-[8] odd/€lead.py:6	def Â«ZzOddCallerÂ»(x):
-[9] odd/ô½dir/ô¿¿.py:4	Â«ZzOddCallerÂ»(x)  # zzodd
-[10] odd/ô½dir/ô¿¿.py:6	def Â«ZzOddCallerÂ»(x, y=1):
+-- stdout 656
+[0] odd/cafÿ.go:6           Â«ZzOddCallerÂ»() // zzodd looped
+[1] odd/cafÿ.go:13          func Â«ZzOddCallerÂ»() { _ = 1 }
+[2] odd/dÿir/deeper/x.rb:5  def Â«ZzOddCallerÂ»
+[3] odd/dÿir/inner.go:6     Â«ZzOddCallerÂ»() // zzODD in a loop
+[4] odd/dÿir/inner.go:11    func Â«ZzOddCallerÂ»() {}
+[5] odd/mixô½ÿ.go:6          Â«ZzOddCallerÂ»() // zzodd in a loop
+[6] odd/mixô½ÿ.go:11         func Â«ZzOddCallerÂ»() { return }
+[7] odd/€lead.py:4          Â«ZzOddCallerÂ»(x)  # zzodd
+[8] odd/€lead.py:6          def Â«ZzOddCallerÂ»(x):
+[9] odd/ô½dir/ô¿¿.py:4         Â«ZzOddCallerÂ»(x)  # zzodd
+[10] odd/ô½dir/ô¿¿.py:6        def Â«ZzOddCallerÂ»(x, y=1):
 
 -- stderr 159
 
@@ -1726,10 +1726,10 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 44 plan rename ZzOddCaller --to ZzOddCaller3 --in $'odd/d\xffir'
 -- exit 1
 0
--- stdout 160
-[0] odd/dÿir/deeper/x.rb:5	def Â«ZzOddCallerÂ»
-[1] odd/dÿir/inner.go:6  Â«ZzOddCallerÂ»() // zzODD in a loop
-[2] odd/dÿir/inner.go:11	func Â«ZzOddCallerÂ»() {}
+-- stdout 167
+[0] odd/dÿir/deeper/x.rb:5  def Â«ZzOddCallerÂ»
+[1] odd/dÿir/inner.go:6     Â«ZzOddCallerÂ»() // zzODD in a loop
+[2] odd/dÿir/inner.go:11    func Â«ZzOddCallerÂ»() {}
 
 -- stderr 186
 
@@ -1907,15 +1907,15 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 46 plan rename ZzOdd --to ZzEven --in odd --round tight
 -- exit 1
 0
--- stdout 573
-[0] odd/cafÿ.go:4	func Â«ZzOddÂ»() int {
+-- stdout 462
+[0] odd/cafÿ.go:4   func Â«ZzOddÂ»() int {
 [1] odd/mixô½ÿ.go:4  func Â«ZzOddÂ»() int {
-[2] odd/plain.go:4                                       func Â«ZzOddÂ»() int {
-[3] odd/€lead.py:2                                       def Â«ZzOddÂ»():
+[2] odd/plain.go:4  func Â«ZzOddÂ»() int {
+[3] odd/€lead.py:2  def Â«ZzOddÂ»():
 â€” comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
-[4] odd/cafÿ.go:3	comment	// Â«ZzOddÂ»: three
+[4] odd/cafÿ.go:3   comment  // Â«ZzOddÂ»: three
 [5] odd/mixô½ÿ.go:3  comment  // Â«ZzOddÂ»: zzodd
-[6] odd/plain.go:3                                            comment  // Â«ZzOddÂ»: zzodd
+[6] odd/plain.go:3  comment  // Â«ZzOddÂ»: zzodd
 
 -- stderr 241
 
@@ -1959,11 +1959,11 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 47 commit rename ZzOdd --to ZzEven --code --in $'odd/d\xffir'
 -- exit 1
 1
--- stdout 286
-[0] odd/dÿir/deeper/x.rb:4	class Â«ZzOddÂ»
-[1] odd/dÿir/inner.go:4  func Â«ZzOddÂ»() int {
+-- stdout 292
+[0] odd/dÿir/deeper/x.rb:4  class Â«ZzOddÂ»
+[1] odd/dÿir/inner.go:4     func Â«ZzOddÂ»() int {
 â€” comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
-[2] odd/dÿir/inner.go:3	comment	// Â«ZzOddÂ»: zzODD
+[2] odd/dÿir/inner.go:3  comment  // Â«ZzOddÂ»: zzODD
 
 -- stderr 413
 
@@ -2008,19 +2008,19 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 48 commit rename ZzOdd --to ZzEven --code --in odd
 -- exit 1
 1
--- stdout 779
-[0] odd/cafÿ.go:4	func Â«ZzOddÂ»() int {
+-- stdout 709
+[0] odd/cafÿ.go:4           func Â«ZzOddÂ»() int {
 [1] odd/dÿir/deeper/x.rb:4  class Â«ZzOddÂ»
-[2] odd/dÿir/inner.go:4	func Â«ZzOddÂ»() int {
-[3] odd/mixô½ÿ.go:4    func Â«ZzOddÂ»() int {
-[4] odd/plain.go:4                                               func Â«ZzOddÂ»() int {
-[5] odd/€lead.py:2                                               def Â«ZzOddÂ»():
-[6] odd/ô½dir/ô¿¿.py:2                                              def Â«ZzOddÂ»():
+[2] odd/dÿir/inner.go:4     func Â«ZzOddÂ»() int {
+[3] odd/mixô½ÿ.go:4          func Â«ZzOddÂ»() int {
+[4] odd/plain.go:4          func Â«ZzOddÂ»() int {
+[5] odd/€lead.py:2          def Â«ZzOddÂ»():
+[6] odd/ô½dir/ô¿¿.py:2         def Â«ZzOddÂ»():
 â€” comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
-[7] odd/cafÿ.go:3	comment	// Â«ZzOddÂ»: three
+[7] odd/cafÿ.go:3        comment  // Â«ZzOddÂ»: three
 [8] odd/dÿir/inner.go:3  comment  // Â«ZzOddÂ»: zzODD
-[9] odd/mixô½ÿ.go:3	comment	// Â«ZzOddÂ»: zzodd
-[10] odd/plain.go:3	comment	// Â«ZzOddÂ»: zzodd
+[9] odd/mixô½ÿ.go:3       comment  // Â«ZzOddÂ»: zzodd
+[10] odd/plain.go:3      comment  // Â«ZzOddÂ»: zzodd
 
 -- stderr 492
 
@@ -2282,25 +2282,25 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 54 plan drop --match zzodd --in odd
 -- exit 1
 0
--- stdout 1027
-[0] odd/hiô½.txt:2                                       another zzodd line
-[1] odd/ignplain.txt:1                                  zzodd PLAIN text
-[2] odd/ignplain.txt:2                                  another zzodd line
-[3] odd/ignÿx.txt:1	zzodd PLAIN text
-[4] odd/ignÿx.txt:2  another zzodd line
-[5] odd/nÿdir/deep/new.txt:1	zzodd created
-[6] odd/tailÃ:1	another zzodd line
-[7] odd/ô½new.txt:1	zzodd created hi
+-- stdout 1020
+[0] odd/hiô½.txt:2             another zzodd line
+[1] odd/ignplain.txt:1        zzodd PLAIN text
+[2] odd/ignplain.txt:2        another zzodd line
+[3] odd/ignÿx.txt:1           zzodd PLAIN text
+[4] odd/ignÿx.txt:2           another zzodd line
+[5] odd/nÿdir/deep/new.txt:1  zzodd created
+[6] odd/tailÃ:1               another zzodd line
+[7] odd/ô½new.txt:1            zzodd created hi
 â€” comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
-[8] odd/cafÿ.go:6	comment	ZzOddCaller() // zzodd looped
-[9] odd/mixô½ÿ.go:3  comment  // ZzOdd: zzodd
-[10] odd/mixô½ÿ.go:6	comment	ZzOddCaller() // zzodd in a loop
-[11] odd/plain.go:3	comment	// ZzOdd: zzodd
-[12] odd/plain.go:6	comment	ZzOddCaller2() // zzodd in a loop
-[13] odd/€lead.py:1	comment	# zzodd
-[14] odd/€lead.py:4	comment	ZzOddCaller(x)  # zzodd
-[15] odd/ô½dir/ô¿¿.py:1	comment	# zzodd
-[16] odd/ô½dir/ô¿¿.py:4	comment	ZzOddCaller(x)  # zzodd
+[8] odd/cafÿ.go:6     comment  ZzOddCaller() // zzodd looped
+[9] odd/mixô½ÿ.go:3    comment  // ZzOdd: zzodd
+[10] odd/mixô½ÿ.go:6   comment  ZzOddCaller() // zzodd in a loop
+[11] odd/plain.go:3   comment  // ZzOdd: zzodd
+[12] odd/plain.go:6   comment  ZzOddCaller2() // zzodd in a loop
+[13] odd/€lead.py:1   comment  # zzodd
+[14] odd/€lead.py:4   comment  ZzOddCaller(x)  # zzodd
+[15] odd/ô½dir/ô¿¿.py:1  comment  # zzodd
+[16] odd/ô½dir/ô¿¿.py:4  comment  ZzOddCaller(x)  # zzodd
 
 -- stderr 191
 
@@ -2476,12 +2476,12 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 59 plan rename $'Zz\xffOdd' --to ZzFixed
 -- exit 1
 0
--- stdout 304
+-- stdout 314
 [0] odd/nplain.py:1  def Â«ZzÿOddÂ»():
-[1] odd/nÿ.py:1  def Â«ZzÿOddÂ»():
-[2] odd/nÿ.py:5  Â«ZzÿOddÂ»()  # ZzÿOdd
+[1] odd/nÿ.py:1      def Â«ZzÿOddÂ»():
+[2] odd/nÿ.py:5      Â«ZzÿOddÂ»()  # ZzÿOdd
 â€” comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
-[3] odd/nÿ.py:5	comment	ZzÿOdd()  # Â«ZzÿOddÂ»
+[3] odd/nÿ.py:5  comment  ZzÿOdd()  # Â«ZzÿOddÂ»
 
 -- stderr 138
 
@@ -2586,12 +2586,12 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 61 plan rename $'Zz\xffOdd->Zz\xf4\x8f\xbd\x81Hi'
 -- exit 1
 0
--- stdout 304
+-- stdout 314
 [0] odd/nplain.py:1  def Â«ZzÿOddÂ»():
-[1] odd/nÿ.py:1  def Â«ZzÿOddÂ»():
-[2] odd/nÿ.py:5  Â«ZzÿOddÂ»()  # ZzÿOdd
+[1] odd/nÿ.py:1      def Â«ZzÿOddÂ»():
+[2] odd/nÿ.py:5      Â«ZzÿOddÂ»()  # ZzÿOdd
 â€” comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
-[3] odd/nÿ.py:5	comment	ZzÿOdd()  # Â«ZzÿOddÂ»
+[3] odd/nÿ.py:5  comment  ZzÿOdd()  # Â«ZzÿOddÂ»
 
 -- stderr 140
 
@@ -2637,12 +2637,12 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 62 commit rename $'Zz\xffOdd' --to ZzFixed --code
 -- exit 1
 1
--- stdout 304
+-- stdout 314
 [0] odd/nplain.py:1  def Â«ZzÿOddÂ»():
-[1] odd/nÿ.py:1  def Â«ZzÿOddÂ»():
-[2] odd/nÿ.py:5  Â«ZzÿOddÂ»()  # ZzÿOdd
+[1] odd/nÿ.py:1      def Â«ZzÿOddÂ»():
+[2] odd/nÿ.py:5      Â«ZzÿOddÂ»()  # ZzÿOdd
 â€” comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
-[3] odd/nÿ.py:5	comment	ZzÿOdd()  # Â«ZzÿOddÂ»
+[3] odd/nÿ.py:5  comment  ZzÿOdd()  # Â«ZzÿOddÂ»
 
 -- stderr 375
 
@@ -2737,9 +2737,9 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 === 64 plan drop --match $'zz\xffodd'
 -- exit 1
 0
--- stdout 182
+-- stdout 184
 â€” comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):
-[0] odd/nÿ.py:2	string	return "zzÿodd"
+[0] odd/nÿ.py:2  string  return "zzÿodd"
 
 -- stderr 180
 

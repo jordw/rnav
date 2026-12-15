@@ -143,56 +143,13 @@ zzmut/only/sub/deep.txt:1      zzneedle deep
 === mutations.txt:13 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1403
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 40
 zzmut/a/one.txt
 zzmut/only/sub/deep.txt
 
--- stderr 35
+-- stderr 34
 
-45 files (glob: "zzmut/**/*.txt")
+2 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:14 files zzneedle --in zzmut/a
@@ -335,58 +292,15 @@ zzmut/only/sub/deep.txt:1      zzneedle deep
 === mutations.txt:19 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1441
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 78
 zzmut/a/one.txt
 zzmut/a/two.txt
 zzmut/only/new1/n.txt
 zzmut/only/sub/deep.txt
 
--- stderr 35
+-- stderr 34
 
-47 files (glob: "zzmut/**/*.txt")
+4 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:20 files zzneedle --in zzmut/only
@@ -1125,57 +1039,14 @@ zzmut/only/sub/deep.txt:1      zzneedle deep
 === mutations.txt:41 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1425
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 62
 zzmut/a/two.txt
 zzmut/only/new1/n.txt
 zzmut/only/sub/deep.txt
 
--- stderr 35
+-- stderr 34
 
-46 files (glob: "zzmut/**/*.txt")
+3 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:43 files zzneedle
@@ -1288,58 +1159,15 @@ zzmut/only/sub/deep.txt:1      zzneedle deep
 === mutations.txt:44 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1441
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 78
 zzmut/a/one.txt
 zzmut/a/two.txt
 zzmut/only/new1/n.txt
 zzmut/only/sub/deep.txt
 
--- stderr 35
+-- stderr 34
 
-47 files (glob: "zzmut/**/*.txt")
+4 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:47 files zzneedle
@@ -1774,57 +1602,14 @@ zzmut/only/new1/n.txt:1        zzneedle new1
 === mutations.txt:55 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1417
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 54
 zzmut/a/one.txt
 zzmut/a/two.txt
 zzmut/only/new1/n.txt
 
--- stderr 35
+-- stderr 34
 
-46 files (glob: "zzmut/**/*.txt")
+3 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:57 files zzneedle
@@ -3149,57 +2934,14 @@ zzmut/only/sub/deep.txt:1      zzneedle deep
 === mutations.txt:86 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1425
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 62
 zzmut/a/one.txt
 zzmut/only/new1/n.txt
 zzmut/only/sub/deep.txt
 
--- stderr 35
+-- stderr 34
 
-46 files (glob: "zzmut/**/*.txt")
+3 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:88 files zzneedle
@@ -3419,57 +3161,14 @@ zzmut/only/sub/deep.txt:1      zzneedle deep
 === mutations.txt:91 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1425
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 62
 zzmut/a/two.txt
 zzmut/only/new1/n.txt
 zzmut/only/sub/deep.txt
 
--- stderr 35
+-- stderr 34
 
-46 files (glob: "zzmut/**/*.txt")
+3 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:94 files zzneedle
@@ -3904,56 +3603,13 @@ zzmut/a/two.txt:1              zzneedle two
 === mutations.txt:103 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1395
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 32
 zzmut/a/one.txt
 zzmut/a/two.txt
 
--- stderr 35
+-- stderr 34
 
-45 files (glob: "zzmut/**/*.txt")
+2 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:105 files zzneedle
@@ -4175,58 +3831,15 @@ zzmut/only/sub/deep.txt:1      zzneedle deep
 === mutations.txt:108 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1441
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 78
 zzmut/a/one.txt
 zzmut/a/two.txt
 zzmut/only/new1/n.txt
 zzmut/only/sub/deep.txt
 
--- stderr 35
+-- stderr 34
 
-47 files (glob: "zzmut/**/*.txt")
+4 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:110 files zzneedle
@@ -4450,59 +4063,16 @@ zzmut/only/sub/deep.txt:1      zzneedle deep
 === mutations.txt:114 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1459
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 96
 zzmut/a/one.txt
 zzmut/a/two.txt
 zzmut/build/b.txt
 zzmut/only/new1/n.txt
 zzmut/only/sub/deep.txt
 
--- stderr 35
+-- stderr 34
 
-48 files (glob: "zzmut/**/*.txt")
+5 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:116 files zzneedle
@@ -4945,59 +4515,16 @@ zzmut/target.txt:1             zzneedle target
 === mutations.txt:125 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1452
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 89
 zzmut/a/one.txt
 zzmut/a/two.txt
 zzmut/build/b.txt
 zzmut/only/new1/n.txt
 zzmut/target.txt
 
--- stderr 35
+-- stderr 34
 
-48 files (glob: "zzmut/**/*.txt")
+5 files (glob: "zzmut/**/*.txt")
 
 
 === mutations.txt:127 files zzneedle
@@ -5804,53 +5331,7 @@ zzmut/burst/d7/f.txt:1-2
 === mutations.txt:145 files 'zzmut/burst/**/*.txt'
 -- exit 1
 0
--- stdout 2344
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
-zzmut/a/two.txt
-zzmut/a/uno.txt
-zzmut/build/b.txt
+-- stdout 871
 zzmut/burst/d1/f.txt
 zzmut/burst/d10/f.txt
 zzmut/burst/d11/f.txt
@@ -5891,13 +5372,10 @@ zzmut/burst/d6/f.txt
 zzmut/burst/d7/f.txt
 zzmut/burst/d8/f.txt
 zzmut/burst/d9/f.txt
-zzmut/solo/new1/n.txt
-zzmut/solo/sub/x.txt
-zzmut/target.txt
 
 -- stderr 41
 
-89 files (glob: "zzmut/burst/**/*.txt")
+40 files (glob: "zzmut/burst/**/*.txt")
 
 
 === mutations.txt:148 files zzneedle
@@ -6123,8 +5601,8 @@ zzmut/burst/d12/f.txt:1        zzneedle burst 12
 === mutations.txt:155 files 'zzmut/**' --json
 -- exit 1
 0
--- stdout 77
-{"files":["zzmut/target.txt"],"mode":"glob","pattern":"zzmut/**","schema":1}
+-- stdout 1104
+{"files":["zzmut/a/b/one.go","zzmut/a/two.txt","zzmut/a/uno.txt","zzmut/build/b.txt","zzmut/burst/d10/f.txt","zzmut/burst/d11/f.txt","zzmut/burst/d12/f.txt","zzmut/burst/d13/f.txt","zzmut/burst/d14/f.txt","zzmut/burst/d15/f.txt","zzmut/burst/d16/f.txt","zzmut/burst/d17/f.txt","zzmut/burst/d18/f.txt","zzmut/burst/d19/f.txt","zzmut/burst/d20/f.txt","zzmut/burst/d21/f.txt","zzmut/burst/d22/f.txt","zzmut/burst/d23/f.txt","zzmut/burst/d24/f.txt","zzmut/burst/d25/f.txt","zzmut/burst/d26/f.txt","zzmut/burst/d27/f.txt","zzmut/burst/d28/f.txt","zzmut/burst/d29/f.txt","zzmut/burst/d3/f.txt","zzmut/burst/d30/f.txt","zzmut/burst/d31/f.txt","zzmut/burst/d32/f.txt","zzmut/burst/d33/f.txt","zzmut/burst/d34/f.txt","zzmut/burst/d35/f.txt","zzmut/burst/d36/f.txt","zzmut/burst/d37/f.txt","zzmut/burst/d38/f.txt","zzmut/burst/d39/f.txt","zzmut/burst/d4/f.txt","zzmut/burst/d40/f.txt","zzmut/burst/d5/f.txt","zzmut/burst/d6/f.txt","zzmut/burst/d7/f.txt","zzmut/burst/d8/f.txt","zzmut/burst/d9/f.txt","zzmut/solo/new1/n.txt","zzmut/solo/sub/x.txt","zzmut/target.txt"],"mode":"glob","pattern":"zzmut/**","schema":1}
 
 -- stderr 0
 
@@ -7815,54 +7293,11 @@ rust/rsdiff/mutations.txt:194  files zzneedle
 === mutations.txt:195 files 'zzmut/**/*.txt'
 -- exit 1
 0
--- stdout 1363
-experiments/agent/renames.txt
-rust/rsdiff/bytepaths-changed.txt
-rust/rsdiff/bytepaths-edit.txt
-rust/rsdiff/bytepaths.txt
-rust/rsdiff/changed-rnav.txt
-rust/rsdiff/changed-synthetic.txt
-rust/rsdiff/common.txt
-rust/rsdiff/edit-rnav.txt
-rust/rsdiff/edit-synthetic.txt
-rust/rsdiff/kubernetes.txt
-rust/rsdiff/mutations.txt
-rust/rsdiff/nogit.txt
-rust/rsdiff/plain.txt
-rust/rsdiff/platform.txt
-rust/rsdiff/readcmd-dirty.txt
-rust/rsdiff/readcmd-kubernetes.txt
-rust/rsdiff/readcmd-rnav.txt
-rust/rsdiff/readcmd-synthetic.txt
-rust/rsdiff/readcmd-vscode.txt
-rust/rsdiff/readcmd.txt
-rust/rsdiff/refs-kubernetes.txt
-rust/rsdiff/refs-rnav.txt
-rust/rsdiff/refs-synthetic.txt
-rust/rsdiff/refs-vscode.txt
-rust/rsdiff/refs.txt
-rust/rsdiff/rnav.txt
-rust/rsdiff/set-synthetic.txt
-rust/rsdiff/synthetic.txt
-rust/rsdiff/vscode.txt
-scripts/eval/tuples/correctness/c.txt
-scripts/eval/tuples/correctness/cpp.txt
-scripts/eval/tuples/correctness/cs.txt
-scripts/eval/tuples/correctness/go.txt
-scripts/eval/tuples/correctness/java.txt
-scripts/eval/tuples/correctness/kt.txt
-scripts/eval/tuples/correctness/lua.txt
-scripts/eval/tuples/correctness/php.txt
-scripts/eval/tuples/correctness/py.txt
-scripts/eval/tuples/correctness/rb.txt
-scripts/eval/tuples/correctness/rust.txt
-scripts/eval/tuples/correctness/swift.txt
-scripts/eval/tuples/correctness/ts.txt
-scripts/eval/tuples/correctness/zig.txt
+-- stdout 0
 
--- stderr 35
+-- stderr 34
 
-43 files (glob: "zzmut/**/*.txt")
+0 files (glob: "zzmut/**/*.txt")
 
 
 === index dirs (RNAV_HOME/repos)

@@ -1168,12 +1168,12 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 2
 -- stdout 0
 
--- stderr 251
+-- stderr 264
 rnav commit: --new @decorator2
 class K:
     pass could not be read: open decorator2
 class K:
-    pass: no such file or directory
+    pass: No such file or directory (os error 2)
   (@path loads a file, @- reads stdin, @@decorator2
 class K:
     pass passes a literal "@decorator2\nclass K:\n    pass")
@@ -3097,8 +3097,8 @@ top.txt	0o600 ca7951ecb9ae6dd20fa490242abd047f273184197d26a11e233e0b834080204f
 2
 -- stdout 0
 
--- stderr 187
-rnav commit: --edits @/nonexistent could not be read: open /nonexistent: no such file or directory
+-- stderr 200
+rnav commit: --edits @/nonexistent could not be read: open /nonexistent: No such file or directory (os error 2)
   (@path loads a file, @- reads stdin, @@/nonexistent passes a literal "@/nonexistent")
 
 -- files 2271

@@ -102,7 +102,7 @@ rnav refs: needs a target (file:symbol | symbol)
 === refs.txt:15 refs --help
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -123,7 +123,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search ‚Äî matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL ‚Äî `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL ‚Äî `a\|b` finds nothing
 rnav files '<glob>'                  # path glob ‚Äî auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ¬±n lines around each hit, merged per file
                                      # (8 hits or fewer: ¬±3 by default; --context 0 for one line each)
@@ -175,7 +175,7 @@ Symlinked files are skipped (their target is listed under its own path).
 === refs.txt:16 refs -h
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -196,7 +196,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search ‚Äî matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL ‚Äî `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL ‚Äî `a\|b` finds nothing
 rnav files '<glob>'                  # path glob ‚Äî auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ¬±n lines around each hit, merged per file
                                      # (8 hits or fewer: ¬±3 by default; --context 0 for one line each)
@@ -453,15 +453,15 @@ a: 7 code candidates ‚Äî 0 def, 0 call, 7 ref (0 in tests, 0 in views); filtered
 === refs.txt:36 refs x
 -- exit 1
 0
--- stdout 676
-cs/Widget.cs:7 [in loop: foreach L7]  ref  void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:18 [Use]                 ref  func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget.go:18 [Use]                 ref  func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-misc/bytes.txt:1                      ref  x Widget ˇ˛ bytes
-php/widget.php:7 [f] [in loop: foreach L7]	ref	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/widget.py:4 [run] [in loop: for L4]	ref	for x in range(3):
-ts/widget.ts:5 [in loop: .map L5]	ref	[1, 2].map(x => new Widget());
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
+-- stdout 741
+cs/Widget.cs:7 [in loop: foreach L7]        ref  void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:18 [Use]                       ref  func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget.go:18 [Use]                       ref  func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+misc/bytes.txt:1                            ref  x Widget ˇ˛ bytes
+php/widget.php:7 [f] [in loop: foreach L7]  ref  #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/widget.py:4 [run] [in loop: for L4]      ref  for x in range(3):
+ts/widget.ts:5 [in loop: .map L5]           ref  [1, 2].map(x => new Widget());
+yml/ci.yaml:3 [jobs.x]                      ref  x: don't Widget # Widget
 
 -- stderr 168
 
@@ -667,86 +667,86 @@ Sym: 0 code candidates ‚Äî 0 def, 0 call, 0 ref (0 in tests, 0 in views); filter
 === refs-synthetic.txt:4 refs Widget
 -- exit 1
 0
--- stdout 6439
-Rakefile:1                                                      ref       task :Widget do
-app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view  <%= Widget.label(w) %>
-app/views/w.vue:1                                               ref,view  <template><Widget/></template>
-app/views/w.vue:2                                               ref,view  <script>export default { Widget }</script>
-c/widget.c:2 [Widget]                                           def       struct Widget { int n; };
-c/widget.c:5 [Widget_run]                                       ref       void Widget_run(struct Widget *w) { while (1) { w->n++; } }
-cpp/widget.cpp:1 [Widget]                                       def       struct Widget {};
-cpp/widget.cpp:4 [in loop: for L4]                              ref       void f() { for (;;) { Widget w; } }
-cs/Widget.cs:1 [Widget]                                         def       class Widget {
-cs/Widget.cs:7 [in loop: foreach L7]                            ref       void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:4 [Widget]                                         def       type Widget struct{ N int }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:8 [Run]                                            ref       func (w *Widget) Run() string {
-go/widget.go:12 [Run] [in loop: for L11]                        ref       _ = Widget{N: i}
-go/widget.go:18 [Use]                                           ref       func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget_test.go:5 [TestWidget]                                ref,test  func TestWidget(t *testing.T) { _ = Widget{} }
-java/Widget.java:1 [Widget]                                     def       class Widget {
-java/Widget.java:5 [run] [in loop: for L5]                      call      void run() { for (int i=0;i<3;i++) { new Widget(); } }
-js/deep.js:1 [Widget]                                           def       const Widget = 1;
-js/widget.js:1 [Widget]                                         def       module.exports = function Widget() {}; // Widget
-kt/Widget.kt:1 [Widget]                                         def       class Widget { fun run() = "Widget ${Widget()}" }
-kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call      fun f() { listOf(1).forEach { Widget() } }
-lua/widget.lua:2                                                ref       local Widget = {}
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-misc/bytes.txt:1                                                ref       x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-php/widget.php:2 [Widget]	def	class Widget {}
-php/widget.php:7 [f] [in loop: foreach L7]	call	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/test_widget.py:1	ref,test	from widget import Widget
-py/test_widget.py:4 [test_it]	call,test	assert Widget()
-py/widget.py:1 [Widget]	def	class Widget:
-py/widget.py:5 [run] [in loop: for L4]	call	Widget()
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:9 [make]	call	def make(): return Widget ()
-rb/photo.rb:2 [photos]	ref	def photos; Widget.photos; end
-rb/widget.rb:1 [Widget]	def	class Widget < ApplicationRecord
-rb/widget.rb:7 [run] [in loop: .each L6]	ref	Widget.new(p)
-rs/widget.rs:2 [Widget]	def	pub struct Widget;
-rs/widget.rs:3 [Widget]	def	impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-rs/widget.rs:4 [f]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:4 [f] [in loop: for L4]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:6 [g]	ref	fn g() { let _ = b"Widget"; let _ = Widget; }
-scala/Widget.scala:1 [Widget]	def	object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-scala/Widget.scala:3 [Widget]	ref	class Use { Widget.f }
-sh/widget.sh:3	ref	echo "Widget" 'Widget' ${#Widget} $#
-sh/widget.sh:7	call	Widget() { :; }
-sh/widget.sh:8	ref	for i in 1 2; do Widget; done
-sp ace/a b.go:1	ref	Widget spaced
-spec/widget_spec.rb:1	ref,test	describe Widget do
-spec/widget_spec.rb:2	ref,test	it { Widget.new }
-swift/Widget.swift:1 [s]	def	struct Widget { let s = #"Widget "#; let t = """
-swift/Widget.swift:5 [Widget] [in loop: for L5]	call	func f() { for _ in 0..<3 { _ = Widget() } }
-ts/view.tsx:1 [t]	ref	export const t = () => <div>don't Widget</div>;
-ts/view.tsx:2 [Widget]	def	function Widget() { return 1; }
-ts/widget.spec.ts:1	ref,test	import { Widget } from "./widget";
-ts/widget.spec.ts:2	call,test	describe("x", () => { it("y", () => new Widget()); });
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:3 [re]	ref	const re = /Widget"/g; const d = a / Widget / 2;
-ts/widget.ts:4 [in loop: for L4]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:5 [in loop: .map L5]	call	[1, 2].map(x => new Widget());
-web/__tests__/w.js:1	call,test	test("Widget", () => Widget());
-yml/ci.yaml:2 [jobs.Widget]	ref	Widget: "Widget"
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
-zig/widget.zig:1 [Widget]	def	const Widget = struct {};
-zig/widget.zig:4 [t]	ref	const t = @"Widget";
-zig/widget.zig:6 [run] [in loop: while L6]	ref	pub fn run() void { while (true) { _ = Widget{}; } }
+-- stdout 8851
+Rakefile:1                                                      ref        task :Widget do
+app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view   <%= Widget.label(w) %>
+app/views/w.vue:1                                               ref,view   <template><Widget/></template>
+app/views/w.vue:2                                               ref,view   <script>export default { Widget }</script>
+c/widget.c:2 [Widget]                                           def        struct Widget { int n; };
+c/widget.c:5 [Widget_run]                                       ref        void Widget_run(struct Widget *w) { while (1) { w->n++; } }
+cpp/widget.cpp:1 [Widget]                                       def        struct Widget {};
+cpp/widget.cpp:4 [in loop: for L4]                              ref        void f() { for (;;) { Widget w; } }
+cs/Widget.cs:1 [Widget]                                         def        class Widget {
+cs/Widget.cs:7 [in loop: foreach L7]                            ref        void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:4 [Widget]                                         def        type Widget struct{ N int }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:8 [Run]                                            ref        func (w *Widget) Run() string {
+go/widget.go:12 [Run] [in loop: for L11]                        ref        _ = Widget{N: i}
+go/widget.go:18 [Use]                                           ref        func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget_test.go:5 [TestWidget]                                ref,test   func TestWidget(t *testing.T) { _ = Widget{} }
+java/Widget.java:1 [Widget]                                     def        class Widget {
+java/Widget.java:5 [run] [in loop: for L5]                      call       void run() { for (int i=0;i<3;i++) { new Widget(); } }
+js/deep.js:1 [Widget]                                           def        const Widget = 1;
+js/widget.js:1 [Widget]                                         def        module.exports = function Widget() {}; // Widget
+kt/Widget.kt:1 [Widget]                                         def        class Widget { fun run() = "Widget ${Widget()}" }
+kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call       fun f() { listOf(1).forEach { Widget() } }
+lua/widget.lua:2                                                ref        local Widget = {}
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+misc/bytes.txt:1                                                ref        x Widget ˇ˛ bytes
+misc/bytes.txt:2                                                ref        Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1                                                  ref        Widget colon
+misc/crlf.go:1                                                  ref        Widget
+misc/crlf.go:2                                                  call       Widget (
+misc/crlf.go:3                                                  ref        foo Widget
+misc/notes.md:1                                                 ref        notes: Widget, "Widget", // Widget
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+php/widget.php:2 [Widget]                                       def        class Widget {}
+php/widget.php:7 [f] [in loop: foreach L7]                      call       #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/test_widget.py:1                                             ref,test   from widget import Widget
+py/test_widget.py:4 [test_it]                                   call,test  assert Widget()
+py/widget.py:1 [Widget]                                         def        class Widget:
+py/widget.py:5 [run] [in loop: for L4]                          call       Widget()
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:9 [make]                                           call       def make(): return Widget ()
+rb/photo.rb:2 [photos]                                          ref        def photos; Widget.photos; end
+rb/widget.rb:1 [Widget]                                         def        class Widget < ApplicationRecord
+rb/widget.rb:7 [run] [in loop: .each L6]                        ref        Widget.new(p)
+rs/widget.rs:2 [Widget]                                         def        pub struct Widget;
+rs/widget.rs:3 [Widget]                                         def        impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
+rs/widget.rs:4 [f]                                              ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:4 [f] [in loop: for L4]                            ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:6 [g]                                              ref        fn g() { let _ = b"Widget"; let _ = Widget; }
+scala/Widget.scala:1 [Widget]                                   def        object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
+scala/Widget.scala:3 [Widget]                                   ref        class Use { Widget.f }
+sh/widget.sh:3                                                  ref        echo "Widget" 'Widget' ${#Widget} $#
+sh/widget.sh:7                                                  call       Widget() { :; }
+sh/widget.sh:8                                                  ref        for i in 1 2; do Widget; done
+sp ace/a b.go:1                                                 ref        Widget spaced
+spec/widget_spec.rb:1                                           ref,test   describe Widget do
+spec/widget_spec.rb:2                                           ref,test   it { Widget.new }
+swift/Widget.swift:1 [s]                                        def        struct Widget { let s = #"Widget "#; let t = """
+swift/Widget.swift:5 [Widget] [in loop: for L5]                 call       func f() { for _ in 0..<3 { _ = Widget() } }
+ts/view.tsx:1 [t]                                               ref        export const t = () => <div>don't Widget</div>;
+ts/view.tsx:2 [Widget]                                          def        function Widget() { return 1; }
+ts/widget.spec.ts:1                                             ref,test   import { Widget } from "./widget";
+ts/widget.spec.ts:2                                             call,test  describe("x", () => { it("y", () => new Widget()); });
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:3 [re]                                             ref        const re = /Widget"/g; const d = a / Widget / 2;
+ts/widget.ts:4 [in loop: for L4]                                ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:4 [in loop: .forEach L4, 2 deep]                   ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:5 [in loop: .map L5]                               call       [1, 2].map(x => new Widget());
+web/__tests__/w.js:1                                            call,test  test("Widget", () => Widget());
+yml/ci.yaml:2 [jobs.Widget]                                     ref        Widget: "Widget"
+yml/ci.yaml:3 [jobs.x]                                          ref        x: don't Widget # Widget
+zig/widget.zig:1 [Widget]                                       def        const Widget = struct {};
+zig/widget.zig:4 [t]                                            ref        const t = @"Widget";
+zig/widget.zig:6 [run] [in loop: while L6]                      ref        pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 180
 
@@ -766,7 +766,7 @@ Widget: 79 code candidates ‚Äî 20 def, 12 call, 47 ref (8 in tests, 3 in views);
 === refs-synthetic.txt:6 refs Widget --ballot
 -- exit 1
 0
--- stdout 7064
+-- stdout 7186
 [0] Rakefile:1  kind=code role=ref
   task :Widget do
 [1] app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  kind=code role=ref,view
@@ -821,109 +821,109 @@ Widget: 79 code candidates ‚Äî 20 def, 12 call, 47 ref (8 in tests, 3 in views);
   function Widget.run() for i=1,3 do Widget.run() end end
 [26] misc/bytes.txt:1  kind=code role=ref
   x Widget ˇ˛ bytes
-[27] misc/bytes.txt:2	kind=code role=ref
+[27] misc/bytes.txt:2  kind=code role=ref
   Widget ‚Ä® sep <a>&</a>
-[28] misc/c:d.txt:1	kind=code role=ref
+[28] misc/c:d.txt:1  kind=code role=ref
   Widget colon
-[29] misc/crlf.go:1	kind=code role=ref
+[29] misc/crlf.go:1  kind=code role=ref
   Widget
-[30] misc/crlf.go:2	kind=code role=call
+[30] misc/crlf.go:2  kind=code role=call
   Widget (
-[31] misc/crlf.go:3	kind=code role=ref
+[31] misc/crlf.go:3  kind=code role=ref
   foo Widget
-[32] misc/notes.md:1	kind=code role=ref
+[32] misc/notes.md:1  kind=code role=ref
   notes: Widget, "Widget", // Widget
-[33] misc/tabs.txt:1	kind=code role=ref
-  Widget	Widget		tabs
-[34] misc/tabs.txt:1	kind=code role=ref
-  Widget	Widget		tabs
-[35] php/widget.php:2 [Widget]	kind=code role=def
+[33] misc/tabs.txt:1            kind=code role=ref
+  Widget                        Widget    tabs
+[34] misc/tabs.txt:1            kind=code role=ref
+  Widget                        Widget    tabs
+[35] php/widget.php:2 [Widget]  kind=code role=def
   class Widget {}
-[36] php/widget.php:7 [f] [in loop: foreach L7]	kind=code role=call
+[36] php/widget.php:7 [f] [in loop: foreach L7]  kind=code role=call
   #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-[37] py/test_widget.py:1	kind=code role=ref,test
+[37] py/test_widget.py:1  kind=code role=ref,test
   from widget import Widget
-[38] py/test_widget.py:4 [test_it]	kind=code role=call,test
+[38] py/test_widget.py:4 [test_it]  kind=code role=call,test
   assert Widget()
-[39] py/widget.py:1 [Widget]	kind=code role=def
+[39] py/widget.py:1 [Widget]  kind=code role=def
   class Widget:
-[40] py/widget.py:5 [run] [in loop: for L4]	kind=code role=call
+[40] py/widget.py:5 [run] [in loop: for L4]  kind=code role=call
   Widget()
-[41] py/widget.py:6 [run]	kind=code role=ref
+[41] py/widget.py:6 [run]  kind=code role=ref
   return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-[42] py/widget.py:6 [run]	kind=code role=ref
+[42] py/widget.py:6 [run]  kind=code role=ref
   return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-[43] py/widget.py:9 [make]	kind=code role=call
+[43] py/widget.py:9 [make]  kind=code role=call
   def make(): return Widget ()
-[44] rb/photo.rb:2 [photos]	kind=code role=ref
+[44] rb/photo.rb:2 [photos]  kind=code role=ref
   def photos; Widget.photos; end
-[45] rb/widget.rb:1 [Widget]	kind=code role=def
+[45] rb/widget.rb:1 [Widget]  kind=code role=def
   class Widget < ApplicationRecord
-[46] rb/widget.rb:7 [run] [in loop: .each L6]	kind=code role=ref
+[46] rb/widget.rb:7 [run] [in loop: .each L6]  kind=code role=ref
   Widget.new(p)
-[47] rs/widget.rs:2 [Widget]	kind=code role=def
+[47] rs/widget.rs:2 [Widget]  kind=code role=def
   pub struct Widget;
-[48] rs/widget.rs:3 [Widget]	kind=code role=def
+[48] rs/widget.rs:3 [Widget]  kind=code role=def
   impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-[49] rs/widget.rs:4 [f]	kind=code role=ref
+[49] rs/widget.rs:4 [f]  kind=code role=ref
   fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-[50] rs/widget.rs:4 [f] [in loop: for L4]	kind=code role=ref
+[50] rs/widget.rs:4 [f] [in loop: for L4]  kind=code role=ref
   fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-[51] rs/widget.rs:6 [g]	kind=code role=ref
+[51] rs/widget.rs:6 [g]  kind=code role=ref
   fn g() { let _ = b"Widget"; let _ = Widget; }
-[52] scala/Widget.scala:1 [Widget]	kind=code role=def
+[52] scala/Widget.scala:1 [Widget]  kind=code role=def
   object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-[53] scala/Widget.scala:3 [Widget]	kind=code role=ref
+[53] scala/Widget.scala:3 [Widget]  kind=code role=ref
   class Use { Widget.f }
-[54] sh/widget.sh:3	kind=code role=ref
+[54] sh/widget.sh:3  kind=code role=ref
   echo "Widget" 'Widget' ${#Widget} $#
-[55] sh/widget.sh:7	kind=code role=call
+[55] sh/widget.sh:7  kind=code role=call
   Widget() { :; }
-[56] sh/widget.sh:8	kind=code role=ref
+[56] sh/widget.sh:8  kind=code role=ref
   for i in 1 2; do Widget; done
-[57] sp ace/a b.go:1	kind=code role=ref
+[57] sp ace/a b.go:1  kind=code role=ref
   Widget spaced
-[58] spec/widget_spec.rb:1	kind=code role=ref,test
+[58] spec/widget_spec.rb:1  kind=code role=ref,test
   describe Widget do
-[59] spec/widget_spec.rb:2	kind=code role=ref,test
+[59] spec/widget_spec.rb:2  kind=code role=ref,test
   it { Widget.new }
-[60] swift/Widget.swift:1 [s]	kind=code role=def
+[60] swift/Widget.swift:1 [s]  kind=code role=def
   struct Widget { let s = #"Widget "#; let t = """
-[61] swift/Widget.swift:5 [Widget] [in loop: for L5]	kind=code role=call
+[61] swift/Widget.swift:5 [Widget] [in loop: for L5]  kind=code role=call
   func f() { for _ in 0..<3 { _ = Widget() } }
-[62] ts/view.tsx:1 [t]	kind=code role=ref
+[62] ts/view.tsx:1 [t]  kind=code role=ref
   export const t = () => <div>don't Widget</div>;
-[63] ts/view.tsx:2 [Widget]	kind=code role=def
+[63] ts/view.tsx:2 [Widget]  kind=code role=def
   function Widget() { return 1; }
-[64] ts/widget.spec.ts:1	kind=code role=ref,test
+[64] ts/widget.spec.ts:1  kind=code role=ref,test
   import { Widget } from "./widget";
-[65] ts/widget.spec.ts:2	kind=code role=call,test
+[65] ts/widget.spec.ts:2  kind=code role=call,test
   describe("x", () => { it("y", () => new Widget()); });
-[66] ts/widget.ts:1 [Widget]	kind=code role=def
+[66] ts/widget.ts:1 [Widget]  kind=code role=def
   export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-[67] ts/widget.ts:1 [Widget]	kind=code role=def
+[67] ts/widget.ts:1 [Widget]  kind=code role=def
   export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-[68] ts/widget.ts:1 [Widget]	kind=code role=def
+[68] ts/widget.ts:1 [Widget]  kind=code role=def
   export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-[69] ts/widget.ts:3 [re]	kind=code role=ref
+[69] ts/widget.ts:3 [re]  kind=code role=ref
   const re = /Widget"/g; const d = a / Widget / 2;
-[70] ts/widget.ts:4 [in loop: for L4]	kind=code role=ref
+[70] ts/widget.ts:4 [in loop: for L4]  kind=code role=ref
   for (const w of [Widget]) { w.forEach(() => Widget); }
-[71] ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	kind=code role=ref
+[71] ts/widget.ts:4 [in loop: .forEach L4, 2 deep]  kind=code role=ref
   for (const w of [Widget]) { w.forEach(() => Widget); }
-[72] ts/widget.ts:5 [in loop: .map L5]	kind=code role=call
+[72] ts/widget.ts:5 [in loop: .map L5]  kind=code role=call
   [1, 2].map(x => new Widget());
-[73] web/__tests__/w.js:1	kind=code role=call,test
+[73] web/__tests__/w.js:1  kind=code role=call,test
   test("Widget", () => Widget());
-[74] yml/ci.yaml:2 [jobs.Widget]	kind=code role=ref
+[74] yml/ci.yaml:2 [jobs.Widget]  kind=code role=ref
   Widget: "Widget"
-[75] yml/ci.yaml:3 [jobs.x]	kind=code role=ref
+[75] yml/ci.yaml:3 [jobs.x]  kind=code role=ref
   x: don't Widget # Widget
-[76] zig/widget.zig:1 [Widget]	kind=code role=def
+[76] zig/widget.zig:1 [Widget]  kind=code role=def
   const Widget = struct {};
-[77] zig/widget.zig:4 [t]	kind=code role=ref
+[77] zig/widget.zig:4 [t]  kind=code role=ref
   const t = @"Widget";
-[78] zig/widget.zig:6 [run] [in loop: while L6]	kind=code role=ref
+[78] zig/widget.zig:6 [run] [in loop: while L6]  kind=code role=ref
   pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 180
@@ -1016,16 +1016,16 @@ Widget: 17 code candidates ‚Äî 3 def, 3 call, 11 ref (3 in tests, 0 in views); f
 === refs-synthetic.txt:11 refs Widget --in misc
 -- exit 1
 0
--- stdout 338
-misc/bytes.txt:1  ref  x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
+-- stdout 379
+misc/bytes.txt:1  ref   x Widget ˇ˛ bytes
+misc/bytes.txt:2  ref   Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1    ref   Widget colon
+misc/crlf.go:1    ref   Widget
+misc/crlf.go:2    call  Widget (
+misc/crlf.go:3    ref   foo Widget
+misc/notes.md:1   ref   notes: Widget, "Widget", // Widget
+misc/tabs.txt:1   ref   Widget  Widget    tabs
+misc/tabs.txt:1   ref   Widget  Widget    tabs
 
 -- stderr 126
 
@@ -1157,86 +1157,86 @@ Widget: 7 code candidates ‚Äî 1 def, 0 call, 6 ref (1 in tests, 0 in views); fil
 === refs-synthetic.txt:20 refs Widget --in $corpus
 -- exit 1
 0
--- stdout 6439
-Rakefile:1                                                      ref       task :Widget do
-app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view  <%= Widget.label(w) %>
-app/views/w.vue:1                                               ref,view  <template><Widget/></template>
-app/views/w.vue:2                                               ref,view  <script>export default { Widget }</script>
-c/widget.c:2 [Widget]                                           def       struct Widget { int n; };
-c/widget.c:5 [Widget_run]                                       ref       void Widget_run(struct Widget *w) { while (1) { w->n++; } }
-cpp/widget.cpp:1 [Widget]                                       def       struct Widget {};
-cpp/widget.cpp:4 [in loop: for L4]                              ref       void f() { for (;;) { Widget w; } }
-cs/Widget.cs:1 [Widget]                                         def       class Widget {
-cs/Widget.cs:7 [in loop: foreach L7]                            ref       void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:4 [Widget]                                         def       type Widget struct{ N int }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:8 [Run]                                            ref       func (w *Widget) Run() string {
-go/widget.go:12 [Run] [in loop: for L11]                        ref       _ = Widget{N: i}
-go/widget.go:18 [Use]                                           ref       func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget_test.go:5 [TestWidget]                                ref,test  func TestWidget(t *testing.T) { _ = Widget{} }
-java/Widget.java:1 [Widget]                                     def       class Widget {
-java/Widget.java:5 [run] [in loop: for L5]                      call      void run() { for (int i=0;i<3;i++) { new Widget(); } }
-js/deep.js:1 [Widget]                                           def       const Widget = 1;
-js/widget.js:1 [Widget]                                         def       module.exports = function Widget() {}; // Widget
-kt/Widget.kt:1 [Widget]                                         def       class Widget { fun run() = "Widget ${Widget()}" }
-kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call      fun f() { listOf(1).forEach { Widget() } }
-lua/widget.lua:2                                                ref       local Widget = {}
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-misc/bytes.txt:1                                                ref       x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-php/widget.php:2 [Widget]	def	class Widget {}
-php/widget.php:7 [f] [in loop: foreach L7]	call	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/test_widget.py:1	ref,test	from widget import Widget
-py/test_widget.py:4 [test_it]	call,test	assert Widget()
-py/widget.py:1 [Widget]	def	class Widget:
-py/widget.py:5 [run] [in loop: for L4]	call	Widget()
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:9 [make]	call	def make(): return Widget ()
-rb/photo.rb:2 [photos]	ref	def photos; Widget.photos; end
-rb/widget.rb:1 [Widget]	def	class Widget < ApplicationRecord
-rb/widget.rb:7 [run] [in loop: .each L6]	ref	Widget.new(p)
-rs/widget.rs:2 [Widget]	def	pub struct Widget;
-rs/widget.rs:3 [Widget]	def	impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-rs/widget.rs:4 [f]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:4 [f] [in loop: for L4]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:6 [g]	ref	fn g() { let _ = b"Widget"; let _ = Widget; }
-scala/Widget.scala:1 [Widget]	def	object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-scala/Widget.scala:3 [Widget]	ref	class Use { Widget.f }
-sh/widget.sh:3	ref	echo "Widget" 'Widget' ${#Widget} $#
-sh/widget.sh:7	call	Widget() { :; }
-sh/widget.sh:8	ref	for i in 1 2; do Widget; done
-sp ace/a b.go:1	ref	Widget spaced
-spec/widget_spec.rb:1	ref,test	describe Widget do
-spec/widget_spec.rb:2	ref,test	it { Widget.new }
-swift/Widget.swift:1 [s]	def	struct Widget { let s = #"Widget "#; let t = """
-swift/Widget.swift:5 [Widget] [in loop: for L5]	call	func f() { for _ in 0..<3 { _ = Widget() } }
-ts/view.tsx:1 [t]	ref	export const t = () => <div>don't Widget</div>;
-ts/view.tsx:2 [Widget]	def	function Widget() { return 1; }
-ts/widget.spec.ts:1	ref,test	import { Widget } from "./widget";
-ts/widget.spec.ts:2	call,test	describe("x", () => { it("y", () => new Widget()); });
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:3 [re]	ref	const re = /Widget"/g; const d = a / Widget / 2;
-ts/widget.ts:4 [in loop: for L4]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:5 [in loop: .map L5]	call	[1, 2].map(x => new Widget());
-web/__tests__/w.js:1	call,test	test("Widget", () => Widget());
-yml/ci.yaml:2 [jobs.Widget]	ref	Widget: "Widget"
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
-zig/widget.zig:1 [Widget]	def	const Widget = struct {};
-zig/widget.zig:4 [t]	ref	const t = @"Widget";
-zig/widget.zig:6 [run] [in loop: while L6]	ref	pub fn run() void { while (true) { _ = Widget{}; } }
+-- stdout 8851
+Rakefile:1                                                      ref        task :Widget do
+app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view   <%= Widget.label(w) %>
+app/views/w.vue:1                                               ref,view   <template><Widget/></template>
+app/views/w.vue:2                                               ref,view   <script>export default { Widget }</script>
+c/widget.c:2 [Widget]                                           def        struct Widget { int n; };
+c/widget.c:5 [Widget_run]                                       ref        void Widget_run(struct Widget *w) { while (1) { w->n++; } }
+cpp/widget.cpp:1 [Widget]                                       def        struct Widget {};
+cpp/widget.cpp:4 [in loop: for L4]                              ref        void f() { for (;;) { Widget w; } }
+cs/Widget.cs:1 [Widget]                                         def        class Widget {
+cs/Widget.cs:7 [in loop: foreach L7]                            ref        void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:4 [Widget]                                         def        type Widget struct{ N int }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:8 [Run]                                            ref        func (w *Widget) Run() string {
+go/widget.go:12 [Run] [in loop: for L11]                        ref        _ = Widget{N: i}
+go/widget.go:18 [Use]                                           ref        func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget_test.go:5 [TestWidget]                                ref,test   func TestWidget(t *testing.T) { _ = Widget{} }
+java/Widget.java:1 [Widget]                                     def        class Widget {
+java/Widget.java:5 [run] [in loop: for L5]                      call       void run() { for (int i=0;i<3;i++) { new Widget(); } }
+js/deep.js:1 [Widget]                                           def        const Widget = 1;
+js/widget.js:1 [Widget]                                         def        module.exports = function Widget() {}; // Widget
+kt/Widget.kt:1 [Widget]                                         def        class Widget { fun run() = "Widget ${Widget()}" }
+kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call       fun f() { listOf(1).forEach { Widget() } }
+lua/widget.lua:2                                                ref        local Widget = {}
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+misc/bytes.txt:1                                                ref        x Widget ˇ˛ bytes
+misc/bytes.txt:2                                                ref        Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1                                                  ref        Widget colon
+misc/crlf.go:1                                                  ref        Widget
+misc/crlf.go:2                                                  call       Widget (
+misc/crlf.go:3                                                  ref        foo Widget
+misc/notes.md:1                                                 ref        notes: Widget, "Widget", // Widget
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+php/widget.php:2 [Widget]                                       def        class Widget {}
+php/widget.php:7 [f] [in loop: foreach L7]                      call       #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/test_widget.py:1                                             ref,test   from widget import Widget
+py/test_widget.py:4 [test_it]                                   call,test  assert Widget()
+py/widget.py:1 [Widget]                                         def        class Widget:
+py/widget.py:5 [run] [in loop: for L4]                          call       Widget()
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:9 [make]                                           call       def make(): return Widget ()
+rb/photo.rb:2 [photos]                                          ref        def photos; Widget.photos; end
+rb/widget.rb:1 [Widget]                                         def        class Widget < ApplicationRecord
+rb/widget.rb:7 [run] [in loop: .each L6]                        ref        Widget.new(p)
+rs/widget.rs:2 [Widget]                                         def        pub struct Widget;
+rs/widget.rs:3 [Widget]                                         def        impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
+rs/widget.rs:4 [f]                                              ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:4 [f] [in loop: for L4]                            ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:6 [g]                                              ref        fn g() { let _ = b"Widget"; let _ = Widget; }
+scala/Widget.scala:1 [Widget]                                   def        object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
+scala/Widget.scala:3 [Widget]                                   ref        class Use { Widget.f }
+sh/widget.sh:3                                                  ref        echo "Widget" 'Widget' ${#Widget} $#
+sh/widget.sh:7                                                  call       Widget() { :; }
+sh/widget.sh:8                                                  ref        for i in 1 2; do Widget; done
+sp ace/a b.go:1                                                 ref        Widget spaced
+spec/widget_spec.rb:1                                           ref,test   describe Widget do
+spec/widget_spec.rb:2                                           ref,test   it { Widget.new }
+swift/Widget.swift:1 [s]                                        def        struct Widget { let s = #"Widget "#; let t = """
+swift/Widget.swift:5 [Widget] [in loop: for L5]                 call       func f() { for _ in 0..<3 { _ = Widget() } }
+ts/view.tsx:1 [t]                                               ref        export const t = () => <div>don't Widget</div>;
+ts/view.tsx:2 [Widget]                                          def        function Widget() { return 1; }
+ts/widget.spec.ts:1                                             ref,test   import { Widget } from "./widget";
+ts/widget.spec.ts:2                                             call,test  describe("x", () => { it("y", () => new Widget()); });
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:3 [re]                                             ref        const re = /Widget"/g; const d = a / Widget / 2;
+ts/widget.ts:4 [in loop: for L4]                                ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:4 [in loop: .forEach L4, 2 deep]                   ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:5 [in loop: .map L5]                               call       [1, 2].map(x => new Widget());
+web/__tests__/w.js:1                                            call,test  test("Widget", () => Widget());
+yml/ci.yaml:2 [jobs.Widget]                                     ref        Widget: "Widget"
+yml/ci.yaml:3 [jobs.x]                                          ref        x: don't Widget # Widget
+zig/widget.zig:1 [Widget]                                       def        const Widget = struct {};
+zig/widget.zig:4 [t]                                            ref        const t = @"Widget";
+zig/widget.zig:6 [run] [in loop: while L6]                      ref        pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 180
 
@@ -1257,86 +1257,86 @@ Widget: 0 code candidates ‚Äî 0 def, 0 call, 0 ref (0 in tests, 0 in views); fil
 === refs-synthetic.txt:22 refs go/widget.go:Widget
 -- exit 1
 0
--- stdout 6439
-Rakefile:1                                                      ref       task :Widget do
-app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view  <%= Widget.label(w) %>
-app/views/w.vue:1                                               ref,view  <template><Widget/></template>
-app/views/w.vue:2                                               ref,view  <script>export default { Widget }</script>
-c/widget.c:2 [Widget]                                           def       struct Widget { int n; };
-c/widget.c:5 [Widget_run]                                       ref       void Widget_run(struct Widget *w) { while (1) { w->n++; } }
-cpp/widget.cpp:1 [Widget]                                       def       struct Widget {};
-cpp/widget.cpp:4 [in loop: for L4]                              ref       void f() { for (;;) { Widget w; } }
-cs/Widget.cs:1 [Widget]                                         def       class Widget {
-cs/Widget.cs:7 [in loop: foreach L7]                            ref       void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:4 [Widget]                                         def       type Widget struct{ N int }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:8 [Run]                                            ref       func (w *Widget) Run() string {
-go/widget.go:12 [Run] [in loop: for L11]                        ref       _ = Widget{N: i}
-go/widget.go:18 [Use]                                           ref       func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget_test.go:5 [TestWidget]                                ref,test  func TestWidget(t *testing.T) { _ = Widget{} }
-java/Widget.java:1 [Widget]                                     def       class Widget {
-java/Widget.java:5 [run] [in loop: for L5]                      call      void run() { for (int i=0;i<3;i++) { new Widget(); } }
-js/deep.js:1 [Widget]                                           def       const Widget = 1;
-js/widget.js:1 [Widget]                                         def       module.exports = function Widget() {}; // Widget
-kt/Widget.kt:1 [Widget]                                         def       class Widget { fun run() = "Widget ${Widget()}" }
-kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call      fun f() { listOf(1).forEach { Widget() } }
-lua/widget.lua:2                                                ref       local Widget = {}
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-misc/bytes.txt:1                                                ref       x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-php/widget.php:2 [Widget]	def	class Widget {}
-php/widget.php:7 [f] [in loop: foreach L7]	call	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/test_widget.py:1	ref,test	from widget import Widget
-py/test_widget.py:4 [test_it]	call,test	assert Widget()
-py/widget.py:1 [Widget]	def	class Widget:
-py/widget.py:5 [run] [in loop: for L4]	call	Widget()
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:9 [make]	call	def make(): return Widget ()
-rb/photo.rb:2 [photos]	ref	def photos; Widget.photos; end
-rb/widget.rb:1 [Widget]	def	class Widget < ApplicationRecord
-rb/widget.rb:7 [run] [in loop: .each L6]	ref	Widget.new(p)
-rs/widget.rs:2 [Widget]	def	pub struct Widget;
-rs/widget.rs:3 [Widget]	def	impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-rs/widget.rs:4 [f]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:4 [f] [in loop: for L4]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:6 [g]	ref	fn g() { let _ = b"Widget"; let _ = Widget; }
-scala/Widget.scala:1 [Widget]	def	object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-scala/Widget.scala:3 [Widget]	ref	class Use { Widget.f }
-sh/widget.sh:3	ref	echo "Widget" 'Widget' ${#Widget} $#
-sh/widget.sh:7	call	Widget() { :; }
-sh/widget.sh:8	ref	for i in 1 2; do Widget; done
-sp ace/a b.go:1	ref	Widget spaced
-spec/widget_spec.rb:1	ref,test	describe Widget do
-spec/widget_spec.rb:2	ref,test	it { Widget.new }
-swift/Widget.swift:1 [s]	def	struct Widget { let s = #"Widget "#; let t = """
-swift/Widget.swift:5 [Widget] [in loop: for L5]	call	func f() { for _ in 0..<3 { _ = Widget() } }
-ts/view.tsx:1 [t]	ref	export const t = () => <div>don't Widget</div>;
-ts/view.tsx:2 [Widget]	def	function Widget() { return 1; }
-ts/widget.spec.ts:1	ref,test	import { Widget } from "./widget";
-ts/widget.spec.ts:2	call,test	describe("x", () => { it("y", () => new Widget()); });
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:3 [re]	ref	const re = /Widget"/g; const d = a / Widget / 2;
-ts/widget.ts:4 [in loop: for L4]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:5 [in loop: .map L5]	call	[1, 2].map(x => new Widget());
-web/__tests__/w.js:1	call,test	test("Widget", () => Widget());
-yml/ci.yaml:2 [jobs.Widget]	ref	Widget: "Widget"
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
-zig/widget.zig:1 [Widget]	def	const Widget = struct {};
-zig/widget.zig:4 [t]	ref	const t = @"Widget";
-zig/widget.zig:6 [run] [in loop: while L6]	ref	pub fn run() void { while (true) { _ = Widget{}; } }
+-- stdout 8851
+Rakefile:1                                                      ref        task :Widget do
+app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view   <%= Widget.label(w) %>
+app/views/w.vue:1                                               ref,view   <template><Widget/></template>
+app/views/w.vue:2                                               ref,view   <script>export default { Widget }</script>
+c/widget.c:2 [Widget]                                           def        struct Widget { int n; };
+c/widget.c:5 [Widget_run]                                       ref        void Widget_run(struct Widget *w) { while (1) { w->n++; } }
+cpp/widget.cpp:1 [Widget]                                       def        struct Widget {};
+cpp/widget.cpp:4 [in loop: for L4]                              ref        void f() { for (;;) { Widget w; } }
+cs/Widget.cs:1 [Widget]                                         def        class Widget {
+cs/Widget.cs:7 [in loop: foreach L7]                            ref        void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:4 [Widget]                                         def        type Widget struct{ N int }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:8 [Run]                                            ref        func (w *Widget) Run() string {
+go/widget.go:12 [Run] [in loop: for L11]                        ref        _ = Widget{N: i}
+go/widget.go:18 [Use]                                           ref        func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget_test.go:5 [TestWidget]                                ref,test   func TestWidget(t *testing.T) { _ = Widget{} }
+java/Widget.java:1 [Widget]                                     def        class Widget {
+java/Widget.java:5 [run] [in loop: for L5]                      call       void run() { for (int i=0;i<3;i++) { new Widget(); } }
+js/deep.js:1 [Widget]                                           def        const Widget = 1;
+js/widget.js:1 [Widget]                                         def        module.exports = function Widget() {}; // Widget
+kt/Widget.kt:1 [Widget]                                         def        class Widget { fun run() = "Widget ${Widget()}" }
+kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call       fun f() { listOf(1).forEach { Widget() } }
+lua/widget.lua:2                                                ref        local Widget = {}
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+misc/bytes.txt:1                                                ref        x Widget ˇ˛ bytes
+misc/bytes.txt:2                                                ref        Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1                                                  ref        Widget colon
+misc/crlf.go:1                                                  ref        Widget
+misc/crlf.go:2                                                  call       Widget (
+misc/crlf.go:3                                                  ref        foo Widget
+misc/notes.md:1                                                 ref        notes: Widget, "Widget", // Widget
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+php/widget.php:2 [Widget]                                       def        class Widget {}
+php/widget.php:7 [f] [in loop: foreach L7]                      call       #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/test_widget.py:1                                             ref,test   from widget import Widget
+py/test_widget.py:4 [test_it]                                   call,test  assert Widget()
+py/widget.py:1 [Widget]                                         def        class Widget:
+py/widget.py:5 [run] [in loop: for L4]                          call       Widget()
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:9 [make]                                           call       def make(): return Widget ()
+rb/photo.rb:2 [photos]                                          ref        def photos; Widget.photos; end
+rb/widget.rb:1 [Widget]                                         def        class Widget < ApplicationRecord
+rb/widget.rb:7 [run] [in loop: .each L6]                        ref        Widget.new(p)
+rs/widget.rs:2 [Widget]                                         def        pub struct Widget;
+rs/widget.rs:3 [Widget]                                         def        impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
+rs/widget.rs:4 [f]                                              ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:4 [f] [in loop: for L4]                            ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:6 [g]                                              ref        fn g() { let _ = b"Widget"; let _ = Widget; }
+scala/Widget.scala:1 [Widget]                                   def        object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
+scala/Widget.scala:3 [Widget]                                   ref        class Use { Widget.f }
+sh/widget.sh:3                                                  ref        echo "Widget" 'Widget' ${#Widget} $#
+sh/widget.sh:7                                                  call       Widget() { :; }
+sh/widget.sh:8                                                  ref        for i in 1 2; do Widget; done
+sp ace/a b.go:1                                                 ref        Widget spaced
+spec/widget_spec.rb:1                                           ref,test   describe Widget do
+spec/widget_spec.rb:2                                           ref,test   it { Widget.new }
+swift/Widget.swift:1 [s]                                        def        struct Widget { let s = #"Widget "#; let t = """
+swift/Widget.swift:5 [Widget] [in loop: for L5]                 call       func f() { for _ in 0..<3 { _ = Widget() } }
+ts/view.tsx:1 [t]                                               ref        export const t = () => <div>don't Widget</div>;
+ts/view.tsx:2 [Widget]                                          def        function Widget() { return 1; }
+ts/widget.spec.ts:1                                             ref,test   import { Widget } from "./widget";
+ts/widget.spec.ts:2                                             call,test  describe("x", () => { it("y", () => new Widget()); });
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:3 [re]                                             ref        const re = /Widget"/g; const d = a / Widget / 2;
+ts/widget.ts:4 [in loop: for L4]                                ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:4 [in loop: .forEach L4, 2 deep]                   ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:5 [in loop: .map L5]                               call       [1, 2].map(x => new Widget());
+web/__tests__/w.js:1                                            call,test  test("Widget", () => Widget());
+yml/ci.yaml:2 [jobs.Widget]                                     ref        Widget: "Widget"
+yml/ci.yaml:3 [jobs.x]                                          ref        x: don't Widget # Widget
+zig/widget.zig:1 [Widget]                                       def        const Widget = struct {};
+zig/widget.zig:4 [t]                                            ref        const t = @"Widget";
+zig/widget.zig:6 [run] [in loop: while L6]                      ref        pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 337
 
@@ -1392,86 +1392,86 @@ rnav refs: no Widget defined in misc/tabs.txt (`rnav focus misc/tabs.txt` outlin
 === refs-synthetic.txt:27 refs misc/link.go:Widget
 -- exit 1
 0
--- stdout 6439
-Rakefile:1                                                      ref       task :Widget do
-app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view  <%= Widget.label(w) %>
-app/views/w.vue:1                                               ref,view  <template><Widget/></template>
-app/views/w.vue:2                                               ref,view  <script>export default { Widget }</script>
-c/widget.c:2 [Widget]                                           def       struct Widget { int n; };
-c/widget.c:5 [Widget_run]                                       ref       void Widget_run(struct Widget *w) { while (1) { w->n++; } }
-cpp/widget.cpp:1 [Widget]                                       def       struct Widget {};
-cpp/widget.cpp:4 [in loop: for L4]                              ref       void f() { for (;;) { Widget w; } }
-cs/Widget.cs:1 [Widget]                                         def       class Widget {
-cs/Widget.cs:7 [in loop: foreach L7]                            ref       void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:4 [Widget]                                         def       type Widget struct{ N int }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:8 [Run]                                            ref       func (w *Widget) Run() string {
-go/widget.go:12 [Run] [in loop: for L11]                        ref       _ = Widget{N: i}
-go/widget.go:18 [Use]                                           ref       func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget_test.go:5 [TestWidget]                                ref,test  func TestWidget(t *testing.T) { _ = Widget{} }
-java/Widget.java:1 [Widget]                                     def       class Widget {
-java/Widget.java:5 [run] [in loop: for L5]                      call      void run() { for (int i=0;i<3;i++) { new Widget(); } }
-js/deep.js:1 [Widget]                                           def       const Widget = 1;
-js/widget.js:1 [Widget]                                         def       module.exports = function Widget() {}; // Widget
-kt/Widget.kt:1 [Widget]                                         def       class Widget { fun run() = "Widget ${Widget()}" }
-kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call      fun f() { listOf(1).forEach { Widget() } }
-lua/widget.lua:2                                                ref       local Widget = {}
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-misc/bytes.txt:1                                                ref       x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-php/widget.php:2 [Widget]	def	class Widget {}
-php/widget.php:7 [f] [in loop: foreach L7]	call	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/test_widget.py:1	ref,test	from widget import Widget
-py/test_widget.py:4 [test_it]	call,test	assert Widget()
-py/widget.py:1 [Widget]	def	class Widget:
-py/widget.py:5 [run] [in loop: for L4]	call	Widget()
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:9 [make]	call	def make(): return Widget ()
-rb/photo.rb:2 [photos]	ref	def photos; Widget.photos; end
-rb/widget.rb:1 [Widget]	def	class Widget < ApplicationRecord
-rb/widget.rb:7 [run] [in loop: .each L6]	ref	Widget.new(p)
-rs/widget.rs:2 [Widget]	def	pub struct Widget;
-rs/widget.rs:3 [Widget]	def	impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-rs/widget.rs:4 [f]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:4 [f] [in loop: for L4]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:6 [g]	ref	fn g() { let _ = b"Widget"; let _ = Widget; }
-scala/Widget.scala:1 [Widget]	def	object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-scala/Widget.scala:3 [Widget]	ref	class Use { Widget.f }
-sh/widget.sh:3	ref	echo "Widget" 'Widget' ${#Widget} $#
-sh/widget.sh:7	call	Widget() { :; }
-sh/widget.sh:8	ref	for i in 1 2; do Widget; done
-sp ace/a b.go:1	ref	Widget spaced
-spec/widget_spec.rb:1	ref,test	describe Widget do
-spec/widget_spec.rb:2	ref,test	it { Widget.new }
-swift/Widget.swift:1 [s]	def	struct Widget { let s = #"Widget "#; let t = """
-swift/Widget.swift:5 [Widget] [in loop: for L5]	call	func f() { for _ in 0..<3 { _ = Widget() } }
-ts/view.tsx:1 [t]	ref	export const t = () => <div>don't Widget</div>;
-ts/view.tsx:2 [Widget]	def	function Widget() { return 1; }
-ts/widget.spec.ts:1	ref,test	import { Widget } from "./widget";
-ts/widget.spec.ts:2	call,test	describe("x", () => { it("y", () => new Widget()); });
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:3 [re]	ref	const re = /Widget"/g; const d = a / Widget / 2;
-ts/widget.ts:4 [in loop: for L4]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:5 [in loop: .map L5]	call	[1, 2].map(x => new Widget());
-web/__tests__/w.js:1	call,test	test("Widget", () => Widget());
-yml/ci.yaml:2 [jobs.Widget]	ref	Widget: "Widget"
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
-zig/widget.zig:1 [Widget]	def	const Widget = struct {};
-zig/widget.zig:4 [t]	ref	const t = @"Widget";
-zig/widget.zig:6 [run] [in loop: while L6]	ref	pub fn run() void { while (true) { _ = Widget{}; } }
+-- stdout 8851
+Rakefile:1                                                      ref        task :Widget do
+app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view   <%= Widget.label(w) %>
+app/views/w.vue:1                                               ref,view   <template><Widget/></template>
+app/views/w.vue:2                                               ref,view   <script>export default { Widget }</script>
+c/widget.c:2 [Widget]                                           def        struct Widget { int n; };
+c/widget.c:5 [Widget_run]                                       ref        void Widget_run(struct Widget *w) { while (1) { w->n++; } }
+cpp/widget.cpp:1 [Widget]                                       def        struct Widget {};
+cpp/widget.cpp:4 [in loop: for L4]                              ref        void f() { for (;;) { Widget w; } }
+cs/Widget.cs:1 [Widget]                                         def        class Widget {
+cs/Widget.cs:7 [in loop: foreach L7]                            ref        void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:4 [Widget]                                         def        type Widget struct{ N int }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:8 [Run]                                            ref        func (w *Widget) Run() string {
+go/widget.go:12 [Run] [in loop: for L11]                        ref        _ = Widget{N: i}
+go/widget.go:18 [Use]                                           ref        func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget_test.go:5 [TestWidget]                                ref,test   func TestWidget(t *testing.T) { _ = Widget{} }
+java/Widget.java:1 [Widget]                                     def        class Widget {
+java/Widget.java:5 [run] [in loop: for L5]                      call       void run() { for (int i=0;i<3;i++) { new Widget(); } }
+js/deep.js:1 [Widget]                                           def        const Widget = 1;
+js/widget.js:1 [Widget]                                         def        module.exports = function Widget() {}; // Widget
+kt/Widget.kt:1 [Widget]                                         def        class Widget { fun run() = "Widget ${Widget()}" }
+kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call       fun f() { listOf(1).forEach { Widget() } }
+lua/widget.lua:2                                                ref        local Widget = {}
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+misc/bytes.txt:1                                                ref        x Widget ˇ˛ bytes
+misc/bytes.txt:2                                                ref        Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1                                                  ref        Widget colon
+misc/crlf.go:1                                                  ref        Widget
+misc/crlf.go:2                                                  call       Widget (
+misc/crlf.go:3                                                  ref        foo Widget
+misc/notes.md:1                                                 ref        notes: Widget, "Widget", // Widget
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+php/widget.php:2 [Widget]                                       def        class Widget {}
+php/widget.php:7 [f] [in loop: foreach L7]                      call       #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/test_widget.py:1                                             ref,test   from widget import Widget
+py/test_widget.py:4 [test_it]                                   call,test  assert Widget()
+py/widget.py:1 [Widget]                                         def        class Widget:
+py/widget.py:5 [run] [in loop: for L4]                          call       Widget()
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:9 [make]                                           call       def make(): return Widget ()
+rb/photo.rb:2 [photos]                                          ref        def photos; Widget.photos; end
+rb/widget.rb:1 [Widget]                                         def        class Widget < ApplicationRecord
+rb/widget.rb:7 [run] [in loop: .each L6]                        ref        Widget.new(p)
+rs/widget.rs:2 [Widget]                                         def        pub struct Widget;
+rs/widget.rs:3 [Widget]                                         def        impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
+rs/widget.rs:4 [f]                                              ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:4 [f] [in loop: for L4]                            ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:6 [g]                                              ref        fn g() { let _ = b"Widget"; let _ = Widget; }
+scala/Widget.scala:1 [Widget]                                   def        object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
+scala/Widget.scala:3 [Widget]                                   ref        class Use { Widget.f }
+sh/widget.sh:3                                                  ref        echo "Widget" 'Widget' ${#Widget} $#
+sh/widget.sh:7                                                  call       Widget() { :; }
+sh/widget.sh:8                                                  ref        for i in 1 2; do Widget; done
+sp ace/a b.go:1                                                 ref        Widget spaced
+spec/widget_spec.rb:1                                           ref,test   describe Widget do
+spec/widget_spec.rb:2                                           ref,test   it { Widget.new }
+swift/Widget.swift:1 [s]                                        def        struct Widget { let s = #"Widget "#; let t = """
+swift/Widget.swift:5 [Widget] [in loop: for L5]                 call       func f() { for _ in 0..<3 { _ = Widget() } }
+ts/view.tsx:1 [t]                                               ref        export const t = () => <div>don't Widget</div>;
+ts/view.tsx:2 [Widget]                                          def        function Widget() { return 1; }
+ts/widget.spec.ts:1                                             ref,test   import { Widget } from "./widget";
+ts/widget.spec.ts:2                                             call,test  describe("x", () => { it("y", () => new Widget()); });
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:3 [re]                                             ref        const re = /Widget"/g; const d = a / Widget / 2;
+ts/widget.ts:4 [in loop: for L4]                                ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:4 [in loop: .forEach L4, 2 deep]                   ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:5 [in loop: .map L5]                               call       [1, 2].map(x => new Widget());
+web/__tests__/w.js:1                                            call,test  test("Widget", () => Widget());
+yml/ci.yaml:2 [jobs.Widget]                                     ref        Widget: "Widget"
+yml/ci.yaml:3 [jobs.x]                                          ref        x: don't Widget # Widget
+zig/widget.zig:1 [Widget]                                       def        const Widget = struct {};
+zig/widget.zig:4 [t]                                            ref        const t = @"Widget";
+zig/widget.zig:6 [run] [in loop: while L6]                      ref        pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 337
 
@@ -1689,15 +1689,15 @@ t: 7 code candidates ‚Äî 4 def, 0 call, 3 ref (1 in tests, 0 in views); filtered
 === refs-synthetic.txt:43 refs x
 -- exit 1
 0
--- stdout 676
-cs/Widget.cs:7 [in loop: foreach L7]  ref  void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:18 [Use]                 ref  func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget.go:18 [Use]                 ref  func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-misc/bytes.txt:1                      ref  x Widget ˇ˛ bytes
-php/widget.php:7 [f] [in loop: foreach L7]	ref	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/widget.py:4 [run] [in loop: for L4]	ref	for x in range(3):
-ts/widget.ts:5 [in loop: .map L5]	ref	[1, 2].map(x => new Widget());
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
+-- stdout 741
+cs/Widget.cs:7 [in loop: foreach L7]        ref  void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:18 [Use]                       ref  func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget.go:18 [Use]                       ref  func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+misc/bytes.txt:1                            ref  x Widget ˇ˛ bytes
+php/widget.php:7 [f] [in loop: foreach L7]  ref  #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/widget.py:4 [run] [in loop: for L4]      ref  for x in range(3):
+ts/widget.ts:5 [in loop: .map L5]           ref  [1, 2].map(x => new Widget());
+yml/ci.yaml:3 [jobs.x]                      ref  x: don't Widget # Widget
 
 -- stderr 168
 
@@ -2071,86 +2071,86 @@ ApplicationRecord: 1 code candidates ‚Äî 0 def, 0 call, 1 ref (0 in tests, 0 in 
 === refs-synthetic.txt:77 @go refs Widget
 -- exit 1
 0
--- stdout 6439
-Rakefile:1                                                      ref       task :Widget do
-app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view  <%= Widget.label(w) %>
-app/views/w.vue:1                                               ref,view  <template><Widget/></template>
-app/views/w.vue:2                                               ref,view  <script>export default { Widget }</script>
-c/widget.c:2 [Widget]                                           def       struct Widget { int n; };
-c/widget.c:5 [Widget_run]                                       ref       void Widget_run(struct Widget *w) { while (1) { w->n++; } }
-cpp/widget.cpp:1 [Widget]                                       def       struct Widget {};
-cpp/widget.cpp:4 [in loop: for L4]                              ref       void f() { for (;;) { Widget w; } }
-cs/Widget.cs:1 [Widget]                                         def       class Widget {
-cs/Widget.cs:7 [in loop: foreach L7]                            ref       void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:4 [Widget]                                         def       type Widget struct{ N int }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:8 [Run]                                            ref       func (w *Widget) Run() string {
-go/widget.go:12 [Run] [in loop: for L11]                        ref       _ = Widget{N: i}
-go/widget.go:18 [Use]                                           ref       func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget_test.go:5 [TestWidget]                                ref,test  func TestWidget(t *testing.T) { _ = Widget{} }
-java/Widget.java:1 [Widget]                                     def       class Widget {
-java/Widget.java:5 [run] [in loop: for L5]                      call      void run() { for (int i=0;i<3;i++) { new Widget(); } }
-js/deep.js:1 [Widget]                                           def       const Widget = 1;
-js/widget.js:1 [Widget]                                         def       module.exports = function Widget() {}; // Widget
-kt/Widget.kt:1 [Widget]                                         def       class Widget { fun run() = "Widget ${Widget()}" }
-kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call      fun f() { listOf(1).forEach { Widget() } }
-lua/widget.lua:2                                                ref       local Widget = {}
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-misc/bytes.txt:1                                                ref       x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-php/widget.php:2 [Widget]	def	class Widget {}
-php/widget.php:7 [f] [in loop: foreach L7]	call	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/test_widget.py:1	ref,test	from widget import Widget
-py/test_widget.py:4 [test_it]	call,test	assert Widget()
-py/widget.py:1 [Widget]	def	class Widget:
-py/widget.py:5 [run] [in loop: for L4]	call	Widget()
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:9 [make]	call	def make(): return Widget ()
-rb/photo.rb:2 [photos]	ref	def photos; Widget.photos; end
-rb/widget.rb:1 [Widget]	def	class Widget < ApplicationRecord
-rb/widget.rb:7 [run] [in loop: .each L6]	ref	Widget.new(p)
-rs/widget.rs:2 [Widget]	def	pub struct Widget;
-rs/widget.rs:3 [Widget]	def	impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-rs/widget.rs:4 [f]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:4 [f] [in loop: for L4]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:6 [g]	ref	fn g() { let _ = b"Widget"; let _ = Widget; }
-scala/Widget.scala:1 [Widget]	def	object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-scala/Widget.scala:3 [Widget]	ref	class Use { Widget.f }
-sh/widget.sh:3	ref	echo "Widget" 'Widget' ${#Widget} $#
-sh/widget.sh:7	call	Widget() { :; }
-sh/widget.sh:8	ref	for i in 1 2; do Widget; done
-sp ace/a b.go:1	ref	Widget spaced
-spec/widget_spec.rb:1	ref,test	describe Widget do
-spec/widget_spec.rb:2	ref,test	it { Widget.new }
-swift/Widget.swift:1 [s]	def	struct Widget { let s = #"Widget "#; let t = """
-swift/Widget.swift:5 [Widget] [in loop: for L5]	call	func f() { for _ in 0..<3 { _ = Widget() } }
-ts/view.tsx:1 [t]	ref	export const t = () => <div>don't Widget</div>;
-ts/view.tsx:2 [Widget]	def	function Widget() { return 1; }
-ts/widget.spec.ts:1	ref,test	import { Widget } from "./widget";
-ts/widget.spec.ts:2	call,test	describe("x", () => { it("y", () => new Widget()); });
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:3 [re]	ref	const re = /Widget"/g; const d = a / Widget / 2;
-ts/widget.ts:4 [in loop: for L4]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:5 [in loop: .map L5]	call	[1, 2].map(x => new Widget());
-web/__tests__/w.js:1	call,test	test("Widget", () => Widget());
-yml/ci.yaml:2 [jobs.Widget]	ref	Widget: "Widget"
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
-zig/widget.zig:1 [Widget]	def	const Widget = struct {};
-zig/widget.zig:4 [t]	ref	const t = @"Widget";
-zig/widget.zig:6 [run] [in loop: while L6]	ref	pub fn run() void { while (true) { _ = Widget{}; } }
+-- stdout 8851
+Rakefile:1                                                      ref        task :Widget do
+app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view   <%= Widget.label(w) %>
+app/views/w.vue:1                                               ref,view   <template><Widget/></template>
+app/views/w.vue:2                                               ref,view   <script>export default { Widget }</script>
+c/widget.c:2 [Widget]                                           def        struct Widget { int n; };
+c/widget.c:5 [Widget_run]                                       ref        void Widget_run(struct Widget *w) { while (1) { w->n++; } }
+cpp/widget.cpp:1 [Widget]                                       def        struct Widget {};
+cpp/widget.cpp:4 [in loop: for L4]                              ref        void f() { for (;;) { Widget w; } }
+cs/Widget.cs:1 [Widget]                                         def        class Widget {
+cs/Widget.cs:7 [in loop: foreach L7]                            ref        void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:4 [Widget]                                         def        type Widget struct{ N int }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:8 [Run]                                            ref        func (w *Widget) Run() string {
+go/widget.go:12 [Run] [in loop: for L11]                        ref        _ = Widget{N: i}
+go/widget.go:18 [Use]                                           ref        func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget_test.go:5 [TestWidget]                                ref,test   func TestWidget(t *testing.T) { _ = Widget{} }
+java/Widget.java:1 [Widget]                                     def        class Widget {
+java/Widget.java:5 [run] [in loop: for L5]                      call       void run() { for (int i=0;i<3;i++) { new Widget(); } }
+js/deep.js:1 [Widget]                                           def        const Widget = 1;
+js/widget.js:1 [Widget]                                         def        module.exports = function Widget() {}; // Widget
+kt/Widget.kt:1 [Widget]                                         def        class Widget { fun run() = "Widget ${Widget()}" }
+kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call       fun f() { listOf(1).forEach { Widget() } }
+lua/widget.lua:2                                                ref        local Widget = {}
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+misc/bytes.txt:1                                                ref        x Widget ˇ˛ bytes
+misc/bytes.txt:2                                                ref        Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1                                                  ref        Widget colon
+misc/crlf.go:1                                                  ref        Widget
+misc/crlf.go:2                                                  call       Widget (
+misc/crlf.go:3                                                  ref        foo Widget
+misc/notes.md:1                                                 ref        notes: Widget, "Widget", // Widget
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+php/widget.php:2 [Widget]                                       def        class Widget {}
+php/widget.php:7 [f] [in loop: foreach L7]                      call       #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/test_widget.py:1                                             ref,test   from widget import Widget
+py/test_widget.py:4 [test_it]                                   call,test  assert Widget()
+py/widget.py:1 [Widget]                                         def        class Widget:
+py/widget.py:5 [run] [in loop: for L4]                          call       Widget()
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:9 [make]                                           call       def make(): return Widget ()
+rb/photo.rb:2 [photos]                                          ref        def photos; Widget.photos; end
+rb/widget.rb:1 [Widget]                                         def        class Widget < ApplicationRecord
+rb/widget.rb:7 [run] [in loop: .each L6]                        ref        Widget.new(p)
+rs/widget.rs:2 [Widget]                                         def        pub struct Widget;
+rs/widget.rs:3 [Widget]                                         def        impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
+rs/widget.rs:4 [f]                                              ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:4 [f] [in loop: for L4]                            ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:6 [g]                                              ref        fn g() { let _ = b"Widget"; let _ = Widget; }
+scala/Widget.scala:1 [Widget]                                   def        object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
+scala/Widget.scala:3 [Widget]                                   ref        class Use { Widget.f }
+sh/widget.sh:3                                                  ref        echo "Widget" 'Widget' ${#Widget} $#
+sh/widget.sh:7                                                  call       Widget() { :; }
+sh/widget.sh:8                                                  ref        for i in 1 2; do Widget; done
+sp ace/a b.go:1                                                 ref        Widget spaced
+spec/widget_spec.rb:1                                           ref,test   describe Widget do
+spec/widget_spec.rb:2                                           ref,test   it { Widget.new }
+swift/Widget.swift:1 [s]                                        def        struct Widget { let s = #"Widget "#; let t = """
+swift/Widget.swift:5 [Widget] [in loop: for L5]                 call       func f() { for _ in 0..<3 { _ = Widget() } }
+ts/view.tsx:1 [t]                                               ref        export const t = () => <div>don't Widget</div>;
+ts/view.tsx:2 [Widget]                                          def        function Widget() { return 1; }
+ts/widget.spec.ts:1                                             ref,test   import { Widget } from "./widget";
+ts/widget.spec.ts:2                                             call,test  describe("x", () => { it("y", () => new Widget()); });
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:3 [re]                                             ref        const re = /Widget"/g; const d = a / Widget / 2;
+ts/widget.ts:4 [in loop: for L4]                                ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:4 [in loop: .forEach L4, 2 deep]                   ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:5 [in loop: .map L5]                               call       [1, 2].map(x => new Widget());
+web/__tests__/w.js:1                                            call,test  test("Widget", () => Widget());
+yml/ci.yaml:2 [jobs.Widget]                                     ref        Widget: "Widget"
+yml/ci.yaml:3 [jobs.x]                                          ref        x: don't Widget # Widget
+zig/widget.zig:1 [Widget]                                       def        const Widget = struct {};
+zig/widget.zig:4 [t]                                            ref        const t = @"Widget";
+zig/widget.zig:6 [run] [in loop: while L6]                      ref        pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 180
 
@@ -2161,86 +2161,86 @@ Widget: 79 code candidates ‚Äî 20 def, 12 call, 47 ref (8 in tests, 3 in views);
 === refs-synthetic.txt:78 @go refs widget.go:Widget
 -- exit 1
 0
--- stdout 6439
-Rakefile:1                                                      ref       task :Widget do
-app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view  <%= Widget.label(w) %>
-app/views/w.vue:1                                               ref,view  <template><Widget/></template>
-app/views/w.vue:2                                               ref,view  <script>export default { Widget }</script>
-c/widget.c:2 [Widget]                                           def       struct Widget { int n; };
-c/widget.c:5 [Widget_run]                                       ref       void Widget_run(struct Widget *w) { while (1) { w->n++; } }
-cpp/widget.cpp:1 [Widget]                                       def       struct Widget {};
-cpp/widget.cpp:4 [in loop: for L4]                              ref       void f() { for (;;) { Widget w; } }
-cs/Widget.cs:1 [Widget]                                         def       class Widget {
-cs/Widget.cs:7 [in loop: foreach L7]                            ref       void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:4 [Widget]                                         def       type Widget struct{ N int }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:8 [Run]                                            ref       func (w *Widget) Run() string {
-go/widget.go:12 [Run] [in loop: for L11]                        ref       _ = Widget{N: i}
-go/widget.go:18 [Use]                                           ref       func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget_test.go:5 [TestWidget]                                ref,test  func TestWidget(t *testing.T) { _ = Widget{} }
-java/Widget.java:1 [Widget]                                     def       class Widget {
-java/Widget.java:5 [run] [in loop: for L5]                      call      void run() { for (int i=0;i<3;i++) { new Widget(); } }
-js/deep.js:1 [Widget]                                           def       const Widget = 1;
-js/widget.js:1 [Widget]                                         def       module.exports = function Widget() {}; // Widget
-kt/Widget.kt:1 [Widget]                                         def       class Widget { fun run() = "Widget ${Widget()}" }
-kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call      fun f() { listOf(1).forEach { Widget() } }
-lua/widget.lua:2                                                ref       local Widget = {}
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-misc/bytes.txt:1                                                ref       x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-php/widget.php:2 [Widget]	def	class Widget {}
-php/widget.php:7 [f] [in loop: foreach L7]	call	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/test_widget.py:1	ref,test	from widget import Widget
-py/test_widget.py:4 [test_it]	call,test	assert Widget()
-py/widget.py:1 [Widget]	def	class Widget:
-py/widget.py:5 [run] [in loop: for L4]	call	Widget()
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:9 [make]	call	def make(): return Widget ()
-rb/photo.rb:2 [photos]	ref	def photos; Widget.photos; end
-rb/widget.rb:1 [Widget]	def	class Widget < ApplicationRecord
-rb/widget.rb:7 [run] [in loop: .each L6]	ref	Widget.new(p)
-rs/widget.rs:2 [Widget]	def	pub struct Widget;
-rs/widget.rs:3 [Widget]	def	impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-rs/widget.rs:4 [f]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:4 [f] [in loop: for L4]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:6 [g]	ref	fn g() { let _ = b"Widget"; let _ = Widget; }
-scala/Widget.scala:1 [Widget]	def	object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-scala/Widget.scala:3 [Widget]	ref	class Use { Widget.f }
-sh/widget.sh:3	ref	echo "Widget" 'Widget' ${#Widget} $#
-sh/widget.sh:7	call	Widget() { :; }
-sh/widget.sh:8	ref	for i in 1 2; do Widget; done
-sp ace/a b.go:1	ref	Widget spaced
-spec/widget_spec.rb:1	ref,test	describe Widget do
-spec/widget_spec.rb:2	ref,test	it { Widget.new }
-swift/Widget.swift:1 [s]	def	struct Widget { let s = #"Widget "#; let t = """
-swift/Widget.swift:5 [Widget] [in loop: for L5]	call	func f() { for _ in 0..<3 { _ = Widget() } }
-ts/view.tsx:1 [t]	ref	export const t = () => <div>don't Widget</div>;
-ts/view.tsx:2 [Widget]	def	function Widget() { return 1; }
-ts/widget.spec.ts:1	ref,test	import { Widget } from "./widget";
-ts/widget.spec.ts:2	call,test	describe("x", () => { it("y", () => new Widget()); });
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:3 [re]	ref	const re = /Widget"/g; const d = a / Widget / 2;
-ts/widget.ts:4 [in loop: for L4]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:5 [in loop: .map L5]	call	[1, 2].map(x => new Widget());
-web/__tests__/w.js:1	call,test	test("Widget", () => Widget());
-yml/ci.yaml:2 [jobs.Widget]	ref	Widget: "Widget"
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
-zig/widget.zig:1 [Widget]	def	const Widget = struct {};
-zig/widget.zig:4 [t]	ref	const t = @"Widget";
-zig/widget.zig:6 [run] [in loop: while L6]	ref	pub fn run() void { while (true) { _ = Widget{}; } }
+-- stdout 8851
+Rakefile:1                                                      ref        task :Widget do
+app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view   <%= Widget.label(w) %>
+app/views/w.vue:1                                               ref,view   <template><Widget/></template>
+app/views/w.vue:2                                               ref,view   <script>export default { Widget }</script>
+c/widget.c:2 [Widget]                                           def        struct Widget { int n; };
+c/widget.c:5 [Widget_run]                                       ref        void Widget_run(struct Widget *w) { while (1) { w->n++; } }
+cpp/widget.cpp:1 [Widget]                                       def        struct Widget {};
+cpp/widget.cpp:4 [in loop: for L4]                              ref        void f() { for (;;) { Widget w; } }
+cs/Widget.cs:1 [Widget]                                         def        class Widget {
+cs/Widget.cs:7 [in loop: foreach L7]                            ref        void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:4 [Widget]                                         def        type Widget struct{ N int }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:8 [Run]                                            ref        func (w *Widget) Run() string {
+go/widget.go:12 [Run] [in loop: for L11]                        ref        _ = Widget{N: i}
+go/widget.go:18 [Use]                                           ref        func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget_test.go:5 [TestWidget]                                ref,test   func TestWidget(t *testing.T) { _ = Widget{} }
+java/Widget.java:1 [Widget]                                     def        class Widget {
+java/Widget.java:5 [run] [in loop: for L5]                      call       void run() { for (int i=0;i<3;i++) { new Widget(); } }
+js/deep.js:1 [Widget]                                           def        const Widget = 1;
+js/widget.js:1 [Widget]                                         def        module.exports = function Widget() {}; // Widget
+kt/Widget.kt:1 [Widget]                                         def        class Widget { fun run() = "Widget ${Widget()}" }
+kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call       fun f() { listOf(1).forEach { Widget() } }
+lua/widget.lua:2                                                ref        local Widget = {}
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+misc/bytes.txt:1                                                ref        x Widget ˇ˛ bytes
+misc/bytes.txt:2                                                ref        Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1                                                  ref        Widget colon
+misc/crlf.go:1                                                  ref        Widget
+misc/crlf.go:2                                                  call       Widget (
+misc/crlf.go:3                                                  ref        foo Widget
+misc/notes.md:1                                                 ref        notes: Widget, "Widget", // Widget
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+php/widget.php:2 [Widget]                                       def        class Widget {}
+php/widget.php:7 [f] [in loop: foreach L7]                      call       #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/test_widget.py:1                                             ref,test   from widget import Widget
+py/test_widget.py:4 [test_it]                                   call,test  assert Widget()
+py/widget.py:1 [Widget]                                         def        class Widget:
+py/widget.py:5 [run] [in loop: for L4]                          call       Widget()
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:9 [make]                                           call       def make(): return Widget ()
+rb/photo.rb:2 [photos]                                          ref        def photos; Widget.photos; end
+rb/widget.rb:1 [Widget]                                         def        class Widget < ApplicationRecord
+rb/widget.rb:7 [run] [in loop: .each L6]                        ref        Widget.new(p)
+rs/widget.rs:2 [Widget]                                         def        pub struct Widget;
+rs/widget.rs:3 [Widget]                                         def        impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
+rs/widget.rs:4 [f]                                              ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:4 [f] [in loop: for L4]                            ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:6 [g]                                              ref        fn g() { let _ = b"Widget"; let _ = Widget; }
+scala/Widget.scala:1 [Widget]                                   def        object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
+scala/Widget.scala:3 [Widget]                                   ref        class Use { Widget.f }
+sh/widget.sh:3                                                  ref        echo "Widget" 'Widget' ${#Widget} $#
+sh/widget.sh:7                                                  call       Widget() { :; }
+sh/widget.sh:8                                                  ref        for i in 1 2; do Widget; done
+sp ace/a b.go:1                                                 ref        Widget spaced
+spec/widget_spec.rb:1                                           ref,test   describe Widget do
+spec/widget_spec.rb:2                                           ref,test   it { Widget.new }
+swift/Widget.swift:1 [s]                                        def        struct Widget { let s = #"Widget "#; let t = """
+swift/Widget.swift:5 [Widget] [in loop: for L5]                 call       func f() { for _ in 0..<3 { _ = Widget() } }
+ts/view.tsx:1 [t]                                               ref        export const t = () => <div>don't Widget</div>;
+ts/view.tsx:2 [Widget]                                          def        function Widget() { return 1; }
+ts/widget.spec.ts:1                                             ref,test   import { Widget } from "./widget";
+ts/widget.spec.ts:2                                             call,test  describe("x", () => { it("y", () => new Widget()); });
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:3 [re]                                             ref        const re = /Widget"/g; const d = a / Widget / 2;
+ts/widget.ts:4 [in loop: for L4]                                ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:4 [in loop: .forEach L4, 2 deep]                   ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:5 [in loop: .map L5]                               call       [1, 2].map(x => new Widget());
+web/__tests__/w.js:1                                            call,test  test("Widget", () => Widget());
+yml/ci.yaml:2 [jobs.Widget]                                     ref        Widget: "Widget"
+yml/ci.yaml:3 [jobs.x]                                          ref        x: don't Widget # Widget
+zig/widget.zig:1 [Widget]                                       def        const Widget = struct {};
+zig/widget.zig:4 [t]                                            ref        const t = @"Widget";
+zig/widget.zig:6 [run] [in loop: while L6]                      ref        pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 337
 
@@ -2288,86 +2288,86 @@ Widget: 7 code candidates ‚Äî 1 def, 3 call, 3 ref (2 in tests, 0 in views); fil
 === refs-synthetic.txt:81 @go refs ../py/widget.py:Widget
 -- exit 1
 0
--- stdout 6439
-Rakefile:1                                                      ref       task :Widget do
-app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view  <%= Widget.label(w) %>
-app/views/w.vue:1                                               ref,view  <template><Widget/></template>
-app/views/w.vue:2                                               ref,view  <script>export default { Widget }</script>
-c/widget.c:2 [Widget]                                           def       struct Widget { int n; };
-c/widget.c:5 [Widget_run]                                       ref       void Widget_run(struct Widget *w) { while (1) { w->n++; } }
-cpp/widget.cpp:1 [Widget]                                       def       struct Widget {};
-cpp/widget.cpp:4 [in loop: for L4]                              ref       void f() { for (;;) { Widget w; } }
-cs/Widget.cs:1 [Widget]                                         def       class Widget {
-cs/Widget.cs:7 [in loop: foreach L7]                            ref       void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:4 [Widget]                                         def       type Widget struct{ N int }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:8 [Run]                                            ref       func (w *Widget) Run() string {
-go/widget.go:12 [Run] [in loop: for L11]                        ref       _ = Widget{N: i}
-go/widget.go:18 [Use]                                           ref       func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget_test.go:5 [TestWidget]                                ref,test  func TestWidget(t *testing.T) { _ = Widget{} }
-java/Widget.java:1 [Widget]                                     def       class Widget {
-java/Widget.java:5 [run] [in loop: for L5]                      call      void run() { for (int i=0;i<3;i++) { new Widget(); } }
-js/deep.js:1 [Widget]                                           def       const Widget = 1;
-js/widget.js:1 [Widget]                                         def       module.exports = function Widget() {}; // Widget
-kt/Widget.kt:1 [Widget]                                         def       class Widget { fun run() = "Widget ${Widget()}" }
-kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call      fun f() { listOf(1).forEach { Widget() } }
-lua/widget.lua:2                                                ref       local Widget = {}
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-misc/bytes.txt:1                                                ref       x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-php/widget.php:2 [Widget]	def	class Widget {}
-php/widget.php:7 [f] [in loop: foreach L7]	call	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/test_widget.py:1	ref,test	from widget import Widget
-py/test_widget.py:4 [test_it]	call,test	assert Widget()
-py/widget.py:1 [Widget]	def	class Widget:
-py/widget.py:5 [run] [in loop: for L4]	call	Widget()
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:9 [make]	call	def make(): return Widget ()
-rb/photo.rb:2 [photos]	ref	def photos; Widget.photos; end
-rb/widget.rb:1 [Widget]	def	class Widget < ApplicationRecord
-rb/widget.rb:7 [run] [in loop: .each L6]	ref	Widget.new(p)
-rs/widget.rs:2 [Widget]	def	pub struct Widget;
-rs/widget.rs:3 [Widget]	def	impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-rs/widget.rs:4 [f]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:4 [f] [in loop: for L4]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:6 [g]	ref	fn g() { let _ = b"Widget"; let _ = Widget; }
-scala/Widget.scala:1 [Widget]	def	object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-scala/Widget.scala:3 [Widget]	ref	class Use { Widget.f }
-sh/widget.sh:3	ref	echo "Widget" 'Widget' ${#Widget} $#
-sh/widget.sh:7	call	Widget() { :; }
-sh/widget.sh:8	ref	for i in 1 2; do Widget; done
-sp ace/a b.go:1	ref	Widget spaced
-spec/widget_spec.rb:1	ref,test	describe Widget do
-spec/widget_spec.rb:2	ref,test	it { Widget.new }
-swift/Widget.swift:1 [s]	def	struct Widget { let s = #"Widget "#; let t = """
-swift/Widget.swift:5 [Widget] [in loop: for L5]	call	func f() { for _ in 0..<3 { _ = Widget() } }
-ts/view.tsx:1 [t]	ref	export const t = () => <div>don't Widget</div>;
-ts/view.tsx:2 [Widget]	def	function Widget() { return 1; }
-ts/widget.spec.ts:1	ref,test	import { Widget } from "./widget";
-ts/widget.spec.ts:2	call,test	describe("x", () => { it("y", () => new Widget()); });
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:3 [re]	ref	const re = /Widget"/g; const d = a / Widget / 2;
-ts/widget.ts:4 [in loop: for L4]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:5 [in loop: .map L5]	call	[1, 2].map(x => new Widget());
-web/__tests__/w.js:1	call,test	test("Widget", () => Widget());
-yml/ci.yaml:2 [jobs.Widget]	ref	Widget: "Widget"
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
-zig/widget.zig:1 [Widget]	def	const Widget = struct {};
-zig/widget.zig:4 [t]	ref	const t = @"Widget";
-zig/widget.zig:6 [run] [in loop: while L6]	ref	pub fn run() void { while (true) { _ = Widget{}; } }
+-- stdout 8851
+Rakefile:1                                                      ref        task :Widget do
+app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view   <%= Widget.label(w) %>
+app/views/w.vue:1                                               ref,view   <template><Widget/></template>
+app/views/w.vue:2                                               ref,view   <script>export default { Widget }</script>
+c/widget.c:2 [Widget]                                           def        struct Widget { int n; };
+c/widget.c:5 [Widget_run]                                       ref        void Widget_run(struct Widget *w) { while (1) { w->n++; } }
+cpp/widget.cpp:1 [Widget]                                       def        struct Widget {};
+cpp/widget.cpp:4 [in loop: for L4]                              ref        void f() { for (;;) { Widget w; } }
+cs/Widget.cs:1 [Widget]                                         def        class Widget {
+cs/Widget.cs:7 [in loop: foreach L7]                            ref        void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:4 [Widget]                                         def        type Widget struct{ N int }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:8 [Run]                                            ref        func (w *Widget) Run() string {
+go/widget.go:12 [Run] [in loop: for L11]                        ref        _ = Widget{N: i}
+go/widget.go:18 [Use]                                           ref        func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget_test.go:5 [TestWidget]                                ref,test   func TestWidget(t *testing.T) { _ = Widget{} }
+java/Widget.java:1 [Widget]                                     def        class Widget {
+java/Widget.java:5 [run] [in loop: for L5]                      call       void run() { for (int i=0;i<3;i++) { new Widget(); } }
+js/deep.js:1 [Widget]                                           def        const Widget = 1;
+js/widget.js:1 [Widget]                                         def        module.exports = function Widget() {}; // Widget
+kt/Widget.kt:1 [Widget]                                         def        class Widget { fun run() = "Widget ${Widget()}" }
+kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call       fun f() { listOf(1).forEach { Widget() } }
+lua/widget.lua:2                                                ref        local Widget = {}
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+misc/bytes.txt:1                                                ref        x Widget ˇ˛ bytes
+misc/bytes.txt:2                                                ref        Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1                                                  ref        Widget colon
+misc/crlf.go:1                                                  ref        Widget
+misc/crlf.go:2                                                  call       Widget (
+misc/crlf.go:3                                                  ref        foo Widget
+misc/notes.md:1                                                 ref        notes: Widget, "Widget", // Widget
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+php/widget.php:2 [Widget]                                       def        class Widget {}
+php/widget.php:7 [f] [in loop: foreach L7]                      call       #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/test_widget.py:1                                             ref,test   from widget import Widget
+py/test_widget.py:4 [test_it]                                   call,test  assert Widget()
+py/widget.py:1 [Widget]                                         def        class Widget:
+py/widget.py:5 [run] [in loop: for L4]                          call       Widget()
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:9 [make]                                           call       def make(): return Widget ()
+rb/photo.rb:2 [photos]                                          ref        def photos; Widget.photos; end
+rb/widget.rb:1 [Widget]                                         def        class Widget < ApplicationRecord
+rb/widget.rb:7 [run] [in loop: .each L6]                        ref        Widget.new(p)
+rs/widget.rs:2 [Widget]                                         def        pub struct Widget;
+rs/widget.rs:3 [Widget]                                         def        impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
+rs/widget.rs:4 [f]                                              ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:4 [f] [in loop: for L4]                            ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:6 [g]                                              ref        fn g() { let _ = b"Widget"; let _ = Widget; }
+scala/Widget.scala:1 [Widget]                                   def        object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
+scala/Widget.scala:3 [Widget]                                   ref        class Use { Widget.f }
+sh/widget.sh:3                                                  ref        echo "Widget" 'Widget' ${#Widget} $#
+sh/widget.sh:7                                                  call       Widget() { :; }
+sh/widget.sh:8                                                  ref        for i in 1 2; do Widget; done
+sp ace/a b.go:1                                                 ref        Widget spaced
+spec/widget_spec.rb:1                                           ref,test   describe Widget do
+spec/widget_spec.rb:2                                           ref,test   it { Widget.new }
+swift/Widget.swift:1 [s]                                        def        struct Widget { let s = #"Widget "#; let t = """
+swift/Widget.swift:5 [Widget] [in loop: for L5]                 call       func f() { for _ in 0..<3 { _ = Widget() } }
+ts/view.tsx:1 [t]                                               ref        export const t = () => <div>don't Widget</div>;
+ts/view.tsx:2 [Widget]                                          def        function Widget() { return 1; }
+ts/widget.spec.ts:1                                             ref,test   import { Widget } from "./widget";
+ts/widget.spec.ts:2                                             call,test  describe("x", () => { it("y", () => new Widget()); });
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:3 [re]                                             ref        const re = /Widget"/g; const d = a / Widget / 2;
+ts/widget.ts:4 [in loop: for L4]                                ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:4 [in loop: .forEach L4, 2 deep]                   ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:5 [in loop: .map L5]                               call       [1, 2].map(x => new Widget());
+web/__tests__/w.js:1                                            call,test  test("Widget", () => Widget());
+yml/ci.yaml:2 [jobs.Widget]                                     ref        Widget: "Widget"
+yml/ci.yaml:3 [jobs.x]                                          ref        x: don't Widget # Widget
+zig/widget.zig:1 [Widget]                                       def        const Widget = struct {};
+zig/widget.zig:4 [t]                                            ref        const t = @"Widget";
+zig/widget.zig:6 [run] [in loop: while L6]                      ref        pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 337
 
@@ -2521,88 +2521,88 @@ Widget: 9 code candidates ‚Äî 3 def, 2 call, 4 ref (2 in tests, 0 in views); fil
 === refs-synthetic.txt:100 refs Widget
 -- exit 1
 0
--- stdout 6581
-Rakefile:1                                                      ref       task :Widget do
-app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view  <%= Widget.label(w) %>
-app/views/w.vue:1                                               ref,view  <template><Widget/></template>
-app/views/w.vue:2                                               ref,view  <script>export default { Widget }</script>
-c/widget.c:2 [Widget]                                           def       struct Widget { int n; };
-c/widget.c:5 [Widget_run]                                       ref       void Widget_run(struct Widget *w) { while (1) { w->n++; } }
-cpp/widget.cpp:1 [Widget]                                       def       struct Widget {};
-cpp/widget.cpp:4 [in loop: for L4]                              ref       void f() { for (;;) { Widget w; } }
-cs/Widget.cs:1 [Widget]                                         def       class Widget {
-cs/Widget.cs:7 [in loop: foreach L7]                            ref       void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:4 [Widget]                                         def       type Widget struct{ N int }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:8 [Run]                                            ref       func (w *Widget) Run() string {
-go/widget.go:12 [Run] [in loop: for L11]                        ref       _ = Widget{N: i}
-go/widget.go:18 [Use]                                           ref       func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget_test.go:5 [TestWidget]                                ref,test  func TestWidget(t *testing.T) { _ = Widget{} }
-java/Widget.java:1 [Widget]                                     def       class Widget {
-java/Widget.java:5 [run] [in loop: for L5]                      call      void run() { for (int i=0;i<3;i++) { new Widget(); } }
-js/deep.js:1 [Widget]                                           def       const Widget = 1;
-js/widget.js:1 [Widget]                                         def       module.exports = function Widget() {}; // Widget
-kt/Widget.kt:1 [Widget]                                         def       class Widget { fun run() = "Widget ${Widget()}" }
-kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call      fun f() { listOf(1).forEach { Widget() } }
-lua/widget.lua:2                                                ref       local Widget = {}
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-misc/bytes.txt:1                                                ref       x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-php/widget.php:2 [Widget]	def	class Widget {}
-php/widget.php:7 [f] [in loop: foreach L7]	call	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/new_one.py:2 [Widget]	def	def Widget(self): return Widget  # Widget
-py/new_one.py:2 [Widget]	def	def Widget(self): return Widget  # Widget
-py/test_widget.py:1	ref,test	from widget import Widget
-py/test_widget.py:4 [test_it]	call,test	assert Widget()
-py/widget.py:1 [Widget]	def	class Widget:
-py/widget.py:5 [run] [in loop: for L4]	call	Widget()
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:9 [make]	call	def make(): return Widget ()
-rb/photo.rb:2 [photos]	ref	def photos; Widget.photos; end
-rb/widget.rb:1 [Widget]	def	class Widget < ApplicationRecord
-rb/widget.rb:7 [run] [in loop: .each L6]	ref	Widget.new(p)
-rs/widget.rs:2 [Widget]	def	pub struct Widget;
-rs/widget.rs:3 [Widget]	def	impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-rs/widget.rs:4 [f]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:4 [f] [in loop: for L4]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:6 [g]	ref	fn g() { let _ = b"Widget"; let _ = Widget; }
-scala/Widget.scala:1 [Widget]	def	object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-scala/Widget.scala:3 [Widget]	ref	class Use { Widget.f }
-sh/widget.sh:3	ref	echo "Widget" 'Widget' ${#Widget} $#
-sh/widget.sh:7	call	Widget() { :; }
-sh/widget.sh:8	ref	for i in 1 2; do Widget; done
-sp ace/a b.go:1	ref	Widget spaced
-spec/widget_spec.rb:1	ref,test	describe Widget do
-spec/widget_spec.rb:2	ref,test	it { Widget.new }
-swift/Widget.swift:1 [s]	def	struct Widget { let s = #"Widget "#; let t = """
-swift/Widget.swift:5 [Widget] [in loop: for L5]	call	func f() { for _ in 0..<3 { _ = Widget() } }
-ts/view.tsx:1 [t]	ref	export const t = () => <div>don't Widget</div>;
-ts/view.tsx:2 [Widget]	def	function Widget() { return 1; }
-ts/widget.spec.ts:1	ref,test	import { Widget } from "./widget";
-ts/widget.spec.ts:2	call,test	describe("x", () => { it("y", () => new Widget()); });
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:3 [re]	ref	const re = /Widget"/g; const d = a / Widget / 2;
-ts/widget.ts:4 [in loop: for L4]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:5 [in loop: .map L5]	call	[1, 2].map(x => new Widget());
-web/__tests__/w.js:1	call,test	test("Widget", () => Widget());
-yml/ci.yaml:2 [jobs.Widget]	ref	Widget: "Widget"
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
-zig/widget.zig:1 [Widget]	def	const Widget = struct {};
-zig/widget.zig:4 [t]	ref	const t = @"Widget";
-zig/widget.zig:6 [run] [in loop: while L6]	ref	pub fn run() void { while (true) { _ = Widget{}; } }
+-- stdout 9085
+Rakefile:1                                                      ref        task :Widget do
+app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view   <%= Widget.label(w) %>
+app/views/w.vue:1                                               ref,view   <template><Widget/></template>
+app/views/w.vue:2                                               ref,view   <script>export default { Widget }</script>
+c/widget.c:2 [Widget]                                           def        struct Widget { int n; };
+c/widget.c:5 [Widget_run]                                       ref        void Widget_run(struct Widget *w) { while (1) { w->n++; } }
+cpp/widget.cpp:1 [Widget]                                       def        struct Widget {};
+cpp/widget.cpp:4 [in loop: for L4]                              ref        void f() { for (;;) { Widget w; } }
+cs/Widget.cs:1 [Widget]                                         def        class Widget {
+cs/Widget.cs:7 [in loop: foreach L7]                            ref        void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:4 [Widget]                                         def        type Widget struct{ N int }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:8 [Run]                                            ref        func (w *Widget) Run() string {
+go/widget.go:12 [Run] [in loop: for L11]                        ref        _ = Widget{N: i}
+go/widget.go:18 [Use]                                           ref        func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget_test.go:5 [TestWidget]                                ref,test   func TestWidget(t *testing.T) { _ = Widget{} }
+java/Widget.java:1 [Widget]                                     def        class Widget {
+java/Widget.java:5 [run] [in loop: for L5]                      call       void run() { for (int i=0;i<3;i++) { new Widget(); } }
+js/deep.js:1 [Widget]                                           def        const Widget = 1;
+js/widget.js:1 [Widget]                                         def        module.exports = function Widget() {}; // Widget
+kt/Widget.kt:1 [Widget]                                         def        class Widget { fun run() = "Widget ${Widget()}" }
+kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call       fun f() { listOf(1).forEach { Widget() } }
+lua/widget.lua:2                                                ref        local Widget = {}
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+misc/bytes.txt:1                                                ref        x Widget ˇ˛ bytes
+misc/bytes.txt:2                                                ref        Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1                                                  ref        Widget colon
+misc/crlf.go:1                                                  ref        Widget
+misc/crlf.go:2                                                  call       Widget (
+misc/crlf.go:3                                                  ref        foo Widget
+misc/notes.md:1                                                 ref        notes: Widget, "Widget", // Widget
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+php/widget.php:2 [Widget]                                       def        class Widget {}
+php/widget.php:7 [f] [in loop: foreach L7]                      call       #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/new_one.py:2 [Widget]                                        def        def Widget(self): return Widget  # Widget
+py/new_one.py:2 [Widget]                                        def        def Widget(self): return Widget  # Widget
+py/test_widget.py:1                                             ref,test   from widget import Widget
+py/test_widget.py:4 [test_it]                                   call,test  assert Widget()
+py/widget.py:1 [Widget]                                         def        class Widget:
+py/widget.py:5 [run] [in loop: for L4]                          call       Widget()
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:9 [make]                                           call       def make(): return Widget ()
+rb/photo.rb:2 [photos]                                          ref        def photos; Widget.photos; end
+rb/widget.rb:1 [Widget]                                         def        class Widget < ApplicationRecord
+rb/widget.rb:7 [run] [in loop: .each L6]                        ref        Widget.new(p)
+rs/widget.rs:2 [Widget]                                         def        pub struct Widget;
+rs/widget.rs:3 [Widget]                                         def        impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
+rs/widget.rs:4 [f]                                              ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:4 [f] [in loop: for L4]                            ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:6 [g]                                              ref        fn g() { let _ = b"Widget"; let _ = Widget; }
+scala/Widget.scala:1 [Widget]                                   def        object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
+scala/Widget.scala:3 [Widget]                                   ref        class Use { Widget.f }
+sh/widget.sh:3                                                  ref        echo "Widget" 'Widget' ${#Widget} $#
+sh/widget.sh:7                                                  call       Widget() { :; }
+sh/widget.sh:8                                                  ref        for i in 1 2; do Widget; done
+sp ace/a b.go:1                                                 ref        Widget spaced
+spec/widget_spec.rb:1                                           ref,test   describe Widget do
+spec/widget_spec.rb:2                                           ref,test   it { Widget.new }
+swift/Widget.swift:1 [s]                                        def        struct Widget { let s = #"Widget "#; let t = """
+swift/Widget.swift:5 [Widget] [in loop: for L5]                 call       func f() { for _ in 0..<3 { _ = Widget() } }
+ts/view.tsx:1 [t]                                               ref        export const t = () => <div>don't Widget</div>;
+ts/view.tsx:2 [Widget]                                          def        function Widget() { return 1; }
+ts/widget.spec.ts:1                                             ref,test   import { Widget } from "./widget";
+ts/widget.spec.ts:2                                             call,test  describe("x", () => { it("y", () => new Widget()); });
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:3 [re]                                             ref        const re = /Widget"/g; const d = a / Widget / 2;
+ts/widget.ts:4 [in loop: for L4]                                ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:4 [in loop: .forEach L4, 2 deep]                   ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:5 [in loop: .map L5]                               call       [1, 2].map(x => new Widget());
+web/__tests__/w.js:1                                            call,test  test("Widget", () => Widget());
+yml/ci.yaml:2 [jobs.Widget]                                     ref        Widget: "Widget"
+yml/ci.yaml:3 [jobs.x]                                          ref        x: don't Widget # Widget
+zig/widget.zig:1 [Widget]                                       def        const Widget = struct {};
+zig/widget.zig:4 [t]                                            ref        const t = @"Widget";
+zig/widget.zig:6 [run] [in loop: while L6]                      ref        pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 180
 
@@ -2634,16 +2634,16 @@ NewOne: 1 code candidates ‚Äî 1 def, 0 call, 0 ref (0 in tests, 0 in views); fil
 === refs-synthetic.txt:104 refs Widget --in misc
 -- exit 1
 0
--- stdout 338
-misc/bytes.txt:1  ref  x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
+-- stdout 379
+misc/bytes.txt:1  ref   x Widget ˇ˛ bytes
+misc/bytes.txt:2  ref   Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1    ref   Widget colon
+misc/crlf.go:1    ref   Widget
+misc/crlf.go:2    call  Widget (
+misc/crlf.go:3    ref   foo Widget
+misc/notes.md:1   ref   notes: Widget, "Widget", // Widget
+misc/tabs.txt:1   ref   Widget  Widget    tabs
+misc/tabs.txt:1   ref   Widget  Widget    tabs
 
 -- stderr 126
 
@@ -2653,88 +2653,88 @@ Widget: 9 code candidates ‚Äî 0 def, 1 call, 8 ref (0 in tests, 0 in views); fil
 === refs-synthetic.txt:105 refs Widget
 -- exit 1
 0
--- stdout 6581
-Rakefile:1                                                      ref       task :Widget do
-app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view  <%= Widget.label(w) %>
-app/views/w.vue:1                                               ref,view  <template><Widget/></template>
-app/views/w.vue:2                                               ref,view  <script>export default { Widget }</script>
-c/widget.c:2 [Widget]                                           def       struct Widget { int n; };
-c/widget.c:5 [Widget_run]                                       ref       void Widget_run(struct Widget *w) { while (1) { w->n++; } }
-cpp/widget.cpp:1 [Widget]                                       def       struct Widget {};
-cpp/widget.cpp:4 [in loop: for L4]                              ref       void f() { for (;;) { Widget w; } }
-cs/Widget.cs:1 [Widget]                                         def       class Widget {
-cs/Widget.cs:7 [in loop: foreach L7]                            ref       void Run() { foreach (var x in xs) { Widget.Run(); } }
-go/widget.go:4 [Widget]                                         def       type Widget struct{ N int }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:6 [NewWidget]                                      ref       func NewWidget() *Widget { return &Widget{} }
-go/widget.go:8 [Run]                                            ref       func (w *Widget) Run() string {
-go/widget.go:12 [Run] [in loop: for L11]                        ref       _ = Widget{N: i}
-go/widget.go:18 [Use]                                           ref       func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
-go/widget_test.go:5 [TestWidget]                                ref,test  func TestWidget(t *testing.T) { _ = Widget{} }
-java/Widget.java:1 [Widget]                                     def       class Widget {
-java/Widget.java:5 [run] [in loop: for L5]                      call      void run() { for (int i=0;i<3;i++) { new Widget(); } }
-js/deep.js:1 [Widget]                                           def       const Widget = 1;
-js/widget.js:1 [Widget]                                         def       module.exports = function Widget() {}; // Widget
-kt/Widget.kt:1 [Widget]                                         def       class Widget { fun run() = "Widget ${Widget()}" }
-kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call      fun f() { listOf(1).forEach { Widget() } }
-lua/widget.lua:2                                                ref       local Widget = {}
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-lua/widget.lua:5 [run]                                          ref       function Widget.run() for i=1,3 do Widget.run() end end
-misc/bytes.txt:1                                                ref       x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-php/widget.php:2 [Widget]	def	class Widget {}
-php/widget.php:7 [f] [in loop: foreach L7]	call	#[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
-py/new_one.py:2 [Widget]	def	def Widget(self): return Widget  # Widget
-py/new_one.py:2 [Widget]	def	def Widget(self): return Widget  # Widget
-py/test_widget.py:1	ref,test	from widget import Widget
-py/test_widget.py:4 [test_it]	call,test	assert Widget()
-py/widget.py:1 [Widget]	def	class Widget:
-py/widget.py:5 [run] [in loop: for L4]	call	Widget()
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:6 [run]	ref	return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
-py/widget.py:9 [make]	call	def make(): return Widget ()
-rb/photo.rb:2 [photos]	ref	def photos; Widget.photos; end
-rb/widget.rb:1 [Widget]	def	class Widget < ApplicationRecord
-rb/widget.rb:7 [run] [in loop: .each L6]	ref	Widget.new(p)
-rs/widget.rs:2 [Widget]	def	pub struct Widget;
-rs/widget.rs:3 [Widget]	def	impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
-rs/widget.rs:4 [f]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:4 [f] [in loop: for L4]	ref	fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
-rs/widget.rs:6 [g]	ref	fn g() { let _ = b"Widget"; let _ = Widget; }
-scala/Widget.scala:1 [Widget]	def	object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
-scala/Widget.scala:3 [Widget]	ref	class Use { Widget.f }
-sh/widget.sh:3	ref	echo "Widget" 'Widget' ${#Widget} $#
-sh/widget.sh:7	call	Widget() { :; }
-sh/widget.sh:8	ref	for i in 1 2; do Widget; done
-sp ace/a b.go:1	ref	Widget spaced
-spec/widget_spec.rb:1	ref,test	describe Widget do
-spec/widget_spec.rb:2	ref,test	it { Widget.new }
-swift/Widget.swift:1 [s]	def	struct Widget { let s = #"Widget "#; let t = """
-swift/Widget.swift:5 [Widget] [in loop: for L5]	call	func f() { for _ in 0..<3 { _ = Widget() } }
-ts/view.tsx:1 [t]	ref	export const t = () => <div>don't Widget</div>;
-ts/view.tsx:2 [Widget]	def	function Widget() { return 1; }
-ts/widget.spec.ts:1	ref,test	import { Widget } from "./widget";
-ts/widget.spec.ts:2	call,test	describe("x", () => { it("y", () => new Widget()); });
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:1 [Widget]	def	export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
-ts/widget.ts:3 [re]	ref	const re = /Widget"/g; const d = a / Widget / 2;
-ts/widget.ts:4 [in loop: for L4]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:4 [in loop: .forEach L4, 2 deep]	ref	for (const w of [Widget]) { w.forEach(() => Widget); }
-ts/widget.ts:5 [in loop: .map L5]	call	[1, 2].map(x => new Widget());
-web/__tests__/w.js:1	call,test	test("Widget", () => Widget());
-yml/ci.yaml:2 [jobs.Widget]	ref	Widget: "Widget"
-yml/ci.yaml:3 [jobs.x]	ref	x: don't Widget # Widget
-zig/widget.zig:1 [Widget]	def	const Widget = struct {};
-zig/widget.zig:4 [t]	ref	const t = @"Widget";
-zig/widget.zig:6 [run] [in loop: while L6]	ref	pub fn run() void { while (true) { _ = Widget{}; } }
+-- stdout 9085
+Rakefile:1                                                      ref        task :Widget do
+app/views/index.html.erb:2 [@widgets.each] [in loop: .each L1]  ref,view   <%= Widget.label(w) %>
+app/views/w.vue:1                                               ref,view   <template><Widget/></template>
+app/views/w.vue:2                                               ref,view   <script>export default { Widget }</script>
+c/widget.c:2 [Widget]                                           def        struct Widget { int n; };
+c/widget.c:5 [Widget_run]                                       ref        void Widget_run(struct Widget *w) { while (1) { w->n++; } }
+cpp/widget.cpp:1 [Widget]                                       def        struct Widget {};
+cpp/widget.cpp:4 [in loop: for L4]                              ref        void f() { for (;;) { Widget w; } }
+cs/Widget.cs:1 [Widget]                                         def        class Widget {
+cs/Widget.cs:7 [in loop: foreach L7]                            ref        void Run() { foreach (var x in xs) { Widget.Run(); } }
+go/widget.go:4 [Widget]                                         def        type Widget struct{ N int }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:6 [NewWidget]                                      ref        func NewWidget() *Widget { return &Widget{} }
+go/widget.go:8 [Run]                                            ref        func (w *Widget) Run() string {
+go/widget.go:12 [Run] [in loop: for L11]                        ref        _ = Widget{N: i}
+go/widget.go:18 [Use]                                           ref        func Use() { x := NewWidget(); x.Run(); _ = Widget /* Widget */ {} }
+go/widget_test.go:5 [TestWidget]                                ref,test   func TestWidget(t *testing.T) { _ = Widget{} }
+java/Widget.java:1 [Widget]                                     def        class Widget {
+java/Widget.java:5 [run] [in loop: for L5]                      call       void run() { for (int i=0;i<3;i++) { new Widget(); } }
+js/deep.js:1 [Widget]                                           def        const Widget = 1;
+js/widget.js:1 [Widget]                                         def        module.exports = function Widget() {}; // Widget
+kt/Widget.kt:1 [Widget]                                         def        class Widget { fun run() = "Widget ${Widget()}" }
+kt/Widget.kt:3 [f] [in loop: .forEach L3]                       call       fun f() { listOf(1).forEach { Widget() } }
+lua/widget.lua:2                                                ref        local Widget = {}
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+lua/widget.lua:5 [run]                                          ref        function Widget.run() for i=1,3 do Widget.run() end end
+misc/bytes.txt:1                                                ref        x Widget ˇ˛ bytes
+misc/bytes.txt:2                                                ref        Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1                                                  ref        Widget colon
+misc/crlf.go:1                                                  ref        Widget
+misc/crlf.go:2                                                  call       Widget (
+misc/crlf.go:3                                                  ref        foo Widget
+misc/notes.md:1                                                 ref        notes: Widget, "Widget", // Widget
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+misc/tabs.txt:1                                                 ref        Widget  Widget    tabs
+php/widget.php:2 [Widget]                                       def        class Widget {}
+php/widget.php:7 [f] [in loop: foreach L7]                      call       #[Attr] function f() { foreach ($xs as $x) { new Widget(); } }
+py/new_one.py:2 [Widget]                                        def        def Widget(self): return Widget  # Widget
+py/new_one.py:2 [Widget]                                        def        def Widget(self): return Widget  # Widget
+py/test_widget.py:1                                             ref,test   from widget import Widget
+py/test_widget.py:4 [test_it]                                   call,test  assert Widget()
+py/widget.py:1 [Widget]                                         def        class Widget:
+py/widget.py:5 [run] [in loop: for L4]                          call       Widget()
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:6 [run]                                            ref        return f"{Widget!r} and {Widget:>{width}} Widget" + 'Widget' + r'Widget'
+py/widget.py:9 [make]                                           call       def make(): return Widget ()
+rb/photo.rb:2 [photos]                                          ref        def photos; Widget.photos; end
+rb/widget.rb:1 [Widget]                                         def        class Widget < ApplicationRecord
+rb/widget.rb:7 [run] [in loop: .each L6]                        ref        Widget.new(p)
+rs/widget.rs:2 [Widget]                                         def        pub struct Widget;
+rs/widget.rs:3 [Widget]                                         def        impl Widget { pub fn run(&self) -> &'static str { r#"Widget "# } }
+rs/widget.rs:4 [f]                                              ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:4 [f] [in loop: for L4]                            ref        fn f<'a>(w: &'a Widget) -> char { for _ in 0..3 { Widget::run(w); } 'W' }
+rs/widget.rs:6 [g]                                              ref        fn g() { let _ = b"Widget"; let _ = Widget; }
+scala/Widget.scala:1 [Widget]                                   def        object Widget { val s = """Widget"""; def f = 'sym; val c = 'W' }
+scala/Widget.scala:3 [Widget]                                   ref        class Use { Widget.f }
+sh/widget.sh:3                                                  ref        echo "Widget" 'Widget' ${#Widget} $#
+sh/widget.sh:7                                                  call       Widget() { :; }
+sh/widget.sh:8                                                  ref        for i in 1 2; do Widget; done
+sp ace/a b.go:1                                                 ref        Widget spaced
+spec/widget_spec.rb:1                                           ref,test   describe Widget do
+spec/widget_spec.rb:2                                           ref,test   it { Widget.new }
+swift/Widget.swift:1 [s]                                        def        struct Widget { let s = #"Widget "#; let t = """
+swift/Widget.swift:5 [Widget] [in loop: for L5]                 call       func f() { for _ in 0..<3 { _ = Widget() } }
+ts/view.tsx:1 [t]                                               ref        export const t = () => <div>don't Widget</div>;
+ts/view.tsx:2 [Widget]                                          def        function Widget() { return 1; }
+ts/widget.spec.ts:1                                             ref,test   import { Widget } from "./widget";
+ts/widget.spec.ts:2                                             call,test  describe("x", () => { it("y", () => new Widget()); });
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:1 [Widget]                                         def        export class Widget { run() { return `Widget ${new Widget()} ${`Widget ${Widget}`}`; } }
+ts/widget.ts:3 [re]                                             ref        const re = /Widget"/g; const d = a / Widget / 2;
+ts/widget.ts:4 [in loop: for L4]                                ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:4 [in loop: .forEach L4, 2 deep]                   ref        for (const w of [Widget]) { w.forEach(() => Widget); }
+ts/widget.ts:5 [in loop: .map L5]                               call       [1, 2].map(x => new Widget());
+web/__tests__/w.js:1                                            call,test  test("Widget", () => Widget());
+yml/ci.yaml:2 [jobs.Widget]                                     ref        Widget: "Widget"
+yml/ci.yaml:3 [jobs.x]                                          ref        x: don't Widget # Widget
+zig/widget.zig:1 [Widget]                                       def        const Widget = struct {};
+zig/widget.zig:4 [t]                                            ref        const t = @"Widget";
+zig/widget.zig:6 [run] [in loop: while L6]                      ref        pub fn run() void { while (true) { _ = Widget{}; } }
 
 -- stderr 180
 
@@ -2745,16 +2745,16 @@ Widget: 81 code candidates ‚Äî 22 def, 12 call, 47 ref (8 in tests, 3 in views);
 === refs-synthetic.txt:108 refs Widget --in misc
 -- exit 1
 0
--- stdout 338
-misc/bytes.txt:1  ref  x Widget ˇ˛ bytes
-misc/bytes.txt:2	ref	Widget ‚Ä® sep <a>&</a>
-misc/c:d.txt:1	ref	Widget colon
-misc/crlf.go:1	ref	Widget
-misc/crlf.go:2	call	Widget (
-misc/crlf.go:3	ref	foo Widget
-misc/notes.md:1	ref	notes: Widget, "Widget", // Widget
-misc/tabs.txt:1	ref	Widget	Widget		tabs
-misc/tabs.txt:1	ref	Widget	Widget		tabs
+-- stdout 379
+misc/bytes.txt:1  ref   x Widget ˇ˛ bytes
+misc/bytes.txt:2  ref   Widget ‚Ä® sep <a>&</a>
+misc/c:d.txt:1    ref   Widget colon
+misc/crlf.go:1    ref   Widget
+misc/crlf.go:2    call  Widget (
+misc/crlf.go:3    ref   foo Widget
+misc/notes.md:1   ref   notes: Widget, "Widget", // Widget
+misc/tabs.txt:1   ref   Widget  Widget    tabs
+misc/tabs.txt:1   ref   Widget  Widget    tabs
 
 -- stderr 126
 
@@ -2766,8 +2766,8 @@ Widget: 9 code candidates ‚Äî 0 def, 1 call, 8 ref (0 in tests, 0 in views); fil
 1
 -- stdout 0
 
--- stderr 43
-rnav refs: open $CORPUS: permission denied
+-- stderr 57
+rnav refs: open $CORPUS: Permission denied (os error 13)
 
 
 === refs-synthetic.txt:112 refs Widget --json
@@ -2775,8 +2775,8 @@ rnav refs: open $CORPUS: permission denied
 1
 -- stdout 0
 
--- stderr 43
-rnav refs: open $CORPUS: permission denied
+-- stderr 57
+rnav refs: open $CORPUS: Permission denied (os error 13)
 
 
 === refs-synthetic.txt:113 refs go/widget.go:Widget
@@ -2784,8 +2784,8 @@ rnav refs: open $CORPUS: permission denied
 1
 -- stdout 0
 
--- stderr 43
-rnav refs: open $CORPUS: permission denied
+-- stderr 57
+rnav refs: open $CORPUS: Permission denied (os error 13)
 
 
 === refs-synthetic.txt:115 refs Widget --in go
@@ -3033,8 +3033,8 @@ odd/plain.go
 === bytepaths.txt:20 files 'odd/**/*.go' --json
 -- exit 1
 0
--- stdout 142
-{"files":["go/widget.go","go/widget_test.go","misc/crlf.go","odd/plain.go","sp ace/a b.go"],"mode":"glob","pattern":"odd/**/*.go","schema":1}
+-- stdout 76
+{"files":["odd/plain.go"],"mode":"glob","pattern":"odd/**/*.go","schema":1}
 
 -- stderr 0
 
@@ -3071,9 +3071,9 @@ py/widget.py
 0
 -- stdout 0
 
--- stderr 40
+-- stderr 34
 
-0 files (glob: "odd/**/\U0010ffff.py")
+0 files (glob: "odd/**/Ùèøø.py")
 
 
 === bytepaths.txt:24 files $'zz\xffodd'
@@ -3210,9 +3210,9 @@ odd/ignplain.txt:1-3
 === bytepaths.txt:33 orient ZzOdd
 -- exit 1
 0
--- stdout 133
-function  ZzOdd        ../../../../../../..$CORPUS/odd/plain.go:4
-function  ZzOddCaller  ../../../../../../..$CORPUS/odd/plain.go:11
+-- stdout 77
+function  ZzOdd        odd/plain.go:4
+function  ZzOddCaller  odd/plain.go:11
 
 -- stderr 11
 
@@ -3222,9 +3222,9 @@ function  ZzOddCaller  ../../../../../../..$CORPUS/odd/plain.go:11
 === bytepaths.txt:34 orient ZzOdd --ballot
 -- exit 1
 0
--- stdout 143
-[0]  function  ZzOdd        ../../../../../../..$CORPUS/odd/plain.go:4
-[1]  function  ZzOddCaller  ../../../../../../..$CORPUS/odd/plain.go:11
+-- stdout 87
+[0]  function  ZzOdd        odd/plain.go:4
+[1]  function  ZzOddCaller  odd/plain.go:11
 
 -- stderr 11
 
@@ -3243,11 +3243,13 @@ ZzOddCaller
 === bytepaths.txt:36 orient --glob 'odd/**'
 -- exit 1
 0
--- stdout 0
+-- stdout 77
+function  ZzOdd        odd/plain.go:4
+function  ZzOddCaller  odd/plain.go:11
 
 -- stderr 11
 
-0 symbols
+2 symbols
 
 
 === bytepaths.txt:37 orient --glob $'odd/caf\xff*'
@@ -3263,11 +3265,13 @@ ZzOddCaller
 === bytepaths.txt:38 orient --in odd
 -- exit 1
 0
--- stdout 0
+-- stdout 77
+function  ZzOdd        odd/plain.go:4
+function  ZzOddCaller  odd/plain.go:11
 
 -- stderr 11
 
-0 symbols
+2 symbols
 
 
 === bytepaths.txt:39 orient --in $'odd/d\xffir'
@@ -3283,11 +3287,13 @@ ZzOddCaller
 === bytepaths.txt:40 orient ZzOdd --kind function --in odd
 -- exit 1
 0
--- stdout 0
+-- stdout 77
+function  ZzOdd        odd/plain.go:4
+function  ZzOddCaller  odd/plain.go:11
 
 -- stderr 11
 
-0 symbols
+2 symbols
 
 
 === bytepaths.txt:41 orient --address ZzOddCaller
@@ -3313,8 +3319,8 @@ rnav orient --address: no symbol "odd/caf\xff.go:ZzOdd"
 2
 -- stdout 0
 
--- stderr 62
-rnav orient: --grep: error parsing regexp: invalid UTF-8: `ˇ`
+-- stderr 56
+rnav orient: --grep: invalid UTF-8 at byte 2 in pattern
 
 
 === bytepaths.txt:44 orient --lang ruby --in odd
@@ -3330,8 +3336,8 @@ rnav orient: --grep: error parsing regexp: invalid UTF-8: `ˇ`
 === bytepaths.txt:45 focus ZzOdd
 -- exit 1
 0
--- stdout 156
-../../../../../../..$CORPUS/odd/plain.go:4-9  function ZzOdd
+-- stdout 128
+odd/plain.go:4-9  function ZzOdd
 func ZzOdd() int {
 	for i := 0; i < 2; i++ {
 		ZzOddCaller() // zzodd in a loop
@@ -3345,8 +3351,8 @@ func ZzOdd() int {
 === bytepaths.txt:46 focus ZzOddCaller
 -- exit 1
 0
--- stdout 91
-../../../../../../..$CORPUS/odd/plain.go:11-11  function ZzOddCaller
+-- stdout 63
+odd/plain.go:11-11  function ZzOddCaller
 func ZzOddCaller() {}
 
 -- stderr 0
@@ -3376,8 +3382,8 @@ odd/plain.go ‚Äî 11 lines, 2 symbols; showed source
 === bytepaths.txt:48 focus odd/plain.go:ZzOdd
 -- exit 1
 0
--- stdout 156
-../../../../../../..$CORPUS/odd/plain.go:4-9  function ZzOdd
+-- stdout 128
+odd/plain.go:4-9  function ZzOdd
 func ZzOdd() int {
 	for i := 0; i < 2; i++ {
 		ZzOddCaller() // zzodd in a loop
@@ -3421,8 +3427,8 @@ rnav focus: "odd/caf\xff.go" is neither a file nor a symbol
 -- stdout 16
 odd/cafˇ.go:3-5
 
--- stderr 56
-rnav focus: open odd/cafˇ.go: no such file or directory
+-- stderr 69
+rnav focus: open odd/cafˇ.go: No such file or directory (os error 2)
 
 
 === bytepaths.txt:53 focus $'odd/caf\xff.go:4'
@@ -3431,8 +3437,8 @@ rnav focus: open odd/cafˇ.go: no such file or directory
 -- stdout 17
 odd/cafˇ.go:1-14
 
--- stderr 56
-rnav focus: open odd/cafˇ.go: no such file or directory
+-- stderr 69
+rnav focus: open odd/cafˇ.go: No such file or directory (os error 2)
 
 
 === bytepaths.txt:54 focus $'odd/caf\xff.go:Nope'
@@ -3485,8 +3491,8 @@ rnav focus: "odd/d\xffir/deeper/x.rb" is neither a file nor a symbol
 1
 -- stdout 0
 
--- stderr 77
-rnav focus: "odd/\U0010ff41dir/\U0010ffff.py" is neither a file nor a symbol
+-- stderr 68
+rnav focus: "odd/\U0010ff41dir/ˇ.py" is neither a file nor a symbol
 
 
 === bytepaths.txt:60 focus $'odd/hi\xf4\x8f\xbd\x81.txt'
@@ -3676,8 +3682,8 @@ odd/plain.go:1-9  [ZzOdd]
 === bytepaths.txt:76 @odd focus plain.go:ZzOdd
 -- exit 1
 0
--- stdout 156
-../../../../../../..$CORPUS/odd/plain.go:4-9  function ZzOdd
+-- stdout 128
+odd/plain.go:4-9  function ZzOdd
 func ZzOdd() int {
 	for i := 0; i < 2; i++ {
 		ZzOddCaller() // zzodd in a loop
@@ -3693,8 +3699,8 @@ func ZzOdd() int {
 1
 -- stdout 0
 
--- stderr 95
-rnav focus: symbol "\U0010ffff.py" not found (try: rnav files "\U0010ffff.py" for text search)
+-- stderr 83
+rnav focus: symbol "Ùèøø.py" not found (try: rnav files "Ùèøø.py" for text search)
 
 
 === index dirs (RNAV_HOME/repos)

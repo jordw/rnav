@@ -11597,8 +11597,8 @@ install --target tÿ.md
 1
 -- stdout 0
 
--- stderr 110
-rnav install: write tÿ.md: atomic: create temp in .: open ./tÿ.md.N.tmp: Operation not permitted (os error 1)
+-- stderr 109
+rnav install: write tÿ.md: atomic: create temp in .: open ./tÿ.md.N.tmp: Illegal byte sequence (os error 92)
 
 -- tree 0
 
@@ -11623,8 +11623,8 @@ install
 1
 -- stdout 0
 
--- stderr 148
-rnav install: write $SCRATCH/w/hþ/.claude/CLAUDE.md: atomic: mkdir $SCRATCH/w/hþ/.claude: mkdir $SCRATCH/w/hþ: Operation not permitted (os error 1)
+-- stderr 147
+rnav install: write $SCRATCH/w/hþ/.claude/CLAUDE.md: atomic: mkdir $SCRATCH/w/hþ/.claude: mkdir $SCRATCH/w/hþ: Illegal byte sequence (os error 92)
 
 -- tree 0
 

@@ -290,8 +290,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 65
-rnav commit: open $CORPUS/odd/cafÿ.go: no such file or directory
+-- stderr 78
+rnav commit: open $CORPUS/odd/cafÿ.go: No such file or directory (os error 2)
 
 -- files 1331
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -318,8 +318,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 63
-rnav plan: open $CORPUS/odd/cafÿ.go: no such file or directory
+-- stderr 76
+rnav plan: open $CORPUS/odd/cafÿ.go: No such file or directory (os error 2)
 
 -- files 1331
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -581,8 +581,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 61
-rnav plan: open $CORPUS/odd/tailÃ: no such file or directory
+-- stderr 74
+rnav plan: open $CORPUS/odd/tailÃ: No such file or directory (os error 2)
 
 -- files 1331
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -609,8 +609,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 63
-rnav commit: open $CORPUS/odd/tailÃ: no such file or directory
+-- stderr 76
+rnav commit: open $CORPUS/odd/tailÃ: No such file or directory (os error 2)
 
 -- files 1331
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -637,8 +637,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 103
-rnav commit: atomic: create temp in $CORPUS/odd: open $CORPUS/odd/newÿ.go.N.tmp: illegal byte sequence
+-- stderr 117
+rnav commit: atomic: create temp in $CORPUS/odd: open $CORPUS/odd/newÿ.go.N.tmp: Illegal byte sequence (os error 92)
 
 -- files 1331
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -665,8 +665,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 98
-rnav commit: atomic: mkdir $CORPUS/odd/nÿdir/deep: mkdir $CORPUS/odd/nÿdir: illegal byte sequence
+-- stderr 112
+rnav commit: atomic: mkdir $CORPUS/odd/nÿdir/deep: mkdir $CORPUS/odd/nÿdir: Illegal byte sequence (os error 92)
 
 -- files 1331
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -722,8 +722,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 103
-rnav commit: atomic: create temp in $CORPUS/odd: open $CORPUS/odd/newÿ.go.N.tmp: illegal byte sequence
+-- stderr 117
+rnav commit: atomic: create temp in $CORPUS/odd: open $CORPUS/odd/newÿ.go.N.tmp: Illegal byte sequence (os error 92)
 
 -- files 1418
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -868,8 +868,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 68
-rnav commit: open $CORPUS/odd/nosuchÿ.go: no such file or directory
+-- stderr 81
+rnav commit: open $CORPUS/odd/nosuchÿ.go: No such file or directory (os error 2)
 
 -- files 1418
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -897,8 +897,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 82
-rnav plan set: odd/noÿ.json: open $CORPUS/odd/noÿ.json: no such file or directory
+-- stderr 95
+rnav plan set: odd/noÿ.json: open $CORPUS/odd/noÿ.json: No such file or directory (os error 2)
 
 -- files 1418
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -926,8 +926,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 80
-rnav plan set: odd/sÿ.json: open $CORPUS/odd/sÿ.json: no such file or directory
+-- stderr 93
+rnav plan set: odd/sÿ.json: open $CORPUS/odd/sÿ.json: No such file or directory (os error 2)
 
 -- files 1504
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -956,8 +956,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 82
-rnav commit set: odd/sÿ.json: open $CORPUS/odd/sÿ.json: no such file or directory
+-- stderr 95
+rnav commit set: odd/sÿ.json: open $CORPUS/odd/sÿ.json: No such file or directory (os error 2)
 
 -- files 1504
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -1149,8 +1149,8 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 1
 -- stdout 0
 
--- stderr 102
-rnav commit: atomic: create temp in $CORPUS/odd: open $CORPUS/odd/vÿ.txt.N.tmp: illegal byte sequence
+-- stderr 116
+rnav commit: atomic: create temp in $CORPUS/odd: open $CORPUS/odd/vÿ.txt.N.tmp: Illegal byte sequence (os error 92)
 
 -- files 1588
 .rnav/verify	0o755 099018a601992de51b36430424efb59c922ac10bb489a8f3440653bacdbda874

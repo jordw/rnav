@@ -2484,8 +2484,11 @@ rust/crates/rnav/testdata/unixpath.golden:460                                  v
 2
 -- stdout 0
 
--- stderr 69
-rnav files: --regex: error parsing regexp: missing closing ): `foo(`
+-- stderr 80
+rnav files: --regex: regex parse error:
+    foo(
+       ^
+error: unclosed group
 
 
 === common.txt:49 files --regex 'a)'
@@ -2493,8 +2496,11 @@ rnav files: --regex: error parsing regexp: missing closing ): `foo(`
 2
 -- stdout 0
 
--- stderr 62
-rnav files: --regex: error parsing regexp: unexpected ): `a)`
+-- stderr 76
+rnav files: --regex: regex parse error:
+    a)
+     ^
+error: unopened group
 
 
 === common.txt:50 files --regex '*a'
@@ -2502,8 +2508,11 @@ rnav files: --regex: error parsing regexp: unexpected ): `a)`
 2
 -- stdout 0
 
--- stderr 88
-rnav files: --regex: error parsing regexp: missing argument to repetition operator: `*`
+-- stderr 99
+rnav files: --regex: regex parse error:
+    *a
+    ^
+error: repetition operator missing expression
 
 
 === common.txt:51 files --regex '[abc'
@@ -2511,17 +2520,121 @@ rnav files: --regex: error parsing regexp: missing argument to repetition operat
 2
 -- stdout 0
 
--- stderr 69
-rnav files: --regex: error parsing regexp: missing closing ]: `[abc`
+-- stderr 87
+rnav files: --regex: regex parse error:
+    [abc
+    ^
+error: unclosed character class
 
 
 === common.txt:52 files --regex 'a**'
 -- exit 1
-2
--- stdout 0
+0
+-- stdout 10861
+.gitattributes:1                                                                  # Embedded into the binary (go:embed): keep them byte-identical on every
+.gitattributes:2                                                                  # platform, whatever core.autocrlf says, so the installed instruction block
+.gitattributes:3                                                                  # and its hash do not depend on where rnav was built.
+.gitattributes:4                                                                  AGENTS.md text eol=lf
+.gitattributes:5                                                                  help/*.md text eol=lf
+.gitattributes:6                                                                  internal/editcore/** linguist-generated
+.gitattributes:7                                                                  # Compared byte for byte with generated output (scripts/rs-ci-diff): no CRLF
+.gitattributes:8                                                                  # conversion on checkout, whatever core.autocrlf says.
+.gitattributes:9                                                                  rust/crates/rnav/testdata/winpath.in -text
+.gitattributes:10                                                                 rust/crates/rnav/testdata/*.golden -text
+.gitattributes:11                                                                 tools/winpathdump/winpath.go -text
+.gitattributes:12                                                                 tools/winpathdump/unixpath/unixpath.go -text
+.gitattributes:13                                                                 rust/crates/rnav/src/golower_table.rs -text
+.gitattributes:14                                                                 
+.github/workflows/ci.yml:1 [name]                                                 name: CI
+.github/workflows/ci.yml:2                                                        
+.github/workflows/ci.yml:3 [on]                                                   on:
+.github/workflows/ci.yml:4 [on.push]                                              push:
+.github/workflows/ci.yml:5 [on.push.branches]                                     branches: [main, 'ci/**']
+.github/workflows/ci.yml:6 [on.pull_request]                                      pull_request:
+.github/workflows/ci.yml:7 [on.workflow_dispatch]                                 workflow_dispatch:
+.github/workflows/ci.yml:8                                                        
+.github/workflows/ci.yml:9 [permissions]                                          permissions:
+.github/workflows/ci.yml:10 [permissions.contents]                                contents: read
+.github/workflows/ci.yml:11                                                       
+.github/workflows/ci.yml:12 [jobs]                                                jobs:
+.github/workflows/ci.yml:13 [jobs.test]                                           test:
+.github/workflows/ci.yml:14 [jobs.test.name]                                      name: test (${{ matrix.os }}, autocrlf=${{ matrix.autocrlf }})
+.github/workflows/ci.yml:15 [jobs.test.runs-on]                                   runs-on: ${{ matrix.os }}
+.github/workflows/ci.yml:16 [jobs.test.strategy]                                  strategy:
+.github/workflows/ci.yml:17 [jobs.test.strategy]                                  fail-fast: false
+.github/workflows/ci.yml:18 [jobs.test.strategy]                                  matrix:
+.github/workflows/ci.yml:19 [jobs.test.strategy]                                  os: [ubuntu-latest, macos-latest, windows-latest]
+.github/workflows/ci.yml:20 [jobs.test.strategy]                                  autocrlf: ['false']
+.github/workflows/ci.yml:21 [jobs.test.strategy]                                  include:
+.github/workflows/ci.yml:22 [jobs.test.strategy]                                  # Git for Windows' default: the checkout (and every repo the tests
+.github/workflows/ci.yml:23 [jobs.test.strategy]                                  # create without their own config) gets CRLF working files.
+.github/workflows/ci.yml:24 [jobs.test.strategy]                                  - os: windows-latest
+.github/workflows/ci.yml:25 [jobs.test.strategy]                                  autocrlf: 'true'
+.github/workflows/ci.yml:26 [jobs.test.defaults]                                  defaults:
+.github/workflows/ci.yml:27 [jobs.test.defaults]                                  run:
+.github/workflows/ci.yml:28 [jobs.test.defaults]                                  shell: bash
+.github/workflows/ci.yml:29 [jobs.test.steps]                                     steps:
+.github/workflows/ci.yml:30 [jobs.test.steps]                                     # Before checkout, so the checkout itself honours it.
+.github/workflows/ci.yml:31 [jobs.test.steps[Configure git]]                      - name: Configure git
+.github/workflows/ci.yml:32 [jobs.test.steps[Configure git]]                      run: |
+.github/workflows/ci.yml:33 [jobs.test.steps[Configure git]]                      git config --global core.autocrlf ${{ matrix.autocrlf }}
+.github/workflows/ci.yml:34 [jobs.test.steps[Configure git]]                      git config --global user.name "rnav CI"
+.github/workflows/ci.yml:35 [jobs.test.steps[Configure git]]                      git config --global user.email "ci@rnav.invalid"
+.github/workflows/ci.yml:36 [jobs.test.steps[Configure git]]                      git config --global init.defaultBranch main
+.github/workflows/ci.yml:37 [jobs.test.steps]                                     - uses: actions/checkout@v4
+.github/workflows/ci.yml:38 [jobs.test.steps]                                     - uses: actions/setup-go@v5
+.github/workflows/ci.yml:39 [jobs.test.steps]                                     with:
+.github/workflows/ci.yml:40 [jobs.test.steps]                                     go-version: '1.24.x'
+.github/workflows/ci.yml:41 [jobs.test.steps]                                     cache: false
+.github/workflows/ci.yml:42 [jobs.test.steps[Line endings of the checkout]]       - name: Line endings of the checkout
+.github/workflows/ci.yml:43 [jobs.test.steps[Line endings of the checkout]]       run: git ls-files --eol | sed -n 1,5p  # sed reads to EOF: no SIGPIPE under pipefail
+.github/workflows/ci.yml:44 [jobs.test.steps[go vet]]                             - name: go vet
+.github/workflows/ci.yml:45 [jobs.test.steps[go vet]]                             run: go vet ./...
+.github/workflows/ci.yml:46 [jobs.test.steps[go test]]                            - name: go test
+.github/workflows/ci.yml:47 [jobs.test.steps[go test]]                            run: go test -count=1 ./...
+.github/workflows/ci.yml:48 [jobs]                                                
+.github/workflows/ci.yml:49 [jobs.cross-build]                                    cross-build:
+.github/workflows/ci.yml:50 [jobs.cross-build.runs-on]                            runs-on: ubuntu-latest
+.github/workflows/ci.yml:51 [jobs.cross-build.steps]                              steps:
+.github/workflows/ci.yml:52 [jobs.cross-build.steps]                              - uses: actions/checkout@v4
+.github/workflows/ci.yml:53 [jobs.cross-build.steps]                              - uses: actions/setup-go@v5
+.github/workflows/ci.yml:54 [jobs.cross-build.steps]                              with:
+.github/workflows/ci.yml:55 [jobs.cross-build.steps]                              go-version: '1.24.x'
+.github/workflows/ci.yml:56 [jobs.cross-build.steps]                              cache: false
+.github/workflows/ci.yml:57 [jobs.cross-build.steps]                              # Here, not in the test matrix: an autocrlf=true checkout has CRLF files,
+.github/workflows/ci.yml:58 [jobs.cross-build.steps]                              # which gofmt would flag.
+.github/workflows/ci.yml:59 [jobs.cross-build.steps[gofmt]]                       - name: gofmt
+.github/workflows/ci.yml:60 [jobs.cross-build.steps[gofmt]]                       run: |
+.github/workflows/ci.yml:61 [jobs.cross-build.steps[gofmt]]                       unformatted=$(gofmt -l .)
+.github/workflows/ci.yml:62 [jobs.cross-build.steps[gofmt]]                       if [ -n "$unformatted" ]; then
+.github/workflows/ci.yml:63 [jobs.cross-build.steps[gofmt]]                       echo "gofmt needed on:"; echo "$unformatted"
+.github/workflows/ci.yml:64 [jobs.cross-build.steps[gofmt]]                       exit 1
+.github/workflows/ci.yml:65 [jobs.cross-build.steps[gofmt]]                       fi
+.github/workflows/ci.yml:66 [jobs.cross-build.steps]                              # experiments/ is its own module (it measures rnav, it isn't rnav).
+.github/workflows/ci.yml:67 [jobs.cross-build.steps[experiments module]]          - name: experiments module
+.github/workflows/ci.yml:68 [jobs.cross-build.steps[experiments module]]          working-directory: experiments
+.github/workflows/ci.yml:69 [jobs.cross-build.steps[experiments module]]          run: go vet ./... && go test -count=1 ./...
+.github/workflows/ci.yml:70 [jobs.cross-build.steps[Build and vet every target]]  - name: Build and vet every target
+.github/workflows/ci.yml:71 [jobs.cross-build.steps[Build and vet every target]]  run: |
+.github/workflows/ci.yml:72 [jobs.cross-build.steps[Build and vet every target]]  set -e
+.github/workflows/ci.yml:73 [jobs.cross-build.steps[Build and vet every target]]  for os in linux darwin windows; do
+.github/workflows/ci.yml:74 [jobs.cross-build.steps[Build and vet every target]]  for arch in amd64 arm64; do
+.github/workflows/ci.yml:75 [jobs.cross-build.steps[Build and vet every target]]  echo "== $os/$arch"
+.github/workflows/ci.yml:76 [jobs.cross-build.steps[Build and vet every target]]  GOOS=$os GOARCH=$arch go build -o /dev/null .
+.github/workflows/ci.yml:77 [jobs.cross-build.steps[Build and vet every target]]  GOOS=$os GOARCH=$arch go vet ./...
+.github/workflows/ci.yml:78 [jobs.cross-build.steps[Build and vet every target]]  # Compile every package's tests too: catches platform-only test code.
+.github/workflows/ci.yml:79 [jobs.cross-build.steps[Build and vet every target]]  for pkg in $(go list ./...); do
+.github/workflows/ci.yml:80 [jobs.cross-build.steps[Build and vet every target]]  GOOS=$os GOARCH=$arch go test -c -o /dev/null "$pkg"
+.github/workflows/ci.yml:81 [jobs.cross-build.steps[Build and vet every target]]  done
+.github/workflows/ci.yml:82 [jobs.cross-build.steps[Build and vet every target]]  done
+.github/workflows/ci.yml:83 [jobs.cross-build.steps[Build and vet every target]]  done
+.github/workflows/ci.yml:84                                                       
+.github/workflows/release.yml:1 [name]                                            name: Release
+.github/workflows/release.yml:2                                                   
 
--- stderr 84
-rnav files: --regex: error parsing regexp: invalid nested repetition operator: `**`
+-- stderr 101
+
+194158 matches in 1289 files (regex: 'a**') (showing first 100 — narrow the pattern for the rest)
 
 
 === common.txt:53 files --regex '\q'
@@ -2529,17 +2642,21 @@ rnav files: --regex: error parsing regexp: invalid nested repetition operator: `
 2
 -- stdout 0
 
--- stderr 73
-rnav files: --regex: error parsing regexp: invalid escape sequence: `\q`
+-- stderr 90
+rnav files: --regex: regex parse error:
+    \q
+    ^^
+error: unrecognized escape sequence
 
 
 === common.txt:54 files --regex 'x{2000}'
 -- exit 1
-2
+0
 -- stdout 0
 
--- stderr 74
-rnav files: --regex: error parsing regexp: invalid repeat count: `{2000}`
+-- stderr 41
+
+0 matches in 0 files (regex: 'x{2000}')
 
 
 === common.txt:55 files --regex '\d+\.\d+\.\d+'
