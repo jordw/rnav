@@ -168,14 +168,39 @@ pub(super) fn rename(
 fn root_listable(root: &str) -> Result<(), String> {
     match std::fs::read_dir(crate::bstr::os(root)) {
         Ok(_) => Ok(()),
-        Err(e) => Err(format!("open {root}: {}", pathrules::errno_text(&e))),
+        Err(e) => Err(format!("open {root}: {}", &e.to_string())),
     }
 }
 
-/// path.Dir on a slash path.
+/// Lexical clean of a slash path.
+fn clean_slash(s: &str) -> String {
+    let abs = s.starts_with('/');
+    let mut parts: Vec<&str> = Vec::new();
+    for seg in s.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                if parts.last().is_some_and(|x| *x != "..") {
+                    parts.pop();
+                } else if !abs {
+                    parts.push("..");
+                }
+            }
+            x => parts.push(x),
+        }
+    }
+    if abs {
+        format!("/{}", parts.join("/"))
+    } else if parts.is_empty() {
+        ".".into()
+    } else {
+        parts.join("/")
+    }
+}
+
 fn slash_dir(p: &str) -> String {
     let i = p.rfind('/').map_or(0, |i| i + 1);
-    pathrules::UNIX.clean(&p[..i])
+    clean_slash(&p[..i])
 }
 
 fn dir_of(file: &str, root: &str) -> String {
@@ -211,19 +236,7 @@ fn filter_round(hunks: Vec<VHunk>, root: &str, round: &str) -> Vec<VHunk> {
         .collect()
 }
 
-/// unicode.ToUpper on Go's Unicode tables (upper_table.rs).
-fn go_upper_rune(c: char) -> char {
-    if c.is_ascii() {
-        return c.to_ascii_uppercase();
-    }
-    let t = super::upper_table::UPPER_15;
-    match t.binary_search_by_key(&(c as u32), |&(r, _)| r) {
-        Ok(i) => char::from_u32(t[i].1).unwrap_or(c),
-        Err(_) => c,
-    }
-}
-
-/// strings.ToUpper: per-rune unicode.ToUpper; invalid UTF-8 becomes U+FFFD.
+/// Upper-case a byte string; invalid UTF-8 becomes U+FFFD.
 fn to_upper(s: &[u8]) -> Vec<u8> {
     if s.is_ascii() {
         return s.to_ascii_uppercase();
@@ -234,8 +247,14 @@ fn to_upper(s: &[u8]) -> Vec<u8> {
     while i < s.len() {
         let (r, w) = decode_rune(&s[i..]);
         i += w;
-        let c = r.map_or('\u{FFFD}', go_upper_rune);
-        out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+        match r {
+            None => out.extend_from_slice("\u{FFFD}".as_bytes()),
+            Some(c) => {
+                for uc in c.to_uppercase() {
+                    out.extend_from_slice(uc.encode_utf8(&mut buf).as_bytes());
+                }
+            }
+        }
     }
     out
 }
@@ -243,8 +262,8 @@ fn to_upper(s: &[u8]) -> Vec<u8> {
 /// The case variants: lower, Title (the first *byte* upper-cased, the rest
 /// kept) and UPPER, deduplicated by old.
 fn case_variants(old: &[u8], new: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
-    let lo = crate::textcompat::to_lower(old);
-    let ln = crate::textcompat::to_lower(new);
+    let lo = crate::textutil::to_lower(old);
+    let ln = crate::textutil::to_lower(new);
     let title = |s: &[u8]| -> Vec<u8> {
         if s.is_empty() {
             return Vec::new();

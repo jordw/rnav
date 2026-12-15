@@ -6,7 +6,7 @@
 use crate::bstr;
 use crate::files::{Exit, Out};
 use crate::pathrules::OS;
-use crate::textcompat::trim_space;
+use crate::textutil::trim_space;
 use crate::verify::{atomic_write, check_flags, take_flag};
 
 const OPEN_PREFIX: &[u8] = b"<!-- rnav-instructions";

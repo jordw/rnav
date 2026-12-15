@@ -48,7 +48,7 @@ fn read_ignore_file(path: &Path) -> Option<Vec<Pattern>> {
     let mut out = Vec::new();
     // bufio.Scanner splits on \n and drops a trailing \r; TrimSpace removes the rest.
     for line in data.split(|&b| b == b'\n') {
-        let mut line = crate::textcompat::trim_space(line);
+        let mut line = crate::textutil::trim_space(line);
         if line.is_empty() || line[0] == b'#' {
             continue;
         }

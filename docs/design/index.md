@@ -90,10 +90,8 @@ The trigram map uses an integer hasher (`IntHasher`), not SipHash: with
 SipHash, hashing the `trigram → file ids` map was about half of a cold
 build.
 
-Symbol name postings hash names with FNV-1a 64 over the lowercased name,
-lowered with Unicode 15 case tables (`lower_table.rs`), not Rust's newer
-tables: some mappings differ or expand there, which would change the stored
-hashes.
+Symbol name postings hash names with FNV-1a 64 over the lower-cased name
+(`str`/`char` lower-casing).
 
 ## Concurrency and locks
 

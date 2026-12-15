@@ -4,11 +4,6 @@
 AGENTS.md text eol=lf
 help/*.md text eol=lf
 crates/editcore/leanto/** linguist-generated
-# Compared byte for byte with generated output (scripts/rs-ci-diff): no CRLF
-# conversion on checkout, whatever core.autocrlf says.
-crates/rnav/testdata/winpath.in -text
-crates/rnav/testdata/*.golden -text
-crates/rnav/src/lower_table.rs -text
 # Goldens and frozen corpora (golden/README.md): length-prefixed raw
 # bytes, never converted.
 golden/** -text

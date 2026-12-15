@@ -8,7 +8,7 @@
 //! pieces of Go's encoding/json the rules rely on (json.Valid, json.Unmarshal
 //! into a string, the string encoder) are reproduced below exactly.
 
-use crate::textcompat::{decode_rune, json_string as gojson_string, quote, to_lower, trim_space};
+use crate::textutil::{decode_rune, json_string as json_escape, quote, to_lower, trim_space};
 
 // ------------------------------------------------------------------ errors
 
@@ -83,7 +83,7 @@ struct Seg {
 
 /// strconv.Atoi over bytes.
 fn atoi(b: &[u8]) -> Option<i64> {
-    std::str::from_utf8(b).ok().and_then(crate::textcompat::atoi)
+    std::str::from_utf8(b).ok().and_then(crate::textutil::atoi)
 }
 
 fn index_byte(s: &[u8], c: u8) -> Option<usize> {
@@ -932,7 +932,7 @@ fn json_unquote(s: &[u8]) -> Option<Vec<u8>> {
 
 fn json_string(s: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(s.len() + 2);
-    gojson_string(&mut out, s);
+    json_escape(&mut out, s);
     out
 }
 
@@ -1403,7 +1403,7 @@ fn write_json(b: &mut Vec<u8>, v: &Value) {
         Value::Null => b.extend_from_slice(b"null"),
         Value::Bool(x) => b.extend_from_slice(if *x { b"true" } else { b"false" }),
         Value::Num(n) => b.extend_from_slice(n),
-        Value::Str(s) => gojson_string(b, s),
+        Value::Str(s) => json_escape(b, s),
         Value::List(xs) => {
             b.push(b'[');
             for (i, e) in xs.iter().enumerate() {
@@ -1420,7 +1420,7 @@ fn write_json(b: &mut Vec<u8>, v: &Value) {
                 if i > 0 {
                     b.extend_from_slice(b", ");
                 }
-                gojson_string(b, k);
+                json_escape(b, k);
                 b.extend_from_slice(b": ");
                 write_json(b, e);
             }

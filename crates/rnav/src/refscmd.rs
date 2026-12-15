@@ -21,7 +21,7 @@ use crate::files::{self, home_rnav_dir, Out};
 use crate::loops::{self, Loop};
 use crate::pathrules::{self, OS};
 use crate::tabwriter::TabWriter;
-use crate::textcompat::{quote, to_lower, trim_space};
+use crate::textutil::{quote, to_lower, trim_space};
 use crate::{index, walk};
 use refs::{Class, Occurrence};
 use std::collections::HashMap;
@@ -392,7 +392,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     check_flags(args, o)?;
     let cwd = match files::getwd() {
         Ok(c) => c,
-        Err(e) => return Err(die(o, format!("rnav refs: getwd: {}\n", pathrules::errno_text(&e)), 1)),
+        Err(e) => return Err(die(o, format!("rnav refs: getwd: {}\n", &e.to_string()), 1)),
     };
     let cwd = pathrules::path_string(&cwd);
     let root = files::repo_root_str(&cwd);
@@ -448,7 +448,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
 
     // The walk's one error: the root itself cannot be listed (os.ReadDir).
     if let Err(e) = std::fs::read_dir(crate::bstr::os(&root)) {
-        return Err(die(o, format!("rnav refs: open {}: {}\n", root, pathrules::errno_text(&e)), 1));
+        return Err(die(o, format!("rnav refs: open {}: {}\n", root, &e.to_string()), 1));
     }
     let norms = files::scope_norms(&root, &scope);
     let keep = |rel: &str| files::in_scope(rel, &scope, &norms) && filter.path(rel);
@@ -523,18 +523,18 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
                 j.push(b',');
             }
             j.extend_from_slice(b"{\"file\":");
-            crate::textcompat::json_string(j, &crate::bstr::dec(&r.h.rel));
+            crate::textutil::json_string(j, &crate::bstr::dec(&r.h.rel));
             j.extend_from_slice(format!(",\"line\":{},\"col\":{}", r.h.occ.line, r.h.occ.col).as_bytes());
             if !r.sym.is_empty() {
                 j.extend_from_slice(b",\"symbol\":");
-                crate::textcompat::json_string(j, &r.sym);
+                crate::textutil::json_string(j, &r.sym);
             }
             j.extend_from_slice(b",\"role\":");
-            crate::textcompat::json_string(j, r.role.as_bytes());
+            crate::textutil::json_string(j, r.role.as_bytes());
             if filter.aliases || filter.import_path.is_some() {
                 if let Some((path, explicit)) = filter.import(r.h) {
                     j.extend_from_slice(b",\"import_path\":");
-                    crate::textcompat::json_string(j, path.as_bytes());
+                    crate::textutil::json_string(j, path.as_bytes());
                     j.extend_from_slice(if *explicit {
                         b",\"confidence\":\"explicit\""
                     } else {
@@ -549,14 +549,14 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
             }
             if !r.where_.is_empty() {
                 j.extend_from_slice(b",\"where\":");
-                crate::textcompat::json_string(j, r.where_.as_bytes());
+                crate::textutil::json_string(j, r.where_.as_bytes());
             }
             if let Some(l) = &r.lp {
                 j.extend_from_slice(b",\"loop\":{");
                 let mut parts: Vec<Vec<u8>> = Vec::new();
                 if !l.kind.is_empty() {
                     let mut p = b"\"kind\":".to_vec();
-                    crate::textcompat::json_string(&mut p, l.kind.as_bytes());
+                    crate::textutil::json_string(&mut p, l.kind.as_bytes());
                     parts.push(p);
                 }
                 if l.line != 0 {
@@ -569,13 +569,13 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
                 j.push(b'}');
             }
             j.extend_from_slice(b",\"text\":");
-            crate::textcompat::json_string(j, &r.h.occ.text);
+            crate::textutil::json_string(j, &r.h.occ.text);
             j.push(b'}');
         }
         j.extend_from_slice(
             format!("],\"filtered\":{{\"comment\":{},\"string\":{}}},\"name\":", n_comment, n_string).as_bytes(),
         );
-        crate::textcompat::json_string(j, name_b);
+        crate::textutil::json_string(j, name_b);
         j.extend_from_slice(b",\"schema\":1}\n");
         return Ok(());
     }

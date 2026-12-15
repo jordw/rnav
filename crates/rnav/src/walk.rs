@@ -84,7 +84,7 @@ impl<'a> Walker<'a> {
     }
 
     fn admit_file(&self, rel: &str, name: &str, ft: std::fs::FileType) -> bool {
-        if ALWAYS_IGNORE.contains(&name) || is_go_symlink(ft, &crate::bstr::join(self.root, rel)) {
+        if ALWAYS_IGNORE.contains(&name) || ft.is_symlink() {
             return false;
         }
         if let Some(gi) = &self.gi {
@@ -192,33 +192,6 @@ impl<'a> Walker<'a> {
     }
 }
 
-/// Whether Go's DirEntry.Type() has ModeSymlink: any symlink on Unix; on
-/// Windows only IO_REPARSE_TAG_SYMLINK. A junction is ModeIrregular there
-/// (Go 1.23+), neither dir nor link, so the walk admits it as a file
-/// (Rust's FileType calls every name-surrogate a symlink).
-fn is_go_symlink(ft: std::fs::FileType, abs: &Path) -> bool {
-    #[cfg(windows)]
-    if ft.is_symlink() {
-        return crate::pathrules::win::go_symlink(abs);
-    }
-    let _ = abs;
-    ft.is_symlink()
-}
-
-/// Whether Go's os.Lstat says Mode().IsRegular(): on Windows a reparse point
-/// other than DEDUP is irregular even when it is a file.
-fn is_go_regular(abs: &Path, md: &std::fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        return crate::pathrules::win::go_regular(abs, md);
-    }
-    #[allow(unreachable_code)]
-    {
-        let _ = abs;
-        md.file_type().is_file()
-    }
-}
-
 pub fn num_cpu() -> usize {
     std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
 }
@@ -262,7 +235,7 @@ impl IgnoreFilter {
         }
         let abs = crate::bstr::join(root, rel);
         match std::fs::symlink_metadata(&abs) {
-            Ok(md) if is_go_regular(&abs, &md) && md.len() <= MAX_SIZE => {}
+            Ok(md) if md.file_type().is_file() && md.len() <= MAX_SIZE => {}
             _ => return false,
         }
         let mut dir = parent(rel);

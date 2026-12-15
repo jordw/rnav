@@ -16,7 +16,7 @@
 //! more than one file (docs/design/commands.md).
 
 use crate::index;
-use crate::textcompat::{decode_rune, go_lower_rune, quote, to_lower, trim_space};
+use crate::textutil::{decode_rune, lower_rune, quote, to_lower, trim_space};
 use crate::walk;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -91,9 +91,9 @@ impl Error {
     }
 }
 
-/// Go's syscall.Errno text (pathrules::errno_text).
+/// An io::Error as text.
 pub fn errno_text(e: &std::io::Error) -> String {
-    crate::pathrules::errno_text(e)
+    e.to_string()
 }
 
 /// *PathError text: "<op> <path>: <errno>".
@@ -101,8 +101,7 @@ pub fn path_error(op: &str, path: &str, e: &std::io::Error) -> String {
     format!("{op} {path}: {}", errno_text(e))
 }
 
-/// os.ReadFile with Go's error text ("open …" when the open fails, "read …"
-/// when the read does, e.g. a directory).
+/// Read a whole file; errors name the operation ("open …" / "read …").
 pub fn read_file(path: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let mut f = crate::fsx::open(crate::bstr::os(path)).map_err(|e| path_error("open", path, &e))?;
@@ -113,7 +112,7 @@ pub fn read_file(path: &str) -> Result<Vec<u8>, String> {
 
 // ------------------------------------------------------------- languages
 
-/// strings.ToLower(filepath.Ext(path)), Go's lowering.
+/// The path extension, lower-cased.
 fn lower_ext(path: &str) -> Vec<u8> {
     to_lower(crate::signature::path_ext(path).as_bytes())
 }
@@ -161,7 +160,7 @@ pub fn file_scoped(path: &str) -> bool {
     matches!(lang_of(path), Some((_, true)))
 }
 
-/// The file's language matched by ID or display name, as strings.EqualFold.
+/// The file's language matched by ID or display name, case-insensitively.
 pub fn lang_is(file: &str, id: &[u8]) -> bool {
     let e = lower_ext(file);
     let (lid, disp): (&str, &str) = match e.as_slice() {
@@ -188,9 +187,8 @@ pub fn lang_is(file: &str, id: &[u8]) -> bool {
     equal_fold(lid.as_bytes(), id) || equal_fold(disp.as_bytes(), id)
 }
 
-/// unicode.SimpleFold orbits, as far as they can be told without Go's
-/// tables: two runes fold together when Go's ToLower agrees, or when both
-/// upper-case to the same single rune (ſ/s/S, ς/σ/Σ, µ/μ/Μ, ϐ/β, …).
+/// Two runes fold together when they lower-case the same or upper-case to
+/// the same single rune (ſ/s/S, ς/σ/Σ, µ/μ/Μ, ϐ/β, …).
 fn fold_eq(a: char, b: char) -> bool {
     if a == b {
         return true;
@@ -199,7 +197,7 @@ fn fold_eq(a: char, b: char) -> bool {
     if matches!(a, '\u{130}' | '\u{131}') || matches!(b, '\u{130}' | '\u{131}') {
         return false;
     }
-    if go_lower_rune(a) == go_lower_rune(b) {
+    if lower_rune(a) == lower_rune(b) {
         return true;
     }
     let up = |c: char| {

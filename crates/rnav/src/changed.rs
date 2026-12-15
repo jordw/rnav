@@ -10,7 +10,7 @@ use crate::files::{Exit, Out};
 use crate::pathrules::{self, OS};
 use crate::subproc;
 use crate::tabwriter::TabWriter;
-use crate::textcompat::{json_string, quote, trim_space};
+use crate::textutil::{json_string, quote, trim_space};
 use crate::verify::{check_flags, shell_addr, take_flag};
 use std::collections::HashMap;
 

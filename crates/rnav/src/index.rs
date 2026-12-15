@@ -25,7 +25,7 @@ const HEADER: usize = 72;
 pub const FLAG_SYMBOLS_COMPLETE: u32 = 1;
 /// The version of the symbol extractors that filled an index (part of the
 /// on-disk format: index_format_is_frozen pins it).
-pub const EXTRACTOR_VERSION: &str = "4";
+pub const EXTRACTOR_VERSION: &str = "5";
 /// The stamp file's content: "format <format version> extractor <ExtractorVersion>\n".
 pub fn index_stamp() -> String {
     format!("format {CURRENT_VERSION} extractor {EXTRACTOR_VERSION}\n")
@@ -329,10 +329,10 @@ pub struct SymEntry {
     pub sym: Sym,
 }
 
-/// FNV-1a 64 of strings.ToLower(name) (Go's lowering).
+/// FNV-1a 64 of the lower-cased name.
 pub fn name_hash(name: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
-    for b in crate::textcompat::to_lower(name) {
+    for b in crate::textutil::to_lower(name) {
         h ^= b as u64;
         h = h.wrapping_mul(0x100000001b3);
     }
@@ -489,7 +489,7 @@ fn tracker_dirty(rnav_dir: &Path) -> Vec<String> {
     let Ok(data) = crate::fsx::read(tracker_path(rnav_dir)) else { return Vec::new() };
     let mut set: Vec<String> = data
         .split(|&b| b == b'\n')
-        .map(crate::textcompat::trim_space)
+        .map(crate::textutil::trim_space)
         .filter(|l| !l.is_empty() && *l != b"1")
         .map(crate::bstr::enc)
         .collect();
@@ -502,7 +502,7 @@ fn tracker_mark(rnav_dir: &Path, paths: &[String]) {
     let mut s = Vec::new();
     for p in paths {
         let p = crate::bstr::dec(p);
-        let p = crate::textcompat::trim_space(&p);
+        let p = crate::textutil::trim_space(&p);
         if p.is_empty() {
             continue;
         }
@@ -1506,24 +1506,13 @@ pub(crate) mod store_cases;
 mod tests {
     use super::*;
 
-    /// name_hash: values of FNV-1a over Go 1.24's strings.ToLower (Unicode 15),
-    /// incl. Greek final sigma, U+0130, the Kelvin sign, invalid UTF-8, an
-    /// Adlam capital and U+A7DA (Unicode 16: Go leaves it, Rust lowers it).
+    /// name_hash is a deterministic FNV-1a over the lower-cased name.
     #[test]
-    fn name_hash_matches_go() {
-        let cases: &[(&[u8], u64)] = &[
-            (b"Foo", 0xdcb27518fed9d577),
-            ("ΣΊΣΥΦΟΣ".as_bytes(), 0xf1c86de967280162),
-            ("İstanbul".as_bytes(), 0x27f662aa9fee77a7),
-            ("\u{212A}elvin".as_bytes(), 0x8628f5a42e26c3b4),
-            (b"a\xffb", 0x6793f3a9fb1eeead),
-            ("\u{1E900}x".as_bytes(), 0x6aeba0f800e2c667),
-            ("\u{A7DA}z".as_bytes(), 0x4995d905e3d3cb2a),
-            (b"", 0xcbf29ce484222325),
-        ];
-        for &(n, h) in cases {
-            assert_eq!(name_hash(n), h, "{}", String::from_utf8_lossy(n));
-        }
+    fn name_hash_is_case_insensitive() {
+        assert_eq!(name_hash(b"Foo"), name_hash(b"foo"));
+        assert_eq!(name_hash("ΣΊΣΥΦΟΣ".as_bytes()), name_hash("σίσυφοσ".as_bytes()));
+        assert_eq!(name_hash(b"a\xffb"), name_hash(b"a\xffb"));
+        assert_ne!(name_hash(b"a"), name_hash(b"b"));
     }
 
     #[test]
@@ -1531,8 +1520,8 @@ mod tests {
         // The on-disk format (the stamp, the format version, the v4 header,
         // FlagSymbolsComplete, the tick lock): changing any of them is a
         // format change.
-        assert_eq!(index_stamp(), "format 4 extractor 4\n");
-        assert_eq!((CURRENT_VERSION, EXTRACTOR_VERSION), (4, "4"));
+        assert_eq!(index_stamp(), "format 4 extractor 5\n");
+        assert_eq!((CURRENT_VERSION, EXTRACTOR_VERSION), (4, "5"));
         assert_eq!(HEADER, 44 + 4 + 8 + 8 + 4 + 4);
         assert_eq!(FLAG_SYMBOLS_COMPLETE, 1);
         assert_eq!(TICK_LOCK_FILE, ".tick.lock");

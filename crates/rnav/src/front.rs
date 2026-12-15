@@ -9,7 +9,7 @@
 use crate::cmdspec::{self, Category, Command};
 use crate::files::Out;
 use crate::tabwriter::TabWriter;
-use crate::textcompat::{quote, to_lower};
+use crate::textutil::{quote, to_lower};
 
 mod embedded {
     include!(concat!(env!("OUT_DIR"), "/embedded.rs"));

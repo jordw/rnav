@@ -4,10 +4,10 @@
 
 use crate::index;
 use crate::pathrules::{self, OS};
-use crate::regexcompat;
+use crate::regexutil;
 use crate::symbols::{self, Cache};
 use crate::tabwriter::TabWriter;
-use crate::textcompat::{atoi, json_string, quote, shell_quote, to_lower, trim_space};
+use crate::textutil::{atoi, json_string, quote, shell_quote, to_lower, trim_space};
 use crate::walk::{self, Walker};
 use crate::walkcache;
 use std::collections::{HashMap, HashSet};
@@ -110,8 +110,8 @@ fn check_flags(args: &[Arg], o: &mut Out) -> Result<(), Exit> {
 // ------------------------------------------------------- path helpers
 //
 // Shared by files and orient/focus (readcmd.rs), on pathrules.rs, so both
-// commands treat paths as Go's path/filepath does on the build target
-// (Windows: backslashes, drive letters, case-insensitive Rel).
+// commands treat paths the same way (Windows: backslashes, drive letters,
+// case-insensitive Rel).
 
 /// os.Getwd (pathrules::getwd).
 pub(crate) fn getwd() -> std::io::Result<PathBuf> {
@@ -139,7 +139,7 @@ pub(crate) fn repo_root_str(dir: &str) -> String {
     }
 }
 
-/// filepath.Rel in slash form. None where Go's filepath.Rel errs.
+/// Relative path in slash form; None when the paths cannot be related.
 pub(crate) fn rel(root: &str, target: &str) -> Option<String> {
     OS.rpath_rel(root, target)
 }
@@ -276,8 +276,9 @@ pub(crate) fn scope_norms(root: &str, scope: &str) -> HashMap<String, String> {
 
 // --------------------------------------------------------------- rnav dir
 
-/// The normalized repo root: Abs, then EvalSymlinks (Go's, not realpath:
-/// macOS keeps the spelling, Windows gets no `\\?\` prefix), else Clean(abs).
+/// The normalized repo root: absolute, then symlinks resolved while keeping
+/// the spelling given (realpath changes case on macOS and adds `\\?\` on
+/// Windows), else clean(abs).
 pub(crate) fn normalize_root(root: &Path) -> PathBuf {
     let r = pathrules::path_string(root);
     let r = if r.is_empty() { ".".to_string() } else { r };
@@ -541,7 +542,7 @@ fn fulltext(
 fn regex_hits(rel: &str, data: &[u8], re: &regex::bytes::Regex, whole: Option<&regex::bytes::Regex>) -> Vec<LineMatch> {
     let mut out = Vec::new();
     if let Some(w) = whole {
-        if !w.is_match(&regexcompat::go_lossy(data)) {
+        if !w.is_match(data) {
             return out;
         }
     }
@@ -550,7 +551,7 @@ fn regex_hits(rel: &str, data: &[u8], re: &regex::bytes::Regex, whole: Option<&r
     }
     for (n, line) in lines_of(data) {
         let line = trim_right_cr(line);
-        if re.is_match(&regexcompat::go_lossy(line)) {
+        if re.is_match(line) {
             out.push(LineMatch { path: rel.to_string(), line: n, text: line.to_vec() });
         }
     }
@@ -562,11 +563,11 @@ fn regex_hits(rel: &str, data: &[u8], re: &regex::bytes::Regex, whole: Option<&r
 fn regex_search(
     root: &Path,
     re: &regex::bytes::Regex,
-    go_src: &str,
+    src: &str,
     set: &FileSet,
     keep: &(dyn Fn(&str) -> bool + Sync),
 ) -> Vec<LineMatch> {
-    let whole = regexcompat::compile(&format!("(?m){}", go_src)).ok();
+    let whole = regexutil::compile(&format!("(?m){}", src)).ok();
     if let Some(set) = set {
         let rels: Vec<&str> = set.iter().filter(|a| keep(&a.rel)).map(|a| a.rel.as_str()).collect();
         return grep_files(root, &rels, &|rel, data| regex_hits(rel, data, re, whole.as_ref()));
@@ -632,8 +633,8 @@ fn search_lines(
     if regex {
         mode = "regex".into();
         for p in patterns {
-            let p = if word { [&b"\\b(?:"[..], p, b")\\b"].concat() } else { p.clone() };
-            let re = match regexcompat::compile_bytes(&p) {
+            let p = if word { [&b"(?-u:\\b(?:"[..], p, b")\\b)"].concat() } else { p.clone() };
+            let re = match regexutil::compile_bytes(&p) {
                 Ok(r) => r,
                 Err(e) => {
                     o.stderr.extend_from_slice(b"rnav files: --regex: ");
@@ -693,13 +694,13 @@ impl LoopHit {
 fn match_columns(patterns: &[Arg], regex: bool, word: bool) -> Vec<regex::bytes::Regex> {
     let mut res = Vec::new();
     for p in patterns {
-        // Go's regexp.Compile rejects invalid UTF-8, so such a pattern has no columns.
+        // A pattern that is not valid UTF-8 has no columns.
         let Ok(p) = std::str::from_utf8(p) else { continue };
-        let mut e = if regex { p.to_string() } else { regexcompat::quote_meta(p) };
+        let mut e = if regex { p.to_string() } else { regex::escape(p) };
         if word {
-            e = format!("\\b(?:{})\\b", e);
+            e = format!("(?-u:\\b(?:{})\\b)", e);
         }
-        if let Ok(r) = regexcompat::compile(&e) {
+        if let Ok(r) = regexutil::compile(&e) {
             res.push(r);
         }
     }
@@ -712,12 +713,9 @@ fn loop_at(cache: &Cache, rel: &str, line: i64, text: &[u8], cols: &[regex::byte
         return None;
     }
     let mut cs = Vec::new();
-    let hay = regexcompat::go_lossy(text);
     for re in cols {
-        for m in re.find_iter(&hay) {
-            let start =
-                if hay.len() == text.len() { m.start() } else { regexcompat::lossy_offset_to_orig(text, m.start()) };
-            cs.push(start as i64 + 1);
+        for m in re.find_iter(text) {
+            cs.push(m.start() as i64 + 1);
         }
     }
     crate::loops::at(&lps, line, &cs).map(|(l, d)| LoopHit { kind: l.kind.clone(), line: l.line, depth: d })
@@ -731,11 +729,11 @@ fn regex_hint(root: &Path, patterns: &[Arg], set: &FileSet) -> Vec<u8> {
     let rs = regex::bytes::Regex::new(REGEX_SYNTAX).unwrap();
     let mut b = Vec::new();
     for p in patterns {
-        if !rs.is_match(&regexcompat::go_lossy(p)) {
+        if !rs.is_match(p) {
             continue;
         }
-        let re = go_replacer(p);
-        let n: i64 = match regexcompat::compile_bytes(&re) {
+        let re = unescape_hint(p);
+        let n: i64 = match regexutil::compile_bytes(&re) {
             Ok(rx) => regex_search(root, &rx, std::str::from_utf8(&re).unwrap(), set, &|_| true).len() as i64,
             Err(_) => -1,
         };
@@ -780,7 +778,7 @@ fn split_bytes<'a>(s: &'a [u8], sep: &[u8]) -> Vec<&'a [u8]> {
     out
 }
 
-fn go_replacer(b: &[u8]) -> Vec<u8> {
+fn unescape_hint(b: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
@@ -1130,7 +1128,7 @@ fn files_context(
                     let msg = format!(
                         "rnav focus: open {}: {}\n",
                         OS.rpath_abs(&pathrules::path_string(root), path),
-                        go_errno(e)
+                        io_errno(e)
                     );
                     return Err(die(o, &msg, 1));
                 }
@@ -1164,8 +1162,8 @@ fn files_context(
     Ok(())
 }
 
-fn go_errno(e: &std::io::Error) -> String {
-    pathrules::errno_text(e)
+fn io_errno(e: &std::io::Error) -> String {
+    e.to_string()
 }
 
 /// `__refresh-index`: build or refresh the index

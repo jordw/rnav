@@ -31,9 +31,9 @@
 
 use crate::bstr;
 use crate::files::{Exit, Out};
-use crate::pathrules::{self, OS, UNIX};
+use crate::pathrules::{self, OS};
 use crate::subproc;
-use crate::textcompat::{quote, shell_quote, trim_space};
+use crate::textutil::{quote, shell_quote, trim_space};
 use std::fs;
 use std::io::Read;
 
@@ -150,7 +150,7 @@ fn find_shell(p: &ShellProbe) -> String {
     if !p.windows {
         return String::new();
     }
-    let fl = pathrules::WINDOWS;
+    let fl = OS;
     let mut roots = Vec::new();
     let ep = (p.git_exec_path)();
     if !ep.is_empty() {
@@ -448,7 +448,7 @@ fn related_tests(root: &str, changed: &[String]) -> Vec<String> {
     };
     for f in changed {
         let f = OS.to_slash(f);
-        let (dir, base) = (UNIX.dir(&f), UNIX.base(&f));
+        let (dir, base) = (slash_parent(&f), slash_base(&f));
         let ext = slash_ext(&base).to_string();
         let stem = base.strip_suffix(ext.as_str()).unwrap_or(&base).to_string();
         if is_test_file(&f) {
@@ -510,6 +510,20 @@ fn is_test_file(f: &str) -> bool {
     base.contains(".test.") || base.contains(".spec.")
 }
 
+/// Parent of a slash path ("a.go" -> ".").
+fn slash_parent(p: &str) -> String {
+    match p.rfind('/') {
+        Some(0) => "/".into(),
+        Some(i) => p[..i].to_string(),
+        None => ".".into(),
+    }
+}
+
+/// Last element of a slash path.
+fn slash_base(p: &str) -> String {
+    p.rsplit('/').next().unwrap_or(p).to_string()
+}
+
 /// The Go packages (`./dir`) of the changed .go files, sorted.
 fn go_packages(changed: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -517,7 +531,12 @@ fn go_packages(changed: &[String]) -> Vec<String> {
         if !f.ends_with(".go") {
             continue;
         }
-        let mut p = format!("./{}", UNIX.dir(&OS.to_slash(f)));
+        let slash = OS.to_slash(f);
+        let d = match slash.rfind('/') {
+            Some(i) => crate::pathrules::clean(&slash[..i]).replace('\\', "/"),
+            None => ".".to_string(),
+        };
+        let mut p = format!("./{d}");
         if p == "./." {
             p = ".".into();
         }
@@ -883,7 +902,7 @@ impl<'a> FailureResolver<'a> {
         let suffix = format!("/{p}");
         let mut hits: Vec<&String> = tracked.iter().filter(|f| *f == p || f.ends_with(&suffix)).collect();
         if hits.len() > 1 {
-            hits.retain(|h| self.changed.iter().any(|c| UNIX.dir(h) == UNIX.dir(c)));
+            hits.retain(|h| self.changed.iter().any(|c| slash_parent(h) == slash_parent(c)));
         }
         if hits.len() != 1 || third_party(hits[0]) {
             return String::new();
@@ -1175,7 +1194,7 @@ fn chmod(p: &str, mode: u32) -> Result<(), String> {
 fn mkdir_all(dir: &str) -> Result<(), String> {
     match fs::metadata(bstr::os(dir)) {
         Ok(m) if m.is_dir() => return Ok(()),
-        Ok(_) => return Err(format!("mkdir {dir}: {}", crate::pathrules::enotdir_text())),
+        Ok(_) => return Err(format!("mkdir {dir}: not a directory")),
         Err(_) => {}
     }
     let parent = OS.dir(dir);
@@ -1463,7 +1482,7 @@ mod gojson {
                         }
                     }
                     0x80.. => {
-                        let (r, w) = crate::textcompat::decode_rune(&self.b[self.i..]);
+                        let (r, w) = crate::textutil::decode_rune(&self.b[self.i..]);
                         match r {
                             Some(_) => out.extend_from_slice(&self.b[self.i..self.i + w]),
                             None => out.extend_from_slice("\u{FFFD}".as_bytes()),
@@ -1558,16 +1577,13 @@ mod tests {
 
     fn probe(windows: bool, on_path: &[(&str, &str)], exec_path: &str, files: &[&str]) -> ShellProbe {
         let on: Vec<(String, String)> = on_path.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
-        let files: Vec<String> =
-            files.iter().map(|f| pathrules::WINDOWS.clean(&pathrules::WINDOWS.from_slash(f))).collect();
+        let files: Vec<String> = files.iter().map(|f| OS.clean(&OS.from_slash(f))).collect();
         let ep = exec_path.to_string();
         ShellProbe {
             windows,
-            look_path: Box::new(move |n| {
-                on.iter().find(|(a, _)| a == n).map(|(_, b)| pathrules::WINDOWS.from_slash(b))
-            }),
+            look_path: Box::new(move |n| on.iter().find(|(a, _)| a == n).map(|(_, b)| OS.from_slash(b))),
             git_exec_path: Box::new(move || ep.clone()),
-            exists: Box::new(move |p| files.contains(&pathrules::WINDOWS.clean(p))),
+            exists: Box::new(move |p| files.contains(&OS.clean(p))),
         }
     }
 
@@ -1576,7 +1592,7 @@ mod tests {
     #[test]
     fn find_shell_and_platform_argv() {
         let g = "/c/Program Files/Git";
-        let w = |p: &str| pathrules::WINDOWS.clean(&pathrules::WINDOWS.from_slash(p));
+        let w = |p: &str| OS.clean(&OS.from_slash(p));
         assert_eq!(find_shell(&probe(true, &[("sh", "/x/sh.exe")], "", &[])), w("/x/sh.exe"));
         let ep = format!("{g}/mingw64/libexec/git-core");
         let both = [format!("{g}/bin/sh.exe"), format!("{g}/usr/bin/sh.exe")];

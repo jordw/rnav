@@ -1,206 +1,79 @@
-//! Go's text/tabwriter, in the configuration rnav uses:
-//! NewWriter(out, minwidth 0, tabwidth 4, padding 2, padchar ' ', flags 0).
-//! The same algorithm (cells, column blocks, recursive format, Escape
-//! '\xff' handling, '\f' flush, width in runes).
+//! Aligned-column writer: rows are lines of tab-separated cells. Each column
+//! is padded to the widest cell in its contiguous block plus two spaces; a
+//! line without a tab ends the block for its columns.
 
-use crate::textcompat::rune_count;
+use crate::textutil::rune_count;
 
-#[derive(Clone, Copy, Default)]
-struct Cell {
-    size: usize,
-    width: usize,
-    htab: bool,
-}
-
+#[derive(Default)]
 pub struct TabWriter {
-    out: Vec<u8>,
-    minwidth: usize,
-    padding: usize,
     buf: Vec<u8>,
-    pos: usize,
-    cell: Cell,
-    end_char: u8,
-    lines: Vec<Vec<Cell>>,
-    widths: Vec<usize>,
 }
-
-const ESCAPE: u8 = 0xff;
 
 impl TabWriter {
     pub fn new() -> Self {
-        let mut w = TabWriter {
-            out: Vec::new(),
-            minwidth: 0,
-            padding: 2,
-            buf: Vec::new(),
-            pos: 0,
-            cell: Cell::default(),
-            end_char: 0,
-            lines: Vec::new(),
-            widths: Vec::new(),
-        };
-        w.reset();
-        w
-    }
-
-    fn reset(&mut self) {
-        self.buf.clear();
-        self.pos = 0;
-        self.cell = Cell::default();
-        self.end_char = 0;
-        self.lines.clear();
-        self.widths.clear();
-        self.lines.push(Vec::new());
-    }
-
-    fn write_padding(&mut self, textw: usize, cellw: usize) {
-        if cellw > textw {
-            self.out.extend(std::iter::repeat_n(b' ', cellw - textw));
-        }
-    }
-
-    fn write_lines(&mut self, pos0: usize, line0: usize, line1: usize) -> usize {
-        let mut pos = pos0;
-        for i in line0..line1 {
-            let line = std::mem::take(&mut self.lines[i]);
-            for (j, c) in line.iter().enumerate() {
-                if c.size == 0 {
-                    if j < self.widths.len() {
-                        let w = self.widths[j];
-                        self.write_padding(c.width, w);
-                    }
-                } else {
-                    self.out.extend_from_slice(&self.buf[pos..pos + c.size]);
-                    pos += c.size;
-                    if j < self.widths.len() {
-                        let w = self.widths[j];
-                        self.write_padding(c.width, w);
-                    }
-                }
-            }
-            self.lines[i] = line;
-            if i + 1 == self.lines.len() {
-                let sz = self.cell.size;
-                self.out.extend_from_slice(&self.buf[pos..pos + sz]);
-                pos += sz;
-            } else {
-                self.out.push(b'\n');
-            }
-        }
-        pos
-    }
-
-    fn format(&mut self, pos0: usize, mut line0: usize, line1: usize) -> usize {
-        let mut pos = pos0;
-        let column = self.widths.len();
-        let mut this = line0;
-        while this < line1 {
-            let ln = self.lines[this].len();
-            if column + 1 >= ln {
-                this += 1;
-                continue;
-            }
-            pos = self.write_lines(pos, line0, this);
-            line0 = this;
-            let mut width = self.minwidth;
-            while this < line1 {
-                let line = &self.lines[this];
-                if column + 1 >= line.len() {
-                    break;
-                }
-                let c = line[column];
-                let w = c.width + self.padding;
-                if w > width {
-                    width = w;
-                }
-                this += 1;
-            }
-            self.widths.push(width);
-            pos = self.format(pos, line0, this);
-            self.widths.pop();
-            line0 = this;
-        }
-        self.write_lines(pos, line0, line1)
-    }
-
-    fn append(&mut self, text: &[u8]) {
-        self.buf.extend_from_slice(text);
-        self.cell.size += text.len();
-    }
-
-    fn update_width(&mut self) {
-        self.cell.width += rune_count(&self.buf[self.pos..]);
-        self.pos = self.buf.len();
-    }
-
-    fn terminate_cell(&mut self, htab: bool) -> usize {
-        self.cell.htab = htab;
-        let c = self.cell;
-        let line = self.lines.last_mut().unwrap();
-        line.push(c);
-        self.cell = Cell::default();
-        line.len()
-    }
-
-    fn end_escape(&mut self) {
-        if self.end_char == ESCAPE {
-            self.update_width();
-            self.cell.width = self.cell.width.wrapping_sub(2);
-        }
-        self.pos = self.buf.len();
-        self.end_char = 0;
-    }
-
-    fn flush_no_defers(&mut self) {
-        if self.cell.size > 0 {
-            if self.end_char != 0 {
-                self.end_escape();
-            }
-            self.terminate_cell(false);
-        }
-        let n = self.lines.len();
-        self.format(0, 0, n);
-        self.reset();
+        TabWriter::default()
     }
 
     pub fn write(&mut self, buf: &[u8]) {
-        let mut n = 0;
-        for (i, &ch) in buf.iter().enumerate() {
-            if self.end_char == 0 {
-                match ch {
-                    b'\t' | 0x0b | b'\n' | 0x0c => {
-                        self.append(&buf[n..i]);
-                        self.update_width();
-                        n = i + 1;
-                        let ncells = self.terminate_cell(ch == b'\t');
-                        if ch == b'\n' || ch == 0x0c {
-                            self.lines.push(Vec::new());
-                            if ch == 0x0c || ncells == 1 {
-                                self.flush_no_defers();
-                            }
-                        }
-                    }
-                    ESCAPE => {
-                        self.append(&buf[n..i]);
-                        self.update_width();
-                        n = i;
-                        self.end_char = ESCAPE;
-                    }
-                    _ => {}
-                }
-            } else if ch == self.end_char {
-                let j = i + 1;
-                self.append(&buf[n..j]);
-                n = i + 1;
-                self.end_escape();
-            }
-        }
-        self.append(&buf[n..]);
+        self.buf.extend_from_slice(buf);
     }
 
-    /// Flush and return everything written.
-    pub fn finish(mut self) -> Vec<u8> {
-        self.flush_no_defers();
-        self.out
+    pub fn finish(self) -> Vec<u8> {
+        if self.buf.is_empty() {
+            return Vec::new();
+        }
+        // Split into lines (keeping whether each was newline-terminated) and
+        // split each line into tab-separated cells.
+        let mut lines: Vec<(&[u8], bool)> = Vec::new();
+        let mut start = 0;
+        for (i, &c) in self.buf.iter().enumerate() {
+            if c == b'\n' {
+                lines.push((&self.buf[start..i], true));
+                start = i + 1;
+            }
+        }
+        if start < self.buf.len() {
+            lines.push((&self.buf[start..], false));
+        }
+        let cells: Vec<Vec<&[u8]>> = lines.iter().map(|(l, _)| l.split(|&b| b == b'\t').collect()).collect();
+
+        // pad[j][i] = total column width for row i's cell j (only while cell j
+        // is a non-final cell, i.e. followed by a tab).
+        let mut pad: Vec<Vec<Option<usize>>> = cells.iter().map(|c| vec![None; c.len()]).collect();
+        let max_cols = cells.iter().map(Vec::len).max().unwrap_or(0);
+        for col in 0..max_cols.saturating_sub(1) {
+            let mut i = 0;
+            while i < cells.len() {
+                if cells[i].len() <= col + 1 {
+                    i += 1;
+                    continue;
+                }
+                let lo = i;
+                let mut width = 0;
+                while i < cells.len() && cells[i].len() > col + 1 {
+                    width = width.max(rune_count(cells[i][col]));
+                    i += 1;
+                }
+                let width = width + 2;
+                for row in &mut pad[lo..i] {
+                    row[col] = Some(width);
+                }
+            }
+        }
+
+        let mut out = Vec::with_capacity(self.buf.len() + 64);
+        for (i, line) in cells.iter().enumerate() {
+            for (j, cell) in line.iter().enumerate() {
+                out.extend_from_slice(cell);
+                if let Some(w) = pad[i].get(j).copied().flatten() {
+                    let n = w.saturating_sub(rune_count(cell));
+                    out.extend(std::iter::repeat_n(b' ', n));
+                }
+            }
+            if lines[i].1 {
+                out.push(b'\n');
+            }
+        }
+        out
     }
 }

@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::structedit::{self, Op, SetResult};
-use crate::textcompat::is_space;
+use crate::textutil::is_space;
 
 const SET_USAGE: &str = "usage: {} set <file> <path> <value> [--string] [--create] | set <file> <path> --delete   (value also via --value <text|@file|@->)";
 

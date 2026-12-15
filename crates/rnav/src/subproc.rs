@@ -26,24 +26,9 @@ use crate::pathrules::{self, OS};
 use std::io::Read;
 use std::process::{Command, Stdio};
 
-/// An io::Error as Go's syscall.Errno text: on Unix the C library's message
-/// with its first letter lowered, which is how Go's errno tables read
-/// ("is a directory", "no such file or directory", "text file busy"); on
-/// Windows the system's own message (pathrules::errno_text).
+/// An io::Error as text.
 pub fn errno_text(e: &std::io::Error) -> String {
-    if cfg!(windows) || e.raw_os_error().is_none() {
-        return pathrules::errno_text(e);
-    }
-    let s = e.to_string();
-    let mut t = match s.find(" (os error") {
-        Some(i) => s[..i].to_string(),
-        None => s,
-    };
-    if let Some(c) = t.get(..1) {
-        let l = c.to_lowercase();
-        t.replace_range(..1, &l);
-    }
-    t
+    e.to_string()
 }
 
 /// One command as Go's exec.Cmd would be built.
@@ -215,7 +200,7 @@ fn signal_name(sig: i32) -> String {
 
 /// exec.LookPath, with exec.Error's text on failure.
 pub fn look_path(file: &str) -> Result<String, String> {
-    let err = |what: &str| format!("exec: {}: {}", crate::textcompat::quote(&bstr::dec(file)), what);
+    let err = |what: &str| format!("exec: {}: {}", crate::textutil::quote(&bstr::dec(file)), what);
     #[cfg(unix)]
     {
         if file.contains('/') {

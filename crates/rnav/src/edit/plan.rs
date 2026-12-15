@@ -8,7 +8,7 @@
 use super::bytes_util::{contains, index, replace_all};
 use super::txn::{self, Transaction};
 use crate::pathrules::{self, OS};
-use crate::textcompat::{quote, trim_space};
+use crate::textutil::{quote, trim_space};
 use crate::walk;
 use std::collections::HashMap;
 

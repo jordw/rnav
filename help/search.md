@@ -3,7 +3,7 @@
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)

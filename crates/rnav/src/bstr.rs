@@ -27,7 +27,7 @@
 //! round-trip a name holding U+10FF00..U+10FFFF itself).
 //!
 //! Where Go's library looks at runes (strings.EqualFold, `%q`, JSON,
-//! filepath.Match), decode first (`dec`, `go_chars`): an invalid byte is then
+//! filepath.Match), decode first (`dec`, `lossy_chars`): an invalid byte is then
 //! one RuneError of width 1, as in Go, and a real U+10FFxx is one rune again.
 
 use std::borrow::Cow;
@@ -144,14 +144,14 @@ pub fn cmp(a: &str, b: &str) -> Ordering {
 
 /// The runes Go's `for range` would see in `s`'s bytes: each byte of an
 /// invalid sequence one U+FFFD.
-pub fn go_chars(s: &str) -> impl Iterator<Item = char> + '_ {
+pub fn lossy_chars(s: &str) -> impl Iterator<Item = char> + '_ {
     let b = dec(s);
     let mut i = 0;
     std::iter::from_fn(move || {
         if i >= b.len() {
             return None;
         }
-        let (r, n) = crate::textcompat::decode_rune(&b[i..]);
+        let (r, n) = crate::textutil::decode_rune(&b[i..]);
         i += n;
         Some(r.unwrap_or('\u{FFFD}'))
     })
@@ -230,7 +230,7 @@ pub fn encode_wtf16(b: &[u8]) -> Vec<u16> {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        let (r, n) = crate::textcompat::decode_rune(&b[i..]);
+        let (r, n) = crate::textutil::decode_rune(&b[i..]);
         match r {
             Some(c) => {
                 let mut u = [0u16; 2];
@@ -376,9 +376,9 @@ mod tests {
     }
 
     #[test]
-    fn go_runes() {
+    fn lossy_runes() {
         let s = enc(&[&b"a\xff"[..], "\u{10FF00}".as_bytes(), b"\xe2\x82"].concat());
-        assert_eq!(go_chars(&s).collect::<String>(), "a\u{FFFD}\u{10FF00}\u{FFFD}\u{FFFD}");
+        assert_eq!(lossy_chars(&s).collect::<String>(), "a\u{FFFD}\u{10FF00}\u{FFFD}\u{FFFD}");
     }
 
     #[test]

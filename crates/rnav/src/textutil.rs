@@ -1,10 +1,8 @@
-//! Go standard-library behaviours the output depends on, byte for byte:
-//! strconv.Quote (%q), strings.TrimSpace, strings.ToLower, strconv.Atoi,
-//! utf8.RuneCount, and Go's UTF-8 decoding of invalid bytes (one RuneError per
-//! bad byte).
+//! Byte-oriented text helpers: strict UTF-8 decoding of paths and search
+//! results (an invalid byte is one U+FFFD), trimming, case folding, C-style
+//! quoting, POSIX shell quoting and JSON string encoding.
 
-/// Decode one rune the way Go's utf8.DecodeRune does: invalid or truncated
-/// sequences yield (None, 1).
+/// Decode one rune: invalid or truncated sequences yield (None, 1).
 pub fn decode_rune(b: &[u8]) -> (Option<char>, usize) {
     if b.is_empty() {
         return (None, 0);
@@ -31,7 +29,7 @@ pub fn decode_rune(b: &[u8]) -> (Option<char>, usize) {
     }
 }
 
-/// utf8.RuneCount.
+/// Number of runes, counting each invalid byte as one.
 pub fn rune_count(b: &[u8]) -> usize {
     if b.is_ascii() {
         return b.len();
@@ -46,16 +44,13 @@ pub fn rune_count(b: &[u8]) -> usize {
     n
 }
 
-/// unicode.IsSpace.
+/// Unicode White_Space.
 pub fn is_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{85}' | '\u{A0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}'
-    )
+    c.is_whitespace()
 }
 
-/// strings.TrimSpace over bytes (invalid UTF-8 is never space).
+/// Trim Unicode whitespace from both ends of a byte string (invalid UTF-8 is
+/// never whitespace).
 pub fn trim_space(b: &[u8]) -> &[u8] {
     let mut start = 0;
     while start < b.len() {
@@ -82,7 +77,7 @@ pub fn trim_space(b: &[u8]) -> &[u8] {
     &b[start..end]
 }
 
-/// strings.ToLower: per-rune unicode.ToLower; invalid UTF-8 becomes U+FFFD.
+/// Lower-case a byte string; invalid UTF-8 becomes U+FFFD.
 pub fn to_lower(s: &[u8]) -> Vec<u8> {
     if s.is_ascii() {
         return s.to_ascii_lowercase();
@@ -93,30 +88,24 @@ pub fn to_lower(s: &[u8]) -> Vec<u8> {
     while i < s.len() {
         let (r, w) = decode_rune(&s[i..]);
         i += w;
-        let c = match r {
-            None => '\u{FFFD}',
-            Some(c) => go_lower_rune(c),
-        };
-        out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+        match r {
+            None => out.extend_from_slice("\u{FFFD}".as_bytes()),
+            Some(c) => {
+                for lc in c.to_lowercase() {
+                    out.extend_from_slice(lc.encode_utf8(&mut buf).as_bytes());
+                }
+            }
+        }
     }
     out
 }
 
-/// unicode.ToLower on Go's Unicode tables (lower_table.rs), not Rust's:
-/// they differ in version, and Rust's mapping may expand (İ -> i̇) where
-/// Go's is one rune.
-pub fn go_lower_rune(c: char) -> char {
-    if c.is_ascii() {
-        return c.to_ascii_lowercase();
-    }
-    let t = crate::lower_table::LOWER_15;
-    match t.binary_search_by_key(&(c as u32), |&(r, _)| r) {
-        Ok(i) => char::from_u32(t[i].1).unwrap_or(c),
-        Err(_) => c,
-    }
+/// Lower-case one rune.
+pub fn lower_rune(c: char) -> char {
+    c.to_lowercase().next().unwrap_or(c)
 }
 
-/// strconv.Quote (as used by %q on a string).
+/// C-style double-quoted string (as printed for a path or a pattern).
 pub fn quote(s: &[u8]) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -149,46 +138,21 @@ pub fn quote(s: &[u8]) -> String {
     out
 }
 
-/// strconv.IsPrint, exactly: the table holds Go 1.24's Unicode tables
-/// (isprint_table.rs).
+/// A character that can be printed as itself inside `quote`: not a control
+/// character and not a non-ASCII whitespace character.
 fn is_print(c: char) -> bool {
-    let c = c as u32;
-    crate::isprint_table::NOT_PRINT
-        .binary_search_by(|&(lo, hi)| {
-            if hi < c {
-                std::cmp::Ordering::Less
-            } else if lo > c {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        })
-        .is_err()
+    if c.is_control() || (c.is_whitespace() && c != ' ') {
+        return false;
+    }
+    // Format controls and private-use code points are not printable.
+    let u = c as u32;
+    !matches!(u, 0x00AD | 0x061C | 0x180E | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2064 | 0x2066..=0x206F
+        | 0xFEFF | 0xFFF9..=0xFFFB | 0xE000..=0xF8FF | 0xF0000..=0xFFFFD | 0x100000..=0x10FFFD)
 }
 
-/// strconv.Atoi (base 10, optional sign, int64 range).
+/// Parse a base-10 integer with an optional sign, within i64.
 pub fn atoi(s: &str) -> Option<i64> {
-    let b = s.as_bytes();
-    let (neg, digits) = match b.first() {
-        Some(b'+') => (false, &b[1..]),
-        Some(b'-') => (true, &b[1..]),
-        _ => (false, b),
-    };
-    if digits.is_empty() || !digits.iter().all(|c| c.is_ascii_digit()) {
-        return None;
-    }
-    let mut v: i128 = 0;
-    for &d in digits {
-        v = v * 10 + (d - b'0') as i128;
-        if v > i64::MAX as i128 + 1 {
-            return None;
-        }
-    }
-    let v = if neg { -v } else { v };
-    if v > i64::MAX as i128 || v < i64::MIN as i128 {
-        return None;
-    }
-    Some(v as i64)
+    s.parse::<i64>().ok()
 }
 
 /// Single-quotes `s` for a POSIX shell unless it is non-empty and free of
@@ -210,7 +174,7 @@ pub fn shell_quote(s: &[u8]) -> Vec<u8> {
     out
 }
 
-/// encoding/json string encoding with SetEscapeHTML(false).
+/// JSON string encoding (one U+FFFD per invalid byte).
 pub fn json_string(out: &mut Vec<u8>, s: &[u8]) {
     out.push(b'"');
     let mut i = 0;

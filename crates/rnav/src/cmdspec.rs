@@ -63,7 +63,7 @@ pub const REGISTRY: &[Command] = &[
             Flag { name: "context", arg: "<n>", help: "print ±n lines around each hit, merged per file, symbols named" },
             Flag { name: "in", arg: "<scope>", help: "only files under this path" },
             Flag { name: "word", arg: "", help: "only word-bounded hits" },
-            Flag { name: "regex", arg: "", help: "treat the pattern(s) as Go regular expressions (RE2); default is literal" },
+            Flag { name: "regex", arg: "", help: "treat the pattern(s) as regular expressions; default is literal" },
             Flag { name: "ballot", arg: "", help: "number the results, so you can pick some by number" },
             Flag { name: "in-loop", arg: "", help: "only hits inside a loop or iterating block (N+1 hunting)" },
             Flag { name: "json", arg: "", help: "machine-readable output: one JSON object listing every hit (https://github.com/jordw/rnav/blob/main/docs/json.md)" },

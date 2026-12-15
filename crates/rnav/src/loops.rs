@@ -1487,7 +1487,7 @@ impl<'a> Rb<'a> {
             while !self.s.eof() && self.s.peek() != b'\n' {
                 self.s.pos += 1;
             }
-            let line = crate::textcompat::trim_space(&self.s.src[start..self.s.pos]);
+            let line = crate::textutil::trim_space(&self.s.src[start..self.s.pos]);
             let done = line == tag;
             self.s.next();
             if done {

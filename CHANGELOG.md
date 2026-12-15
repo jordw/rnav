@@ -22,6 +22,17 @@ covered and may change in any release.
 
 ## [Unreleased]
 
+### Removed
+
+- The Go compatibility layer: Go RE2 regex translation (`regexcompat.rs` is
+  now a thin `regexutil.rs` wrapper), the generated Unicode case/print tables, the
+  Go `text/tabwriter` port, Go `path/filepath` flavor emulation and its
+  recorded path tables, and Go `errno`/path error text formatting. `--regex`
+  now uses the `regex` crate's syntax; `--word` uses ASCII word boundaries;
+  paths and error messages use the platform's own semantics and Rust's
+  error text. Symbol name hashing now uses Rust's lower-casing, so
+  `EXTRACTOR_VERSION` is 5 and existing indexes rebuild once.
+
 ### Added
 
 - The Python SDK and `rnav batch --json` support snapshot-based selections,

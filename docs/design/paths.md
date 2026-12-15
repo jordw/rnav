@@ -31,7 +31,7 @@ Why this and not `OsString`/`PathBuf` or `Vec<u8>`:
 - The boundaries are few and nameable, and each is an explicit `bstr` call:
   the file system (`bstr::os`, `from_os`), output (`bstr::put`), the index
   and tracker files, sorting (`bstr::cmp`, bytewise), JSON and `%q`
-  quoting, and the places that look at runes (`bstr::go_chars`: one U+FFFD
+  quoting, and the places that look at runes (`bstr::lossy_chars`: one U+FFFD
   per invalid byte).
 
 **Bytes per OS.** Unix: the raw bytes. Windows: WTF-8. An unpaired
@@ -61,26 +61,14 @@ What these choices imply, pinned by the goldens:
 
 Printed paths are repo-relative and slash-form on every OS
 ([DESIGN.md](../../DESIGN.md), "Addressing"). `pathrules.rs` implements the
-path algebra for both flavours, with the semantics of Go's `path/filepath`
-(Clean, Join, Rel with Windows' case-insensitive compare, Dir, Base, IsAbs,
-VolumeName, EvalSymlinks with Windows' on-disk case normalisation), plus
-`getwd` (`$PWD` when it names the cwd, on Unix only), the home directory
-(`%USERPROFILE%` on Windows) and the repo-relative helpers (`rpath_*`). The
-string algorithms take a `Flavor`, so Windows rules are unit-tested on every
-host against recorded tables (`crates/rnav/testdata/winpath.*`,
-`unixpath.golden`); the file system calls use the build target's flavour.
+host path algebra (clean, join, rel with case-insensitive compare on
+Windows, dir, base, is-abs, volume names), the home directory and the
+repo-relative helpers (`rpath_*`), plus symlink resolution. Windows path
+rules are compiled in with `cfg!(windows)` and Unix rules otherwise.
 
 The repo root, the index dir key, `--in` scopes and address arguments go
 through it, never through `fs::canonicalize`: realpath changes case on
 macOS, and on Windows it returns `\\?\` paths.
-
-Two edge cases are pinned rather than fixed: `rel` never returns for a UNC
-share root against itself with a trailing separator or `..`
-(`Rel(\\host\share, \\host\share\)`), which rnav reaches only with a repo
-at the root of a UNC share (`pathrules::tests::rel_unc_hang_matches_go`); and
-`equal_fold` uses one-to-one Unicode case mappings, which agree with full
-simple-fold orbits for every letter with a single-rune case mapping (Kelvin
-sign and long s included).
 
 ## Per-OS file system calls: `fsx.rs`
 
@@ -107,12 +95,8 @@ sign and long s included).
   after digits and capitals and `/` before them (`pathrules::os_path_cmp`), so
   output order can differ from Unix for names around those characters
   (`harness/platform.txt`).
-- **Junctions**: only `IO_REPARSE_TAG_SYMLINK` is a symlink. A junction is
-  neither a link nor a directory (irregular): the walk admits it as a file,
-  reading it fails, so it yields no hits.
-- **Error texts** are Windows' own (`FormatMessageW`, US English, CR/LF
-  trimmed); on Unix, `strerror` with the first letter lowered ("no such file
-  or directory").
+- **Junctions**: Rust's `FileType::is_symlink` decides what the walk skips.
+- **Error texts** are Rust's `std::io::Error` display strings.
 - **argv** is the UTF-16 command line decoded to WTF-8 as above.
 - **No walk cache**: every query walks ([walk-cache.md](walk-cache.md)).
 - **Checks** run through `sh` when one is found; otherwise `cmd.exe /d /s /c

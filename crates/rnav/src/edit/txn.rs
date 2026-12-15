@@ -69,24 +69,9 @@ pub fn hash_bytes(data: &[u8]) -> String {
 
 // ---------------------------------------------------------------- errors
 
-/// A syscall error as Go's `Errno.Error()` prints it: Windows' own message
-/// text there (pathrules), elsewhere strerror lower-cased at the first letter
-/// without Rust's " (os error N)" tail (Go's tables are strerror's texts).
+/// A syscall error as text.
 pub fn errno(e: &std::io::Error) -> String {
-    #[cfg(windows)]
-    if e.raw_os_error().is_some() {
-        return pathrules::errno_text(e);
-    }
-    let s = e.to_string();
-    let s = match s.find(" (os error") {
-        Some(i) => s[..i].to_string(),
-        None => s,
-    };
-    let mut c = s.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().collect::<String>() + c.as_str(),
-        None => s,
-    }
+    e.to_string()
 }
 
 /// `*PathError` text: "<op> <path>: <errno>".
@@ -168,7 +153,7 @@ fn temp_dir() -> String {
 pub(crate) fn lock_key(f: &str) -> String {
     let mut k = pathrules::abs(f).unwrap_or_else(|| f.to_string());
     if cfg!(any(windows, target_os = "macos")) {
-        k = crate::bstr::enc(&crate::textcompat::to_lower(&crate::bstr::dec(&k)));
+        k = crate::bstr::enc(&crate::textutil::to_lower(&crate::bstr::dec(&k)));
     }
     k
 }
@@ -584,7 +569,7 @@ impl Transaction {
 fn mkdir_all(path: &str) -> Result<(), String> {
     match fs::metadata(path) {
         Ok(md) if md.is_dir() => return Ok(()),
-        Ok(_) => return Err(format!("mkdir {path}: {}", crate::pathrules::enotdir_text())),
+        Ok(_) => return Err(format!("mkdir {path}: not a directory")),
         Err(_) => {}
     }
     let b = path.as_bytes();
@@ -599,7 +584,7 @@ fn mkdir_all(path: &str) -> Result<(), String> {
     if j > 1 {
         let mut parent = path[..j - 1].to_string();
         // As os.MkdirAll's fixRootDirectory: `C:` → `C:\` on Windows.
-        if OS.windows && parent.len() == 2 && parent.as_bytes()[1] == b':' {
+        if OS.windows() && parent.len() == 2 && parent.as_bytes()[1] == b':' {
             parent.push('\\');
         }
         mkdir_all(&parent)?;

@@ -24,9 +24,5 @@ behaviour that is arguably wrong but is what the goldens record. A quirk is
 fixed like any other behaviour change: change it, re-record the goldens, and
 say so in CHANGELOG.md.
 
-Where rnav must match a reference behaviour byte for byte (Go's `regexp`
-syntax for `--regex`, path cleaning, `%q`-style quoting, JSON encoding,
-`text/tabwriter` columns, Unicode case tables), the module implementing it
-names the reference in its doc comment, and tables generated from the
-reference are checked in (`lower_table.rs`, `upper_table.rs`,
-`isprint_table.rs`).
+Human-readable output, quoting and table layout are rnav's own; `--json`
+output follows the schema in [docs/json.md](../../docs/json.md).

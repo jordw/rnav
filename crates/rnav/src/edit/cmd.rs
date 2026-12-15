@@ -25,7 +25,7 @@ use super::txn::fs;
 use crate::files::{Exit, Out};
 use crate::pathrules::{self, OS};
 use crate::tabwriter::TabWriter;
-use crate::textcompat::{atoi, decode_rune, quote, trim_space};
+use crate::textutil::{atoi, decode_rune, quote, trim_space};
 use crate::verify;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -54,7 +54,6 @@ mod set; // plan/commit set (after eout!, which it uses)
          // plan/commit rename and drop --match: the ballot and the vote.
 mod dropmatch;
 mod rename;
-mod upper_table;
 mod vote;
 
 /// Exits after writing the buffered output.
@@ -80,7 +79,7 @@ type Arg = Vec<u8>;
 
 /// `rnav plan …` / `rnav commit …`. Never returns.
 pub fn run(args: Vec<OsString>) -> ! {
-    let raw: Vec<Arg> = args.iter().cloned().map(crate::go_arg).collect();
+    let raw: Vec<Arg> = args.iter().cloned().map(crate::arg_bytes).collect();
     let _ = ARGS.set(args);
     let cmd = String::from_utf8_lossy(&raw[0]).into_owned();
     let rest: Vec<Arg> = raw[1..].to_vec();
@@ -653,7 +652,7 @@ fn parse(file: &str, src: &[u8]) -> Vec<Sym> {
 fn parseable(path: &str) -> bool {
     let base = OS.base(path);
     let Some(i) = base.rfind('.') else { return false };
-    let ext = crate::textcompat::to_lower(&base.as_bytes()[i..]);
+    let ext = crate::textutil::to_lower(&base.as_bytes()[i..]);
     const EXTS: &[&[u8]] = &[
         b".go", b".py", b".pyi", b".js", b".jsx", b".mjs", b".cjs", b".ts", b".tsx", b".mts", b".cts", b".rs",
         b".java", b".rb", b".c", b".h", b".cpp", b".cc", b".hpp", b".cxx", b".hxx", b".hh", b".cs", b".kt", b".kts",

@@ -5,7 +5,7 @@
 //! Everything works on bytes: a file that is not UTF-8 slices and trims the
 //! same way.
 
-use crate::textcompat::{decode_rune, is_space, trim_space};
+use crate::textutil::{decode_rune, is_space, trim_space};
 use parsers::lexkit::Scanner;
 
 /// Skips C-family "…" and '…' literals, `…` raw strings, // and

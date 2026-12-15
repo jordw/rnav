@@ -122,6 +122,5 @@ golden/
   (`treegold.py`).
 - **set-oracle/, setdiff/**: `plan`/`commit set` and structedit's core
   (`rnav __setdump`) on the frozen seeds `corpus/set-seeds.bin`.
-- **Step 2's generated tables** are frozen: the committed `lower_table.rs`
-  and `crates/rnav/testdata/{winpath,unixpath}.golden` (the pathrules.rs
-  cargo tests' goldens).
+- **Index bytes** depend on the symbol extractor and name hashing; the
+  goldens record the index's sha256 and decoded header per corpus.

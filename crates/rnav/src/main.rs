@@ -20,13 +20,11 @@ mod gitignore;
 mod globmatch;
 mod index;
 mod install;
-mod isprint_table;
 mod loops;
-mod lower_table;
 mod pathrules;
 mod readcmd;
 mod refscmd;
-mod regexcompat;
+mod regexutil;
 mod selection;
 mod signature;
 #[cfg(test)]
@@ -36,7 +34,7 @@ mod subproc;
 mod symbols;
 mod symstore;
 mod tabwriter;
-mod textcompat;
+mod textutil;
 mod trigram;
 mod verify;
 mod walk;
@@ -70,7 +68,7 @@ fn main() {
     std::hint::black_box(&RELEASE_STAMP);
     // Raw argv: os.Args are bytes, std::env::args() would panic on non-UTF-8.
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    let raw: Vec<Vec<u8>> = args.iter().cloned().map(go_arg).collect();
+    let raw: Vec<Vec<u8>> = args.iter().cloned().map(arg_bytes).collect();
     if matches!(raw.first().map(Vec::as_slice), Some(b"plan" | b"commit" | b"help"))
         && raw.get(1).is_some_and(|v| v == b"argument")
         && ((raw[0] == b"help" && raw.len() == 2) || raw.get(2).is_some_and(|v| v == b"--help"))
@@ -97,7 +95,7 @@ fn main() {
 /// argv as Go's os.Args: the raw bytes on Unix; on Windows the UTF-16
 /// command line decoded to WTF-8 (syscall.UTF16ToString: an unpaired
 /// surrogate kept as its 3-byte form), which is Rust's OsStr encoding there.
-fn go_arg(a: std::ffi::OsString) -> Vec<u8> {
+fn arg_bytes(a: std::ffi::OsString) -> Vec<u8> {
     bstr::os_bytes(&a).into_owned()
 }
 
@@ -243,7 +241,7 @@ fn write_out<W: std::io::Write + std::io::IsTerminal>(w: W, data: &[u8]) {
         let mut s = String::with_capacity(data.len());
         let mut b = data;
         while !b.is_empty() {
-            let (c, n) = textcompat::decode_rune(b);
+            let (c, n) = textutil::decode_rune(b);
             s.push(c.unwrap_or('\u{FFFD}'));
             b = &b[n..];
         }

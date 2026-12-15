@@ -43,9 +43,9 @@ Code: `files.rs`, `symbols.rs`, `loops.rs`, `walkcache.rs`. The file set and
 its freshness argument are in [walk-cache.md](walk-cache.md). A literal
 pattern holding invalid UTF-8 is lower-cased for the trigram lookup with
 each invalid byte as U+FFFD, so files containing the raw bytes are pruned
-and missed (regex search does not prune and finds them). `--regex` takes
-Go's RE2 syntax (`regexcompat.rs` translates it to the `regex` crate: ASCII
-Perl classes, `\Q…\E`, the RE2 error texts for common syntax errors).
+and missed (regex search does not prune and finds them). `--regex` uses
+the `regex` crate's syntax (`regexutil.rs`); `--word` uses ASCII word
+boundaries.
 
 ## `refs`
 
