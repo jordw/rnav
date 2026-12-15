@@ -160,11 +160,16 @@ if refs:
 
 Other language clients can use the [batch JSON protocol](docs/batch.md).
 
-## Agent benchmark
+## Benchmarks
 
-Run `scripts/rnav-bench check` to validate 20 tasks on pinned source snapshots.
-The [benchmark guide](scripts/bench/README.md) covers corpus setup and comparing
-three Codex workflows by correctness, tokens, tool calls, time and estimated cost.
+In 96 Go migration trials, the Python SDK and baseline each passed 24/24.
+The SDK used 78 tool calls, baseline used 98, and the CLI used 152. On the
+synthetic Python migrations, baseline passed all 15 runtime checks and the SDK
+passed 14. The [results](scripts/bench/results.md) cover all four workflows,
+including ripgrep, and explain the limits of these comparisons.
+
+Run the [small source tasks](scripts/bench/README.md) or reproduce the
+[Go and Python migrations](scripts/bench/migrations.md).
 
 ## More
 

@@ -1,6 +1,8 @@
 # rnav-bench
 
-Compare three ways to use the same Codex model on 20 small, precisely graded tasks.
+Compare four ways to use the same Codex model on 20 small, precisely graded tasks.
+The SDK is opt-in. See [migration benchmarks](migrations.md) for the larger Go
+and Python suites and [measured results](results.md) for all three comparisons.
 Use this suite for source navigation and minimal edits. For build-based rename
 correctness, see the [existing evaluation](../eval/README.md).
 
