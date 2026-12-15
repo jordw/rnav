@@ -254,8 +254,8 @@ pub fn encode_wtf16(b: &[u8]) -> Vec<u16> {
 }
 
 /// As Go's syscall.decodeWTF16: UTF-16 from a Windows call to raw bytes.
-#[cfg_attr(not(any(windows, test)), allow(dead_code))]
-pub fn decode_wtf16(s: &[u16]) -> Vec<u8> {
+#[cfg(test)]
+fn decode_wtf16(s: &[u16]) -> Vec<u8> {
     let mut out = Vec::with_capacity(s.len());
     let mut i = 0;
     while i < s.len() {
