@@ -77,8 +77,8 @@ pub fn run(args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
     t.ok()?.join().ok()?
 }
 
-const VALUE_FLAGS: &[&str] = &["--in"];
-const BOOL_FLAGS: &[&str] = &["--ballot", "--json", "--in-loop", "--syntax"];
+const VALUE_FLAGS: &[&str] = &["--in", "--receiver", "--package", "--import"];
+const BOOL_FLAGS: &[&str] = &["--ballot", "--json", "--in-loop", "--syntax", "--aliases"];
 
 /// Rejects flags `refs` does not take.
 fn check_flags(args: &[String], o: &mut Out) -> R<()> {
@@ -396,7 +396,9 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     };
     let cwd = pathrules::path_string(&cwd);
     let root = files::repo_root_str(&cwd);
-    let (args, scope) = take_scope(&root, &cwd, args.to_vec());
+    let (mut filter, args) =
+        crate::selection::Filter::parse(&root, &cwd, args).map_err(|e| die(o, format!("rnav refs: {e}\n"), 2))?;
+    let (args, scope) = take_scope(&root, &cwd, args);
     let (args, ballot) = take_flag(args, "--ballot");
     let (args, as_json) = take_flag(args, "--json");
     let (args, syntax) = take_flag(args, "--syntax");
@@ -449,14 +451,14 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
         return Err(die(o, format!("rnav refs: open {}: {}\n", root, pathrules::errno_text(&e)), 1));
     }
     let norms = files::scope_norms(&root, &scope);
-    let keep = |rel: &str| files::in_scope(rel, &scope, &norms);
+    let keep = |rel: &str| files::in_scope(rel, &scope, &norms) && filter.path(rel);
     let occ = find(&root, &rnav_dir, name_b, &keep);
     mark("found (walk, filter, read, classify)");
 
     let mut code: Vec<&Hit> = Vec::new();
     let (mut n_comment, mut n_string) = (0usize, 0usize);
     for h in &occ {
-        if !keep(&h.rel) {
+        if !filter.accepts(h, name_b) {
             continue;
         }
         match h.occ.class {
@@ -529,6 +531,17 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
             }
             j.extend_from_slice(b",\"role\":");
             crate::textcompat::json_string(j, r.role.as_bytes());
+            if filter.aliases || filter.import_path.is_some() {
+                if let Some((path, explicit)) = filter.import(r.h) {
+                    j.extend_from_slice(b",\"import_path\":");
+                    crate::textcompat::json_string(j, path.as_bytes());
+                    j.extend_from_slice(if *explicit {
+                        b",\"confidence\":\"explicit\""
+                    } else {
+                        b",\"confidence\":\"inferred\""
+                    });
+                }
+            }
             if syntax {
                 j.extend_from_slice(b",\"syntax\":");
                 let detail = files.syntax(r.h, name_b, r.role);
@@ -581,6 +594,11 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
             }
         }
         let mut tag = r.role.to_string();
+        if filter.aliases || filter.import_path.is_some() {
+            if let Some((path, explicit)) = filter.import(r.h) {
+                tag.push_str(&format!(",{}={path}", if *explicit { "explicit" } else { "inferred" }));
+            }
+        }
         if !r.where_.is_empty() {
             tag.push(',');
             tag.push_str(r.where_);

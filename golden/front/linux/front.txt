@@ -2679,19 +2679,20 @@ that you changed the right thing — a consistent over-rename compiles too.
 help orient
 -- exit 1
 0
--- stdout 3435
+-- stdout 3511
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>   filter symbols by name (regex)
-  --glob <pat>  restrict to files matching the glob
-  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>   restrict to one language
-  --kind <k>    restrict to one symbol kind
-  --address     print the shortest address that names the target uniquely
-  --ballot      number the results, so you can pick some by number
+  --grep <re>      filter symbols by name (regex)
+  --glob <pat>     restrict to files matching the glob
+  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>      restrict to one language
+  --kind <k>       restrict to one symbol kind
+  --package <dir>  Go files directly in this directory
+  --address        print the shortest address that names the target uniquely
+  --ballot         number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -2757,19 +2758,20 @@ commands reuse it. Everything also works with no index.
 help ORIENT
 -- exit 1
 0
--- stdout 3435
+-- stdout 3511
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>   filter symbols by name (regex)
-  --glob <pat>  restrict to files matching the glob
-  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>   restrict to one language
-  --kind <k>    restrict to one symbol kind
-  --address     print the shortest address that names the target uniquely
-  --ballot      number the results, so you can pick some by number
+  --grep <re>      filter symbols by name (regex)
+  --glob <pat>     restrict to files matching the glob
+  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>      restrict to one language
+  --kind <k>       restrict to one symbol kind
+  --package <dir>  Go files directly in this directory
+  --address        print the shortest address that names the target uniquely
+  --ballot         number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -3375,17 +3377,21 @@ Symlinked files are skipped (their target is listed under its own path).
 help refs
 -- exit 1
 0
--- stdout 3567
+-- stdout 3825
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
 
 Flags:
-  --in <scope>  only files under this path
-  --ballot      number the uses, so you can pick some by number
-  --in-loop     only uses inside a loop or iterating block (N+1 hunting)
-  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
-  --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
+  --in <scope>       only files under this path
+  --ballot           number the uses, so you can pick some by number
+  --in-loop          only uses inside a loop or iterating block (N+1 hunting)
+  --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
+  --package <dir>    Go files directly in this directory
+  --receiver <name>  match the immediate receiver
+  --import <path>    Go selectors qualified by this import
+  --aliases          list Go import-qualified selectors with paths
+  --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
 
@@ -3448,17 +3454,21 @@ Symlinked files are skipped (their target is listed under its own path).
 help REFS
 -- exit 1
 0
--- stdout 3567
+-- stdout 3825
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
 
 Flags:
-  --in <scope>  only files under this path
-  --ballot      number the uses, so you can pick some by number
-  --in-loop     only uses inside a loop or iterating block (N+1 hunting)
-  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
-  --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
+  --in <scope>       only files under this path
+  --ballot           number the uses, so you can pick some by number
+  --in-loop          only uses inside a loop or iterating block (N+1 hunting)
+  --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
+  --package <dir>    Go files directly in this directory
+  --receiver <name>  match the immediate receiver
+  --import <path>    Go selectors qualified by this import
+  --aliases          list Go import-qualified selectors with paths
+  --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
 
@@ -5155,19 +5165,20 @@ EOF
 help orient
 -- exit 1
 0
--- stdout 3435
+-- stdout 3511
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>   filter symbols by name (regex)
-  --glob <pat>  restrict to files matching the glob
-  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>   restrict to one language
-  --kind <k>    restrict to one symbol kind
-  --address     print the shortest address that names the target uniquely
-  --ballot      number the results, so you can pick some by number
+  --grep <re>      filter symbols by name (regex)
+  --glob <pat>     restrict to files matching the glob
+  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>      restrict to one language
+  --kind <k>       restrict to one symbol kind
+  --package <dir>  Go files directly in this directory
+  --address        print the shortest address that names the target uniquely
+  --ballot         number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -5233,19 +5244,20 @@ commands reuse it. Everything also works with no index.
 help ORIENT
 -- exit 1
 0
--- stdout 3435
+-- stdout 3511
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>   filter symbols by name (regex)
-  --glob <pat>  restrict to files matching the glob
-  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>   restrict to one language
-  --kind <k>    restrict to one symbol kind
-  --address     print the shortest address that names the target uniquely
-  --ballot      number the results, so you can pick some by number
+  --grep <re>      filter symbols by name (regex)
+  --glob <pat>     restrict to files matching the glob
+  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>      restrict to one language
+  --kind <k>       restrict to one symbol kind
+  --package <dir>  Go files directly in this directory
+  --address        print the shortest address that names the target uniquely
+  --ballot         number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -5605,17 +5617,21 @@ Symlinked files are skipped (their target is listed under its own path).
 help refs
 -- exit 1
 0
--- stdout 3567
+-- stdout 3825
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
 
 Flags:
-  --in <scope>  only files under this path
-  --ballot      number the uses, so you can pick some by number
-  --in-loop     only uses inside a loop or iterating block (N+1 hunting)
-  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
-  --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
+  --in <scope>       only files under this path
+  --ballot           number the uses, so you can pick some by number
+  --in-loop          only uses inside a loop or iterating block (N+1 hunting)
+  --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
+  --package <dir>    Go files directly in this directory
+  --receiver <name>  match the immediate receiver
+  --import <path>    Go selectors qualified by this import
+  --aliases          list Go import-qualified selectors with paths
+  --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
 
@@ -5678,17 +5694,21 @@ Symlinked files are skipped (their target is listed under its own path).
 help REFS
 -- exit 1
 0
--- stdout 3567
+-- stdout 3825
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
 
 Flags:
-  --in <scope>  only files under this path
-  --ballot      number the uses, so you can pick some by number
-  --in-loop     only uses inside a loop or iterating block (N+1 hunting)
-  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
-  --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
+  --in <scope>       only files under this path
+  --ballot           number the uses, so you can pick some by number
+  --in-loop          only uses inside a loop or iterating block (N+1 hunting)
+  --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
+  --package <dir>    Go files directly in this directory
+  --receiver <name>  match the immediate receiver
+  --import <path>    Go selectors qualified by this import
+  --aliases          list Go import-qualified selectors with paths
+  --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
 
@@ -6527,19 +6547,20 @@ Print rnav's version (also --version).
 orient --help
 -- exit 1
 0
--- stdout 3435
+-- stdout 3511
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>   filter symbols by name (regex)
-  --glob <pat>  restrict to files matching the glob
-  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>   restrict to one language
-  --kind <k>    restrict to one symbol kind
-  --address     print the shortest address that names the target uniquely
-  --ballot      number the results, so you can pick some by number
+  --grep <re>      filter symbols by name (regex)
+  --glob <pat>     restrict to files matching the glob
+  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>      restrict to one language
+  --kind <k>       restrict to one symbol kind
+  --package <dir>  Go files directly in this directory
+  --address        print the shortest address that names the target uniquely
+  --ballot         number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -6605,19 +6626,20 @@ commands reuse it. Everything also works with no index.
 orient -h
 -- exit 1
 0
--- stdout 3435
+-- stdout 3511
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>   filter symbols by name (regex)
-  --glob <pat>  restrict to files matching the glob
-  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>   restrict to one language
-  --kind <k>    restrict to one symbol kind
-  --address     print the shortest address that names the target uniquely
-  --ballot      number the results, so you can pick some by number
+  --grep <re>      filter symbols by name (regex)
+  --glob <pat>     restrict to files matching the glob
+  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>      restrict to one language
+  --kind <k>       restrict to one symbol kind
+  --package <dir>  Go files directly in this directory
+  --address        print the shortest address that names the target uniquely
+  --ballot         number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -6683,19 +6705,20 @@ commands reuse it. Everything also works with no index.
 ORIENT --help
 -- exit 1
 0
--- stdout 3435
+-- stdout 3511
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>   filter symbols by name (regex)
-  --glob <pat>  restrict to files matching the glob
-  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>   restrict to one language
-  --kind <k>    restrict to one symbol kind
-  --address     print the shortest address that names the target uniquely
-  --ballot      number the results, so you can pick some by number
+  --grep <re>      filter symbols by name (regex)
+  --glob <pat>     restrict to files matching the glob
+  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>      restrict to one language
+  --kind <k>       restrict to one symbol kind
+  --package <dir>  Go files directly in this directory
+  --address        print the shortest address that names the target uniquely
+  --ballot         number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -7202,17 +7225,21 @@ Symlinked files are skipped (their target is listed under its own path).
 refs --help
 -- exit 1
 0
--- stdout 3567
+-- stdout 3825
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
 
 Flags:
-  --in <scope>  only files under this path
-  --ballot      number the uses, so you can pick some by number
-  --in-loop     only uses inside a loop or iterating block (N+1 hunting)
-  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
-  --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
+  --in <scope>       only files under this path
+  --ballot           number the uses, so you can pick some by number
+  --in-loop          only uses inside a loop or iterating block (N+1 hunting)
+  --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
+  --package <dir>    Go files directly in this directory
+  --receiver <name>  match the immediate receiver
+  --import <path>    Go selectors qualified by this import
+  --aliases          list Go import-qualified selectors with paths
+  --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
 
@@ -7275,17 +7302,21 @@ Symlinked files are skipped (their target is listed under its own path).
 refs -h
 -- exit 1
 0
--- stdout 3567
+-- stdout 3825
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
 
 Flags:
-  --in <scope>  only files under this path
-  --ballot      number the uses, so you can pick some by number
-  --in-loop     only uses inside a loop or iterating block (N+1 hunting)
-  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
-  --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
+  --in <scope>       only files under this path
+  --ballot           number the uses, so you can pick some by number
+  --in-loop          only uses inside a loop or iterating block (N+1 hunting)
+  --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
+  --package <dir>    Go files directly in this directory
+  --receiver <name>  match the immediate receiver
+  --import <path>    Go selectors qualified by this import
+  --aliases          list Go import-qualified selectors with paths
+  --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
 
@@ -7348,17 +7379,21 @@ Symlinked files are skipped (their target is listed under its own path).
 REFS --help
 -- exit 1
 0
--- stdout 3567
+-- stdout 3825
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
 
 Flags:
-  --in <scope>  only files under this path
-  --ballot      number the uses, so you can pick some by number
-  --in-loop     only uses inside a loop or iterating block (N+1 hunting)
-  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
-  --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
+  --in <scope>       only files under this path
+  --ballot           number the uses, so you can pick some by number
+  --in-loop          only uses inside a loop or iterating block (N+1 hunting)
+  --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
+  --package <dir>    Go files directly in this directory
+  --receiver <name>  match the immediate receiver
+  --import <path>    Go selectors qualified by this import
+  --aliases          list Go import-qualified selectors with paths
+  --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
 
@@ -8581,19 +8616,20 @@ Print rnav's version (also --version).
 orient -h
 -- exit 1
 0
--- stdout 3435
+-- stdout 3511
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>   filter symbols by name (regex)
-  --glob <pat>  restrict to files matching the glob
-  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>   restrict to one language
-  --kind <k>    restrict to one symbol kind
-  --address     print the shortest address that names the target uniquely
-  --ballot      number the results, so you can pick some by number
+  --grep <re>      filter symbols by name (regex)
+  --glob <pat>     restrict to files matching the glob
+  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>      restrict to one language
+  --kind <k>       restrict to one symbol kind
+  --package <dir>  Go files directly in this directory
+  --address        print the shortest address that names the target uniquely
+  --ballot         number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -8929,17 +8965,21 @@ Symlinked files are skipped (their target is listed under its own path).
 refs -h
 -- exit 1
 0
--- stdout 3567
+-- stdout 3825
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
 
 Flags:
-  --in <scope>  only files under this path
-  --ballot      number the uses, so you can pick some by number
-  --in-loop     only uses inside a loop or iterating block (N+1 hunting)
-  --syntax      JSON with lexical kind, receiver, scope, alias and argument spans
-  --json        machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
+  --in <scope>       only files under this path
+  --ballot           number the uses, so you can pick some by number
+  --in-loop          only uses inside a loop or iterating block (N+1 hunting)
+  --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
+  --package <dir>    Go files directly in this directory
+  --receiver <name>  match the immediate receiver
+  --import <path>    Go selectors qualified by this import
+  --aliases          list Go import-qualified selectors with paths
+  --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
 

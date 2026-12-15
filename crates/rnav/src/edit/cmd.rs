@@ -91,6 +91,14 @@ pub fn run(args: Vec<OsString>) -> ! {
     // report): a big stack, as orient/focus and the index writer use.
     let h = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
         match (cmd.as_str(), sub.as_slice()) {
+            (_, b"argument") if rest.first().is_some_and(|a| a == b"argument") => {
+                let Ok(args) = rest[1..].iter().map(|a| String::from_utf8(a.clone())).collect::<Result<Vec<_>, _>>()
+                else {
+                    err(b"rnav argument: expected UTF-8\n");
+                    exit(2);
+                };
+                exit(crate::batch::argument::run(cmd == "commit", &args))
+            }
             ("plan", b"replace") => run_plan_replace(&rest),
             ("plan", b"set") => set::run_set("plan", &rest, false),
             (_, b"set") => set::run_set("commit", &rest, true),

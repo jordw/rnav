@@ -78,6 +78,81 @@ class SdkTest(unittest.TestCase):
                 self.repo.refs("old")
             batch.assert_called_once()
 
+    def test_go_selectors_and_argument_edits(self):
+        app = self.root / "app"
+        app.mkdir()
+        go = app / "app.go"
+        src = (
+            'package app\nimport (\n api "demo/client"\n "demo/other"\n)\n'
+            'func Run() { api.Fetch("π", nested(1,2)); other.Fetch(2); obj.api.Fetch(7) }\n'
+            'func local(api Handler) { api.Fetch(2) }\n'
+            'func shadowed() { api := Client{}; api.Fetch(3) }\n'
+            'func next() { api.Fetch("π", nested(1,2)) }\n'
+        )
+        go.write_text(src)
+        (app / "external_test.go").write_text('package app_test\nfunc Run(){ api.Fetch() }\n')
+        (app / "child").mkdir()
+        (app / "child" / "child.go").write_text('package child\nimport api "demo/client"\nfunc Run(){ api.Fetch() }\n')
+        self.assertEqual(len(self.repo.symbols(name="Run", package="app")), 1)
+        orient = subprocess.check_output([self.repo.binary, "orient", "Run", "--package", "."],
+                                         cwd=app, text=True)
+        self.assertIn("app/app.go", orient)
+        self.assertNotIn("external_test.go", orient)
+        self.assertNotIn("child.go", orient)
+        self.assertEqual(len(self.repo.refs("Fetch", receiver="api", package="app")), 5)
+        refs = self.repo.refs("Fetch", package="app", import_path="demo/client")
+        self.assertEqual([r.line for r in refs], [6, 9])
+        self.assertTrue(all(r.confidence == "explicit" and r.receiver == "api" for r in refs))
+        other, = self.repo.refs("Fetch", aliases=True, receiver="other")
+        self.assertEqual((other.import_path, other.confidence), ("demo/other", "inferred"))
+        tx = self.repo.transaction()
+        for ref in refs:
+            tx.replace_argument(ref, 1, "newValue(4,5)")
+        self.assertIn("newValue", tx.diff())
+        self.assertEqual(go.read_text(), src)
+        tx.commit()
+        self.assertEqual(go.read_text(), src.replace("nested(1,2)", "newValue(4,5)"))
+        with self.assertRaises(StaleSelectionError):
+            tx = self.repo.transaction()
+            tx.drop_argument(refs[0], 0)
+            tx.commit()
+
+    def test_argument_edges(self):
+        self.src.write_bytes(b"f()\r\nf(\r\n    a,\r\n    b,\r\n)\r\n")
+        first, second = self.repo.refs("f")
+        tx = self.repo.transaction()
+        tx.insert_argument(first, 0, "x")
+        tx.insert_argument(second, 1, "nested(1, 2)")
+        tx.commit()
+        self.assertEqual(self.src.read_bytes(), b"f(x)\r\nf(\r\n    a,\r\n    nested(1, 2),\r\n    b,\r\n)\r\n")
+        first, second = self.repo.refs("f")
+        tx = self.repo.transaction()
+        tx.drop_argument(first, 0)
+        tx.drop_argument(second, 1)
+        tx.commit()
+        self.assertEqual(self.src.read_bytes(), b"f()\r\nf(\r\n    a,\r\n    b,\r\n)\r\n")
+
+    def test_argument_cli(self):
+        self.src.write_text("client.fetch(1, 2)\nother.fetch(1, 2)\n")
+        self.other.write_text("client.fetch(1)\n")
+        def run(verb, *args):
+            return subprocess.run([self.repo.binary, verb, "argument", "fetch", "--receiver", "client",
+                                   "--index", "1", *args], cwd=self.root, capture_output=True, text=True)
+        self.assertNotEqual(run("commit", "--replace", "4").returncode, 0)
+        self.assertEqual(self.src.read_text(), "client.fetch(1, 2)\nother.fetch(1, 2)\n")
+        self.other.write_text("client.fetch(1, 2)\n")
+        preview = run("plan", "--replace", "4")
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("+client.fetch(1, 4)", preview.stdout)
+        self.assertIn("1, 2", self.other.read_text())
+        applied = run("commit", "--replace", "4")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertEqual(self.other.read_text(), "client.fetch(1, 4)\n")
+        self.assertEqual(self.src.read_text(), "client.fetch(1, 4)\nother.fetch(1, 2)\n")
+        self.assertEqual(run("commit", "--drop").returncode, 0)
+        self.assertEqual(run("commit", "--insert", "5").returncode, 0)
+        self.assertEqual(self.other.read_text(), "client.fetch(1, 5)\n")
+
     def test_selection(self):
         refs = self.repo.refs("old")
         self.assertEqual(len(refs), 3)

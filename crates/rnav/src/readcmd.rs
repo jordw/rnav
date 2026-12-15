@@ -193,7 +193,7 @@ fn open_store(root: &str) -> Store {
 
 // ----------------------------------------------------------------- orient
 
-const ORIENT_VALUES: &[&str] = &["--grep", "--glob", "--in", "--lang", "--kind"];
+const ORIENT_VALUES: &[&str] = &["--grep", "--glob", "--in", "--lang", "--kind", "--package"];
 const ORIENT_BOOLS: &[&str] = &["--address", "--ballot"];
 
 /// Whether a symbol is test code, by its name or its file's path.
@@ -217,6 +217,7 @@ fn path_base_file(p: &str) -> String {
 
 pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
     check_flags("orient", args, ORIENT_VALUES, ORIENT_BOOLS, o)?;
+    let mut package = None;
     let (mut address, mut ballot) = (false, false);
     let mut pos = String::new();
     let (mut grep, mut kind, mut lang, mut glob) = (String::new(), String::new(), String::new(), String::new());
@@ -227,7 +228,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
         match a {
             "--address" => address = true,
             "--ballot" => ballot = true,
-            "--grep" | "--kind" | "--lang" | "--glob" | "--in" => {
+            "--grep" | "--kind" | "--lang" | "--glob" | "--in" | "--package" => {
                 if i + 1 >= args.len() {
                     return Err(die(o, format!("rnav orient: {a} needs a value\n"), 2));
                 }
@@ -237,6 +238,7 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
                         scope_args.push(a.to_string());
                         scope_args.push(v);
                     }
+                    "--package" => package = Some(v),
                     "--grep" => grep = v,
                     "--kind" => kind = v,
                     "--lang" => lang = v,
@@ -276,7 +278,15 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
     let filtered =
         name_re.is_some() || !kind.is_empty() || !lang.is_empty() || !glob.is_empty() || !scope_args.is_empty();
 
-    let (root, _) = must_wd("orient", o)?;
+    let (root, cwd) = must_wd("orient", o)?;
+    let package = package
+        .map(|d| crate::selection::package_dir(&root, &cwd, &d))
+        .transpose()
+        .map_err(|e| die(o, format!("rnav orient: {e}\n"), 2))?;
+    if package.is_some() && address {
+        return Err(die(o, "rnav orient: --package conflicts with --address\n", 2));
+    }
+    let filtered = filtered || package.is_some();
     // Scope: repeatable --in, each a comma list, rebased.
     let (_, vals) = take_flag_values(&scope_args, "--in");
     let mut scopes = Vec::new();
@@ -311,8 +321,18 @@ pub fn run_orient(args: &[String], o: &mut Out) -> R<()> {
         od.all_symbols()
     };
     if filtered {
+        let mut members = std::collections::HashMap::new();
         syms.retain(|s| {
             let r = rel_path(&s.file, &root);
+            if let Some(dir) = &package {
+                if !crate::selection::in_package(&r, dir)
+                    || !*members.entry(r.clone()).or_insert_with(|| {
+                        crate::fsx::read(crate::bstr::os(&s.file)).is_ok_and(|data| crate::selection::member(&r, &data))
+                    })
+                {
+                    return false;
+                }
+            }
             if let Some(re) = &name_re {
                 if !re.is_match(&crate::regexcompat::go_lossy(&s.name)) {
                     return false;

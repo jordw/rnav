@@ -125,6 +125,8 @@ class Reference(_Location):
     receiver: str | None = None
     scope: str | None = None
     alias: str | None = None
+    import_path: str | None = None
+    confidence: str | None = None
     arguments: tuple[tuple[int, int], ...] | None = None
 
     def __post_init__(self):
@@ -177,19 +179,24 @@ class Repo:
             raise RnavError(f"Unexpected rnav exit {proc.returncode}")
         return result
 
-    def refs(self, name: str, *, include_noncode: bool = False) -> Selection:
+    def refs(self, name: str, *, include_noncode: bool = False, receiver: str | None = None,
+             package: str | None = None, import_path: str | None = None, aliases: bool = False) -> Selection:
+        options = {}
+        if receiver is not None or package is not None or import_path is not None or aliases:
+            options["filter"] = dict(receiver=receiver, package=package, import_path=import_path, aliases=aliases)
         try:
-            result = self._batch("refs", name=name, include_noncode=include_noncode, syntax=True)
+            result = self._batch("refs", name=name, include_noncode=include_noncode, syntax=True, **options)
         except RnavError as exc:
             message = str(exc).lower()
-            if "unknown field `syntax`" not in message:
+            if options or "unknown field `syntax`" not in message:
                 raise
             result = self._batch("refs", name=name, include_noncode=include_noncode)
         return Selection(Reference(self.root, **r) for r in result["references"])
 
     def symbols(self, *, kind: str | None = None, name: str | None = None,
-                path: str | None = None) -> tuple[Symbol, ...]:
-        result = self._batch("symbols", kind=kind, name=name, path=path)
+                path: str | None = None, package: str | None = None) -> tuple[Symbol, ...]:
+        options = {} if package is None else {"package": package}
+        result = self._batch("symbols", kind=kind, name=name, path=path, **options)
         return tuple(Symbol(self.root, **s) for s in result["symbols"])
 
     def file(self, path: str) -> File:
@@ -259,6 +266,22 @@ class Transaction:
             raise RnavError("Rename requires references to one name and a nonempty replacement")
         for ref in selected:
             self.replace(ref, new)
+
+    def _argument(self, ref: Reference, index: int, action: str, new: str) -> None:
+        if not ref.is_call or ref.arguments is None:
+            raise RnavError("Expected a call with parsed arguments")
+        if not 0 <= index < len(ref.arguments) + (action == "insert"):
+            raise RnavError("Argument index out of range")
+        self._add(ref, op="argument", start=ref.start, name=ref.name, index=index, action=action, new=new)
+
+    def replace_argument(self, ref: Reference, index: int, value: str) -> None:
+        self._argument(ref, index, "replace", value)
+
+    def insert_argument(self, ref: Reference, index: int, value: str) -> None:
+        self._argument(ref, index, "insert", value)
+
+    def drop_argument(self, ref: Reference, index: int) -> None:
+        self._argument(ref, index, "drop", "")
 
     def create(self, path: str, content: str) -> None:
         self._check()

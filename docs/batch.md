@@ -32,7 +32,16 @@ bytes. Pass it back unchanged. It guards a snapshot against accidental changes
 and does not authenticate requests. References are lexical. A query provides
 per-file snapshots and makes no repository-wide consistency guarantee.
 
+The optional `refs.filter` object accepts `receiver`, `package`, `import_path`
+and boolean `aliases`. Import filters add `import_path` and `confidence` to
+each row. `symbols` accepts `package` directly. Package directories are
+repository-relative. See [filter semantics](../README.md#filter-calls-and-edit-arguments).
+
 ## Editing
+
+An argument change uses the call identifier's original byte offset, for example
+`{"op":"argument","name":"Fetch","start":42,"index":1,"action":"replace","new":"30"}`.
+Use `insert` to insert before an index, or `drop` with no `new` value to remove it.
 
 Use `action: "plan"` for a preview or `action: "commit"` to apply. Submit the
 same `files` array to each action. Only commit takes optional `verify` (default

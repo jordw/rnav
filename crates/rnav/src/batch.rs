@@ -1,6 +1,8 @@
 //! Versioned JSON transport for scripts. All spans refer to the original bytes.
 use crate::edit::{diff, plan, span_guard, txn};
 use crate::{bstr, extract, files, refscmd, symstore, verify, walk};
+pub(crate) mod argument;
+use crate::selection::Filter;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -25,9 +27,12 @@ enum Request {
         include_noncode: bool,
         #[serde(default)]
         syntax: bool,
+        #[serde(default)]
+        filter: Filter,
     },
     Symbols {
         path: Option<String>,
+        package: Option<String>,
         kind: Option<String>,
         name: Option<String>,
     },
@@ -51,6 +56,14 @@ enum Target {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 enum Change {
+    Argument {
+        start: u32,
+        name: String,
+        index: usize,
+        action: argument::Action,
+        #[serde(default)]
+        new: String,
+    },
     Span {
         start: u32,
         end: u32,
@@ -95,7 +108,14 @@ fn checked_path(root: &str, path: &str) -> Result<String, String> {
     Ok(bstr::from_os(abs.as_os_str()))
 }
 
-fn references(root: &str, name: &str, include_noncode: bool, syntax: bool) -> Result<Value, String> {
+fn references(
+    root: &str,
+    name: &str,
+    include_noncode: bool,
+    syntax: bool,
+    mut filter: Filter,
+) -> Result<Value, String> {
+    filter.normalize(root, root)?;
     if name.is_empty() {
         return Err("empty reference name".into());
     }
@@ -103,7 +123,10 @@ fn references(root: &str, name: &str, include_noncode: bool, syntax: bool) -> Re
     let mut cache = refscmd::Files::default();
     let mut hashes = HashMap::new();
     let mut rows = Vec::new();
-    for h in refscmd::find(root, &home, name.as_bytes(), &|_| true) {
+    for h in refscmd::find(root, &home, name.as_bytes(), &|p| filter.path(p)) {
+        if !filter.accepts(&h, name.as_bytes()) {
+            continue;
+        }
         let class = match h.occ.class {
             refs::Class::Code => "code",
             refs::Class::Comment => "comment",
@@ -131,12 +154,25 @@ fn references(root: &str, name: &str, include_noncode: bool, syntax: bool) -> Re
                 row.as_object_mut().unwrap().extend(fields);
             }
         }
+        if filter.aliases || filter.import_path.is_some() {
+            if let Some((path, explicit)) = filter.import(&h) {
+                row["import_path"] = json!(path.as_ref());
+                row["confidence"] = json!(if *explicit { "explicit" } else { "inferred" });
+            }
+        }
         rows.push(row);
     }
     Ok(json!({"references":rows}))
 }
 
-fn symbols(root: &str, path: Option<String>, kind: Option<String>, name: Option<String>) -> Result<Value, String> {
+fn symbols(
+    root: &str,
+    path: Option<String>,
+    kind: Option<String>,
+    name: Option<String>,
+    package: Option<String>,
+) -> Result<Value, String> {
+    let dir = package.map(|d| crate::selection::package_dir(root, root, &d)).transpose()?;
     let paths = match path {
         Some(p) => vec![p],
         None => walk::Walker::new(&bstr::os(root))
@@ -148,8 +184,14 @@ fn symbols(root: &str, path: Option<String>, kind: Option<String>, name: Option<
     };
     let mut rows = Vec::new();
     for path in paths {
+        if dir.as_ref().is_some_and(|d| !crate::selection::in_package(&path, d)) {
+            continue;
+        }
         let abs = checked_path(root, &path)?;
         let data = plan::read_source(&abs)?;
+        if dir.is_some() && !crate::selection::member(&path, &data) {
+            continue;
+        }
         let hash = txn::hash_bytes(&data);
         for s in extract::parse_symbols(&abs, &data) {
             if kind.as_deref().is_some_and(|k| k != s.typ) || name.as_ref().is_some_and(|n| n.as_bytes() != s.name) {
@@ -175,6 +217,13 @@ fn spans(abs: &str, source: &str, changes: Vec<Change>) -> Result<Vec<Splice>, S
     let mut symbols = None;
     for change in changes {
         match change {
+            Change::Argument { start, name, index, action, new } => {
+                let pos = start as usize;
+                if name.is_empty() || !source.get(pos..).is_some_and(|s| s.starts_with(&name)) {
+                    return Err(format!("stale selection: argument in {abs}"));
+                }
+                edits.push(argument::splice(abs, source, (pos + name.len()) as u32, index, action, &new)?);
+            }
             Change::Span { start, end, old, new } => {
                 if old.is_empty() || source.get(start as usize..end as usize) != Some(&old) {
                     return Err(format!("stale selection: span mismatch in {abs}"));
@@ -307,8 +356,10 @@ fn dispatch() -> Result<Value, String> {
             paths.sort();
             Ok(json!({"files":paths}))
         }
-        Request::Refs { name, include_noncode, syntax } => references(&root, &name, include_noncode, syntax),
-        Request::Symbols { path, kind, name } => symbols(&root, path, kind, name),
+        Request::Refs { name, include_noncode, syntax, filter } => {
+            references(&root, &name, include_noncode, syntax, filter)
+        }
+        Request::Symbols { path, kind, name, package } => symbols(&root, path, kind, name, package),
         Request::Plan { files } => apply(&root, files, false, false),
         Request::Commit { files, verify } => apply(&root, files, true, verify),
     }

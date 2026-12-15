@@ -27,6 +27,7 @@ mod pathrules;
 mod readcmd;
 mod refscmd;
 mod regexcompat;
+mod selection;
 mod signature;
 #[cfg(test)]
 mod signatures_cases;
@@ -70,6 +71,13 @@ fn main() {
     // Raw argv: os.Args are bytes, std::env::args() would panic on non-UTF-8.
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let raw: Vec<Vec<u8>> = args.iter().cloned().map(go_arg).collect();
+    if matches!(raw.first().map(Vec::as_slice), Some(b"plan" | b"commit" | b"help"))
+        && raw.get(1).is_some_and(|v| v == b"argument")
+        && ((raw[0] == b"help" && raw.len() == 2) || raw.get(2).is_some_and(|v| v == b"--help"))
+    {
+        println!("{}", batch::argument::HELP);
+        return;
+    }
     // The SDK protocol has its own versioned JSON envelope.
     if raw.first().is_some_and(|a| a == b"batch") {
         if raw.len() == 2 && raw[1] == b"--json" {

@@ -19,6 +19,33 @@ rnav doesn't try to understand your code; the agent is already good at that. rna
 
 Renames show how this plays out. If a function is called in 80 places, rnav lists all 80, numbered. The agent votes `1` or `0` on each, and rnav changes exactly the ones marked `1`. The whole rename takes one turn, and nothing gets touched by accident.
 
+## Filter calls and edit arguments
+
+```sh
+rnav orient Fetch --package ./client
+rnav refs Fetch --aliases --json
+rnav refs Fetch --receiver api --import example.org/project/client
+rnav plan argument Fetch --package ./app --import example.org/project/client --index 1 --replace 30
+rnav commit argument Fetch --package ./app --import example.org/project/client --index 1 --replace 30 --verify
+```
+
+`--package` selects Go files directly in a directory, including same-package
+tests and excluding external test packages. It skips subdirectories and ignores
+build constraints. `--receiver` matches an immediate identifier like `api` in
+`api.Fetch()`. Filters can be combined.
+
+`--aliases` lists import-qualified Go selectors. `--import` selects one exact
+Go import path. Confidence is `explicit` for aliases and `inferred` for qualifiers
+guessed from the final path segment. The scanner skips blank and dot imports
+and recognizes common local shadows. Unusual package names, complex scopes
+and escaped paths can defeat these lexical hints.
+
+Argument indexes start at zero. Use `--insert TEXT` before an index or append
+at the argument count. Use `--drop` to remove an argument. Preview first.
+Each invocation scans the current tree. A bad index, unbalanced call or
+overlapping edit rejects the transaction. Verification runs after writing
+and leaves edits in place on failure. Run `rnav help argument` for usage.
+
 ## Install
 
 ```sh

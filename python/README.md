@@ -44,6 +44,28 @@ occurrence has no parsed call arguments; otherwise it is an immutable tuple of
 The SDK requests this syntax metadata when supported and falls back for older
 binaries.
 
+## Filter calls and edit arguments
+
+```python
+refs = repo.refs("Fetch", package="app", import_path="example.org/project/client",
+                 receiver="api")
+tx = repo.transaction()
+for ref in refs:
+    if ref.is_call:
+        tx.replace_argument(ref, 1, "30")
+print(tx.diff())
+```
+
+Use `tx.insert_argument(ref, index, value)` or `tx.drop_argument(ref, index)`
+for the other operations. Indexes refer to the original call, starting at zero.
+Append at `len(ref.arguments)`. All changes use the reference snapshot hash.
+Call `tx.commit(verify=True)` to apply the transaction.
+
+`repo.symbols(package="app")` and `repo.refs(package="app")` take a repository-relative
+Go directory. `repo.refs("Fetch", aliases=True)` returns Go import-qualified
+selectors with `import_path` and `confidence` (explicit or inferred). Inspect
+the lexical matches before applying edits.
+
 ## Preview and commit
 
 ```python

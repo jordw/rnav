@@ -5,6 +5,17 @@ use std::ops::Range;
 /// Return trimmed byte spans for top-level arguments in the call at `open`.
 /// Returns `None` when the opening parenthesis, delimiter, or string is malformed.
 pub fn argument_spans(src: &[u8], open: usize, ext: &str) -> Option<Vec<Range<usize>>> {
+    Some(call_layout(src, open, ext)?.args)
+}
+
+pub struct Layout {
+    pub args: Vec<Range<usize>>,
+    pub commas: Vec<usize>,
+    pub close: usize,
+}
+
+pub fn call_layout(src: &[u8], open: usize, ext: &str) -> Option<Layout> {
+    let mut commas = Vec::new();
     if src.get(open) != Some(&b'(') {
         return None;
     }
@@ -44,7 +55,7 @@ pub fn argument_spans(src: &[u8], open: usize, ext: &str) -> Option<Vec<Range<us
                     closed = true;
                     break;
                 }
-                if ch == b'\\' {
+                if ch == b'\\' && !(ext == "go" && q == 96) {
                     s.next();
                     if !s.eof() {
                         s.next();
@@ -87,7 +98,7 @@ pub fn argument_spans(src: &[u8], open: usize, ext: &str) -> Option<Vec<Range<us
                     if let Some(a) = first {
                         spans.push(a..last);
                     }
-                    return Some(spans);
+                    return Some(Layout { args: spans, commas, close: s.pos });
                 }
                 stack.pop();
                 first.get_or_insert(s.pos);
@@ -95,6 +106,7 @@ pub fn argument_spans(src: &[u8], open: usize, ext: &str) -> Option<Vec<Range<us
                 last = s.pos;
             }
             b',' if stack.len() == 1 => {
+                commas.push(s.pos);
                 let a = first?;
                 spans.push(a..last);
                 s.next();
