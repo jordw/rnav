@@ -72,6 +72,16 @@ adjacent Go `//` documentation and refuses a missing match. These edits
 share the transaction with the code changes. Review the sample diff,
 counts and verification result. Omit `--apply` to see the full preview.
 
+## Indexing
+
+One- and two-character names such as `i` and `IP` use exact, case-sensitive
+entries in the shared search index. If the index is missing, the first short
+query can scan immediately while rnav builds it in the background. Longer
+names and literal searches keep their usual trigram filtering. Candidate
+files are read to check word boundaries and classify each occurrence.
+New files and files with changed size or modification time are scanned
+even when the index is stale.
+
 ## Coordinate edits across files
 
 Use `rnav inspect Fetch` for definitions, nearby source, calls and non-code

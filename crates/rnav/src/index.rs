@@ -6,7 +6,7 @@
 //! ticks, patches and the dirty tracker. docs/design/index.md has the design.
 
 use crate::extract::{Sym, PARSE_STACK, PATCH_STACK};
-use crate::trigram::extract_trigrams;
+use crate::trigram::{extract_trigrams, index_keys, SHORT_PREFIX};
 use crate::walk::{self, IgnoreFilter, Walker};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -23,6 +23,7 @@ const HEADER: usize = 72;
 /// all of them), even when it is empty. Never set by a trigram-only build
 /// (no extractor).
 pub const FLAG_SYMBOLS_COMPLETE: u32 = 1;
+const FLAG_SHORT_NAMES: u32 = 2;
 /// The version of the symbol extractors that filled an index (part of the
 /// on-disk format: index_format_is_frozen pins it).
 pub const EXTRACTOR_VERSION: &str = "5";
@@ -557,14 +558,25 @@ where
 /// when the lock or a write failed. `extract` None builds trigrams only
 /// (never a shared index).
 pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> Result<bool, WriteBlocked> {
-    let Some(_lock) = lock_file(rnav_dir, true) else { return Ok(false) };
+    build(root, rnav_dir, extract, false)
+}
+
+fn build(root: &Path, rnav_dir: &Path, extract: Option<Extract>, warm: bool) -> Result<bool, WriteBlocked> {
+    let Some(_lock) = lock_file(rnav_dir, !warm) else { return Ok(false) };
+    let ready = read_header(rnav_dir).is_some_and(|h| h.flags & FLAG_SHORT_NAMES != 0);
+    if warm && ready {
+        return Ok(true);
+    }
+    let short = warm || ready;
     let paths = Walker::new(root).collect();
     if paths.is_empty() {
         return Ok(true);
     }
     let git_mt = git_index_mtime(root);
     // Old index: reuse trigrams (and symbols) of files whose mtime is unchanged.
-    let old = load_index(rnav_dir, true)?;
+    // Upgrading requires reading every file once, including those whose
+    // original trigram and symbol entries were current.
+    let old = if warm { None } else { load_index(rnav_dir, true)? };
     let mut old_by_path: HashMap<String, FileData> = HashMap::new();
     if let Some(old) = &old {
         for f in &old.files {
@@ -606,7 +618,7 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
         // Reuse only if the old symbol table is complete (a trigram-only
         // build has none for its files) or no extractor runs.
         if let Some((oe, tris, syms)) = old_by_path.get_mut(&rel) {
-            if oe.mtime == mt && !tris.is_empty() && (has_old_syms || extract.is_none()) {
+            if oe.mtime == mt && oe.size == md.len() as i64 && !tris.is_empty() && (has_old_syms || extract.is_none()) {
                 let fe = FileEntry { path: rel, mtime: mt, size: md.len() as i64 };
                 results.push((fe, std::mem::take(tris), std::mem::take(syms)));
                 continue;
@@ -637,7 +649,8 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
             let (tris, syms) = if walk::is_binary(&data) {
                 (Vec::new(), Vec::new())
             } else {
-                let tris = extract_trigrams(&data, &mut seen, &mut dirty);
+                let keys = if short { index_keys } else { extract_trigrams };
+                let tris = keys(&data, &mut seen, &mut dirty);
                 let syms = extract.map(|f| f(&abs_str(root, &n.rel), &data)).unwrap_or_default();
                 (tris, syms)
             };
@@ -670,10 +683,13 @@ pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extrac
         name_posts: &name_posts,
         // Every file went through the extractor: complete, however many
         // symbols it holds (none, in a repo of text).
-        flags: if extract.is_some() { FLAG_SYMBOLS_COMPLETE } else { 0 },
+        flags: (if short { FLAG_SHORT_NAMES } else { 0 }) | if extract.is_some() { FLAG_SYMBOLS_COMPLETE } else { 0 },
     };
     let data = marshal(&files, git_mt, &post, &entries, &st);
     if atomic_write(&rnav_dir.join(TRIGRAM_FILE), &data).is_err() {
+        return Ok(false);
+    }
+    if warm && atomic_write(&rnav_dir.join(STAMP_FILE), index_stamp().as_bytes()).is_err() {
         return Ok(false);
     }
     tracker_clear(rnav_dir);
@@ -848,6 +864,10 @@ pub fn query(rnav_dir: &Path, tris: &[u32]) -> Option<Vec<String>> {
 
 /// Query's matching file ids (sorted), on a mapped, validated index.
 fn query_ids(data: &[u8], h: &Header, tris: &[u32]) -> Option<Vec<u32>> {
+    // A missing entry in an older index is not evidence of absence.
+    if h.flags & FLAG_SHORT_NAMES == 0 && tris.iter().any(|key| key & 0xff0000 == SHORT_PREFIX) {
+        return None;
+    }
     if h.num_trigrams == 0 {
         return None;
     }
@@ -1236,7 +1256,12 @@ fn scan_new_dir(
 /// Stat + read + re-extract each dirty file, in order.
 /// Missing files land in the deleted set; unreadable ones keep their old
 /// entry (skipped here).
-fn collect_patches(root: &Path, dirty: &[String], extract: Option<Extract>) -> (Vec<FileData>, HashSet<String>) {
+fn collect_patches(
+    root: &Path,
+    dirty: &[String],
+    extract: Option<Extract>,
+    short: bool,
+) -> (Vec<FileData>, HashSet<String>) {
     let mut deleted = HashSet::new();
     let mut patches = Vec::new();
     let mut seen = vec![0u8; crate::trigram::BITSET_BYTES];
@@ -1251,7 +1276,8 @@ fn collect_patches(root: &Path, dirty: &[String], extract: Option<Extract>) -> (
         let (tris, syms) = if walk::is_binary(&data) {
             (Vec::new(), Vec::new())
         } else {
-            let tris = extract_trigrams(&data, &mut seen, &mut dbuf);
+            let keys = if short { index_keys } else { extract_trigrams };
+            let tris = keys(&data, &mut seen, &mut dbuf);
             (tris, extract.map(|f| f(&abs_str(root, rel), &data)).unwrap_or_default())
         };
         patches.push((FileEntry { path: rel.clone(), mtime: mtime_nanos(&md), size: md.len() as i64 }, tris, syms));
@@ -1270,18 +1296,19 @@ fn patch_dirty_files(
 ) -> Result<(), WriteBlocked> {
     let Some(old) = load_index(rnav_dir, false)? else { return Ok(()) };
     let dirty_set: HashSet<&str> = dirty.iter().map(|s| s.as_str()).collect();
+    let short = old.header.flags & FLAG_SHORT_NAMES != 0;
     // Parsers recurse: extract on a thread with the parser stack.
     let (patches, deleted) = if extract.is_some() {
         std::thread::scope(|s| {
             std::thread::Builder::new()
                 .stack_size(PATCH_STACK)
-                .spawn_scoped(s, || collect_patches(root, dirty, extract))
+                .spawn_scoped(s, || collect_patches(root, dirty, extract, short))
                 .ok()
                 .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
         })
         .ok_or(WriteBlocked::NoStack)?
     } else {
-        collect_patches(root, dirty, None)
+        collect_patches(root, dirty, None, short)
     };
     // The file table.
     let mut files: Vec<FileEntry> = Vec::new();
@@ -1373,7 +1400,7 @@ fn patch_dirty_files(
         symbols: &symbols,
         name_postings: &name_postings,
         name_posts: &name_posts,
-        flags: if complete { FLAG_SYMBOLS_COMPLETE } else { 0 },
+        flags: (old.header.flags & FLAG_SHORT_NAMES) | if complete { FLAG_SYMBOLS_COMPLETE } else { 0 },
     };
     let data = marshal(&files, git_index_mtime(root), &post, &entries, &st);
     let _ = atomic_write(&rnav_dir.join(TRIGRAM_FILE), &data);
@@ -1458,6 +1485,35 @@ pub fn has_complete_symbols(rnav_dir: &Path) -> bool {
 pub fn trusted(rnav_dir: &Path) -> bool {
     crate::fsx::read(rnav_dir.join(STAMP_FILE)).is_ok_and(|got| got == index_stamp().as_bytes())
         && has_complete_symbols(rnav_dir)
+}
+
+/// A non-blocking writer lock elects one builder for concurrent searches.
+pub(crate) fn build_short_names() -> i32 {
+    let Ok(cwd) = crate::files::getwd() else { return 1 };
+    let root = crate::files::repo_root(&cwd);
+    let home = crate::files::home_rnav_dir(&crate::files::normalize_root(&root));
+    match build(&root, &home, Some(crate::extract::index_extract), true) {
+        Ok(true) => 0,
+        _ => 1,
+    }
+}
+
+/// The first short-name search can scan immediately. A separate process
+/// builds the standard index for later CLI calls. Never inherit output pipes.
+pub(crate) fn warm_short_names(root: &Path, home: &Path) {
+    if cfg!(test) || read_header(home).is_some_and(|h| h.flags & FLAG_SHORT_NAMES != 0) {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    use std::process::{Command, Stdio};
+    let _ = Command::new(exe)
+        .env("RNAV_HOOKS", "1")
+        .args(["__refresh-index", "--short-names"])
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
 }
 
 /// Brings the index up to date: nothing to do when the index is trusted and

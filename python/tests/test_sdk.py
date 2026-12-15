@@ -26,6 +26,35 @@ class SdkTest(unittest.TestCase):
         self.other = self.root / "test_app.py"
         self.other.write_bytes(b"old()\n")
 
+    def test_automatic_short_names(self):
+        import time
+
+        def cli(*args):
+            return subprocess.run([os.environ.get("RNAV_BIN", "rnav"), *args],
+                                  cwd=self.root, check=True, capture_output=True).stdout
+
+        self.other.write_text("RV(); RV(); rv(); RVtail(); πRV() # RV\n")
+        cold = cli("RV", "--json")
+        cache = self.root.parent / "cache"
+        deadline = time.monotonic() + 10
+        while not list(cache.rglob("extractor-version")):
+            if time.monotonic() >= deadline:
+                self.fail("short query did not warm the shared index")
+            time.sleep(0.02)
+        self.assertEqual(cli("RV", "--json"), cold)
+        self.assertEqual(len(json.loads(cold)["references"]), 3)
+        self.assertEqual(len(json.loads(cli("rv", "--json"))["references"]), 1)
+        self.assertIn(b"[RV comment]", cli("inspect", "RV"))
+        self.assertIn(b"RVtail()", cli("RV", "--rename", "Result"))
+        self.assertIn(b"test_app.py", cli("files", "RVtail"))
+        self.other.write_text("X()\n")
+        self.assertIn(b"test_app.py", cli("X"))
+        (self.root / "new.py").write_text("X()\n")
+        self.other.unlink()
+        self.assertIn(b"new.py", cli("X"))
+        self.assertNotIn(b"test_app.py", cli("X"))
+        self.assertEqual(len(list(cache.rglob("trigram.idx"))), 1)
+
     def test_query_related_edits(self):
         def cli(*args):
             with patch.dict(os.environ, RNAV_VERIFY_CMD="git diff --check"):

@@ -240,6 +240,7 @@ fn native_main(args: Vec<std::ffi::OsString>, raw: Vec<Vec<u8>>, key: &str) -> !
         // The hidden `__refresh-index`: build or refresh the index of the repo
         // around the cwd, print nothing (scripts/rs-writer-ticks).
         b"__refresh-index" if raw.len() == 1 => files::ensure_index_here(),
+        b"__refresh-index" if raw.len() == 2 && raw[1] == b"--short-names" => index::build_short_names(),
         // Test hook for scripts/rs-version-check: what `rnav version` would
         // say for a dev build of the checkout at <dir> (buildvcs.rs).
         b"__buildvcs" if raw.len() == 2 => {

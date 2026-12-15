@@ -29,6 +29,22 @@ the format and the extractor version, so an index written by any other
 rnav is rebuilt, never misread. Bump `EXTRACTOR_VERSION` whenever a parser
 change alters the symbols it would store.
 
+## Short identifier queries
+
+The first one- or two-byte ASCII identifier query scans live files when
+the index has no short-name entries. It then starts a background build
+with the existing non-blocking writer lock. Readers continue to use
+the old index until the replacement is published. No sidecar is needed.
+
+The optional header bit `FLAG_SHORT_NAMES` (2) means all indexed files
+have exact short-name postings. Keys have an uppercase ASCII `I` prefix
+followed by the identifier bytes, padded with a zero for a single byte.
+Case-folded trigrams cannot use this prefix. The tokenizer uses the same
+ASCII word boundaries as the reference scanner, including non-code hits.
+Candidate files are still scanned for locations and classification.
+The flag survives incremental updates. Without it, a missing short-name
+posting cannot rule out a file.
+
 ## The trust rule
 
 The index is trusted when the stamp matches **and** the header carries

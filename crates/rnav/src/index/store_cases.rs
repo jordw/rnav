@@ -618,7 +618,7 @@ fn rebuild_symbol_table_extractor_merges_fresh_with_remapped() {
 #[test]
 fn collect_patches_stat_failure_marks_deleted() {
     let root = TempDir::new();
-    let (patches, deleted) = collect_patches(root.path(), &dirty(&["missing.go"]), None);
+    let (patches, deleted) = collect_patches(root.path(), &dirty(&["missing.go"]), None, false);
     assert!(patches.is_empty());
     assert!(deleted.contains("missing.go"));
 }
@@ -630,13 +630,13 @@ fn collect_patches_readable_file() {
     }
     let root = TempDir::new();
     write(root.path(), "a.go", b"package a\nfunc Foo() {}\n");
-    let (patches, deleted) = collect_patches(root.path(), &dirty(&["a.go"]), None);
+    let (patches, deleted) = collect_patches(root.path(), &dirty(&["a.go"]), None, false);
     assert_eq!(patches.len(), 1);
     assert_eq!(patches[0].0.path, "a.go");
     assert!(!patches[0].1.is_empty(), "expected trigrams");
     assert!(patches[0].2.is_empty(), "no extractor, no symbols");
     assert!(deleted.is_empty());
-    let (patches, _) = collect_patches(root.path(), &dirty(&["a.go"]), Some(foo));
+    let (patches, _) = collect_patches(root.path(), &dirty(&["a.go"]), Some(foo), false);
     assert_eq!(patches.len(), 1);
     assert_eq!(patches[0].2, [sym("Foo", 0, 0, 0, 0)], "extractor output lost");
 }
@@ -645,7 +645,7 @@ fn collect_patches_readable_file() {
 fn collect_patches_binary_file_recorded_without_trigrams() {
     let root = TempDir::new();
     write(root.path(), "blob.bin", &[0, 1, 2, 3]);
-    let (patches, deleted) = collect_patches(root.path(), &dirty(&["blob.bin"]), Some(func_extract));
+    let (patches, deleted) = collect_patches(root.path(), &dirty(&["blob.bin"]), Some(func_extract), false);
     assert_eq!(patches.len(), 1);
     assert_eq!((patches[0].0.path.as_str(), patches[0].0.size), ("blob.bin", 4));
     assert!(patches[0].1.is_empty() && patches[0].2.is_empty());
@@ -907,6 +907,29 @@ impl TickRepo {
 }
 
 const NESTED: &[(&str, &str)] = &[("a/b/x.go", "package b\nfunc InX() {}\n")];
+
+#[test]
+fn short_name_upgrade_and_tick() {
+    let _g = shared();
+    let r = tick_repo(&[("a.txt", "IP"), ("b.txt", "vIP IP_x ip"), ("c.txt", "X")]);
+    let home = &r.rnav_dir;
+    let lookup = |name: &[u8]| query(home, &[crate::trigram::short_name(name).unwrap()]);
+    assert_eq!(lookup(b"IP"), None);
+    assert_eq!(build(&r.root, home, Some(func_extract), true), Ok(true));
+    assert_eq!(lookup(b"IP").unwrap(), ["a.txt"]);
+    assert_eq!(lookup(b"ip").unwrap(), ["b.txt"]);
+    assert_eq!(lookup(b"X").unwrap(), ["c.txt"]);
+    assert!(lookup(b"i").unwrap().is_empty());
+    r.write("a.txt", "none");
+    r.write("b.txt", "IP IP");
+    r.write("new.txt", "# IP");
+    fs::remove_file(r.root.join("c.txt")).unwrap();
+    r.tick();
+    assert_eq!(lookup(b"IP").unwrap(), ["b.txt", "new.txt"]);
+    assert!(lookup(b"X").unwrap().is_empty());
+    assert!(lookup(b"ip").unwrap().is_empty());
+    assert!(trusted(home));
+}
 
 #[test]
 fn tick_new_sibling_dir_under_fileless_parent() {

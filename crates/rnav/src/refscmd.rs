@@ -705,8 +705,11 @@ pub(crate) fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str
     // Filtering the files by `--in` before the scan gives the same output as
     // filtering the hits, and reads less.
     let set = files::file_set(&root_p, Some(rnav_dir), keep);
-    let tris = index::query_trigrams(&to_lower(name));
+    let short = crate::trigram::short_name(name);
+    let tris = short.map_or_else(|| index::query_trigrams(&to_lower(name)), |key| vec![key]);
+    let mut warm = false;
     let rels: Vec<String> = index::with_content_filter(rnav_dir, &tris, |pred| {
+        warm = short.is_some() && pred.is_none();
         // None: read it whatever its stat; Some: compare the index's stat.
         let lookup = |rel: &str| -> Option<(i64, i64)> {
             match pred?.get(&*crate::bstr::dec(rel)) {
@@ -751,6 +754,9 @@ pub(crate) fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str
             .then(a.occ.line.cmp(&b.occ.line))
             .then(a.occ.byte.cmp(&b.occ.byte))
     });
+    if warm {
+        index::warm_short_names(&root_p, rnav_dir);
+    }
     out
 }
 
