@@ -1,11 +1,34 @@
 # Using rnav (agent cheatsheet)
 
-rnav fronts code reading and editing: use it instead of Read/Edit/Write/Grep/Glob
-and `cat`/`sed`/`grep`/`find`. It returns outlines, symbol addresses and
-all-or-nothing edits. It never resolves types or bindings: for anything
-multi-site it lists the candidates and you decide. It works from any directory
-in a git repo; paths you type are relative to where you stand, paths it prints
-are repo-relative. Details on any area: `rnav help <topic>` — focus, search,
+Use rnav for navigation and editing in a Git repository. Input paths are
+relative to the working directory. Output paths are repo-relative.
+
+## Start with a name
+
+```sh
+rnav Fetch                                 # definitions, calls, imports and references
+rnav Fetch --calls --import example/api    # all aliases of this Go import
+rnav primary.Add --package app --set-arg 0 50000000 --apply
+rnav Fetch --package api --include-callers --rename Lookup --doc --apply
+rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
+rnav formatAge --package app --drop-param verbose --apply
+```
+
+Search once, then reuse the selection. Use `--apply` directly when clear.
+Omit it to preview. Check the sample diff, counts and verification receipt.
+If the requested check passed, skip repeating it. Failed checks leave edits in place.
+
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+  to narrow results. `--expect N` counts selected code sites, including definitions.
+- Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
+  Go parameter edits update the declaration and matching calls together.
+  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
+  for one literal body change. `--doc` updates attached Go // comments on rename.
+- Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
+  and strings, `rnav help query` for options and `rnav help transform` for
+  multi-operation transactions. Fall back to voting for ambiguous renames.
+
+More topics: `rnav help <topic>` — focus, search,
 replace, rename, drop, set, changed, verify.
 
 ## Read
@@ -34,7 +57,7 @@ rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 - Another checkout: `cd <dir> && rnav …` in one command; rnav works in
   whichever repo it is run from.
 
-## Edit: replace (the default edit)
+## Replace exact text
 
 ```
 rnav commit replace --in <file> --verify <<'EOF'

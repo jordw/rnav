@@ -98,6 +98,13 @@ fn topic_body(name: &[u8]) -> Option<&'static str> {
     embedded::HELP_TOPICS.iter().find(|(t, _)| t.as_bytes() == name).map(|(_, b)| *b)
 }
 
+pub fn is_help_subject(name: &[u8]) -> bool {
+    let name = to_lower(name);
+    cmdspec::lookup(&name).is_some()
+        || topic_body(&name).is_some()
+        || ALIASES.iter().any(|(alias, _)| alias.as_bytes() == name)
+}
+
 fn topic_list() -> String {
     embedded::HELP_TOPICS.iter().map(|(t, _)| *t).collect::<Vec<_>>().join(", ")
 }
@@ -175,8 +182,19 @@ fn command_help(out: &mut Vec<u8>, cmd: &Command) {
 
 /// The usage text, by category.
 pub fn surface() -> Vec<u8> {
-    let mut out =
-        b"rnav \xe2\x80\x94 agent-first code navigation and editing\n\nUsage: rnav <command> [args] [flags]\n".to_vec();
+    let mut out = concat!(
+        "rnav — agent-first code navigation and editing\n\n",
+        "Usage: rnav NAME [selectors] [edit] [--apply]\n",
+        "       rnav <command> [args] [flags]\n\n",
+        "Start with a name\n",
+        "  rnav Fetch                         Search definitions, references and calls.\n",
+        "  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.\n",
+        "  rnav stamp --rename eventStamp --apply   Write and verify.\n",
+        "  rnav help query                    Selectors, indexes and Go parameter edits.\n",
+        "  rnav help transform                Combine edits in one transaction.\n",
+    )
+    .as_bytes()
+    .to_vec();
     let mut tw = TabWriter::new();
     for (cat, title) in [
         (Category::Read, "Read (changes nothing)"),

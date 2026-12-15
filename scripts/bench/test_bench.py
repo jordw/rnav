@@ -44,6 +44,8 @@ real_popen = subprocess.Popen
 
 
 def offline(cmd, *args, **kwargs):
+    if cmd == ["rnav", "version"]:
+        cmd = [sys.executable, "-c", "print('rnav simulated')"]
     if cmd[0] == "codex":
         cmd = [sys.executable, str(Path(__file__).resolve()), "simulate", *cmd[1:]]
     return real_popen(cmd, *args, **kwargs)

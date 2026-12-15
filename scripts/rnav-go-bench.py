@@ -59,7 +59,7 @@ def validate(files, test):
         return result
 
 
-def prompt(profile, task):
+def prompt(profile, task, transform=False, query=False):
     guide = bench["PROFILES"][profile]
     if profile == "rnav":
         guide += bench["SHORT_GUIDE"] + """
@@ -69,6 +69,39 @@ rnav refs NAME --aliases --json lists import-qualified selectors.
 rnav plan argument NAME --index N --replace TEXT previews all matching calls.
 rnav commit argument NAME --index N --insert TEXT --verify applies edits.
 Choose --insert TEXT, --drop or --replace TEXT. Zero-based. Same optional filters.
+"""
+        if transform:
+            guide += """
+Start with rnav inspect NAME [NAME ...] for all uses, comments and definition context.
+For coordinated changes prefer one rnav commit transform --verify <<'JSON'
+[{"op":"literal","path":"api.go","old":"Fetch(x int)","new":"Fetch(x int, y int)"},
+ {"op":"argument","name":"Fetch","action":"insert","index":1,"new":"0","filter":{"package":"app"}},
+ {"op":"rename","name":"Fetch","new":"Lookup","filter":{"import_path":"example/api"}}]
+JSON
+Use any subset or repeat operations. All address original source. Literal unique per file
+unless "all":true. Rename code only, optional "role":"def" or "call" or "ref".
+Argument action insert/replace/drop (omit new for drop), zero-based. Both accept
+optional filter keys receiver, import_path, package, aliases and optional top-level
+expect (number of sites). Preview with plan transform if uncertain. Here --verify
+runs git diff --check, so a successful verified commit satisfies that step.
+"""
+        if query:
+            guide = bench["PROFILES"][profile] + """
+rnav NAME shows code definitions, uses and Go imports. Select with --calls or --defs,
+--package DIR (direct only), --receiver ID, --import PATH (all aliases, uses only).
+Add --package DIR --include-callers to include the package and its imported calls.
+Reuse selectors with --rename NEW, --set-arg N TEXT, --insert-arg N TEXT or --drop-arg N.
+For one simple Go function use --add-param 'limit int' --default 10,
+--prepend-param 'req Request' --default req or --drop-param limit to edit declaration
+and calls together. Use --replace-body OLD NEW on parameter changes for one exact body
+replacement. Use --doc with --rename to update attached Go // documentation too.
+Search once, reuse the selection and apply directly when clear. Indexes start at zero.
+Use rnav Receiver.Method for a specific receiver. Optional --expect N counts code sites.
+Edits preview unless --apply. Here --apply and --verify run git diff --check.
+Review the receipt and stop if it confirms the requested edit and verification.
+rnav inspect NAME includes comments and definition context. rnav focus FILE reads source.
+rnav commit replace --in FILE --old TEXT --new TEXT --verify edits unique text.
+For ambiguous renames use rnav plan rename OLD --to NEW and rnav commit rename OLD --to NEW MASK --verify.
 """
         guide = guide.replace("rnav ", str(BIN)+" ")
         guide += f"Use only the absolute path {BIN} for the rnav executable.\n"
@@ -113,7 +146,7 @@ def run(job):
                    GOTOOLCHAIN="local", GOPROXY="off", GOWORK="off")
         if profile=="sdk":
             env.update(PYTHONPATH=str(ROOT/"python"), RNAV_BIN=str(BIN))
-        data, _ = bench["agent"](args, work, env, folder, prompt(profile,instruction))
+        data, _ = bench["agent"](args, work, env, folder, prompt(profile,instruction,args.transform,args.query))
         if data["error"] and data["input"] is None and data["error"]!="timeout":
             stop.set()
             raise RuntimeError(f"Runner failed at {folder}")
@@ -158,7 +191,12 @@ def main():
     parser.add_argument("--model", default="gpt-6-luna")
     parser.add_argument("--out", type=Path, default=ROOT / "target/bench/go96")
     parser.set_defaults(prices=None, timeout=300)
+    parser.add_argument("--profile", choices=sorted(bench["PROFILES"]))
+    parser.add_argument("--transform", action="store_true", help="include CLI transaction guide")
+    parser.add_argument("--query", action="store_true", help="use the short CLI query guide")
     args = parser.parse_args()
+    if args.query and args.transform:
+        parser.error("choose one CLI guide")
     args.out = args.out.resolve()
     DEST = args.out
     suite=[(t,p,formatted(b),formatted(a),checks) for t,p,b,a,checks in cases()]
@@ -167,7 +205,7 @@ def main():
               go=subprocess.check_output(["go","version"],text=True).strip(),
               version=subprocess.check_output([BIN,"version"],text=True).strip(),
               suite=hashlib.sha256(repr(suite).encode()).hexdigest(),
-              guides={p:prompt(p,"") for p in bench["PROFILES"]})
+              guides={p:prompt(p,"",args.transform,args.query) for p in bench["PROFILES"] if not args.profile or p==args.profile})
     config=DEST/"config.json"
     if config.exists() and json.loads(config.read_text())!=meta:
         raise RuntimeError("configuration changed")
@@ -185,7 +223,7 @@ def main():
     jobs=[]
     for rep in range(1,4):
         for case in suite:
-            profiles=sorted(bench["PROFILES"])
+            profiles=sorted(meta["guides"])
             rng.shuffle(profiles)
             for p in profiles:
                 jobs.append((args,DEST/f"{case[0]}-{p}-{rep}",rep,p,case))

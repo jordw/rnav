@@ -22,6 +22,11 @@ covered and may change in any release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
+After upgrading, run `rnav install` again to refresh the managed agent
+instructions. Start with `rnav NAME` and reuse your selection for edits.
+
 ### Removed
 
 - The Go compatibility layer: Go RE2 regex translation (`regexcompat.rs` is
@@ -38,6 +43,12 @@ covered and may change in any release.
 - The Python SDK and `rnav batch --json` support snapshot-based selections,
   mixed edits and creates, preview diffs and a single post-commit check.
 - The benchmark includes an opt-in Python SDK workflow.
+- `rnav NAME` searches code and previews edits with the same selectors.
+  `--apply` writes and verifies. Use `rnav query NAME` for reserved names.
+- Go edits can coordinate parameters and calls, update a function body
+  or rename an identifier in attached documentation.
+- `rnav inspect` shows non-code mentions and declaration context.
+  `rnav plan transform` and `rnav commit transform` combine edits.
 
 ### Fixed
 
@@ -236,5 +247,6 @@ no language server, build step or configuration.
 
 - The never-implemented `index` and `status` commands.
 
-[Unreleased]: https://github.com/jordw/rnav/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/jordw/rnav/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/jordw/rnav/releases/tag/v1.1.0
 [1.0.0]: https://github.com/jordw/rnav/releases/tag/v1.0.0

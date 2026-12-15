@@ -168,7 +168,7 @@ pub(super) fn rename(
 fn root_listable(root: &str) -> Result<(), String> {
     match std::fs::read_dir(crate::bstr::os(root)) {
         Ok(_) => Ok(()),
-        Err(e) => Err(format!("open {root}: {}", &e.to_string())),
+        Err(e) => Err(format!("open {root}: {}", e)),
     }
 }
 

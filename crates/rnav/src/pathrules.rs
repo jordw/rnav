@@ -638,8 +638,8 @@ mod tests {
 
     #[test]
     fn clean_join_rel_base() {
-        assert_eq!(clean("a/b/../c"), "a/c");
-        assert_eq!(clean("/a/./b/"), "/a/b");
+        assert_eq!(clean("a/b/../c"), from_slash("a/c"));
+        assert_eq!(clean("/a/./b/"), from_slash("/a/b"));
         assert_eq!(clean(""), ".");
         assert_eq!(join(&["a", "b"]), "a/b".replace('/', &(separator() as char).to_string()));
         assert_eq!(base("/a/b/c.go"), "c.go");
@@ -667,15 +667,15 @@ mod tests {
         .into_iter()
         .collect();
         let lstat = |p: &str| -> std::io::Result<LKind> {
-            match fs.get(p) {
+            match fs.get(to_slash(p).as_str()) {
                 Some((LKind::Symlink, _)) => Ok(LKind::Symlink),
                 Some((LKind::Dir, _)) => Ok(LKind::Dir),
                 Some(_) => Ok(LKind::Other),
                 None => Err(std::io::ErrorKind::NotFound.into()),
             }
         };
-        let rl = |p: &str| -> std::io::Result<String> { Ok(fs[p].1.to_string()) };
-        let w = |p: &str| walk_symlinks(p, &lstat, &rl).ok();
+        let rl = |p: &str| -> std::io::Result<String> { Ok(fs[to_slash(p).as_str()].1.to_string()) };
+        let w = |p: &str| walk_symlinks(p, &lstat, &rl).ok().map(|path| to_slash(&path));
         assert_eq!(w("/tmp/l/F").as_deref(), Some("/private/tmp/r/F"));
         assert_eq!(w("/tmp/./l/../l/F").as_deref(), Some("/private/tmp/r/F"));
         assert_eq!(w("/tmp/l/F/x"), None);

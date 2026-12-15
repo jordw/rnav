@@ -76,6 +76,23 @@ fn main() {
         println!("{}", batch::argument::HELP);
         return;
     }
+    if (raw.first().is_some_and(|v| v == b"help")
+        && raw.get(1).is_some_and(|v| matches!(v.as_slice(), b"inspect" | b"transform")))
+        || (raw.first().is_some_and(|v| v == b"inspect") && raw.get(1).is_some_and(|v| v == b"--help"))
+        || (matches!(raw.first().map(Vec::as_slice), Some(b"plan" | b"commit"))
+            && raw.get(1).is_some_and(|v| v == b"transform")
+            && raw.get(2).is_some_and(|v| v == b"--help"))
+    {
+        println!("{}", batch::transform::HELP);
+        return;
+    }
+    if raw.first().is_some_and(|v| v == b"inspect")
+        || (matches!(raw.first().map(Vec::as_slice), Some(b"plan" | b"commit"))
+            && raw.get(1).is_some_and(|v| v == b"transform"))
+    {
+        extract::install_panic_hook();
+        std::process::exit(batch::transform::run(&raw));
+    }
     // The SDK protocol has its own versioned JSON envelope.
     if raw.first().is_some_and(|a| a == b"batch") {
         if raw.len() == 2 && raw[1] == b"--json" {
@@ -88,6 +105,14 @@ fn main() {
     // Which entry this invocation falls under (front.rs): `help` covers the
     // usage text, `help`, `<x> --help` and unknown commands.
     let hooks = std::env::var_os("RNAV_HOOKS").is_some_and(|v| v == "1");
+    if raw.len() == 2 && raw[0] == b"help" && raw[1] == b"query" {
+        println!("{}", batch::transform::query::HELP);
+        return;
+    }
+    if batch::transform::query::accepts(&raw) {
+        extract::install_panic_hook();
+        std::process::exit(batch::transform::query::run(&raw));
+    }
     let key = front::native_key(&raw, hooks);
     native_main(args, raw, &key);
 }

@@ -96,7 +96,9 @@ fn verify_command(root: &str) -> Option<(Vec<String>, String)> {
     let cmd = std::env::var_os("RNAV_VERIFY_CMD").map(|v| bstr::from_os(&v)).unwrap_or_default();
     let cmd = bstr::enc(trim_space(&bstr::dec(&cmd)));
     if !cmd.is_empty() {
-        return Some((vec!["sh".into(), "-c".into(), cmd], "$RNAV_VERIFY_CMD".into()));
+        // Never echo arbitrary command strings, which may contain credentials.
+        let label = if cmd == "git diff --check" { "git diff --check" } else { "$RNAV_VERIFY_CMD" };
+        return Some((vec!["sh".into(), "-c".into(), cmd], label.into()));
     }
     if exists(&OS.join(&[root, "go.mod"])) {
         return Some((vec!["go".into(), "vet".into(), "./...".into()], "go vet ./...".into()));
@@ -570,6 +572,10 @@ fn git_plain(root: &str, args: &[&str]) -> Option<Vec<u8>> {
 fn git_tree_state(root: &str) -> Option<TreeState> {
     let out = git_plain(root, &["status", "--porcelain=v1", "-z", "--untracked-files=all"])?;
     let top = git_top_level(root);
+    // Git expands Windows short paths. At the worktree root porcelain
+    // already uses exactly the repository-relative names we need.
+    let at_root = cfg!(windows)
+        && git_plain(root, &["rev-parse", "--show-prefix"]).is_some_and(|out| trim_space(&out).is_empty());
     let mut st = TreeState { hash: Default::default(), tracked: Default::default() };
     let recs: Vec<&[u8]> = out.split(|&c| c == 0).collect();
     let mut i = 0;
@@ -584,7 +590,7 @@ fn git_tree_state(root: &str) -> Option<TreeState> {
             i += 1;
         }
         let abs = OS.join(&[&top, &bstr::enc(p)]);
-        let rel = rel_path(&abs, root);
+        let rel = if at_root { bstr::enc(p) } else { rel_path(&abs, root) };
         st.hash.insert(rel.clone(), file_hash(&abs));
         st.tracked.insert(rel, code != b"??");
         i += 1;

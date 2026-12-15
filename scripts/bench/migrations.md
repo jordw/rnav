@@ -50,6 +50,20 @@ are withheld until grading. The grader runs `go build`, `go vet` and
 files after gofmt and checks for edits to other files. The Go configuration
 records the binary hash and suite fingerprint. Rebuilds may require a fresh run.
 
+### Go CLI follow-up · 24 sessions
+
+Use `--profile rnav` to run only the CLI and `--transform` to include the
+inspect and transaction examples in its prompt. Keep both flags for each
+step. To test the shorter search and edit interface, substitute `--query`
+for `--transform` and choose a fresh output directory. The tasks,
+repetitions and grading criteria stay the same.
+
+```sh
+python3 -B scripts/rnav-go-bench.py check --profile rnav --transform --out target/bench/cli-run
+python3 -B scripts/rnav-go-bench.py run --profile rnav --transform --out target/bench/cli-run
+python3 -B scripts/rnav-go-bench.py grade --profile rnav --transform --out target/bench/cli-run
+```
+
 ### Python · 60 sessions
 
 ```sh

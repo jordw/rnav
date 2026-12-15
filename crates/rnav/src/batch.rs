@@ -2,6 +2,7 @@
 use crate::edit::{diff, plan, span_guard, txn};
 use crate::{bstr, extract, files, refscmd, symstore, verify, walk};
 pub(crate) mod argument;
+pub(crate) mod transform;
 use crate::selection::Filter;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -116,6 +117,17 @@ fn references(
     mut filter: Filter,
 ) -> Result<Value, String> {
     filter.normalize(root, root)?;
+    selected(root, name, include_noncode, syntax, filter, false)
+}
+
+fn selected(
+    root: &str,
+    name: &str,
+    include_noncode: bool,
+    syntax: bool,
+    mut filter: Filter,
+    show_imports: bool,
+) -> Result<Value, String> {
     if name.is_empty() {
         return Err("empty reference name".into());
     }
@@ -154,7 +166,7 @@ fn references(
                 row.as_object_mut().unwrap().extend(fields);
             }
         }
-        if filter.aliases || filter.import_path.is_some() {
+        if show_imports || filter.aliases || filter.import_path.is_some() {
             if let Some((path, explicit)) = filter.import(&h) {
                 row["import_path"] = json!(path.as_ref());
                 row["confidence"] = json!(if *explicit { "explicit" } else { "inferred" });
@@ -264,6 +276,16 @@ fn spans(abs: &str, source: &str, changes: Vec<Change>) -> Result<Vec<Splice>, S
 }
 
 fn apply(root: &str, targets: Vec<Target>, commit: bool, check: bool) -> Result<Value, String> {
+    apply_with_samples(root, targets, commit, check, &[])
+}
+
+fn apply_with_samples(
+    root: &str,
+    targets: Vec<Target>,
+    commit: bool,
+    check: bool,
+    samples: &[&str],
+) -> Result<Value, String> {
     if targets.is_empty() {
         return Err("empty batch".into());
     }
@@ -300,6 +322,15 @@ fn apply(root: &str, targets: Vec<Target>, commit: bool, check: bool) -> Result<
                 }
                 let edits = spans(&abs, std::str::from_utf8(&data).map_err(|_| "expected UTF-8 source")?, changes)?;
                 count += edits.len();
+                if commit && samples.contains(&path.as_str()) {
+                    let new = txn::splice_file(&abs, data.clone(), &edits)?;
+                    let diff = diff::unified_diff(&label, &data, &new);
+                    let text = String::from_utf8_lossy(&diff);
+                    for line in text.lines().filter(|l| l.starts_with(['-', '+'])).take(10) {
+                        preview.extend(line.chars().take(240).collect::<String>().as_bytes());
+                        preview.push(b'\n');
+                    }
+                }
                 if commit {
                     for (start, end, repl, drop) in edits {
                         if drop {

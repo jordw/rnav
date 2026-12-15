@@ -16,10 +16,18 @@ version
 
 -- exit 1
 0
--- stdout 2179
+-- stdout 2608
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -47,10 +55,18 @@ Meta
 -h
 -- exit 1
 0
--- stdout 2179
+-- stdout 2608
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -78,10 +94,18 @@ Meta
 --help
 -- exit 1
 0
--- stdout 2179
+-- stdout 2608
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -109,10 +133,18 @@ Meta
 help
 -- exit 1
 0
--- stdout 2334
+-- stdout 2763
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -216,7 +248,7 @@ commands reuse it. Everything also works with no index.
 help all
 -- exit 1
 0
--- stdout 19405
+-- stdout 19401
 # rnav help changed — what changed, by symbol
 
 ```
@@ -465,7 +497,7 @@ applied, but `--verify` had no check to run.
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -594,7 +626,7 @@ that you changed the right thing — a consistent over-rename compiles too.
 help ALL
 -- exit 1
 0
--- stdout 19405
+-- stdout 19401
 # rnav help changed — what changed, by symbol
 
 ```
@@ -843,7 +875,7 @@ applied, but `--verify` had no check to run.
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -1089,19 +1121,11 @@ rnav help: no topic "FÖCUS" — topics: changed, drop, focus, rename, replace, 
 -- argv 13
 help İnstall
 -- exit 1
-0
--- stdout 394
-rnav install
+2
+-- stdout 0
 
-Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
-
-Flags:
-  --target <path>  file to manage (default: ~/.claude/CLAUDE.md)
-  --uninstall      remove the managed block instead of writing it
-  --print          print the block to stdout; write nothing
-  --dry-run        report what would change without writing
-
--- stderr 0
+-- stderr 130
+rnav help: no topic "İnstall" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1175,31 +1199,11 @@ rnav $VERSION
 -- argv 4
 Help
 -- exit 1
-2
--- stdout 0
+1
+-- stdout 38
+0 occurrences, 0 definitions, 0 calls
 
--- stderr 2209
-rnav: unknown command "Help"
-
-rnav — agent-first code navigation and editing
-
-Usage: rnav <command> [args] [flags]
-
-Read (changes nothing)
-  orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
-  focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
-  files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
-  refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
-  changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
-
-Edit (plan previews, commit applies)
-  plan rename Old --to New | replace --old X --new Y | drop --in file:lo-hi | drop --match X | set <file> <path> <value>                                          Preview an edit without changing any file: the numbered list of sites a rename or drop --match will vote on, or what a replace, drop or set would change.
-  commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>  Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
-
-Meta
-  install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
-  verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
-  version                 Print rnav's version (also --version).
+-- stderr 0
 
 -- tree 0
 
@@ -1208,11 +1212,21 @@ Meta
 -- argv 11
 HELP --help
 -- exit 1
-2
--- stdout 0
+0
+-- stdout 762
+rnav NAME [--calls | --defs] [--package DIR] [--receiver ID] [--import PATH]
+  [--include-callers] [--expect N] [--json] [--apply]
+  --rename NEW | --set-arg N TEXT | --insert-arg N TEXT | --drop-arg N
+  --add-param 'name type' --default EXPR | --prepend-param 'name type' --default EXPR
+  --drop-param NAME
+  With --rename use --doc for attached Go // comments. With parameter edits use
+  --replace-body OLD NEW for one literal replacement in the Go function body.
+Use rnav query NAME for reserved names. Receiver.Name means Name --receiver Receiver.
+Edits preview unless --apply (write then verify).
+Indexes start at zero. Go parameters require one simple function. --include-callers
+adds imports of --package from the root Go module. All matching is lexical.
 
--- stderr 126
-rnav help: no topic "HELP" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 0
 
 -- tree 0
 
@@ -1221,31 +1235,11 @@ rnav help: no topic "HELP" — topics: changed, drop, focus, rename, replace, se
 -- argv 4
 nope
 -- exit 1
-2
--- stdout 0
+1
+-- stdout 38
+0 occurrences, 0 definitions, 0 calls
 
--- stderr 2209
-rnav: unknown command "nope"
-
-rnav — agent-first code navigation and editing
-
-Usage: rnav <command> [args] [flags]
-
-Read (changes nothing)
-  orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
-  focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
-  files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
-  refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
-  changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
-
-Edit (plan previews, commit applies)
-  plan rename Old --to New | replace --old X --new Y | drop --in file:lo-hi | drop --match X | set <file> <path> <value>                                          Preview an edit without changing any file: the numbered list of sites a rename or drop --match will vote on, or what a replace, drop or set would change.
-  commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>  Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
-
-Meta
-  install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
-  verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
-  version                 Print rnav's version (also --version).
+-- stderr 0
 
 -- tree 0
 
@@ -1257,28 +1251,18 @@ nope a b
 2
 -- stdout 0
 
--- stderr 2209
-rnav: unknown command "nope"
-
-rnav — agent-first code navigation and editing
-
-Usage: rnav <command> [args] [flags]
-
-Read (changes nothing)
-  orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
-  focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
-  files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
-  refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
-  changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
-
-Edit (plan previews, commit applies)
-  plan rename Old --to New | replace --old X --new Y | drop --in file:lo-hi | drop --match X | set <file> <path> <value>                                          Preview an edit without changing any file: the numbered list of sites a rename or drop --match will vote on, or what a replace, drop or set would change.
-  commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>  Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
-
-Meta
-  install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
-  verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
-  version                 Print rnav's version (also --version).
+-- stderr 768
+rnav: rnav NAME [--calls | --defs] [--package DIR] [--receiver ID] [--import PATH]
+  [--include-callers] [--expect N] [--json] [--apply]
+  --rename NEW | --set-arg N TEXT | --insert-arg N TEXT | --drop-arg N
+  --add-param 'name type' --default EXPR | --prepend-param 'name type' --default EXPR
+  --drop-param NAME
+  With --rename use --doc for attached Go // comments. With parameter edits use
+  --replace-body OLD NEW for one literal replacement in the Go function body.
+Use rnav query NAME for reserved names. Receiver.Name means Name --receiver Receiver.
+Edits preview unless --apply (write then verify).
+Indexes start at zero. Go parameters require one simple function. --include-callers
+adds imports of --package from the root Go module. All matching is lexical.
 
 -- tree 0
 
@@ -1287,11 +1271,21 @@ Meta
 -- argv 11
 nope --help
 -- exit 1
-2
--- stdout 0
+0
+-- stdout 762
+rnav NAME [--calls | --defs] [--package DIR] [--receiver ID] [--import PATH]
+  [--include-callers] [--expect N] [--json] [--apply]
+  --rename NEW | --set-arg N TEXT | --insert-arg N TEXT | --drop-arg N
+  --add-param 'name type' --default EXPR | --prepend-param 'name type' --default EXPR
+  --drop-param NAME
+  With --rename use --doc for attached Go // comments. With parameter edits use
+  --replace-body OLD NEW for one literal replacement in the Go function body.
+Use rnav query NAME for reserved names. Receiver.Name means Name --receiver Receiver.
+Edits preview unless --apply (write then verify).
+Indexes start at zero. Go parameters require one simple function. --include-callers
+adds imports of --package from the root Go module. All matching is lexical.
 
--- stderr 126
-rnav help: no topic "nope" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 0
 
 -- tree 0
 
@@ -1300,11 +1294,21 @@ rnav help: no topic "nope" — topics: changed, drop, focus, rename, replace, se
 -- argv 7
 nope -h
 -- exit 1
-2
--- stdout 0
+0
+-- stdout 762
+rnav NAME [--calls | --defs] [--package DIR] [--receiver ID] [--import PATH]
+  [--include-callers] [--expect N] [--json] [--apply]
+  --rename NEW | --set-arg N TEXT | --insert-arg N TEXT | --drop-arg N
+  --add-param 'name type' --default EXPR | --prepend-param 'name type' --default EXPR
+  --drop-param NAME
+  With --rename use --doc for attached Go // comments. With parameter edits use
+  --replace-body OLD NEW for one literal replacement in the Go function body.
+Use rnav query NAME for reserved names. Receiver.Name means Name --receiver Receiver.
+Edits preview unless --apply (write then verify).
+Indexes start at zero. Go parameters require one simple function. --include-callers
+adds imports of --package from the root Go module. All matching is lexical.
 
--- stderr 126
-rnav help: no topic "nope" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 0
 
 -- tree 0
 
@@ -1316,12 +1320,20 @@ rnav help: no topic "nope" — topics: changed, drop, focus, rename, replace, se
 2
 -- stdout 0
 
--- stderr 2205
+-- stderr 2634
 rnav: unknown command ""
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1349,12 +1361,20 @@ Meta
 2
 -- stdout 0
 
--- stderr 2206
+-- stderr 2635
 rnav: unknown command "-"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1382,12 +1402,20 @@ Meta
 2
 -- stdout 0
 
--- stderr 2207
+-- stderr 2636
 rnav: unknown command "-x"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1415,12 +1443,20 @@ Meta
 2
 -- stdout 0
 
--- stderr 2211
+-- stderr 2640
 rnav: unknown command "--nope"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1448,12 +1484,20 @@ Meta
 2
 -- stdout 0
 
--- stderr 2211
+-- stderr 2640
 rnav: unknown command "--Help"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1481,12 +1525,20 @@ Meta
 2
 -- stdout 0
 
--- stderr 2210
+-- stderr 2639
 rnav: unknown command "-help"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1514,12 +1566,20 @@ __symdump a b
 2
 -- stdout 0
 
--- stderr 2214
+-- stderr 2643
 rnav: unknown command "__symdump"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1547,12 +1607,20 @@ __ensure-index
 2
 -- stdout 0
 
--- stderr 2219
+-- stderr 2648
 rnav: unknown command "__ensure-index"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1580,12 +1648,20 @@ __build-index
 2
 -- stdout 0
 
--- stderr 2218
+-- stderr 2647
 rnav: unknown command "__build-index"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1613,12 +1689,20 @@ __buildvcs .
 2
 -- stdout 0
 
--- stderr 2215
+-- stderr 2644
 rnav: unknown command "__buildvcs"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1657,10 +1741,18 @@ rnav help: no topic "__ensure-index" — topics: changed, drop, focus, rename, r
 --help --help
 -- exit 1
 0
--- stdout 2179
+-- stdout 2608
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -1688,10 +1780,18 @@ Meta
 -h x
 -- exit 1
 0
--- stdout 2179
+-- stdout 2608
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -2347,13 +2447,13 @@ applied, but `--verify` had no check to run.
 help search
 -- exit 1
 0
--- stdout 3028
+-- stdout 3024
 # rnav help search — files and refs
 
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -2409,13 +2509,13 @@ Symlinked files are skipped (their target is listed under its own path).
 help SEARCH
 -- exit 1
 0
--- stdout 3028
+-- stdout 3024
 # rnav help search — files and refs
 
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -3227,7 +3327,7 @@ commands reuse it. Everything also works with no index.
 help files
 -- exit 1
 0
--- stdout 3750
+-- stdout 3737
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -3236,7 +3336,7 @@ Flags:
   --context <n>  print ±n lines around each hit, merged per file, symbols named
   --in <scope>   only files under this path
   --word         only word-bounded hits
-  --regex        treat the pattern(s) as Go regular expressions (RE2); default is literal
+  --regex        treat the pattern(s) as regular expressions; default is literal
   --ballot       number the results, so you can pick some by number
   --in-loop      only hits inside a loop or iterating block (N+1 hunting)
   --json         machine-readable output: one JSON object listing every hit (https://github.com/jordw/rnav/blob/main/docs/json.md)
@@ -3246,7 +3346,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -3302,7 +3402,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help FILES
 -- exit 1
 0
--- stdout 3750
+-- stdout 3737
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -3311,7 +3411,7 @@ Flags:
   --context <n>  print ±n lines around each hit, merged per file, symbols named
   --in <scope>   only files under this path
   --word         only word-bounded hits
-  --regex        treat the pattern(s) as Go regular expressions (RE2); default is literal
+  --regex        treat the pattern(s) as regular expressions; default is literal
   --ballot       number the results, so you can pick some by number
   --in-loop      only hits inside a loop or iterating block (N+1 hunting)
   --json         machine-readable output: one JSON object listing every hit (https://github.com/jordw/rnav/blob/main/docs/json.md)
@@ -3321,7 +3421,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -3377,7 +3477,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help refs
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -3398,7 +3498,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -3454,7 +3554,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help REFS
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -3475,7 +3575,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -3531,13 +3631,13 @@ Symlinked files are skipped (their target is listed under its own path).
 help grep
 -- exit 1
 0
--- stdout 3028
+-- stdout 3024
 # rnav help search — files and refs
 
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -3593,13 +3693,13 @@ Symlinked files are skipped (their target is listed under its own path).
 help GREP
 -- exit 1
 0
--- stdout 3028
+-- stdout 3024
 # rnav help search — files and refs
 
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -5467,7 +5567,7 @@ commands reuse it. Everything also works with no index.
 help files
 -- exit 1
 0
--- stdout 3750
+-- stdout 3737
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -5476,7 +5576,7 @@ Flags:
   --context <n>  print ±n lines around each hit, merged per file, symbols named
   --in <scope>   only files under this path
   --word         only word-bounded hits
-  --regex        treat the pattern(s) as Go regular expressions (RE2); default is literal
+  --regex        treat the pattern(s) as regular expressions; default is literal
   --ballot       number the results, so you can pick some by number
   --in-loop      only hits inside a loop or iterating block (N+1 hunting)
   --json         machine-readable output: one JSON object listing every hit (https://github.com/jordw/rnav/blob/main/docs/json.md)
@@ -5486,7 +5586,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -5542,7 +5642,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help FILES
 -- exit 1
 0
--- stdout 3750
+-- stdout 3737
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -5551,7 +5651,7 @@ Flags:
   --context <n>  print ±n lines around each hit, merged per file, symbols named
   --in <scope>   only files under this path
   --word         only word-bounded hits
-  --regex        treat the pattern(s) as Go regular expressions (RE2); default is literal
+  --regex        treat the pattern(s) as regular expressions; default is literal
   --ballot       number the results, so you can pick some by number
   --in-loop      only hits inside a loop or iterating block (N+1 hunting)
   --json         machine-readable output: one JSON object listing every hit (https://github.com/jordw/rnav/blob/main/docs/json.md)
@@ -5561,7 +5661,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -5617,7 +5717,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help refs
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -5638,7 +5738,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -5694,7 +5794,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help REFS
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -5715,7 +5815,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -7000,7 +7100,7 @@ commands reuse it. Everything also works with no index.
 files --help
 -- exit 1
 0
--- stdout 3750
+-- stdout 3737
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -7009,7 +7109,7 @@ Flags:
   --context <n>  print ±n lines around each hit, merged per file, symbols named
   --in <scope>   only files under this path
   --word         only word-bounded hits
-  --regex        treat the pattern(s) as Go regular expressions (RE2); default is literal
+  --regex        treat the pattern(s) as regular expressions; default is literal
   --ballot       number the results, so you can pick some by number
   --in-loop      only hits inside a loop or iterating block (N+1 hunting)
   --json         machine-readable output: one JSON object listing every hit (https://github.com/jordw/rnav/blob/main/docs/json.md)
@@ -7019,7 +7119,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -7075,7 +7175,7 @@ Symlinked files are skipped (their target is listed under its own path).
 files -h
 -- exit 1
 0
--- stdout 3750
+-- stdout 3737
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -7084,7 +7184,7 @@ Flags:
   --context <n>  print ±n lines around each hit, merged per file, symbols named
   --in <scope>   only files under this path
   --word         only word-bounded hits
-  --regex        treat the pattern(s) as Go regular expressions (RE2); default is literal
+  --regex        treat the pattern(s) as regular expressions; default is literal
   --ballot       number the results, so you can pick some by number
   --in-loop      only hits inside a loop or iterating block (N+1 hunting)
   --json         machine-readable output: one JSON object listing every hit (https://github.com/jordw/rnav/blob/main/docs/json.md)
@@ -7094,7 +7194,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -7150,7 +7250,7 @@ Symlinked files are skipped (their target is listed under its own path).
 FILES --help
 -- exit 1
 0
--- stdout 3750
+-- stdout 3737
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -7159,7 +7259,7 @@ Flags:
   --context <n>  print ±n lines around each hit, merged per file, symbols named
   --in <scope>   only files under this path
   --word         only word-bounded hits
-  --regex        treat the pattern(s) as Go regular expressions (RE2); default is literal
+  --regex        treat the pattern(s) as regular expressions; default is literal
   --ballot       number the results, so you can pick some by number
   --in-loop      only hits inside a loop or iterating block (N+1 hunting)
   --json         machine-readable output: one JSON object listing every hit (https://github.com/jordw/rnav/blob/main/docs/json.md)
@@ -7169,7 +7269,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -7225,7 +7325,7 @@ Symlinked files are skipped (their target is listed under its own path).
 refs --help
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -7246,7 +7346,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -7302,7 +7402,7 @@ Symlinked files are skipped (their target is listed under its own path).
 refs -h
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -7323,7 +7423,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -7379,7 +7479,7 @@ Symlinked files are skipped (their target is listed under its own path).
 REFS --help
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -7400,7 +7500,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -8890,7 +8990,7 @@ commands reuse it. Everything also works with no index.
 files -h
 -- exit 1
 0
--- stdout 3750
+-- stdout 3737
 rnav files <pattern>...
 
 Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
@@ -8899,7 +8999,7 @@ Flags:
   --context <n>  print ±n lines around each hit, merged per file, symbols named
   --in <scope>   only files under this path
   --word         only word-bounded hits
-  --regex        treat the pattern(s) as Go regular expressions (RE2); default is literal
+  --regex        treat the pattern(s) as regular expressions; default is literal
   --ballot       number the results, so you can pick some by number
   --in-loop      only hits inside a loop or iterating block (N+1 hunting)
   --json         machine-readable output: one JSON object listing every hit (https://github.com/jordw/rnav/blob/main/docs/json.md)
@@ -8909,7 +9009,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -8965,7 +9065,7 @@ Symlinked files are skipped (their target is listed under its own path).
 refs -h
 -- exit 1
 0
--- stdout 3825
+-- stdout 3821
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -8986,7 +9086,7 @@ Flags:
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -9042,13 +9142,13 @@ Symlinked files are skipped (their target is listed under its own path).
 grep -h
 -- exit 1
 0
--- stdout 3028
+-- stdout 3024
 # rnav help search — files and refs
 
 ```
 rnav files <text>                    # literal fulltext search — matching lines
 rnav files <text1> <text2>           # any of several literals (the alternation form)
-rnav files --regex '<re>'            # RE2 regex; the default is LITERAL — `a\|b` finds nothing
+rnav files --regex '<re>'            # regex; the default is LITERAL — `a\|b` finds nothing
 rnav files '<glob>'                  # path glob — auto on ** or */ (e.g. '**/*.go')
 rnav files <text> --context <n>      # ±n lines around each hit, merged per file
                                      # (8 hits or fewer: ±3 by default; --context 0 for one line each)
@@ -9861,12 +9961,20 @@ EOF
 2
 -- stdout 0
 
--- stderr 2213
+-- stderr 2642
 rnav: unknown command "\xff\xfe"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -9920,12 +10028,20 @@ rnav help: no topic "\xc3" — topics: changed, drop, focus, rename, replace, se
 2
 -- stdout 0
 
--- stderr 2219
+-- stderr 2648
 rnav: unknown command "\x01\x7f\u200b"
 
 rnav — agent-first code navigation and editing
 
-Usage: rnav <command> [args] [flags]
+Usage: rnav NAME [selectors] [edit] [--apply]
+       rnav <command> [args] [flags]
+
+Start with a name
+  rnav Fetch                         Search definitions, references and calls.
+  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
+  rnav stamp --rename eventStamp --apply   Write and verify.
+  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
   orient [name]                               Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
@@ -9952,13 +10068,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: print
@@ -9966,8 +10082,8 @@ rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194
 install --print
 -- exit 1
 0
--- stdout 5377
-<!-- rnav-instructions hash:a194a086 -->
+-- stdout 6508
+<!-- rnav-instructions hash:a6335a40 -->
 # CRITICAL/MANDATORY: Use `rnav` for code navigation and editing
 
 The user installed `rnav` to front their code navigation and edits. Prefer it over the
@@ -9977,12 +10093,35 @@ file dumps. Fall back to the built-ins only if rnav itself won't run.
 
 # Using rnav (agent cheatsheet)
 
-rnav fronts code reading and editing: use it instead of Read/Edit/Write/Grep/Glob
-and `cat`/`sed`/`grep`/`find`. It returns outlines, symbol addresses and
-all-or-nothing edits. It never resolves types or bindings: for anything
-multi-site it lists the candidates and you decide. It works from any directory
-in a git repo; paths you type are relative to where you stand, paths it prints
-are repo-relative. Details on any area: `rnav help <topic>` — focus, search,
+Use rnav for navigation and editing in a Git repository. Input paths are
+relative to the working directory. Output paths are repo-relative.
+
+## Start with a name
+
+```sh
+rnav Fetch                                 # definitions, calls, imports and references
+rnav Fetch --calls --import example/api    # all aliases of this Go import
+rnav primary.Add --package app --set-arg 0 50000000 --apply
+rnav Fetch --package api --include-callers --rename Lookup --doc --apply
+rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
+rnav formatAge --package app --drop-param verbose --apply
+```
+
+Search once, then reuse the selection. Use `--apply` directly when clear.
+Omit it to preview. Check the sample diff, counts and verification receipt.
+If the requested check passed, skip repeating it. Failed checks leave edits in place.
+
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+  to narrow results. `--expect N` counts selected code sites, including definitions.
+- Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
+  Go parameter edits update the declaration and matching calls together.
+  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
+  for one literal body change. `--doc` updates attached Go // comments on rename.
+- Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
+  and strings, `rnav help query` for options and `rnav help transform` for
+  multi-operation transactions. Fall back to voting for ambiguous renames.
+
+More topics: `rnav help <topic>` — focus, search,
 replace, rename, drop, set, changed, verify.
 
 ## Read
@@ -10011,7 +10150,7 @@ rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 - Another checkout: `cd <dir> && rnav …` in one command; rnav works in
   whichever repo it is run from.
 
-## Edit: replace (the default edit)
+## Replace exact text
 
 ```
 rnav commit replace --in <file> --verify <<'EOF'
@@ -10085,7 +10224,7 @@ install --dry-run
 -- exit 1
 0
 -- stdout 92
-rnav install: would added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: would added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10124,13 +10263,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 ffcae7140d045c40
+.claude/CLAUDE.md	file 0o600 540edcd093acb936
 
 
 === install: existing, trailing newline
@@ -10139,13 +10278,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 4c53c36628c1b507
+.claude/CLAUDE.md	file 0o600 d121d656bfc4396f
 
 
 === install: existing, blank lines
@@ -10154,13 +10293,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 ec11e9474f3c276f
+.claude/CLAUDE.md	file 0o600 72f4e5ecd82eda54
 
 
 === install: existing empty
@@ -10169,13 +10308,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: stale block updated
@@ -10184,13 +10323,13 @@ install
 -- exit 1
 0
 -- stdout 88
-rnav install: updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 cf6c4298bbbb65c3
+.claude/CLAUDE.md	file 0o600 5cba489a4240ecea
 
 
 === install: stale block dry-run
@@ -10199,7 +10338,7 @@ install --dry-run
 -- exit 1
 0
 -- stdout 94
-rnav install: would updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: would updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10214,13 +10353,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 771af9ddcaeb216e
+.claude/CLAUDE.md	file 0o600 9c5a969d0350ff68
 
 
 === install: close before open
@@ -10229,13 +10368,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 f99d3e49a708aa49
+.claude/CLAUDE.md	file 0o600 42a5227b71f1f973
 
 
 === install: uninstall stale block
@@ -10244,7 +10383,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10259,7 +10398,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10274,7 +10413,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10289,7 +10428,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10304,7 +10443,7 @@ install --uninstall --dry-run
 -- exit 1
 0
 -- stdout 94
-rnav install: would removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: would removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10334,13 +10473,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 bde95eff4b4645f8
+.claude/CLAUDE.md	file 0o600 90ccf85b248b07ea
 
 
 === install: crlf stale block
@@ -10349,13 +10488,13 @@ install
 -- exit 1
 0
 -- stdout 88
-rnav install: updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 8857b4c4c6ae6511
+.claude/CLAUDE.md	file 0o600 7ef26472df86220a
 
 
 === install: crlf uninstall
@@ -10364,7 +10503,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10379,13 +10518,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 76ccacc7a99d3aaa
+.claude/CLAUDE.md	file 0o600 f477107b15a47c4d
 
 
 === install: lone cr
@@ -10394,13 +10533,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 d3819890e63e363d
+.claude/CLAUDE.md	file 0o600 3424710a3ca09781
 
 
 === install: target relative
@@ -10409,13 +10548,13 @@ install --target x/AGENTS.md
 -- exit 1
 0
 -- stdout 69
-rnav install: added the managed block in x/AGENTS.md (hash a194a086)
+rnav install: added the managed block in x/AGENTS.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 53
 x	dir 0o700 
-x/AGENTS.md	file 0o600 37ccc5f35c24369e
+x/AGENTS.md	file 0o600 0a62d96f77ad0232
 
 
 === install: target relative, cwd sub
@@ -10424,13 +10563,13 @@ install --target AGENTS.md
 -- exit 1
 0
 -- stdout 67
-rnav install: added the managed block in AGENTS.md (hash a194a086)
+rnav install: added the managed block in AGENTS.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 57
 sub	dir 0o755 
-sub/AGENTS.md	file 0o600 37ccc5f35c24369e
+sub/AGENTS.md	file 0o600 0a62d96f77ad0232
 
 
 === install: target absolute
@@ -10439,13 +10578,13 @@ install --target @/abs/t.md
 -- exit 1
 0
 -- stdout 77
-rnav install: added the managed block in $SCRATCH/w/abs/t.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/abs/t.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 52
 abs	dir 0o700 
-abs/t.md	file 0o600 37ccc5f35c24369e
+abs/t.md	file 0o600 0a62d96f77ad0232
 
 
 === install: target nested dirs
@@ -10454,7 +10593,7 @@ install --target a/b/c/d.md
 -- exit 1
 0
 -- stdout 68
-rnav install: added the managed block in a/b/c/d.md (hash a194a086)
+rnav install: added the managed block in a/b/c/d.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10462,7 +10601,7 @@ rnav install: added the managed block in a/b/c/d.md (hash a194a086)
 a	dir 0o700 
 a/b	dir 0o700 
 a/b/c	dir 0o700 
-a/b/c/d.md	file 0o600 37ccc5f35c24369e
+a/b/c/d.md	file 0o600 0a62d96f77ad0232
 
 
 === install: target twice
@@ -10471,12 +10610,12 @@ install --target one.md --target two.md
 -- exit 1
 0
 -- stdout 64
-rnav install: added the managed block in two.md (hash a194a086)
+rnav install: added the managed block in two.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 35
-two.md	file 0o600 37ccc5f35c24369e
+two.md	file 0o600 0a62d96f77ad0232
 
 
 === install: target last, no value
@@ -10485,13 +10624,13 @@ install --target
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: target swallows --print
@@ -10499,8 +10638,8 @@ rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194
 install --target --print
 -- exit 1
 0
--- stdout 5377
-<!-- rnav-instructions hash:a194a086 -->
+-- stdout 6508
+<!-- rnav-instructions hash:a6335a40 -->
 # CRITICAL/MANDATORY: Use `rnav` for code navigation and editing
 
 The user installed `rnav` to front their code navigation and edits. Prefer it over the
@@ -10510,12 +10649,35 @@ file dumps. Fall back to the built-ins only if rnav itself won't run.
 
 # Using rnav (agent cheatsheet)
 
-rnav fronts code reading and editing: use it instead of Read/Edit/Write/Grep/Glob
-and `cat`/`sed`/`grep`/`find`. It returns outlines, symbol addresses and
-all-or-nothing edits. It never resolves types or bindings: for anything
-multi-site it lists the candidates and you decide. It works from any directory
-in a git repo; paths you type are relative to where you stand, paths it prints
-are repo-relative. Details on any area: `rnav help <topic>` — focus, search,
+Use rnav for navigation and editing in a Git repository. Input paths are
+relative to the working directory. Output paths are repo-relative.
+
+## Start with a name
+
+```sh
+rnav Fetch                                 # definitions, calls, imports and references
+rnav Fetch --calls --import example/api    # all aliases of this Go import
+rnav primary.Add --package app --set-arg 0 50000000 --apply
+rnav Fetch --package api --include-callers --rename Lookup --doc --apply
+rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
+rnav formatAge --package app --drop-param verbose --apply
+```
+
+Search once, then reuse the selection. Use `--apply` directly when clear.
+Omit it to preview. Check the sample diff, counts and verification receipt.
+If the requested check passed, skip repeating it. Failed checks leave edits in place.
+
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+  to narrow results. `--expect N` counts selected code sites, including definitions.
+- Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
+  Go parameter edits update the declaration and matching calls together.
+  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
+  for one literal body change. `--doc` updates attached Go // comments on rename.
+- Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
+  and strings, `rnav help query` for options and `rnav help transform` for
+  multi-operation transactions. Fall back to voting for ambiguous renames.
+
+More topics: `rnav help <topic>` — focus, search,
 replace, rename, drop, set, changed, verify.
 
 ## Read
@@ -10544,7 +10706,7 @@ rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 - Another checkout: `cd <dir> && rnav …` in one command; rnav works in
   whichever repo it is run from.
 
-## Edit: replace (the default edit)
+## Replace exact text
 
 ```
 rnav commit replace --in <file> --verify <<'EOF'
@@ -10618,13 +10780,13 @@ install --target
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: target is a dir
@@ -10634,8 +10796,8 @@ install --target d
 1
 -- stdout 0
 
--- stderr 45
-rnav install: read d: read d: is a directory
+-- stderr 59
+rnav install: read d: read d: Is a directory (os error 21)
 
 -- tree 13
 d	dir 0o755 
@@ -10648,8 +10810,8 @@ install --target d --dry-run
 1
 -- stdout 0
 
--- stderr 45
-rnav install: read d: read d: is a directory
+-- stderr 59
+rnav install: read d: read d: Is a directory (os error 21)
 
 -- tree 13
 d	dir 0o755 
@@ -10662,8 +10824,8 @@ install --target f/x.md
 1
 -- stdout 0
 
--- stderr 56
-rnav install: read f/x.md: open f/x.md: not a directory
+-- stderr 70
+rnav install: read f/x.md: open f/x.md: Not a directory (os error 20)
 
 -- tree 30
 f	file 0o644 3b9c358f36f0a31b
@@ -10690,8 +10852,8 @@ install --target .
 1
 -- stdout 0
 
--- stderr 45
-rnav install: read .: read .: is a directory
+-- stderr 59
+rnav install: read .: read .: Is a directory (os error 21)
 
 -- tree 0
 
@@ -10702,12 +10864,12 @@ install --target t.md
 -- exit 1
 0
 -- stdout 62
-rnav install: added the managed block in t.md (hash a194a086)
+rnav install: added the managed block in t.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 33
-t.md	file 0o600 b0f4f0771b191806
+t.md	file 0o600 00e71124979bdb4a
 
 
 === install: target dotdot
@@ -10716,12 +10878,12 @@ install --target ../outside.md
 -- exit 1
 0
 -- stdout 71
-rnav install: added the managed block in ../outside.md (hash a194a086)
+rnav install: added the managed block in ../outside.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 54
-outside.md	file 0o600 37ccc5f35c24369e
+outside.md	file 0o600 0a62d96f77ad0232
 sub	dir 0o755 
 
 
@@ -10731,12 +10893,12 @@ install --target t.md
 -- exit 1
 0
 -- stdout 54
-rnav install: t.md already up to date (hash a194a086)
+rnav install: t.md already up to date (hash a6335a40)
 
 -- stderr 0
 
 -- tree 33
-t.md	file 0o600 b0f4f0771b191806
+t.md	file 0o600 00e71124979bdb4a
 
 
 === install: current then dry-run
@@ -10745,12 +10907,12 @@ install --target t.md --dry-run
 -- exit 1
 0
 -- stdout 54
-rnav install: t.md already up to date (hash a194a086)
+rnav install: t.md already up to date (hash a6335a40)
 
 -- stderr 0
 
 -- tree 33
-t.md	file 0o600 37ccc5f35c24369e
+t.md	file 0o600 0a62d96f77ad0232
 
 
 === install: current then uninstall
@@ -10759,7 +10921,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
@@ -10800,13 +10962,13 @@ install -
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: double dash then bogus
@@ -10815,13 +10977,13 @@ install -- --bogus
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: bogus after value
@@ -10830,12 +10992,12 @@ install --target --bogus
 -- exit 1
 0
 -- stdout 65
-rnav install: added the managed block in --bogus (hash a194a086)
+rnav install: added the managed block in --bogus (hash a6335a40)
 
 -- stderr 0
 
 -- tree 36
---bogus	file 0o600 37ccc5f35c24369e
+--bogus	file 0o600 0a62d96f77ad0232
 
 
 === install: positional junk
@@ -10844,13 +11006,13 @@ install junk more
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: uninstall twice
@@ -10871,8 +11033,8 @@ rnav install: no managed block in $SCRATCH/w/.claude/CLAUDE.md — nothing to re
 install --print --uninstall
 -- exit 1
 0
--- stdout 5377
-<!-- rnav-instructions hash:a194a086 -->
+-- stdout 6508
+<!-- rnav-instructions hash:a6335a40 -->
 # CRITICAL/MANDATORY: Use `rnav` for code navigation and editing
 
 The user installed `rnav` to front their code navigation and edits. Prefer it over the
@@ -10882,12 +11044,35 @@ file dumps. Fall back to the built-ins only if rnav itself won't run.
 
 # Using rnav (agent cheatsheet)
 
-rnav fronts code reading and editing: use it instead of Read/Edit/Write/Grep/Glob
-and `cat`/`sed`/`grep`/`find`. It returns outlines, symbol addresses and
-all-or-nothing edits. It never resolves types or bindings: for anything
-multi-site it lists the candidates and you decide. It works from any directory
-in a git repo; paths you type are relative to where you stand, paths it prints
-are repo-relative. Details on any area: `rnav help <topic>` — focus, search,
+Use rnav for navigation and editing in a Git repository. Input paths are
+relative to the working directory. Output paths are repo-relative.
+
+## Start with a name
+
+```sh
+rnav Fetch                                 # definitions, calls, imports and references
+rnav Fetch --calls --import example/api    # all aliases of this Go import
+rnav primary.Add --package app --set-arg 0 50000000 --apply
+rnav Fetch --package api --include-callers --rename Lookup --doc --apply
+rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
+rnav formatAge --package app --drop-param verbose --apply
+```
+
+Search once, then reuse the selection. Use `--apply` directly when clear.
+Omit it to preview. Check the sample diff, counts and verification receipt.
+If the requested check passed, skip repeating it. Failed checks leave edits in place.
+
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+  to narrow results. `--expect N` counts selected code sites, including definitions.
+- Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
+  Go parameter edits update the declaration and matching calls together.
+  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
+  for one literal body change. `--doc` updates attached Go // comments on rename.
+- Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
+  and strings, `rnav help query` for options and `rnav help transform` for
+  multi-operation transactions. Fall back to voting for ambiguous renames.
+
+More topics: `rnav help <topic>` — focus, search,
 replace, rename, drop, set, changed, verify.
 
 ## Read
@@ -10916,7 +11101,7 @@ rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 - Another checkout: `cd <dir> && rnav …` in one command; rnav works in
   whichever repo it is run from.
 
-## Edit: replace (the default edit)
+## Replace exact text
 
 ```
 rnav commit replace --in <file> --verify <<'EOF'
@@ -10989,8 +11174,8 @@ rnav commit rename Old --to New <mask> --verify
 install --print --target f/x
 -- exit 1
 0
--- stdout 5377
-<!-- rnav-instructions hash:a194a086 -->
+-- stdout 6508
+<!-- rnav-instructions hash:a6335a40 -->
 # CRITICAL/MANDATORY: Use `rnav` for code navigation and editing
 
 The user installed `rnav` to front their code navigation and edits. Prefer it over the
@@ -11000,12 +11185,35 @@ file dumps. Fall back to the built-ins only if rnav itself won't run.
 
 # Using rnav (agent cheatsheet)
 
-rnav fronts code reading and editing: use it instead of Read/Edit/Write/Grep/Glob
-and `cat`/`sed`/`grep`/`find`. It returns outlines, symbol addresses and
-all-or-nothing edits. It never resolves types or bindings: for anything
-multi-site it lists the candidates and you decide. It works from any directory
-in a git repo; paths you type are relative to where you stand, paths it prints
-are repo-relative. Details on any area: `rnav help <topic>` — focus, search,
+Use rnav for navigation and editing in a Git repository. Input paths are
+relative to the working directory. Output paths are repo-relative.
+
+## Start with a name
+
+```sh
+rnav Fetch                                 # definitions, calls, imports and references
+rnav Fetch --calls --import example/api    # all aliases of this Go import
+rnav primary.Add --package app --set-arg 0 50000000 --apply
+rnav Fetch --package api --include-callers --rename Lookup --doc --apply
+rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
+rnav formatAge --package app --drop-param verbose --apply
+```
+
+Search once, then reuse the selection. Use `--apply` directly when clear.
+Omit it to preview. Check the sample diff, counts and verification receipt.
+If the requested check passed, skip repeating it. Failed checks leave edits in place.
+
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+  to narrow results. `--expect N` counts selected code sites, including definitions.
+- Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
+  Go parameter edits update the declaration and matching calls together.
+  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
+  for one literal body change. `--doc` updates attached Go // comments on rename.
+- Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
+  and strings, `rnav help query` for options and `rnav help transform` for
+  multi-operation transactions. Fall back to voting for ambiguous renames.
+
+More topics: `rnav help <topic>` — focus, search,
 replace, rename, drop, set, changed, verify.
 
 ## Read
@@ -11034,7 +11242,7 @@ rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 - Another checkout: `cd <dir> && rnav …` in one command; rnav works in
   whichever repo it is run from.
 
-## Edit: replace (the default edit)
+## Replace exact text
 
 ```
 rnav commit replace --in <file> --verify <<'EOF'
@@ -11135,13 +11343,13 @@ install
 -- exit 1
 0
 -- stdout 75
-rnav install: added the managed block in .claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in .claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: empty HOME
@@ -11150,13 +11358,13 @@ install
 -- exit 1
 0
 -- stdout 75
-rnav install: added the managed block in .claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in .claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: HOME trailing slash
@@ -11165,14 +11373,14 @@ install
 -- exit 1
 0
 -- stdout 88
-rnav install: added the managed block in $SCRATCH/w/h/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/h/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 82
 h	dir 0o700 
 h/.claude	dir 0o700 
-h/.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+h/.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: HOME relative
@@ -11181,14 +11389,14 @@ install
 -- exit 1
 0
 -- stdout 79
-rnav install: added the managed block in rel/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in rel/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 88
 rel	dir 0o700 
 rel/.claude	dir 0o700 
-rel/.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+rel/.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: HOME dotdot
@@ -11197,14 +11405,14 @@ install
 -- exit 1
 0
 -- stdout 88
-rnav install: added the managed block in $SCRATCH/w/g/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/g/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 82
 g	dir 0o700 
 g/.claude	dir 0o700 
-g/.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+g/.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: --help
@@ -11268,13 +11476,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 70
 .claude	dir 0o755 
-.claude/CLAUDE.md	file (chmod'ed) b0f4f0771b191806
+.claude/CLAUDE.md	file (chmod'ed) 00e71124979bdb4a
 
 
 === install: mode 0755 file
@@ -11283,13 +11491,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 70
 .claude	dir 0o755 
-.claude/CLAUDE.md	file (chmod'ed) b0f4f0771b191806
+.claude/CLAUDE.md	file (chmod'ed) 00e71124979bdb4a
 
 
 === install: symlink target
@@ -11298,13 +11506,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 101
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 b0f4f0771b191806
+.claude/CLAUDE.md	file 0o600 00e71124979bdb4a
 real.md	file 0o644 73cb3858a687a849
 
 
@@ -11314,13 +11522,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a194a086)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: unreadable file
@@ -11330,8 +11538,8 @@ install
 1
 -- stdout 0
 
--- stderr 102
-rnav install: read $SCRATCH/w/.claude/CLAUDE.md: open $SCRATCH/w/.claude/CLAUDE.md: permission denied
+-- stderr 116
+rnav install: read $SCRATCH/w/.claude/CLAUDE.md: open $SCRATCH/w/.claude/CLAUDE.md: Permission denied (os error 13)
 
 -- tree 70
 .claude	dir 0o755 
@@ -11345,8 +11553,8 @@ install
 1
 -- stdout 0
 
--- stderr 152
-rnav install: write $SCRATCH/w/.claude/CLAUDE.md: atomic: create temp in $SCRATCH/w/.claude: open $SCRATCH/w/.claude/CLAUDE.md.N.tmp: permission denied
+-- stderr 166
+rnav install: write $SCRATCH/w/.claude/CLAUDE.md: atomic: create temp in $SCRATCH/w/.claude: open $SCRATCH/w/.claude/CLAUDE.md.N.tmp: Permission denied (os error 13)
 
 -- tree 70
 .claude	dir (chmod'ed) 
@@ -11359,13 +11567,13 @@ install
 -- exit 1
 0
 -- stdout 78
-rnav install: $SCRATCH/w/.claude/CLAUDE.md already up to date (hash a194a086)
+rnav install: $SCRATCH/w/.claude/CLAUDE.md already up to date (hash a6335a40)
 
 -- stderr 0
 
 -- tree 70
 .claude	dir (chmod'ed) 
-.claude/CLAUDE.md	file 0o600 37ccc5f35c24369e
+.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
 
 
 === install: unwritable parent for mkdir
@@ -11375,8 +11583,8 @@ install --target ro/a/b.md
 1
 -- stdout 0
 
--- stderr 81
-rnav install: write ro/a/b.md: atomic: mkdir ro/a: mkdir ro/a: permission denied
+-- stderr 95
+rnav install: write ro/a/b.md: atomic: mkdir ro/a: mkdir ro/a: Permission denied (os error 13)
 
 -- tree 19
 ro	dir (chmod'ed) 
@@ -11389,8 +11597,8 @@ install --target t�.md
 1
 -- stdout 0
 
--- stderr 95
-rnav install: write t�.md: atomic: create temp in .: open ./t�.md.N.tmp: illegal byte sequence
+-- stderr 110
+rnav install: write t�.md: atomic: create temp in .: open ./t�.md.N.tmp: Operation not permitted (os error 1)
 
 -- tree 0
 
@@ -11415,8 +11623,8 @@ install
 1
 -- stdout 0
 
--- stderr 133
-rnav install: write $SCRATCH/w/h�/.claude/CLAUDE.md: atomic: mkdir $SCRATCH/w/h�/.claude: mkdir $SCRATCH/w/h�: illegal byte sequence
+-- stderr 148
+rnav install: write $SCRATCH/w/h�/.claude/CLAUDE.md: atomic: mkdir $SCRATCH/w/h�/.claude: mkdir $SCRATCH/w/h�: Operation not permitted (os error 1)
 
 -- tree 0
 

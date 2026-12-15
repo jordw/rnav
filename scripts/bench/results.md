@@ -13,6 +13,17 @@ count, including failures. Profiles are assigned by prompt. Baseline uses
 ordinary shell and patch tools, ripgrep adds rg, CLI uses rnav, and SDK uses
 Python scripts with rnav. One tool call can include multiple commands or edits.
 
+## Go CLI follow-up
+
+With the name-based CLI and the `--query` guide, gpt-6-luna passed 24/24
+trials in 89 tool calls. Median time was 15.8 seconds. Ten trials took
+two calls. Interface renames accounted for 24 calls across three trials.
+
+This was a separate run on the same eight fixtures, with three repetitions
+and the same grader. Both the binary and the prompt changed. The earlier
+comparison below remains the four-way baseline. See the
+[follow-up commands](migrations.md#go-cli-follow-up--24-sessions).
+
 ## Go migrations
 
 [200cc7f](https://github.com/jordw/rnav/commit/200cc7f) · gpt-6-luna · 96 trials · 8 tasks × 3 repetitions per workflow

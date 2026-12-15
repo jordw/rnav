@@ -109,7 +109,7 @@ fn getwd() -> std::io::Result<String> {
 fn must_wd(cmd: &str, o: &mut Out) -> R<(String, String)> {
     match getwd() {
         Ok(c) => Ok((files::repo_root_str(&c), c)),
-        Err(e) => Err(die(o, format!("rnav {cmd}: getwd: {}\n", &e.to_string()), 1)),
+        Err(e) => Err(die(o, format!("rnav {cmd}: getwd: {}\n", e), 1)),
     }
 }
 

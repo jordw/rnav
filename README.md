@@ -2,22 +2,95 @@
 
 **Code navigation and editing for AI coding agents.**
 
-Agents lose time in two places: finding the code they need, and changing it without breaking anything. Reading whole files to find one function burns context, and pasting text back to edit it invites mistakes.
+Search for a name, then reuse the same selection to edit it. For example,
+to change the first argument of calls on `primary` across a Go package:
 
-rnav gives the agent a better pair of tools:
+```sh
+rnav primary.Add --package app
+rnav primary.Add --package app --set-arg 0 50000000 --apply
+```
 
-- **Read precisely.** Outlines, single functions and search hits, instead of whole files.
-- **Edit safely.** rnav checks source hashes before writing, publishes each file atomically and keeps backups during multi-file edits.
+Omit `--apply` to preview the full diff. With it, rnav writes the edits,
+shows a sample diff and runs the configured check. Selections are lexical.
+Review the matches when a name could refer to several things.
 
-It's one fast binary. It supports 16 languages and needs no language server, build step or configuration.
+## Install
 
-## Why it's built this way
+```sh
+curl -fsSL https://raw.githubusercontent.com/jordw/rnav/main/install.sh | sh
+```
 
-Most code tools try to understand code with language servers and type checkers. That machinery is heavy, slow to start, and breaks on macros, reflection and generated code.
+The installer puts rnav in `~/.local/bin` and updates the managed instructions
+for Claude Code. To try the current checkout before a release, run
+`cargo build --release --locked` and use `./target/release/rnav`.
+Run `rnav install --print` to inspect the embedded guide or
+`rnav install --target AGENTS.md` to update a project's managed block.
+If you already maintain your own instructions, review the printed guide first.
 
-rnav doesn't try to understand your code; the agent is already good at that. rnav does the mechanical work: searching, outlining, finding symbols, and writing edits safely.
+## Search and edit by name
 
-Renames show how this plays out. If a function is called in 80 places, rnav lists all 80, numbered. The agent votes `1` or `0` on each, and rnav changes exactly the ones marked `1`. The whole rename takes one turn, and nothing gets touched by accident.
+```sh
+rnav Fetch
+rnav Fetch --calls --import example.org/project/api
+rnav primary.Add --set-arg 0 50000000
+rnav stamp --package app --rename eventStamp --apply
+rnav Fetch --package api --include-callers --add-param 'limit int' --default 10 --apply
+rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
+rnav formatAge --package app --drop-param verbose --apply
+```
+
+Bare identifiers search code. Use `rnav query NAME` for command names and
+`rnav inspect NAME` for comments and strings. Narrow results with `--defs`,
+`--calls`, `--receiver`, `--package` or `--import`. Import selectors cover
+aliases. Adding a receiver restricts them to one spelling.
+
+Edits preview by default. `--apply` writes and runs the configured verifier.
+A failed check leaves edits in place. `--expect N` guards the total number
+of selected sites, including declarations. Use `--json` for scripts.
+
+Parameter edits support a single Go function with individually named,
+nonvariadic parameters and direct calls of matching arity. The default
+expression is inserted literally at each call. Ensure it is in scope.
+Package selection stays in one directory. Add `--include-callers` to include
+qualified calls through the package import derived from the root go.mod.
+Selection is lexical and can miss indirect calls or shadowing. Review body,
+documentation and import changes separately. See `rnav help query`.
+
+For a coordinated Go change, search once and reuse the selection. These
+examples assume the definition is in `api` and the callers import it.
+
+```sh
+rnav Parse --package api --include-callers
+rnav Parse --package api --include-callers --add-param 'base int' --default 16 \
+  --replace-body 'ParseUint(s, 16,' 'ParseUint(s, base,' --apply
+rnav Parse --package api --include-callers --rename ParseID --doc --apply
+```
+
+`--replace-body` requires one exact literal match inside the function,
+including any strings or comments. `--doc` renames whole identifiers in
+adjacent Go `//` documentation and refuses a missing match. These edits
+share the transaction with the code changes. Review the sample diff,
+counts and verification result. Omit `--apply` to see the full preview.
+
+## Coordinate edits across files
+
+Use `rnav inspect Fetch` for definitions, nearby source, calls and non-code
+matches. Pass several names to inspect related symbols in one invocation.
+
+```sh
+rnav commit transform --verify <<'JSON'
+[
+  {"op":"literal","path":"api/client.go","old":"Fetch(key string)","new":"Fetch(key string, limit int)"},
+  {"op":"argument","name":"Fetch","action":"insert","index":1,"new":"10","filter":{"import_path":"example.org/project/api"},"expect":4}
+]
+JSON
+```
+
+Use `rnav plan transform` with the same input for a diff. All operations address
+the original files using repo-relative paths. An unexpected count, missing match
+or overlapping edit rejects the transaction. Verification runs after writing
+and leaves changes in place on failure. Selections are lexical. See
+`rnav help transform` for scoped renames and argument options.
 
 ## Filter calls and edit arguments
 
@@ -46,15 +119,7 @@ Each invocation scans the current tree. A bad index, unbalanced call or
 overlapping edit rejects the transaction. Verification runs after writing
 and leaves edits in place on failure. Run `rnav help argument` for usage.
 
-## Install
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/jordw/rnav/main/install.sh | sh
-```
-
-That's it. The script installs `rnav` to `~/.local/bin` and tells your agent (Claude Code) how to use it. Already have Rust? `cargo install --locked --git https://github.com/jordw/rnav rnav` works too; then run `rnav install`.
-
-## A quick tour
+## More navigation and editing commands
 
 You can run rnav from anywhere inside a git repository. The first run builds a small index under `~/.rnav/`, and later runs are fast.
 
@@ -75,7 +140,8 @@ Every result is an address like `src/app.rs:42 [main]` that you can pass straigh
 
 ### Editing
 
-Every edit has two steps: `plan` previews the change and `commit` applies it.
+For exact text, file creation and other edits outside the name-based workflow,
+use `commit` with `--verify`. Use `plan` for a preview where supported.
 
 ```sh
 rnav commit replace --in src/app.rs --old 'x' --new 'y'    # replace text
@@ -120,7 +186,8 @@ Exit codes:
 | 2 | bad input, nothing applied |
 | 3 | applied, but there was no check to run |
 
-`rnav help <topic>` covers every command and flag in detail: focus, search, replace, rename, drop, set, changed and verify.
+Start with `rnav help query`. Use `rnav help transform` for transactions,
+`rnav help argument` for scoped call edits and `rnav help verify` for checks.
 
 ## Languages
 
@@ -162,11 +229,11 @@ Other language clients can use the [batch JSON protocol](docs/batch.md).
 
 ## Benchmarks
 
-In 96 Go migration trials, the Python SDK and baseline each passed 24/24.
-The SDK used 78 tool calls, baseline used 98, and the CLI used 152. On the
-synthetic Python migrations, baseline passed all 15 runtime checks and the SDK
-passed 14. The [results](scripts/bench/results.md) cover all four workflows,
-including ripgrep, and explain the limits of these comparisons.
+The current CLI workflow passed **24/24** Go migration trials in **89 tool
+calls**, with a median of 15.8 seconds. The earlier four-way run recorded
+152 calls for the previous CLI, 95 for ripgrep and 78 for the Python SDK.
+The follow-up changed both the CLI and its prompt. The other workflows
+were not rerun. See the [results and limitations](scripts/bench/results.md).
 
 Run the [small source tasks](scripts/bench/README.md) or reproduce the
 [Go and Python migrations](scripts/bench/migrations.md).

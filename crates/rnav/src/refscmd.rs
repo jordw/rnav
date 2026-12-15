@@ -392,7 +392,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     check_flags(args, o)?;
     let cwd = match files::getwd() {
         Ok(c) => c,
-        Err(e) => return Err(die(o, format!("rnav refs: getwd: {}\n", &e.to_string()), 1)),
+        Err(e) => return Err(die(o, format!("rnav refs: getwd: {}\n", e), 1)),
     };
     let cwd = pathrules::path_string(&cwd);
     let root = files::repo_root_str(&cwd);
@@ -448,7 +448,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
 
     // The walk's one error: the root itself cannot be listed (os.ReadDir).
     if let Err(e) = std::fs::read_dir(crate::bstr::os(&root)) {
-        return Err(die(o, format!("rnav refs: open {}: {}\n", root, &e.to_string()), 1));
+        return Err(die(o, format!("rnav refs: open {}: {}\n", root, e), 1));
     }
     let norms = files::scope_norms(&root, &scope);
     let keep = |rel: &str| files::in_scope(rel, &scope, &norms) && filter.path(rel);

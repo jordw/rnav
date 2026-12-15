@@ -26,6 +26,124 @@ class SdkTest(unittest.TestCase):
         self.other = self.root / "test_app.py"
         self.other.write_bytes(b"old()\n")
 
+    def test_query_related_edits(self):
+        def cli(*args):
+            with patch.dict(os.environ, RNAV_VERIFY_CMD="git diff --check"):
+                return subprocess.run([os.environ.get("RNAV_BIN", "rnav"), *args],
+                                      cwd=self.root, capture_output=True, text=True)
+
+        api = self.root / "api.go"
+        original = ("package p\n// Fetch outside\n\n// Fetch returns Fetch, unlike FetchAll.\n"
+                    "func Fetch(x int) int { if x > 1 { return 10 }; return 10 }\n"
+                    "func other() int { return 10 }\nfunc use() int { return Fetch(1) }\n")
+        api.write_text(original)
+        self.assertIn("--set-arg 0", cli("Fetch").stdout)
+        params = ["Fetch", "--add-param", "base int", "--default", "10", "--replace-body"]
+        for old in ("return 10", "func other", "missing"):
+            self.assertNotEqual(cli(*params, old, "return base", "--apply").returncode, 0)
+            self.assertEqual(api.read_text(), original)
+        result = cli(*params, "{ return 10 }", "{ return base }", "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("verify: OK (git diff --check)", result.stdout)
+        self.assertIn("Sample diff", result.stdout)
+        self.assertIn("Fetch(1, 10)", api.read_text())
+        self.assertIn("func other() int { return 10 }", api.read_text())
+        rename = ["Fetch", "--rename", "Lookup", "--doc"]
+        self.assertIn("// Lookup returns Lookup, unlike FetchAll.", cli(*rename).stdout)
+        self.assertNotIn("Lookup", api.read_text())
+        result = cli(*rename, "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("// Fetch outside", api.read_text())
+        self.assertIn("// Lookup returns Lookup, unlike FetchAll.", api.read_text())
+        self.assertIn("Lookup(1, 10)", api.read_text())
+
+    def test_short_query(self):
+        def cli(*args):
+            with patch.dict(os.environ, RNAV_VERIFY_CMD="git diff --check"):
+                return subprocess.run([os.environ.get("RNAV_BIN", "rnav"), *args],
+                                      cwd=self.root, capture_output=True, text=True)
+
+        (self.root / "go.mod").write_text("module example\n")
+        (self.root / "api").mkdir()
+        api = self.root / "api/client.go"
+        api.write_text("package api\nfunc Fetch(x int) {}\n")
+        caller = self.root / "caller.go"
+        caller.write_text('package main\nimport c "example/api"\nfunc f() { c.Fetch(1) }\n')
+        original = api.read_bytes(), caller.read_bytes()
+        scope = ["Fetch", "--package", "api", "--include-callers"]
+        self.assertIn("1 definitions, 1 calls", cli(*scope).stdout)
+        self.assertIn("api/client.go", cli("query", "Fetch", "--defs").stdout)
+        info = cli("Fetch", "--calls", "--import", "example/api", "--json")
+        self.assertEqual(len(json.loads(info.stdout)["references"]), 1)
+        self.assertIn("c.Fetch(1, 5)", cli("c.Fetch", "--insert-arg", "1", "5").stdout)
+        add = scope + ["--add-param", "limit int", "--default", "5"]
+        self.assertIn("c.Fetch(1, 5)", cli("Fetch", *add[-4:]).stdout)
+        self.assertNotEqual(cli("Fetch", "--verify").returncode, 0)
+        preview = cli(*add)
+        self.assertIn("c.Fetch(1, 5)", preview.stdout, preview.stderr)
+        for args in (add + ["--expect", "1"], scope + ["--drop-param", "bad"],
+                     scope + ["--set-arg", "3", "5"], scope + ["--bogus"]):
+            self.assertNotEqual(cli(*args, "--apply").returncode, 0)
+            self.assertEqual(original, (api.read_bytes(), caller.read_bytes()))
+        result = cli(*add, "--apply", "--verify", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["verification"]["code"], 0)
+        self.assertIn("Fetch(x int, limit int)", api.read_text())
+        self.assertIn("c.Fetch(1, 5)", caller.read_text())
+        self.assertEqual(cli(*scope, "--drop-param", "limit", "--apply").returncode, 0)
+        self.assertEqual(original, (api.read_bytes(), caller.read_bytes()))
+        caller.write_text(caller.read_text().replace("Fetch(1)", "Fetch()"))
+        self.assertNotEqual(cli(*add, "--apply").returncode, 0)
+        self.assertEqual(api.read_bytes(), original[0])
+        api.write_text("package api\nfunc Fetch(x int) {}\nfunc Fetch(y int) {}\n")
+        self.assertNotEqual(cli(*scope, "--rename", "Lookup", "--apply").returncode, 0)
+        self.assertNotIn("Lookup", api.read_text())
+
+    def test_cli_transform(self):
+        def cli(*args, edits=None):
+            return subprocess.run([os.environ.get("RNAV_BIN", "rnav"), *args],
+                                  cwd=self.root, input=json.dumps(edits),
+                                  text=True, capture_output=True)
+
+        api = self.root / "api.go"
+        api.write_text("package p\nfunc Fetch(x int) {}\n")
+        caller = self.root / "caller.go"
+        caller.write_text("package p\nfunc f() { Fetch(1) } // Fetch\n")
+        original = api.read_bytes(), caller.read_bytes()
+        imported = self.root / "other.go"
+        imported.write_text('package p\nimport lib "example/api"\nfunc g() { lib.Read(1) }\n')
+        self.assertIn("[import example/api, explicit]", cli("inspect", "Read").stdout)
+        scoped = cli("plan", "transform", edits=[
+            dict(op="rename", name="Read", new="Load", filter=dict(import_path="example/api"))])
+        self.assertIn("no declarations", scoped.stderr)
+        self.assertIn("lib.Load(1)", scoped.stdout)
+        narrow = cli("plan", "transform", edits=[
+            dict(op="argument", name="Read", index=0, action="replace", new="2",
+                 filter=dict(import_path="example/api", receiver="lib"))])
+        self.assertIn("all aliases", narrow.stderr)
+        self.assertIn("lib.Read(2)", narrow.stdout)
+        info = cli("inspect", "Fetch", "missing")
+        self.assertEqual(info.returncode, 0, info.stderr)
+        for role in ("def", "call", "comment"):
+            self.assertIn(f"[Fetch {role}]", info.stdout)
+        edits = [
+            dict(op="literal", path="api.go", old="x int", new="x, y int"),
+            dict(op="argument", name="Fetch", action="insert", index=1, new="2", expect=1),
+            dict(op="rename", name="Fetch", new="Lookup", expect=2),
+        ]
+        preview = cli("plan", "transform", edits=edits)
+        self.assertIn("Lookup(1, 2)", preview.stdout, preview.stderr)
+        for invalid in (dict(edits[1], expect=2), dict(edits[1], index=4),
+                        dict(edits[2], typo=True), edits[0], dict(edits[0], old="missing")):
+            result = cli("commit", "transform", edits=edits + [invalid])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(original, (api.read_bytes(), caller.read_bytes()))
+        with patch.dict(os.environ, RNAV_VERIFY_CMD="git diff --check"):
+            result = cli("commit", "transform", "--verify", edits=edits)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Lookup(x, y int)", api.read_text())
+        self.assertIn("Lookup(1, 2) } // Fetch", caller.read_text())
+
     def test_richer_references(self):
         source = (
             "from mod import target as alias\n"

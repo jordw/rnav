@@ -3,6 +3,11 @@
 For programmatic edits and snapshot-bearing queries, see
 [`rnav batch --json`](batch.md).
 
+The new `rnav query NAME --json` returns a `references` array for searches.
+Edits return `applied`, `paths`, `count`, `definitions`, `calls`, `diff` and
+`verification`. The diff is complete for previews and sampled after writes.
+For a versioned interface use the batch protocol above.
+
 `files`, `refs` and `changed` take `--json`. Their JSON is the part of rnav's
 output that scripts and agents may parse: it is covered by the 1.x
 compatibility promise ([STABILITY.md](../STABILITY.md)). The human-readable
