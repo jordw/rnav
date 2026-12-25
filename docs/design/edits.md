@@ -162,8 +162,7 @@ code trips `clippy::needless_late_init`, which is why
 
 Commits are fsync-bound (per file: backup, temp, two fsyncs, rename,
 directory fsync), so their cost is the syscalls. The plan side is CPU-bound:
-the walk and read of the repo, and `UnifiedDiff`'s O(m·n) LCS for whole-file
-previews (at most 10⁶ cells per file, then greedy). Myers, which
-`diff.rs` already has for change spans, would be faster for previews too.
-`drop --match` answers line spans from a line table, so it is linear in
-matches per file.
+the walk and read of the repo, and `unified_diff` (which strips common
+prefix/suffix and runs Myers O((m+n)·d) first, falling back to DP/greedy
+only for large rewrites). `drop --match` answers line spans from a line
+table, so it is linear in matches per file.

@@ -12,8 +12,8 @@ rnav refs: needs a target (file:symbol | symbol)
 2
 -- stdout 0
 
--- stderr 132
-rnav refs: unknown flag "--bogus" (accepts --in, --receiver, --package, --import, --ballot, --json, --in-loop, --syntax, --aliases)
+-- stderr 100
+rnav refs: unknown flag "--bogus" (accepts --in, --receiver, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:6 refs -x
@@ -21,8 +21,8 @@ rnav refs: unknown flag "--bogus" (accepts --in, --receiver, --package, --import
 2
 -- stdout 0
 
--- stderr 127
-rnav refs: unknown flag "-x" (accepts --in, --receiver, --package, --import, --ballot, --json, --in-loop, --syntax, --aliases)
+-- stderr 95
+rnav refs: unknown flag "-x" (accepts --in, --receiver, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:7 refs -
@@ -59,8 +59,8 @@ foo: 1 code candidates — 0 def, 0 call, 1 ref (0 in tests, 0 in views); filter
 2
 -- stdout 0
 
--- stderr 49
-rnav refs: needs a target (file:symbol | symbol)
+-- stderr 30
+rnav refs: --in needs a value
 
 
 === refs.txt:11 refs --ballot
@@ -102,7 +102,7 @@ rnav refs: needs a target (file:symbol | symbol)
 === refs.txt:15 refs --help
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -112,10 +112,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -175,7 +172,7 @@ Symlinked files are skipped (their target is listed under its own path).
 === refs.txt:16 refs -h
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -185,10 +182,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -250,8 +244,8 @@ Symlinked files are skipped (their target is listed under its own path).
 2
 -- stdout 0
 
--- stderr 131
-rnav refs: unknown flag "--help" (accepts --in, --receiver, --package, --import, --ballot, --json, --in-loop, --syntax, --aliases)
+-- stderr 99
+rnav refs: unknown flag "--help" (accepts --in, --receiver, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:18 refs --help foo
@@ -259,8 +253,8 @@ rnav refs: unknown flag "--help" (accepts --in, --receiver, --package, --import,
 2
 -- stdout 0
 
--- stderr 131
-rnav refs: unknown flag "--help" (accepts --in, --receiver, --package, --import, --ballot, --json, --in-loop, --syntax, --aliases)
+-- stderr 99
+rnav refs: unknown flag "--help" (accepts --in, --receiver, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:19 refs --verify
@@ -268,8 +262,8 @@ rnav refs: unknown flag "--help" (accepts --in, --receiver, --package, --import,
 2
 -- stdout 0
 
--- stderr 133
-rnav refs: unknown flag "--verify" (accepts --in, --receiver, --package, --import, --ballot, --json, --in-loop, --syntax, --aliases)
+-- stderr 101
+rnav refs: unknown flag "--verify" (accepts --in, --receiver, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:20 refs --in=foo bar
@@ -277,8 +271,8 @@ rnav refs: unknown flag "--verify" (accepts --in, --receiver, --package, --impor
 2
 -- stdout 0
 
--- stderr 133
-rnav refs: unknown flag "--in=foo" (accepts --in, --receiver, --package, --import, --ballot, --json, --in-loop, --syntax, --aliases)
+-- stderr 101
+rnav refs: unknown flag "--in=foo" (accepts --in, --receiver, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:21 refs zzNoSuchNameAnywhere
@@ -429,8 +423,8 @@ a: 7 code candidates — 0 def, 0 call, 7 ref (0 in tests, 0 in views); filtered
 2
 -- stdout 0
 
--- stderr 127
-rnav refs: unknown flag "-a" (accepts --in, --receiver, --package, --import, --ballot, --json, --in-loop, --syntax, --aliases)
+-- stderr 95
+rnav refs: unknown flag "-a" (accepts --in, --receiver, --ballot, --json, --in-loop, --syntax)
 
 
 === refs.txt:35 refs a --in '' --in ' , ,'

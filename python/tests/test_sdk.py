@@ -55,78 +55,45 @@ class SdkTest(unittest.TestCase):
         self.assertNotIn(b"test_app.py", cli("X"))
         self.assertEqual(len(list(cache.rglob("trigram.idx"))), 1)
 
-    def test_query_related_edits(self):
-        def cli(*args):
-            with patch.dict(os.environ, RNAV_VERIFY_CMD="git diff --check"):
-                return subprocess.run([os.environ.get("RNAV_BIN", "rnav"), *args],
-                                      cwd=self.root, capture_output=True, text=True)
-
-        api = self.root / "api.go"
-        original = ("package p\n// Fetch outside\n\n// Fetch returns Fetch, unlike FetchAll.\n"
-                    "func Fetch(x int) int { if x > 1 { return 10 }; return 10 }\n"
-                    "func other() int { return 10 }\nfunc use() int { return Fetch(1) }\n")
-        api.write_text(original)
-        self.assertIn("--set-arg 0", cli("Fetch").stdout)
-        params = ["Fetch", "--add-param", "base int", "--default", "10", "--replace-body"]
-        for old in ("return 10", "func other", "missing"):
-            self.assertNotEqual(cli(*params, old, "return base", "--apply").returncode, 0)
-            self.assertEqual(api.read_text(), original)
-        result = cli(*params, "{ return 10 }", "{ return base }", "--apply")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("verify: OK (git diff --check)", result.stdout)
-        self.assertIn("Sample diff", result.stdout)
-        self.assertIn("Fetch(1, 10)", api.read_text())
-        self.assertIn("func other() int { return 10 }", api.read_text())
-        rename = ["Fetch", "--rename", "Lookup", "--doc"]
-        self.assertIn("// Lookup returns Lookup, unlike FetchAll.", cli(*rename).stdout)
-        self.assertNotIn("Lookup", api.read_text())
-        result = cli(*rename, "--apply")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("// Fetch outside", api.read_text())
-        self.assertIn("// Lookup returns Lookup, unlike FetchAll.", api.read_text())
-        self.assertIn("Lookup(1, 10)", api.read_text())
-
     def test_short_query(self):
         def cli(*args):
             with patch.dict(os.environ, RNAV_VERIFY_CMD="git diff --check"):
                 return subprocess.run([os.environ.get("RNAV_BIN", "rnav"), *args],
                                       cwd=self.root, capture_output=True, text=True)
 
-        (self.root / "go.mod").write_text("module example\n")
         (self.root / "api").mkdir()
-        api = self.root / "api/client.go"
-        api.write_text("package api\nfunc Fetch(x int) {}\n")
-        caller = self.root / "caller.go"
-        caller.write_text('package main\nimport c "example/api"\nfunc f() { c.Fetch(1) }\n')
+        api = self.root / "api/client.py"
+        api.write_text("def fetch(x):\n    return x\n")
+        caller = self.root / "caller.py"
+        caller.write_text("def f(c):\n    c.fetch(1)\n    fetch(2)\n")
         original = api.read_bytes(), caller.read_bytes()
-        scope = ["Fetch", "--package", "api", "--include-callers"]
-        self.assertIn("1 definitions, 1 calls", cli(*scope).stdout)
-        self.assertIn("api/client.go", cli("query", "Fetch", "--defs").stdout)
-        info = cli("Fetch", "--calls", "--import", "example/api", "--json")
+        self.assertIn("--set-arg 0", cli("fetch").stdout)
+        self.assertIn("1 definitions, 2 calls", cli("fetch").stdout)
+        self.assertIn("api/client.py", cli("query", "fetch", "--defs").stdout)
+        info = cli("fetch", "--calls", "--receiver", "c", "--json")
         self.assertEqual(len(json.loads(info.stdout)["references"]), 1)
-        self.assertIn("c.Fetch(1, 5)", cli("c.Fetch", "--insert-arg", "1", "5").stdout)
-        add = scope + ["--add-param", "limit int", "--default", "5"]
-        self.assertIn("c.Fetch(1, 5)", cli("Fetch", *add[-4:]).stdout)
-        self.assertNotEqual(cli("Fetch", "--verify").returncode, 0)
-        preview = cli(*add)
-        self.assertIn("c.Fetch(1, 5)", preview.stdout, preview.stderr)
-        for args in (add + ["--expect", "1"], scope + ["--drop-param", "bad"],
-                     scope + ["--set-arg", "3", "5"], scope + ["--bogus"]):
+        self.assertIn("c.fetch(1, 5)", cli("c.fetch", "--insert-arg", "1", "5").stdout)
+        self.assertNotEqual(cli("fetch", "--verify").returncode, 0)
+        for args in (["fetch", "--expect", "1"],
+                     ["fetch", "--set-arg", "3", "5"], ["fetch", "--bogus"]):
             self.assertNotEqual(cli(*args, "--apply").returncode, 0)
             self.assertEqual(original, (api.read_bytes(), caller.read_bytes()))
-        result = cli(*add, "--apply", "--verify", "--json")
+        result = cli("c.fetch", "--insert-arg", "1", "5", "--apply", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["verification"]["code"], 0)
-        self.assertIn("Fetch(x int, limit int)", api.read_text())
-        self.assertIn("c.Fetch(1, 5)", caller.read_text())
-        self.assertEqual(cli(*scope, "--drop-param", "limit", "--apply").returncode, 0)
+        self.assertIn("c.fetch(1, 5)", caller.read_text())
+        self.assertIn("fetch(2)", caller.read_text())
+        self.assertEqual(cli("c.fetch", "--drop-arg", "1", "--apply").returncode, 0)
         self.assertEqual(original, (api.read_bytes(), caller.read_bytes()))
-        caller.write_text(caller.read_text().replace("Fetch(1)", "Fetch()"))
-        self.assertNotEqual(cli(*add, "--apply").returncode, 0)
-        self.assertEqual(api.read_bytes(), original[0])
-        api.write_text("package api\nfunc Fetch(x int) {}\nfunc Fetch(y int) {}\n")
-        self.assertNotEqual(cli(*scope, "--rename", "Lookup", "--apply").returncode, 0)
-        self.assertNotIn("Lookup", api.read_text())
+        result = cli("fetch", "--in", "api", "--rename", "lookup", "--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("verify: OK (git diff --check)", result.stdout)
+        self.assertIn("Sample diff", result.stdout)
+        self.assertIn("def lookup(x):", api.read_text())
+        self.assertIn("c.fetch(1)", caller.read_text())
+        api.write_text("def dup(x): pass\ndef dup(y): pass\n")
+        self.assertNotEqual(cli("dup", "--rename", "other", "--apply").returncode, 0)
+        self.assertNotIn("other", api.read_text())
 
     def test_cli_transform(self):
         def cli(*args, edits=None):
@@ -134,34 +101,30 @@ class SdkTest(unittest.TestCase):
                                   cwd=self.root, input=json.dumps(edits),
                                   text=True, capture_output=True)
 
-        api = self.root / "api.go"
-        api.write_text("package p\nfunc Fetch(x int) {}\n")
-        caller = self.root / "caller.go"
-        caller.write_text("package p\nfunc f() { Fetch(1) } // Fetch\n")
+        api = self.root / "api.py"
+        api.write_text("def fetch(x):\n    return x\n")
+        caller = self.root / "caller.py"
+        caller.write_text("def f(lib):\n    fetch(1)  # fetch\n    lib.read(1)\n")
         original = api.read_bytes(), caller.read_bytes()
-        imported = self.root / "other.go"
-        imported.write_text('package p\nimport lib "example/api"\nfunc g() { lib.Read(1) }\n')
-        self.assertIn("[import example/api, explicit]", cli("inspect", "Read").stdout)
         scoped = cli("plan", "transform", edits=[
-            dict(op="rename", name="Read", new="Load", filter=dict(import_path="example/api"))])
+            dict(op="rename", name="read", new="load", filter=dict(receiver="lib"))])
         self.assertIn("no declarations", scoped.stderr)
-        self.assertIn("lib.Load(1)", scoped.stdout)
+        self.assertIn("lib.load(1)", scoped.stdout)
         narrow = cli("plan", "transform", edits=[
-            dict(op="argument", name="Read", index=0, action="replace", new="2",
-                 filter=dict(import_path="example/api", receiver="lib"))])
-        self.assertIn("all aliases", narrow.stderr)
-        self.assertIn("lib.Read(2)", narrow.stdout)
-        info = cli("inspect", "Fetch", "missing")
+            dict(op="argument", name="read", index=0, action="replace", new="2",
+                 filter=dict(receiver="lib"))])
+        self.assertIn("lib.read(2)", narrow.stdout)
+        info = cli("inspect", "fetch", "missing")
         self.assertEqual(info.returncode, 0, info.stderr)
         for role in ("def", "call", "comment"):
-            self.assertIn(f"[Fetch {role}]", info.stdout)
+            self.assertIn(f"[fetch {role}]", info.stdout)
         edits = [
-            dict(op="literal", path="api.go", old="x int", new="x, y int"),
-            dict(op="argument", name="Fetch", action="insert", index=1, new="2", expect=1),
-            dict(op="rename", name="Fetch", new="Lookup", expect=2),
+            dict(op="literal", path="api.py", old="(x):", new="(x, y):"),
+            dict(op="argument", name="fetch", action="insert", index=1, new="2", expect=1),
+            dict(op="rename", name="fetch", new="lookup", expect=2),
         ]
         preview = cli("plan", "transform", edits=edits)
-        self.assertIn("Lookup(1, 2)", preview.stdout, preview.stderr)
+        self.assertIn("lookup(1, 2)", preview.stdout, preview.stderr)
         for invalid in (dict(edits[1], expect=2), dict(edits[1], index=4),
                         dict(edits[2], typo=True), edits[0], dict(edits[0], old="missing")):
             result = cli("commit", "transform", edits=edits + [invalid])
@@ -170,8 +133,8 @@ class SdkTest(unittest.TestCase):
         with patch.dict(os.environ, RNAV_VERIFY_CMD="git diff --check"):
             result = cli("commit", "transform", "--verify", edits=edits)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Lookup(x, y int)", api.read_text())
-        self.assertIn("Lookup(1, 2) } // Fetch", caller.read_text())
+        self.assertIn("def lookup(x, y):", api.read_text())
+        self.assertIn("lookup(1, 2)  # fetch", caller.read_text())
 
     def test_richer_references(self):
         source = (
@@ -225,40 +188,30 @@ class SdkTest(unittest.TestCase):
                 self.repo.refs("old")
             batch.assert_called_once()
 
-    def test_go_selectors_and_argument_edits(self):
+    def test_selectors_and_argument_edits(self):
         app = self.root / "app"
         app.mkdir()
-        go = app / "app.go"
+        src_file = app / "app.py"
         src = (
-            'package app\nimport (\n api "demo/client"\n "demo/other"\n)\n'
-            'func Run() { api.Fetch("π", nested(1,2)); other.Fetch(2); obj.api.Fetch(7) }\n'
-            'func local(api Handler) { api.Fetch(2) }\n'
-            'func shadowed() { api := Client{}; api.Fetch(3) }\n'
-            'func next() { api.Fetch("π", nested(1,2)) }\n'
+            'def run():\n'
+            '    api.fetch("π", nested(1, 2))\n'
+            '    other.fetch(2)\n'
+            'def next_fn():\n'
+            '    api.fetch("π", nested(1, 2))\n'
         )
-        go.write_text(src)
-        (app / "external_test.go").write_text('package app_test\nfunc Run(){ api.Fetch() }\n')
-        (app / "child").mkdir()
-        (app / "child" / "child.go").write_text('package child\nimport api "demo/client"\nfunc Run(){ api.Fetch() }\n')
-        self.assertEqual(len(self.repo.symbols(name="Run", package="app")), 1)
-        orient = subprocess.check_output([self.repo.binary, "orient", "Run", "--package", "."],
-                                         cwd=app, text=True)
-        self.assertIn("app/app.go", orient)
-        self.assertNotIn("external_test.go", orient)
-        self.assertNotIn("child.go", orient)
-        self.assertEqual(len(self.repo.refs("Fetch", receiver="api", package="app")), 5)
-        refs = self.repo.refs("Fetch", package="app", import_path="demo/client")
-        self.assertEqual([r.line for r in refs], [6, 9])
-        self.assertTrue(all(r.confidence == "explicit" and r.receiver == "api" for r in refs))
-        other, = self.repo.refs("Fetch", aliases=True, receiver="other")
-        self.assertEqual((other.import_path, other.confidence), ("demo/other", "inferred"))
+        src_file.write_text(src)
+        (self.root / "outside.py").write_text('api.fetch("x", nested(1, 2))\n')
+        refs = self.repo.refs("fetch", receiver="api", in_scope="app")
+        self.assertEqual([r.line for r in refs], [2, 5])
+        self.assertTrue(all(r.receiver == "api" for r in refs))
         tx = self.repo.transaction()
         for ref in refs:
-            tx.replace_argument(ref, 1, "newValue(4,5)")
-        self.assertIn("newValue", tx.diff())
-        self.assertEqual(go.read_text(), src)
+            tx.replace_argument(ref, 1, "new_value(4, 5)")
+        self.assertIn("new_value", tx.diff())
+        self.assertEqual(src_file.read_text(), src)
         tx.commit()
-        self.assertEqual(go.read_text(), src.replace("nested(1,2)", "newValue(4,5)"))
+        self.assertEqual(src_file.read_text(), src.replace("nested(1, 2)", "new_value(4, 5)"))
+        self.assertIn("nested(1, 2)", (self.root / "outside.py").read_text())
         with self.assertRaises(StaleSelectionError):
             tx = self.repo.transaction()
             tx.drop_argument(refs[0], 0)

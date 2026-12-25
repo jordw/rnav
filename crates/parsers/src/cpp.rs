@@ -533,6 +533,7 @@ impl<'a> CppParser<'a> {
                             self.s.pos += 1;
                             continue;
                         }
+                        self.s.pos += 1;
                         return;
                     } else if cc == b',' && depth == 0 {
                         break;

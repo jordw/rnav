@@ -78,10 +78,25 @@ fn seeds() -> Vec<Vec<u8>> {
     v
 }
 
-/// The parsers recurse on nesting; rnav runs them on a big stack
-/// (extract::PARSE_STACK, 256 MiB).
+/// Run on a tiny 512 KiB stack to prove the iterative parsers need O(1) stack.
 fn on_parse_stack(f: impl FnOnce() + Send + 'static) {
-    std::thread::Builder::new().stack_size(256 << 20).spawn(f).unwrap().join().unwrap();
+    std::thread::Builder::new().stack_size(512 << 10).spawn(f).unwrap().join().unwrap();
+}
+
+/// 1 MiB of deeply nested template literals, JSX attributes, Ruby and Kotlin
+/// string interpolations must parse on a 512 KiB stack without overflowing.
+#[test]
+fn deep_nesting_uses_constant_stack() {
+    on_parse_stack(|| {
+        let ts_tmpl = b"`${".repeat(350_000);
+        parse_lang_raw(Lang::TS, &ts_tmpl);
+        let tsx_attr = b"<a b={".repeat(175_000);
+        parse_lang_raw(Lang::TSX, &tsx_attr);
+        let rb_interp = b"\"#{".repeat(350_000);
+        parse_lang_raw(Lang::Ruby, &rb_interp);
+        let kt_interp = b"\"${".repeat(350_000);
+        parse_lang_raw(Lang::Kotlin, &kt_interp);
+    });
 }
 
 /// The seed corpus: every parser raw, so a panic fails.

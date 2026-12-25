@@ -3,11 +3,11 @@
 **Code navigation and editing for AI coding agents.**
 
 Search for a name, then reuse the same selection to edit it. For example,
-to change the first argument of calls on `primary` across a Go package:
+to change the first argument of calls on `primary` under `src/app`:
 
 ```sh
-rnav primary.Add --package app
-rnav primary.Add --package app --set-arg 0 50000000 --apply
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
 ```
 
 Omit `--apply` to preview the full diff. With it, rnav writes the edits,
@@ -31,46 +31,19 @@ If you already maintain your own instructions, review the printed guide first.
 
 ```sh
 rnav Fetch
-rnav Fetch --calls --import example.org/project/api
+rnav Fetch --calls --in src/app
 rnav primary.Add --set-arg 0 50000000
-rnav stamp --package app --rename eventStamp --apply
-rnav Fetch --package api --include-callers --add-param 'limit int' --default 10 --apply
-rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
-rnav formatAge --package app --drop-param verbose --apply
+rnav stamp --in src/app --rename eventStamp --apply
 ```
 
 Bare identifiers search code. Use `rnav query NAME` for command names and
 `rnav inspect NAME` for comments and strings. Narrow results with `--defs`,
-`--calls`, `--receiver`, `--package` or `--import`. Import selectors cover
-aliases. Adding a receiver restricts them to one spelling.
+`--calls`, `--receiver` or `--in`.
 
 Edits preview by default. `--apply` writes and runs the configured verifier.
 A failed check leaves edits in place. `--expect N` guards the total number
-of selected sites, including declarations. Use `--json` for scripts.
-
-Parameter edits support a single Go function with individually named,
-nonvariadic parameters and direct calls of matching arity. The default
-expression is inserted literally at each call. Ensure it is in scope.
-Package selection stays in one directory. Add `--include-callers` to include
-qualified calls through the package import derived from the root go.mod.
-Selection is lexical and can miss indirect calls or shadowing. Review body,
-documentation and import changes separately. See `rnav help query`.
-
-For a coordinated Go change, search once and reuse the selection. These
-examples assume the definition is in `api` and the callers import it.
-
-```sh
-rnav Parse --package api --include-callers
-rnav Parse --package api --include-callers --add-param 'base int' --default 16 \
-  --replace-body 'ParseUint(s, 16,' 'ParseUint(s, base,' --apply
-rnav Parse --package api --include-callers --rename ParseID --doc --apply
-```
-
-`--replace-body` requires one exact literal match inside the function,
-including any strings or comments. `--doc` renames whole identifiers in
-adjacent Go `//` documentation and refuses a missing match. These edits
-share the transaction with the code changes. Review the sample diff,
-counts and verification result. Omit `--apply` to see the full preview.
+of selected sites, including declarations. Use `--json` for scripts. See
+`rnav help query`.
 
 ## Indexing
 
@@ -90,8 +63,8 @@ matches. Pass several names to inspect related symbols in one invocation.
 ```sh
 rnav commit transform --verify <<'JSON'
 [
-  {"op":"literal","path":"api/client.go","old":"Fetch(key string)","new":"Fetch(key string, limit int)"},
-  {"op":"argument","name":"Fetch","action":"insert","index":1,"new":"10","filter":{"import_path":"example.org/project/api"},"expect":4}
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4}
 ]
 JSON
 ```
@@ -105,23 +78,13 @@ and leaves changes in place on failure. Selections are lexical. See
 ## Filter calls and edit arguments
 
 ```sh
-rnav orient Fetch --package ./client
-rnav refs Fetch --aliases --json
-rnav refs Fetch --receiver api --import example.org/project/client
-rnav plan argument Fetch --package ./app --import example.org/project/client --index 1 --replace 30
-rnav commit argument Fetch --package ./app --import example.org/project/client --index 1 --replace 30 --verify
+rnav refs Fetch --receiver api --in src/app
+rnav plan argument Fetch --in src/app --receiver api --index 1 --replace 30
+rnav commit argument Fetch --in src/app --receiver api --index 1 --replace 30 --verify
 ```
 
-`--package` selects Go files directly in a directory, including same-package
-tests and excluding external test packages. It skips subdirectories and ignores
-build constraints. `--receiver` matches an immediate identifier like `api` in
-`api.Fetch()`. Filters can be combined.
-
-`--aliases` lists import-qualified Go selectors. `--import` selects one exact
-Go import path. Confidence is `explicit` for aliases and `inferred` for qualifiers
-guessed from the final path segment. The scanner skips blank and dot imports
-and recognizes common local shadows. Unusual package names, complex scopes
-and escaped paths can defeat these lexical hints.
+`--receiver` matches an immediate identifier like `api` in `api.Fetch()`.
+`--in` restricts the search to a file or directory scope. Filters can be combined.
 
 Argument indexes start at zero. Use `--insert TEXT` before an index or append
 at the argument count. Use `--drop` to remove an argument. Preview first.
@@ -185,7 +148,7 @@ Code occurrences come first; mentions in comments and strings come after. If any
 
 ### Checking your work
 
-Add `--verify` to any commit, and rnav runs your build or tests afterwards. It uses `.rnav/verify` if the repo has one, then `$RNAV_VERIFY_CMD`, then `go vet` for Go modules. Errors come back as addresses you can `focus` on. If there's nothing to run, `rnav verify --save` picks a sensible command for the repo.
+Add `--verify` to any commit, and rnav runs your build or tests afterwards. It uses `.rnav/verify` if the repo has one, else `$RNAV_VERIFY_CMD`. Errors come back as addresses you can `focus` on. If there's nothing to run, `rnav verify --save` picks a sensible command for the repo.
 
 Exit codes:
 

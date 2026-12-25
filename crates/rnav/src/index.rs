@@ -5,7 +5,7 @@
 //! matches and the header's FlagSymbolsComplete), the tick lock, full builds,
 //! ticks, patches and the dirty tracker. docs/design/index.md has the design.
 
-use crate::extract::{Sym, PARSE_STACK, PATCH_STACK};
+use crate::extract::Sym;
 use crate::trigram::{extract_trigrams, index_keys, SHORT_PREFIX};
 use crate::walk::{self, IgnoreFilter, Walker};
 use std::collections::{HashMap, HashSet};
@@ -26,7 +26,7 @@ pub const FLAG_SYMBOLS_COMPLETE: u32 = 1;
 const FLAG_SHORT_NAMES: u32 = 2;
 /// The version of the symbol extractors that filled an index (part of the
 /// on-disk format: index_format_is_frozen pins it).
-pub const EXTRACTOR_VERSION: &str = "5";
+pub const EXTRACTOR_VERSION: &str = "6";
 /// The stamp file's content: "format <format version> extractor <ExtractorVersion>\n".
 pub fn index_stamp() -> String {
     format!("format {CURRENT_VERSION} extractor {EXTRACTOR_VERSION}\n")
@@ -535,48 +535,43 @@ fn abs_str(root: &Path, rel: &str) -> String {
     crate::pathrules::OS.join(&[&crate::pathrules::path_string(root), rel])
 }
 
-/// Runs `f` on `n` scoped threads with the parser stack (`PARSE_STACK`) when
-/// `big`, else with the default stack. Returns how many started.
-fn spawn_workers<'s, 'e, F>(s: &'s std::thread::Scope<'s, 'e>, n: usize, big: bool, f: &'s F) -> usize
+/// Runs `f` on `n` scoped threads. Returns how many started.
+fn spawn_workers<'s, 'e, F>(s: &'s std::thread::Scope<'s, 'e>, n: usize, f: &'s F) -> usize
 where
     F: Fn() + Sync,
 {
     let mut started = 0;
     for _ in 0..n {
-        let mut b = std::thread::Builder::new();
-        if big {
-            b = b.stack_size(PARSE_STACK);
-        }
-        if b.spawn_scoped(s, f).is_ok() {
+        if std::thread::Builder::new().spawn_scoped(s, f).is_ok() {
             started += 1;
         }
     }
     started
 }
 
-/// A full build from a walk of root: Ok(true) when it was written, Ok(false)
+/// A full build from a walk of root: true when it was written, false
 /// when the lock or a write failed. `extract` None builds trigrams only
 /// (never a shared index).
-pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> Result<bool, WriteBlocked> {
+pub fn build_full_from_walk(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> bool {
     build(root, rnav_dir, extract, false)
 }
 
-fn build(root: &Path, rnav_dir: &Path, extract: Option<Extract>, warm: bool) -> Result<bool, WriteBlocked> {
-    let Some(_lock) = lock_file(rnav_dir, !warm) else { return Ok(false) };
+fn build(root: &Path, rnav_dir: &Path, extract: Option<Extract>, warm: bool) -> bool {
+    let Some(_lock) = lock_file(rnav_dir, !warm) else { return false };
     let ready = read_header(rnav_dir).is_some_and(|h| h.flags & FLAG_SHORT_NAMES != 0);
     if warm && ready {
-        return Ok(true);
+        return true;
     }
     let short = warm || ready;
     let paths = Walker::new(root).collect();
     if paths.is_empty() {
-        return Ok(true);
+        return true;
     }
     let git_mt = git_index_mtime(root);
     // Old index: reuse trigrams (and symbols) of files whose mtime is unchanged.
     // Upgrading requires reading every file once, including those whose
     // original trigram and symbol entries were current.
-    let old = if warm { None } else { load_index(rnav_dir, true)? };
+    let old = if warm { None } else { load_index(rnav_dir, true) };
     let mut old_by_path: HashMap<String, FileData> = HashMap::new();
     if let Some(old) = &old {
         for f in &old.files {
@@ -629,7 +624,7 @@ fn build(root: &Path, rnav_dir: &Path, extract: Option<Extract>, warm: bool) -> 
     // Nothing changed: no rewrite at all.
     if need.is_empty() && has_old_syms {
         tracker_clear(rnav_dir);
-        return Ok(true);
+        return true;
     }
     drop(old_by_path);
     let workers = walk::num_cpu().max(8);
@@ -658,9 +653,9 @@ fn build(root: &Path, rnav_dir: &Path, extract: Option<Extract>, warm: bool) -> 
         }
         fresh.lock().unwrap().extend(local);
     };
-    let started = std::thread::scope(|s| spawn_workers(s, workers, extract.is_some(), &work));
+    let started = std::thread::scope(|s| spawn_workers(s, workers, &work));
     if started == 0 {
-        return Err(WriteBlocked::NoStack);
+        work();
     }
     results.extend(fresh.into_inner().unwrap());
     results.sort_by(|a, b| crate::bstr::cmp(&a.0.path, &b.0.path));
@@ -687,13 +682,13 @@ fn build(root: &Path, rnav_dir: &Path, extract: Option<Extract>, warm: bool) -> 
     };
     let data = marshal(&files, git_mt, &post, &entries, &st);
     if atomic_write(&rnav_dir.join(TRIGRAM_FILE), &data).is_err() {
-        return Ok(false);
+        return false;
     }
     if warm && atomic_write(&rnav_dir.join(STAMP_FILE), index_stamp().as_bytes()).is_err() {
-        return Ok(false);
+        return false;
     }
     tracker_clear(rnav_dir);
-    Ok(true)
+    true
 }
 
 pub struct Loaded {
@@ -705,30 +700,23 @@ pub struct Loaded {
     pub symbols: Vec<SymEntry>,
 }
 
-/// Why the writer could not start a write.
-#[derive(Debug, PartialEq, Eq)]
-pub enum WriteBlocked {
-    /// No thread with the parser stack could be started.
-    NoStack,
-}
-
 /// Loads the whole index with `with_symbols`, else everything but the
 /// symbol table: the same checks, the same errors (None), in the same
 /// order. Paths are `bstr`-encoded.
-fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, WriteBlocked> {
-    let Ok(data) = crate::fsx::read(rnav_dir.join(TRIGRAM_FILE)) else { return Ok(None) };
-    let Some(h) = read_header_bytes(&data) else { return Ok(None) };
+fn load_index(rnav_dir: &Path, with_symbols: bool) -> Option<Loaded> {
+    let data = crate::fsx::read(rnav_dir.join(TRIGRAM_FILE)).ok()?;
+    let h = read_header_bytes(&data)?;
     let len = data.len() as u64;
     let mut files = Vec::with_capacity((h.num_files as usize).min(data.len() / 18));
     let mut pos = h.file_table_off;
     for _ in 0..h.num_files {
         if pos + 2 > len {
-            return Ok(None); // truncated file table
+            return None; // truncated file table
         }
         let pl = u16::from_le_bytes([data[pos as usize], data[pos as usize + 1]]) as u64;
         pos += 2;
         if pos + pl + 16 > len {
-            return Ok(None);
+            return None;
         }
         let p = pos as usize;
         let path = crate::bstr::enc(&data[p..p + pl as usize]);
@@ -748,7 +736,7 @@ fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, Wri
     let mut tpos = toff;
     for _ in 0..h.num_trigrams {
         if tpos.checked_add(16).is_none_or(|e| e > len) {
-            return Ok(None); // truncated trigram table
+            return None; // truncated trigram table
         }
         let o = tpos as usize;
         trigrams.push(TrigramEntry {
@@ -790,13 +778,13 @@ fn load_index(rnav_dir: &Path, with_symbols: bool) -> Result<Option<Loaded>, Wri
             sp += nl + 17;
         }
     }
-    Ok(Some(Loaded { header: h, files, trigrams, postings, symbols }))
+    Some(Loaded { header: h, files, trigrams, postings, symbols })
 }
 
 /// Whether the whole index loads (header, file table, trigrams, postings and
 /// symbols).
 pub fn index_loads(rnav_dir: &Path) -> bool {
-    matches!(load_index(rnav_dir, true), Ok(Some(_)))
+    load_index(rnav_dir, true).is_some()
 }
 
 /// The trigrams of an (already lowercased) query.
@@ -1288,28 +1276,11 @@ fn collect_patches(
 /// Re-indexes only the dirty files and patches them into the index (drop
 /// deleted ones, replace or append the rest), carrying the symbol table
 /// over.
-fn patch_dirty_files(
-    root: &Path,
-    rnav_dir: &Path,
-    dirty: &[String],
-    extract: Option<Extract>,
-) -> Result<(), WriteBlocked> {
-    let Some(old) = load_index(rnav_dir, false)? else { return Ok(()) };
+fn patch_dirty_files(root: &Path, rnav_dir: &Path, dirty: &[String], extract: Option<Extract>) {
+    let Some(old) = load_index(rnav_dir, false) else { return };
     let dirty_set: HashSet<&str> = dirty.iter().map(|s| s.as_str()).collect();
     let short = old.header.flags & FLAG_SHORT_NAMES != 0;
-    // Parsers recurse: extract on a thread with the parser stack.
-    let (patches, deleted) = if extract.is_some() {
-        std::thread::scope(|s| {
-            std::thread::Builder::new()
-                .stack_size(PATCH_STACK)
-                .spawn_scoped(s, || collect_patches(root, dirty, extract, short))
-                .ok()
-                .map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-        })
-        .ok_or(WriteBlocked::NoStack)?
-    } else {
-        collect_patches(root, dirty, None, short)
-    };
+    let (patches, deleted) = collect_patches(root, dirty, extract, short);
     // The file table.
     let mut files: Vec<FileEntry> = Vec::new();
     let mut old_to_new: HashMap<u32, u32> = HashMap::new();
@@ -1361,7 +1332,7 @@ fn patch_dirty_files(
     let (symbols, kept): (Vec<SymEntry>, bool) = 'sym: {
         let mut remapped = Vec::new();
         if old.header.num_symbols > 0 {
-            let full = match load_index(rnav_dir, true)? {
+            let full = match load_index(rnav_dir, true) {
                 Some(f) if !f.symbols.is_empty() => f,
                 _ => break 'sym (Vec::new(), false),
             };
@@ -1405,7 +1376,6 @@ fn patch_dirty_files(
     let data = marshal(&files, git_index_mtime(root), &post, &entries, &st);
     let _ = atomic_write(&rnav_dir.join(TRIGRAM_FILE), &data);
     tracker_clear(rnav_dir);
-    Ok(())
 }
 
 #[cfg(test)]
@@ -1428,15 +1398,14 @@ fn defer_patch(rnav_dir: &Path, n: usize) -> bool {
     fs::metadata(rnav_dir.join(TRIGRAM_FILE)).map(|m| m.len() >= min_bytes).unwrap_or(false)
 }
 
-/// A tick: patch what changed since the last one. Err(WriteBlocked) only
-/// before anything was written.
-fn incremental_tick(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> Result<(), WriteBlocked> {
+/// A tick: patch what changed since the last one.
+fn incremental_tick(root: &Path, rnav_dir: &Path, extract: Option<Extract>) {
     if !staleness(root, rnav_dir) {
-        return Ok(());
+        return;
     }
-    let Some(_lock) = lock_file(rnav_dir, false) else { return Ok(()) };
+    let Some(_lock) = lock_file(rnav_dir, false) else { return };
     if !staleness(root, rnav_dir) {
-        return Ok(());
+        return;
     }
     let start = now_nanos();
     let changes = stat_changes(root, rnav_dir);
@@ -1456,12 +1425,12 @@ fn incremental_tick(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> R
                 tracker_mark(rnav_dir, &fresh);
                 stamp_mtime(root, rnav_dir);
                 record_walk(rnav_dir, start, &watch);
-                return Ok(());
+                return;
             }
             if !dirty.is_empty() {
-                patch_dirty_files(root, rnav_dir, &dirty, extract)?;
+                patch_dirty_files(root, rnav_dir, &dirty, extract);
                 record_walk(rnav_dir, start, &watch);
-                return Ok(());
+                return;
             }
             stamp_mtime(root, rnav_dir);
             record_walk(rnav_dir, start, &watch);
@@ -1471,7 +1440,6 @@ fn incremental_tick(root: &Path, rnav_dir: &Path, extract: Option<Extract>) -> R
             stamp_walk(rnav_dir);
         }
     }
-    Ok(())
 }
 
 /// A valid header with FlagSymbolsComplete, however
@@ -1492,16 +1460,16 @@ pub(crate) fn build_short_names() -> i32 {
     let Ok(cwd) = crate::files::getwd() else { return 1 };
     let root = crate::files::repo_root(&cwd);
     let home = crate::files::home_rnav_dir(&crate::files::normalize_root(&root));
-    match build(&root, &home, Some(crate::extract::index_extract), true) {
-        Ok(true) => 0,
-        _ => 1,
-    }
+    i32::from(!build(&root, &home, Some(crate::extract::index_extract), true))
 }
 
 /// The first short-name search can scan immediately. A separate process
 /// builds the standard index for later CLI calls. Never inherit output pipes.
 pub(crate) fn warm_short_names(root: &Path, home: &Path) {
-    if cfg!(test) || read_header(home).is_some_and(|h| h.flags & FLAG_SHORT_NAMES != 0) {
+    if cfg!(test)
+        || std::env::var_os("RNAV_NO_WARM").is_some_and(|v| v == "1")
+        || read_header(home).is_some_and(|h| h.flags & FLAG_SHORT_NAMES != 0)
+    {
         return;
     }
     let Ok(exe) = std::env::current_exe() else { return };
@@ -1518,24 +1486,21 @@ pub(crate) fn warm_short_names(root: &Path, home: &Path) {
 
 /// Brings the index up to date: nothing to do when the index is trusted and
 /// the read-only staleness fast path says nothing moved (before any lock or
-/// write); otherwise a full build or a tick. A build that could not start
-/// (no big-stack parser thread: `WriteBlocked::NoStack`) is not an error:
-/// search stays correct on a stale or missing index.
+/// write); otherwise a full build or a tick.
 pub fn ensure_fresh(root: &Path, rnav_dir: &Path) {
     if trusted(rnav_dir) && !staleness(root, rnav_dir) {
         return;
     }
-    let _ = ensure_fresh_native(root, rnav_dir);
+    ensure_fresh_native(root, rnav_dir);
 }
 
-/// ensure_fresh's build-or-tick decision with the production extractor. Err
-/// only before anything was written.
-pub fn ensure_fresh_native(root: &Path, rnav_dir: &Path) -> Result<(), WriteBlocked> {
-    ensure_fresh_with(root, rnav_dir, crate::extract::index_extract)
+/// ensure_fresh's build-or-tick decision with the production extractor.
+pub fn ensure_fresh_native(root: &Path, rnav_dir: &Path) {
+    ensure_fresh_with(root, rnav_dir, crate::extract::index_extract);
 }
 
 /// ensure_fresh_native with another extractor (tests inject theirs).
-pub fn ensure_fresh_with(root: &Path, rnav_dir: &Path, extract: Extract) -> Result<(), WriteBlocked> {
+pub fn ensure_fresh_with(root: &Path, rnav_dir: &Path, extract: Extract) {
     let stamp = rnav_dir.join(STAMP_FILE);
     if !trusted(rnav_dir) {
         // A full build still reuses entries whose mtime is unchanged, so an
@@ -1543,15 +1508,14 @@ pub fn ensure_fresh_with(root: &Path, rnav_dir: &Path, extract: Extract) -> Resu
         if has_complete_symbols(rnav_dir) {
             let _ = fs::remove_file(rnav_dir.join(TRIGRAM_FILE));
         }
-        if build_full_from_walk(root, rnav_dir, Some(extract))? {
-            // os.WriteFile(stamp, ..., 0o644)
+        if build_full_from_walk(root, rnav_dir, Some(extract)) {
             if let Ok(mut f) = crate::fsx::create_mode(&stamp, 0o644, true) {
                 let _ = f.write_all(index_stamp().as_bytes());
             }
         }
-        return Ok(());
+        return;
     }
-    incremental_tick(root, rnav_dir, Some(extract))
+    incremental_tick(root, rnav_dir, Some(extract));
 }
 
 #[cfg(test)]
@@ -1576,8 +1540,8 @@ mod tests {
         // The on-disk format (the stamp, the format version, the v4 header,
         // FlagSymbolsComplete, the tick lock): changing any of them is a
         // format change.
-        assert_eq!(index_stamp(), "format 4 extractor 5\n");
-        assert_eq!((CURRENT_VERSION, EXTRACTOR_VERSION), (4, "5"));
+        assert_eq!(index_stamp(), "format 4 extractor 6\n");
+        assert_eq!((CURRENT_VERSION, EXTRACTOR_VERSION), (4, "6"));
         assert_eq!(HEADER, 44 + 4 + 8 + 8 + 4 + 4);
         assert_eq!(FLAG_SYMBOLS_COMPLETE, 1);
         assert_eq!(TICK_LOCK_FILE, ".tick.lock");

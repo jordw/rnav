@@ -99,29 +99,59 @@ fn ts_stmt_strings(s: &mut Scanner) -> bool {
         }
         b'`' => {
             s.pos += 1;
+            let mut depths: Vec<usize> = Vec::new();
+            let mut in_tmpl = true;
             while !s.eof() {
-                match s.peek() {
-                    b'`' => {
-                        s.pos += 1;
-                        break;
+                if in_tmpl {
+                    match s.peek() {
+                        b'`' => {
+                            s.pos += 1;
+                            if depths.is_empty() {
+                                break;
+                            }
+                            in_tmpl = false;
+                        }
+                        b'\\' => s.advance(2),
+                        b'$' if s.peek_at(1) == b'{' => {
+                            s.advance(2);
+                            depths.push(1);
+                            in_tmpl = false;
+                        }
+                        _ => s.next(),
                     }
-                    b'\\' => s.advance(2),
-                    b'$' if s.peek_at(1) == b'{' => {
-                        s.advance(2);
-                        let mut depth = 1;
-                        while !s.eof() && depth > 0 {
+                } else {
+                    match s.peek() {
+                        b'`' => {
+                            s.pos += 1;
+                            in_tmpl = true;
+                        }
+                        b'\'' | b'"' => {
                             if ts_stmt_strings(s) {
                                 continue;
                             }
-                            match s.peek() {
-                                b'{' => depth += 1,
-                                b'}' => depth -= 1,
-                                _ => {}
-                            }
                             s.next();
                         }
+                        b'/' if s.peek_at(1) == b'/' => s.skip_line_comment(),
+                        b'/' if s.peek_at(1) == b'*' => {
+                            s.advance(2);
+                            s.skip_block_comment(b"*/");
+                        }
+                        b'/' if ts_stmt_regex(s) => {}
+                        b'{' => {
+                            *depths.last_mut().unwrap() += 1;
+                            s.next();
+                        }
+                        b'}' => {
+                            let d = depths.last_mut().unwrap();
+                            *d -= 1;
+                            s.next();
+                            if *d == 0 {
+                                depths.pop();
+                                in_tmpl = true;
+                            }
+                        }
+                        _ => s.next(),
                     }
-                    _ => s.next(),
                 }
             }
             true
@@ -1384,71 +1414,7 @@ impl<'a> P<'a> {
     }
 
     fn skip_expr(&mut self, close: u8) -> bool {
-        let mut depth = 0i64;
-        let mut operand = close != 0;
-        while !self.s.eof() {
-            let c = self.s.peek();
-            if (close == 0 && depth == 0 && (c == b';' || c == b'\n')) || (close == b',' && depth == 0 && c == b',') {
-                self.s.next();
-                return true;
-            } else if c == b' ' || c == b'\t' || c == b'\r' || c == b'\n' {
-                self.s.next();
-            } else if c == b'{' || c == b'(' || c == b'[' {
-                depth += 1;
-                self.s.pos += 1;
-                operand = true;
-            } else if c == b'}' || c == b')' || c == b']' {
-                if depth == 0 {
-                    if c != close {
-                        return false;
-                    }
-                    self.s.pos += 1;
-                    return true;
-                }
-                depth -= 1;
-                self.s.pos += 1;
-                operand = false;
-            } else if c == b'\'' || c == b'"' {
-                self.s.scan_simple_string(c);
-                operand = false;
-            } else if c == b'`' {
-                if !self.skip_template() && self.probing {
-                    return false;
-                }
-                operand = false;
-            } else if c == b'/' && self.s.peek_at(1) == b'/' {
-                self.s.skip_line_comment();
-            } else if c == b'/' && self.s.peek_at(1) == b'*' {
-                self.s.advance(2);
-                self.s.skip_block_comment(b"*/");
-            } else if c == b'/' && operand && self.regex_closes_on_line() {
-                self.s.scan_slash_regex();
-                operand = false;
-            } else if c == b'<' && operand && self.jsx {
-                if self.probing && looks_like_jsx(self.s.src, self.s.pos) {
-                    if !self.skip_jsx_element() {
-                        return false;
-                    }
-                } else if !self.probing && self.skip_jsx() {
-                } else {
-                    self.s.pos += 1;
-                    continue;
-                }
-                operand = false;
-            } else if ts_ident_start(c) {
-                let w = self.s.scan_ident_table(&TS, &TC);
-                operand = operand_after_word(w);
-            } else if c.is_ascii_digit() {
-                while !self.s.eof() && (ts_ident_cont(self.s.peek()) || self.s.peek() == b'.') {
-                    self.s.pos += 1;
-                }
-                operand = false;
-            } else {
-                self.s.pos += 1;
-                operand = true;
-            }
-        }
-        false
+        self.run_skip(SkipFrame::Expr { close, depth: 0, operand: close != 0 })
     }
 
     fn skip_to_close(&mut self, close: u8) -> bool {
@@ -1463,24 +1429,283 @@ impl<'a> P<'a> {
 
     fn skip_template(&mut self) -> bool {
         self.s.pos += 1;
-        while !self.s.eof() {
-            let c = self.s.peek();
-            if c == b'`' {
-                self.s.pos += 1;
-                return true;
-            } else if c == b'\\' {
-                self.s.next();
-                self.s.next();
-            } else if c == b'$' && self.s.peek_at(1) == b'{' {
-                self.s.advance(2);
-                if !self.skip_expr(b'}') && self.probing {
-                    return false;
+        self.run_skip(SkipFrame::Template)
+    }
+
+    /// Iterative state machine unifying `skip_expr`, `skip_template`, and
+    /// `skip_jsx_element` so arbitrarily nested `${…}` / JSX uses O(1) stack.
+    fn run_skip(&mut self, initial: SkipFrame<'a>) -> bool {
+        let outer_jsx_base = self.jsx_open.len();
+        let mut stack = vec![initial];
+        let mut last_ok = true;
+        while let Some(frame) = stack.last_mut() {
+            match frame {
+                SkipFrame::Expr { close, depth, operand } => {
+                    let close = *close;
+                    let mut done: Option<bool> = None;
+                    let mut push: Option<SkipFrame<'a>> = None;
+                    while !self.s.eof() {
+                        let c = self.s.peek();
+                        if (close == 0 && *depth == 0 && (c == b';' || c == b'\n'))
+                            || (close == b',' && *depth == 0 && c == b',')
+                        {
+                            self.s.next();
+                            done = Some(true);
+                            break;
+                        } else if c == b' ' || c == b'\t' || c == b'\r' || c == b'\n' {
+                            self.s.next();
+                        } else if c == b'{' || c == b'(' || c == b'[' {
+                            *depth += 1;
+                            self.s.pos += 1;
+                            *operand = true;
+                        } else if c == b'}' || c == b')' || c == b']' {
+                            if *depth == 0 {
+                                if c != close {
+                                    done = Some(false);
+                                    break;
+                                }
+                                self.s.pos += 1;
+                                done = Some(true);
+                                break;
+                            }
+                            *depth -= 1;
+                            self.s.pos += 1;
+                            *operand = false;
+                        } else if c == b'\'' || c == b'"' {
+                            self.s.scan_simple_string(c);
+                            *operand = false;
+                        } else if c == b'`' {
+                            self.s.pos += 1;
+                            *operand = false;
+                            push = Some(SkipFrame::Template);
+                            break;
+                        } else if c == b'/' && self.s.peek_at(1) == b'/' {
+                            self.s.skip_line_comment();
+                        } else if c == b'/' && self.s.peek_at(1) == b'*' {
+                            self.s.advance(2);
+                            self.s.skip_block_comment(b"*/");
+                        } else if c == b'/' && *operand && self.regex_closes_on_line() {
+                            self.s.scan_slash_regex();
+                            *operand = false;
+                        } else if c == b'<' && *operand && self.jsx {
+                            if self.probing && looks_like_jsx(self.s.src, self.s.pos) {
+                                *operand = false;
+                                push = Some(SkipFrame::JsxTags { base: self.jsx_open.len(), phase: JsxPhase::Tag });
+                                break;
+                            } else if !self.probing && self.skip_jsx() {
+                                *operand = false;
+                            } else {
+                                self.s.pos += 1;
+                            }
+                        } else if ts_ident_start(c) {
+                            let w = self.s.scan_ident_table(&TS, &TC);
+                            *operand = operand_after_word(w);
+                        } else if c.is_ascii_digit() {
+                            while !self.s.eof() && (ts_ident_cont(self.s.peek()) || self.s.peek() == b'.') {
+                                self.s.pos += 1;
+                            }
+                            *operand = false;
+                        } else {
+                            self.s.pos += 1;
+                            *operand = true;
+                        }
+                    }
+                    if let Some(p) = push {
+                        stack.push(p);
+                        continue;
+                    }
+                    let ok = done.unwrap_or(false);
+                    stack.pop();
+                    last_ok = ok;
+                    if !ok && self.probing {
+                        self.jsx_open.truncate(outer_jsx_base);
+                        return false;
+                    }
                 }
-            } else {
-                self.s.next();
+                SkipFrame::Template => {
+                    let mut done: Option<bool> = None;
+                    let mut push: Option<SkipFrame<'a>> = None;
+                    while !self.s.eof() {
+                        let c = self.s.peek();
+                        if c == b'`' {
+                            self.s.pos += 1;
+                            done = Some(true);
+                            break;
+                        } else if c == b'\\' {
+                            self.s.next();
+                            self.s.next();
+                        } else if c == b'$' && self.s.peek_at(1) == b'{' {
+                            self.s.advance(2);
+                            push = Some(SkipFrame::Expr { close: b'}', depth: 0, operand: true });
+                            break;
+                        } else {
+                            self.s.next();
+                        }
+                    }
+                    if let Some(p) = push {
+                        stack.push(p);
+                        continue;
+                    }
+                    let ok = done.unwrap_or(false);
+                    stack.pop();
+                    last_ok = ok;
+                    if !ok && self.probing {
+                        self.jsx_open.truncate(outer_jsx_base);
+                        return false;
+                    }
+                }
+                SkipFrame::JsxTags { base, phase } => {
+                    let base = *base;
+                    match *phase {
+                        JsxPhase::Tag => {
+                            self.s.pos += 1;
+                            self.skip_jsx_space();
+                            if !self.s.eof() && self.s.peek() == b'/' {
+                                self.s.pos += 1;
+                                self.skip_jsx_space();
+                                let name = self.scan_jsx_name();
+                                self.skip_jsx_space();
+                                let n = self.jsx_open.len();
+                                if self.s.eof() || self.s.peek() != b'>' || n == base || self.jsx_open[n - 1] != name {
+                                    self.jsx_open.truncate(outer_jsx_base);
+                                    return false;
+                                }
+                                self.s.pos += 1;
+                                self.jsx_open.truncate(n - 1);
+                                *phase = JsxPhase::AfterTag;
+                            } else {
+                                let name = self.scan_jsx_name();
+                                if !name.is_empty() {
+                                    self.skip_jsx_space();
+                                    if !self.s.eof() && self.s.peek() == b'<' && !self.skip_jsx_type_args() {
+                                        self.jsx_open.truncate(outer_jsx_base);
+                                        return false;
+                                    }
+                                }
+                                *phase = JsxPhase::AfterTag;
+                                stack.push(SkipFrame::JsxTag { name });
+                            }
+                        }
+                        JsxPhase::AfterTag => {
+                            if self.jsx_open.len() == base {
+                                stack.pop();
+                                last_ok = true;
+                            } else {
+                                *phase = JsxPhase::Text;
+                            }
+                        }
+                        JsxPhase::Text => {
+                            let mut push = None;
+                            loop {
+                                if self.s.eof() {
+                                    self.jsx_open.truncate(outer_jsx_base);
+                                    return false;
+                                }
+                                let c = self.s.peek();
+                                if c == b'<' {
+                                    *phase = JsxPhase::Tag;
+                                    break;
+                                }
+                                if c == b'{' {
+                                    self.s.pos += 1;
+                                    push = Some(SkipFrame::Expr { close: b'}', depth: 0, operand: true });
+                                    break;
+                                }
+                                self.s.next();
+                            }
+                            if let Some(p) = push {
+                                stack.push(p);
+                            }
+                        }
+                    }
+                }
+                SkipFrame::JsxTag { name } => {
+                    let name = *name;
+                    let mut done = false;
+                    let mut push: Option<SkipFrame<'a>> = None;
+                    loop {
+                        self.skip_jsx_space();
+                        if self.s.eof() {
+                            self.jsx_open.truncate(outer_jsx_base);
+                            return false;
+                        }
+                        let c = self.s.peek();
+                        if c == b'/' && self.s.peek_at(1) == b'*' {
+                            self.s.advance(2);
+                            self.s.skip_block_comment(b"*/");
+                        } else if c == b'/' && self.s.peek_at(1) == b'/' {
+                            self.s.skip_line_comment();
+                        } else if c == b'>' {
+                            self.s.pos += 1;
+                            self.jsx_open.push(name);
+                            done = true;
+                            break;
+                        } else if c == b'/' && self.s.peek_at(1) == b'>' {
+                            self.s.pos += 2;
+                            done = true;
+                            break;
+                        } else if c == b'{' {
+                            self.s.pos += 1;
+                            push = Some(SkipFrame::Expr { close: b'}', depth: 0, operand: true });
+                            break;
+                        } else if ts_ident_start(c) {
+                            self.scan_jsx_name();
+                            self.skip_jsx_space();
+                            if self.s.eof() || self.s.peek() != b'=' {
+                                continue;
+                            }
+                            self.s.pos += 1;
+                            self.skip_jsx_space();
+                            if self.s.eof() {
+                                self.jsx_open.truncate(outer_jsx_base);
+                                return false;
+                            }
+                            let v = self.s.peek();
+                            match v {
+                                b'"' | b'\'' => {
+                                    self.s.pos += 1;
+                                    while !self.s.eof() && self.s.peek() != v {
+                                        self.s.next();
+                                    }
+                                    if self.s.eof() {
+                                        self.jsx_open.truncate(outer_jsx_base);
+                                        return false;
+                                    }
+                                    self.s.pos += 1;
+                                }
+                                b'{' => {
+                                    self.s.pos += 1;
+                                    push = Some(SkipFrame::Expr { close: b'}', depth: 0, operand: true });
+                                    break;
+                                }
+                                b'<' => {
+                                    if !looks_like_jsx(self.s.src, self.s.pos) {
+                                        self.jsx_open.truncate(outer_jsx_base);
+                                        return false;
+                                    }
+                                    push = Some(SkipFrame::JsxTags { base: self.jsx_open.len(), phase: JsxPhase::Tag });
+                                    break;
+                                }
+                                _ => {
+                                    self.jsx_open.truncate(outer_jsx_base);
+                                    return false;
+                                }
+                            }
+                        } else {
+                            self.jsx_open.truncate(outer_jsx_base);
+                            return false;
+                        }
+                    }
+                    if let Some(p) = push {
+                        stack.push(p);
+                    } else if done {
+                        stack.pop();
+                        last_ok = true;
+                    }
+                }
             }
         }
-        false
+        last_ok
     }
 
     fn skip_ws(&mut self) {
@@ -1559,8 +1784,10 @@ impl<'a> P<'a> {
             return false;
         }
         let (save, save_line) = (self.s.pos, self.s.line);
+        let base = self.jsx_open.len();
         self.probing = true;
-        let ok = self.skip_jsx_element();
+        let ok = self.run_skip(SkipFrame::JsxTags { base, phase: JsxPhase::Tag });
+        self.jsx_open.truncate(base);
         self.probing = false;
         if ok {
             return true;
@@ -1571,132 +1798,12 @@ impl<'a> P<'a> {
         false
     }
 
-    fn skip_jsx_element(&mut self) -> bool {
-        let base = self.jsx_open.len();
-        let ok = self.skip_jsx_tags(base);
-        self.jsx_open.truncate(base);
-        ok
-    }
-
-    fn skip_jsx_tags(&mut self, base: usize) -> bool {
-        loop {
-            if !self.skip_jsx_tag(base) {
-                return false;
-            }
-            if self.jsx_open.len() == base {
-                return true;
-            }
-            loop {
-                if self.s.eof() {
-                    return false;
-                }
-                let c = self.s.peek();
-                if c == b'<' {
-                    break;
-                }
-                if c == b'{' {
-                    if !self.skip_jsx_expr() {
-                        return false;
-                    }
-                    continue;
-                }
-                self.s.next();
-            }
-        }
-    }
-
     fn scan_jsx_name(&mut self) -> &'a [u8] {
         let start = self.s.pos;
         while !self.s.eof() && jsx_name_cont(self.s.peek()) {
             self.s.pos += 1;
         }
         &self.s.src[start..self.s.pos]
-    }
-
-    fn skip_jsx_tag(&mut self, base: usize) -> bool {
-        self.s.pos += 1;
-        self.skip_jsx_space();
-        if !self.s.eof() && self.s.peek() == b'/' {
-            self.s.pos += 1;
-            self.skip_jsx_space();
-            let name = self.scan_jsx_name();
-            self.skip_jsx_space();
-            let n = self.jsx_open.len();
-            if self.s.eof() || self.s.peek() != b'>' || n == base || self.jsx_open[n - 1] != name {
-                return false;
-            }
-            self.s.pos += 1;
-            self.jsx_open.truncate(n - 1);
-            return true;
-        }
-        let name = self.scan_jsx_name();
-        if !name.is_empty() {
-            self.skip_jsx_space();
-            if !self.s.eof() && self.s.peek() == b'<' && !self.skip_jsx_type_args() {
-                return false;
-            }
-        }
-        loop {
-            self.skip_jsx_space();
-            if self.s.eof() {
-                return false;
-            }
-            let c = self.s.peek();
-            if c == b'/' && self.s.peek_at(1) == b'*' {
-                self.s.advance(2);
-                self.s.skip_block_comment(b"*/");
-            } else if c == b'/' && self.s.peek_at(1) == b'/' {
-                self.s.skip_line_comment();
-            } else if c == b'>' {
-                self.s.pos += 1;
-                self.jsx_open.push(name);
-                return true;
-            } else if c == b'/' && self.s.peek_at(1) == b'>' {
-                self.s.pos += 2;
-                return true;
-            } else if c == b'{' {
-                if !self.skip_jsx_expr() {
-                    return false;
-                }
-            } else if ts_ident_start(c) {
-                self.scan_jsx_name();
-                self.skip_jsx_space();
-                if self.s.eof() || self.s.peek() != b'=' {
-                    continue;
-                }
-                self.s.pos += 1;
-                self.skip_jsx_space();
-                if self.s.eof() {
-                    return false;
-                }
-                let v = self.s.peek();
-                match v {
-                    b'"' | b'\'' => {
-                        self.s.pos += 1;
-                        while !self.s.eof() && self.s.peek() != v {
-                            self.s.next();
-                        }
-                        if self.s.eof() {
-                            return false;
-                        }
-                        self.s.pos += 1;
-                    }
-                    b'{' => {
-                        if !self.skip_jsx_expr() {
-                            return false;
-                        }
-                    }
-                    b'<' => {
-                        if !looks_like_jsx(self.s.src, self.s.pos) || !self.skip_jsx_element() {
-                            return false;
-                        }
-                    }
-                    _ => return false,
-                }
-            } else {
-                return false;
-            }
-        }
     }
 
     fn skip_jsx_type_args(&mut self) -> bool {
@@ -1717,11 +1824,6 @@ impl<'a> P<'a> {
         false
     }
 
-    fn skip_jsx_expr(&mut self) -> bool {
-        self.s.pos += 1;
-        self.skip_expr(b'}')
-    }
-
     fn skip_jsx_space(&mut self) {
         while !self.s.eof() {
             match self.s.peek() {
@@ -1730,4 +1832,18 @@ impl<'a> P<'a> {
             }
         }
     }
+}
+
+#[derive(Clone, Copy)]
+enum JsxPhase {
+    Tag,
+    AfterTag,
+    Text,
+}
+
+enum SkipFrame<'a> {
+    Expr { close: u8, depth: i64, operand: bool },
+    Template,
+    JsxTags { base: usize, phase: JsxPhase },
+    JsxTag { name: &'a [u8] },
 }

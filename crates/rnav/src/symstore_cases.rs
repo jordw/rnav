@@ -80,6 +80,6 @@ fn claude_worktrees_are_not_indexed() {
 
     let idx = TempDir::new("worktrees-idx");
     let built = crate::index::build_full_from_walk(tmp.path(), idx.path(), Some(crate::extract::index_extract));
-    assert!(matches!(built, Ok(true)), "index build failed");
+    assert!(built, "index build failed");
     assert_eq!(names(&store(&tmp, idx.path())), ["Hello"]);
 }

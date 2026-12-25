@@ -4188,16 +4188,18 @@ v3.txt	0o600 4a60bf7d4bc1e485744cf7e8d0860524752fca1ce42331be7c439fd23043f151
 
 === 111 &GOFLAGS=-p=1 GOPROXY=off GOTOOLCHAIN=local "$B" commit replace --in other/a.go --old 'func O() {}' --new 'func O() { undefinedThing() }' --verify
 -- exit 1
-0
+3
 -- stdout 0
 
--- stderr 165
+-- stderr 367
 replaced 1 occurrence(s) --in other/a.go
   now: other/a.go:O  lines 3-3
   other/a.go:3
     -func O() {}
     +func O() { undefinedThing() }
-verify: OK (go vet ./...)
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: go vet ./...   (go.mod)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
 
 -- files 1916
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -4227,16 +4229,18 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 
 === 112 &GOFLAGS=-p=1 GOPROXY=off GOTOOLCHAIN=local "$B" commit replace --in other/a.go --old 'undefinedThing()' --new '' --verify=related
 -- exit 1
-0
+3
 -- stdout 0
 
--- stderr 186
+-- stderr 369
 replaced 1 occurrence(s) --in other/a.go
   now: other/a.go:O  lines 3-3
   other/a.go:3
     -func O() { undefinedThing() }
     +func O() {  }
-verify: OK (go vet ./... && go test ./other)
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: go vet ./...   (go.mod)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
 
 -- files 1916
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1
@@ -4266,12 +4270,14 @@ sub/plain.txt	0o644 0b160579989247c8e736a788e60994f22ef5207ee2a79934bfdc3533b3ea
 
 === 113 &GOFLAGS=-p=1 GOPROXY=off GOTOOLCHAIN=local "$B" commit create other/b.go --content $'package pkg\n\nfunc B() {}\n' --verify=related
 -- exit 1
-0
+3
 -- stdout 0
 
--- stderr 75
+-- stderr 258
 created other/b.go (25 bytes)
-verify: OK (go vet ./... && go test ./other)
+verify: NOT RUN — the edit is applied but nothing checked it: no build check is configured here.
+  detected: go vet ./...   (go.mod)
+  confirm:  rnav verify --save          # writes .rnav/verify; --verify runs it from then on
 
 -- files 1998
 bom.py	0o644 96565a1ae4918df0b92a4e38020aed5e09f5ca3428c0d5b72875c7c80e059bb1

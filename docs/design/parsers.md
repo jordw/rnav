@@ -35,10 +35,11 @@ the quirks below are documented rather than silently fixed.
 
 ## Deep nesting and panics
 
-The TS (template literals, JSX attributes) and Ruby (string interpolation)
-parsers recurse per nesting level; parsers therefore run on big-stack
-threads, and a parser panic costs one file's symbols, never the process
-([index.md](index.md): "Parser stacks", "Parser panics").
+The TS (template literals, JSX attributes), Ruby (string interpolation),
+Kotlin (string interpolation), and classifier (JS templates, Python f-strings)
+scanners use explicit heap stacks so deep nesting needs O(1) call stack.
+A parser panic still costs at most one file's symbols, never the process
+([index.md](index.md): "Parser panics").
 
 ## Speed
 
@@ -49,19 +50,6 @@ allocation-bound, is about 85–95 MB/s.
 
 ## Known parser quirks (pinned)
 
-- **Swift**: in a protocol, requirements after the first bodyless `func`
-  are lost (the scan runs on to the next `{`/`;`), and that `func` takes a
-  later `{ get }` as its body. A tuple pattern split across lines
-  (`var (a,\n b)`) loses a line for every later symbol.
-- **C#**: an enum whose last member has no trailing comma shifts every later
-  symbol in the file up one line (the newline before `}` is not counted);
-  multi-line member values lose a line each. `$"""` raw interpolated
-  strings are scanned as `$"` plus a simple string, so one spanning lines
-  inside a method ends the method early. An attribute between a modifier
-  and a member is scanned token by token (harmless: the member's name still
-  wins).
-- **PHP**: a multi-line `const` value makes later symbols' lines too small
-  by its extra lines.
 - **Statement-end spans**: a top-level variable (TS/JS `const`/`let`/`var`,
   Python and Ruby assignments and constants, Kotlin properties) spans its
   whole statement, found by a bracket- and string-aware lookahead
@@ -71,19 +59,10 @@ allocation-bound, is about 85–95 MB/s.
   `type X = {…}` or `enum` are still one line. Replace and insert by symbol
   refuse a span that leaves a bracket open (edits.md), so a cut-short span
   cannot corrupt a file.
-- **C/C++**: an enum whose last enumerator has an initializer and no
-  trailing comma (`enum E { A = 1 };`) leaves its `}` unconsumed, so the
-  enclosing scope ends there: in `namespace n { enum E { A = 1 }; int x; }`
-  the namespace ends on the enum's line and `x` has no parent
-  (`cpp_enuminit.cpp`).
 - **Lua**: a function inside a top-level block (`if jit then function f()
   … end end`) ends at the block's `end`; `require(` followed by a newline
   records no import; import paths keep their escapes raw.
-- **Ruby**: `class Foo::` emits a class with an empty name; ERB tags end
-  early on `%>` inside Ruby strings.
-- **Rust**: `b` followed by `r` starts a raw-string scan, so identifiers
-  such as `break` lose their first two bytes to it (harmless: the rest is
-  not a keyword the parser reacts to).
+- **ERB**: ERB tags end early on `%>` inside Ruby strings.
 - **YAML** (matters for `rnav set` too): a tab counts as one indent column;
   a key line ending `:\r` that survives the CR trim is not a key; labels
   unescape only `''` and `\"`.

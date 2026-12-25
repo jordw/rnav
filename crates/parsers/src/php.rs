@@ -467,6 +467,9 @@ impl<'a> PhpParser<'a> {
             self.result.symbols.push(sym("constant", name, start_line, start_line, parent));
             let mut depth = 0;
             while !self.s.eof() {
+                if php_string_scanner(&mut self.s) {
+                    continue;
+                }
                 match self.s.peek() {
                     b'(' | b'[' | b'{' => {
                         depth += 1;
@@ -490,7 +493,7 @@ impl<'a> PhpParser<'a> {
                             return;
                         }
                     }
-                    _ => self.s.pos += 1,
+                    _ => self.s.next(),
                 }
             }
             return;

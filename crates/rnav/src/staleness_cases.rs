@@ -24,7 +24,7 @@ impl Fixture {
 
     /// Capture: a trigram-only index of the tree as it is now.
     fn capture(&self) {
-        assert!(matches!(build_full_from_walk(self.root.path(), self.idx.path(), None), Ok(true)), "capture failed");
+        assert!(build_full_from_walk(self.root.path(), self.idx.path(), None), "capture failed");
     }
 
     /// Check: (added, modified, deleted).

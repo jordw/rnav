@@ -14,33 +14,40 @@ fn lcs_lines(old: &[Line], new: &[Line]) -> Vec<Match> {
     if m == 0 || n == 0 {
         return Vec::new();
     }
-    if m * n > 1_000_000 {
-        let mut p = 0;
-        while p < m && p < n && old[p] == new[p] {
-            p += 1;
-        }
-        let mut s = 0;
-        while s < m - p && s < n - p && old[m - 1 - s] == new[n - 1 - s] {
-            s += 1;
-        }
-        let mid = lcs_middle(&old[p..m - s], &new[p..n - s]);
-        let mid = match mid {
-            None if m - s - p > 0 && n - s - p > 0 => return lcs_greedy(old, new),
-            None => Vec::new(),
-            Some(v) => v,
-        };
-        let mut out = Vec::new();
-        for i in 0..p {
-            out.push(Match { old: i, new: i });
-        }
-        for mt in mid {
-            out.push(Match { old: mt.old + p, new: mt.new + p });
-        }
-        for i in 0..s {
-            out.push(Match { old: m - s + i, new: n - s + i });
-        }
-        return out;
+    let mut p = 0;
+    while p < m && p < n && old[p] == new[p] {
+        p += 1;
     }
+    let mut s = 0;
+    while s < m - p && s < n - p && old[m - 1 - s] == new[n - 1 - s] {
+        s += 1;
+    }
+    let mid_old = &old[p..m - s];
+    let mid_new = &new[p..n - s];
+    let mid = if mid_old.is_empty() || mid_new.is_empty() {
+        Vec::new()
+    } else if let Some(pairs) = myers_matches(mid_old, mid_new) {
+        pairs.into_iter().map(|(a, b)| Match { old: a, new: b }).collect()
+    } else if mid_old.len() * mid_new.len() <= 1_000_000 {
+        lcs_dp(mid_old, mid_new)
+    } else {
+        return lcs_greedy(old, new);
+    };
+    let mut out = Vec::with_capacity(p + mid.len() + s);
+    for i in 0..p {
+        out.push(Match { old: i, new: i });
+    }
+    for mt in mid {
+        out.push(Match { old: mt.old + p, new: mt.new + p });
+    }
+    for i in 0..s {
+        out.push(Match { old: m - s + i, new: n - s + i });
+    }
+    out
+}
+
+fn lcs_dp(old: &[Line], new: &[Line]) -> Vec<Match> {
+    let (m, n) = (old.len(), new.len());
     let w = n + 1;
     let mut dp = vec![0u32; (m + 1) * w];
     for i in 1..=m {
@@ -96,17 +103,6 @@ fn lcs_greedy(old: &[Line], new: &[Line]) -> Vec<Match> {
         result.push(Match { old: m - suffix + i, new: n - suffix + i });
     }
     result
-}
-
-fn lcs_middle(old: &[Line], new: &[Line]) -> Option<Vec<Match>> {
-    if old.is_empty() || new.is_empty() {
-        return Some(Vec::new());
-    }
-    if old.len() * new.len() <= 1_000_000 {
-        return Some(lcs_lines(old, new));
-    }
-    let pairs = myers_matches(old, new)?;
-    Some(pairs.into_iter().map(|(a, b)| Match { old: a, new: b }).collect())
 }
 
 struct DiffLine<'a> {

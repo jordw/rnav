@@ -16,7 +16,7 @@ fn usage(cmd: &str) -> String {
 
 /// check_cmd_flags for "plan set" / "commit set" (a lone "-x" is a
 /// positional, set's value may be "-5"; only "--x" is checked).
-fn check_set_flags(cmd: &str, args: &[Arg]) {
+fn check_set_flags(ctx: &mut Ctx, cmd: &str, args: &[Arg]) -> R<()> {
     let values: &[&str] = &["--value"];
     let bools: &[&str] = if cmd == "commit" {
         &["--string", "--create", "--delete", "--verify"]
@@ -28,7 +28,7 @@ fn check_set_flags(cmd: &str, args: &[Arg]) {
     while i < args.len() {
         let a = args[i].as_slice();
         if a == b"--" {
-            return;
+            return Ok(());
         } else if isin(a, values) {
             i += 1;
         } else if isin(a, bools) || (a.starts_with(b"--verify=") && isin(b"--verify", bools)) || !a.starts_with(b"--")
@@ -36,19 +36,18 @@ fn check_set_flags(cmd: &str, args: &[Arg]) {
         {
         } else if a.len() > 1 && a[0] == b'-' {
             let known: Vec<&str> = values.iter().chain(bools.iter()).copied().collect();
-            eout!("rnav {cmd} set: unknown flag {} (accepts {})\n", quote(a), known.join(", "));
-            exit(2);
+            eout!(ctx, "rnav {cmd} set: unknown flag {} (accepts {})\n", quote(a), known.join(", "));
+            return Err(Exit(2));
         }
         i += 1;
     }
+    Ok(())
 }
 
 /// `plan set` (apply false: print the diff) and `commit set`.
-pub(super) fn run_set(cmd: &str, args: &[Arg], apply: bool) {
-    check_set_flags(cmd, args);
-    // take_verify (cmd.rs): strips the --verify spellings and records the mode
-    // that after_commit's run_verify uses; an unknown --verify=… exits 2.
-    let args = super::take_verify(args);
+pub(super) fn run_set(ctx: &mut Ctx, cmd: &str, args: &[Arg], apply: bool) -> R<()> {
+    check_set_flags(ctx, cmd, args)?;
+    let args = ctx.take_verify(args)?;
     let has_value_flag = args.iter().any(|a| a == b"--value");
     let (args, value_flag) = take_flag_value(&args, "--value");
     let (args, as_string) = take_flag(&args, "--string");
@@ -61,82 +60,89 @@ pub(super) fn run_set(cmd: &str, args: &[Arg], apply: bool) {
     }
     for a in &pos {
         if a.starts_with(b"--") {
-            err(&[format!("rnav {cmd} set: unknown flag ").as_bytes(), a, b"\n", usage(cmd).as_bytes(), b"\n"].concat());
-            exit(2);
+            ctx.err(
+                &[format!("rnav {cmd} set: unknown flag ").as_bytes(), a, b"\n", usage(cmd).as_bytes(), b"\n"].concat(),
+            );
+            return Err(Exit(2));
         }
     }
     if pos.len() < 2 || pos.len() > 3 {
         if pos.len() > 3 {
             eout!(
+                ctx,
                 "rnav {cmd} set: {} arguments after set, want <file> <path> [<value>] — quote a value with spaces\n",
                 pos.len()
             );
         }
-        eout!("{}\n", usage(cmd));
-        exit(2);
+        eout!(ctx, "{}\n", usage(cmd));
+        return Err(Exit(2));
     }
     let (file, path) = (pos[0].clone(), pos[1].clone());
     let mut value = Vec::new();
     let mut has_value = false;
     if pos.len() == 3 && has_value_flag {
-        eout!("rnav {cmd} set: value given twice (positional and --value)\n");
-        exit(2);
+        eout!(ctx, "rnav {cmd} set: value given twice (positional and --value)\n");
+        return Err(Exit(2));
     } else if pos.len() == 3 {
-        value = set_value(cmd, "<value>", &pos[2]);
+        value = set_value(ctx, cmd, "<value>", &pos[2])?;
         has_value = true;
     } else if has_value_flag {
-        value = set_value(cmd, "--value", &value_flag);
+        value = set_value(ctx, cmd, "--value", &value_flag)?;
         has_value = true;
     }
     if del == has_value {
         if del {
-            eout!("rnav {cmd} set: --delete takes no value\n");
+            eout!(ctx, "rnav {cmd} set: --delete takes no value\n");
         } else {
-            eout!("rnav {cmd} set: missing <value> (or --delete)\n");
+            eout!(ctx, "rnav {cmd} set: missing <value> (or --delete)\n");
         }
-        eout!("{}\n", usage(cmd));
-        exit(2);
+        eout!(ctx, "{}\n", usage(cmd));
+        return Err(Exit(2));
     }
 
-    let root = must_wd(cmd);
+    let root = must_wd(ctx, cmd)?;
     let abs = resolve_file(&root, &s(&file));
     let op = Op { path, value, string: as_string, delete: del, create };
     let (pl, r) = match plan_set(&root, &abs, &op) {
         Ok(x) => x,
         Err(e) => {
-            err(&[format!("rnav {cmd} set: ").as_bytes(), &file, b": ", &e, b"\n"].concat());
-            exit(1);
+            ctx.err(&[format!("rnav {cmd} set: ").as_bytes(), &file, b": ", &e, b"\n"].concat());
+            return Err(Exit(1));
         }
     };
     let addr = [file.as_slice(), b" ", &r.path].concat();
     if r.text == r.old {
-        err(&[
-            b"unchanged: ".as_slice(),
-            &addr,
-            b" is already ",
-            &set_excerpt(&r.text),
-            " — nothing to write\n".as_bytes(),
-        ]
-        .concat());
-        return;
+        ctx.err(
+            &[
+                b"unchanged: ".as_slice(),
+                &addr,
+                b" is already ",
+                &set_excerpt(&r.text),
+                " — nothing to write\n".as_bytes(),
+            ]
+            .concat(),
+        );
+        return Ok(());
     }
     let what = describe_set(&r);
     if !apply {
-        out(pl.diffs.get(&abs).map(Vec::as_slice).unwrap_or_default());
-        err(&[
-            b"\nplan set ".as_slice(),
-            &addr,
-            " — ".as_bytes(),
-            &what,
-            b". Apply: same command with `commit` in place of `plan` (add --verify)\n",
-        ]
-        .concat());
-        return;
+        ctx.out(pl.diffs.get(&abs).map(Vec::as_slice).unwrap_or_default());
+        ctx.err(
+            &[
+                b"\nplan set ".as_slice(),
+                &addr,
+                " — ".as_bytes(),
+                &what,
+                b". Apply: same command with `commit` in place of `plan` (add --verify)\n",
+            ]
+            .concat(),
+        );
+        return Ok(());
     }
     let before = snapshot(&pl);
-    apply_or_exit(&pl, "file moved? re-plan");
-    err(&[b"set ".as_slice(), &addr, " — ".as_bytes(), &what, b"\n"].concat());
-    after_commit(&root, &before);
+    apply_or_err(ctx, &pl, "file moved? re-plan")?;
+    ctx.err(&[b"set ".as_slice(), &addr, " — ".as_bytes(), &what, b"\n"].concat());
+    after_commit(ctx, &root, &before)
 }
 
 /// The set compiled into a one-hunk plan, with its diff preview.
@@ -162,8 +168,8 @@ fn plan_set(root: &str, file: &str, op: &Op) -> Result<(Plan, SetResult), Vec<u8
 
 /// An @file / @- value loses the one trailing newline a heredoc
 /// or editor adds.
-fn set_value(cmd: &str, flag: &str, v: &[u8]) -> Vec<u8> {
-    let mut out = load_arg(cmd, flag, v);
+fn set_value(ctx: &mut Ctx, cmd: &str, flag: &str, v: &[u8]) -> R<Vec<u8>> {
+    let mut out = ctx.load_arg(cmd, flag, v)?;
     if v.starts_with(b"@") && !v.starts_with(b"@@") {
         if out.ends_with(b"\n") {
             out.pop();
@@ -172,7 +178,7 @@ fn set_value(cmd: &str, flag: &str, v: &[u8]) -> Vec<u8> {
             out.pop();
         }
     }
-    out
+    Ok(out)
 }
 
 fn describe_set(r: &SetResult) -> Vec<u8> {

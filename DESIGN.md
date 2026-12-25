@@ -57,9 +57,12 @@ render (their `--ballot` numbering lets an agent pick from the list); `replace`,
 | `focus <target>...` | read: a file's outline (or source, if short), a symbol, lines, a span |
 | `files <pattern>...` | literal (or `--regex`) fulltext search, or a path glob; hits carry their enclosing symbol and loop context |
 | `refs <Symbol>` | a name's code uses, each tagged `def`/`decl`/`call`/`ref`; comment/string mentions counted |
+| `query <Name>` (or bare `Name`) | name-first lexical search and single-shot `--rename` or `--set-arg`/`--insert-arg`/`--drop-arg` edits |
+| `inspect <Name>...` | list code, comment, and string occurrences with nearby declaration source |
 | `changed` | symbols added, removed and modified between revisions or against the working tree |
-| `plan …` | preview an edit: the ballot for a rename or `drop --match`, the diff for anything else |
+| `plan …` | preview an edit: the ballot for a rename or `drop --match`, the diff for `replace`, `drop`, `set`, `argument`, or `transform` |
 | `commit …` | apply an edit, all-or-nothing |
+| `batch --json` | versioned JSON protocol for the Python SDK and scripts |
 | `install`, `verify`, `version` | write the agent cheatsheet, run the build check, print the version |
 
 `rnav help` lists every flag; `rnav help <topic>` documents an area in depth.
@@ -101,9 +104,8 @@ repo-relative paths are accepted from anywhere.
   machine-checked proofs ([spec/README.md](spec/README.md)); file I/O,
   hashing, locks and rollback are hand-written around the generated calls.
 - **`--verify` runs the project's check** after the splice: `.rnav/verify`,
-  else `$RNAV_VERIFY_CMD`, else `go vet ./...` in a Go module. Its failures are
-  printed as addresses. It checks consistency, not intent, and never undoes the
-  edit.
+  else `$RNAV_VERIFY_CMD`. Its failures are printed as addresses. It checks
+  consistency, not intent, and never undoes the edit.
 
 ## The index
 
@@ -132,7 +134,8 @@ A Cargo workspace; `crates/rnav` is the binary.
 | `crates/rnav/src/install.rs` | `rnav install`: the cheatsheet (`AGENTS.md` and `help/*.md`, embedded by `build.rs`) as a managed block |
 | `crates/rnav/src/readcmd.rs`, `symstore.rs`, `signature.rs` | `orient` and `focus`: symbol lookup, address resolution, outlines |
 | `crates/rnav/src/files.rs`, `symbols.rs`, `loops.rs` | `files`: fulltext and glob search, `[Symbol]` and loop annotations |
-| `crates/rnav/src/refscmd.rs` | `refs` |
+| `crates/rnav/src/refscmd.rs`, `selection.rs` | `refs` and language-neutral lexical filters (`--receiver`, `--in`) |
+| `crates/rnav/src/ops.rs`, `batch.rs`, `query.rs`, `transform.rs`, `argument.rs` | typed selection/edit engine, `batch --json`, name-first `query`, `inspect`/`transform`, `argument` |
 | `crates/rnav/src/changed.rs`, `verify.rs` | `changed`; `--verify` and `rnav verify` |
 | `crates/rnav/src/index.rs`, `extract.rs`, `trigram.rs` | the on-disk index: reader, writer, staleness, the symbol extractor |
 | `crates/rnav/src/walk.rs`, `walkcache.rs`, `gitignore.rs` | the repo walk, its snapshot, ignore rules |

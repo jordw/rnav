@@ -1,11 +1,11 @@
 === index (full)
 -- trigram.idx sha256 64
-525c386b46c196843f3f60dd28a39ca77d907f13a61196dc83f7458c1af8f28e
+36da99c6270f42de2c52a146439fbcab29e16ef4ececdc7045a7eacb531355ad
 -- trigram.idx size 7
-2546509
+2546584
 -- trigram.idx header 91
-magic=b'RNAVTRI\x00' version=4 files=1289 trigrams=56873 symbols=8815 namekeys=4716 flags=1
+magic=b'RNAVTRI\x00' version=4 files=1289 trigrams=56873 symbols=8818 namekeys=4716 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 

@@ -19,13 +19,6 @@ pub fn parse_go(src: &[u8]) -> GoResult {
     p.result
 }
 
-/// Parse a free function starting at its name. Excludes the outer braces.
-pub fn function_body(src: &[u8], name: usize) -> Option<std::ops::Range<usize>> {
-    let mut p = GoParser { s: Scanner::new(src), result: GoResult { symbols: Vec::new(), imports: Vec::new() } };
-    p.s.pos = name;
-    p.parse_func()
-}
-
 struct GoParser<'a> {
     s: Scanner<'a>,
     result: GoResult,
@@ -191,7 +184,7 @@ impl<'a> GoParser<'a> {
         false
     }
 
-    fn parse_func(&mut self) -> Option<std::ops::Range<usize>> {
+    fn parse_func(&mut self) {
         let start_line = self.s.line;
         self.s.skip_spaces();
         let mut receiver: Vec<u8> = Vec::new();
@@ -202,7 +195,7 @@ impl<'a> GoParser<'a> {
             self.s.skip_spaces();
         }
         if self.s.eof() || !IS[self.s.peek() as usize] {
-            return None;
+            return;
         }
         let name = self.s.scan_ident_table(&IS, &IC);
         self.s.skip_spaces();
@@ -241,18 +234,12 @@ impl<'a> GoParser<'a> {
             self.s.pos += 1;
         }
         let mut end_line = self.s.line;
-        let mut body = None;
         if !self.s.eof() && self.s.peek() == b'{' {
-            let start = self.s.pos + 1;
             self.s.skip_balanced(b'{', b'}', GS);
-            if self.s.pos > start && self.s.src.get(self.s.pos - 1) == Some(&b'}') {
-                body = Some(start..self.s.pos - 1);
-            }
             end_line = self.s.line;
         }
         let kind = if receiver.is_empty() { "function" } else { "method" };
         self.result.symbols.push(sym(kind, name, &receiver, start_line, end_line));
-        body
     }
 
     fn parse_type(&mut self) {

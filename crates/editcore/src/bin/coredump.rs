@@ -1,7 +1,7 @@
 //! The leanto-generated edit core on line-format cases, for the core-level
 //! golden check (difftest/core_diff.py).
-use editcore::rnav_core::rnav_core::{fingerprint, mask, splice};
-use editcore::rnav_core::rt::{List, Nat};
+use editcore::rnav_core::rnav_core::{self, Edit, Except, FpHunk, MaskError, SpliceError};
+use editcore::rnav_core::rt::{Array, Nat};
 use std::io::{BufRead, Write};
 
 fn unhex(s: &str) -> Vec<u8> {
@@ -30,57 +30,56 @@ fn main() {
         let f: Vec<&str> = line.split_whitespace().collect();
         match f[0] {
             "S" => {
-                let data = unhex(f[1]);
+                let data = Array::from(unhex(f[1]));
                 let n: usize = f[2].parse().unwrap();
-                let es: Vec<splice::Edit> = (0..n)
+                let es: Vec<Edit> = (0..n)
                     .map(|i| {
                         let g = &f[3 + 4 * i..];
-                        splice::Edit {
+                        Edit {
                             start: num(g[0]),
                             stop: num(g[1]),
-                            repl: List::from(unhex(g[2])),
+                            repl: Array::from(unhex(g[2])),
                             close_gap: g[3] == "1",
                         }
                     })
                     .collect();
-                match splice::splice(List::from(data), List::from(es)) {
-                    Ok(v) => writeln!(out, "OK {}", hx(&v.iter().copied().collect::<Vec<u8>>())),
-                    Err(splice::SpliceError::OutOfRange { start, stop, len }) => {
+                match rnav_core::splice(&data, &Array::from(es)) {
+                    Except::Ok { a: v } => writeln!(out, "OK {}", hx(&v)),
+                    Except::Error { a: SpliceError::OutOfRange { start, stop, len } } => {
                         writeln!(out, "RANGE {start} {stop} {len}")
                     }
-                    Err(splice::SpliceError::Overlap { start, stop, next_start, next_stop }) => {
+                    Except::Error { a: SpliceError::Overlap { start, stop, next_start, next_stop } } => {
                         writeln!(out, "OVERLAP {start} {stop} {next_start} {next_stop}")
                     }
                 }
                 .unwrap();
             }
             "M" => {
-                let m = unhex(f[1]);
+                let m = Array::from(unhex(f[1]));
                 let classes: Vec<String> =
                     if f[2] == "-" { Vec::new() } else { f[2].split(',').map(String::from).collect() };
-                let s = match mask::check_mask(List::from(m.clone()), List::from(classes)) {
+                let s = match rnav_core::check_mask(&m, &Array::from(classes)) {
                     None => "NONE".to_string(),
-                    Some(mask::MaskError::BadChar { pos }) => format!("BADCHAR {pos}"),
-                    Some(mask::MaskError::TooLong { votes, cands }) => format!("TOOLONG {votes} {cands}"),
-                    Some(mask::MaskError::ShortOfCode { votes, n_code }) => format!("SHORT {votes} {n_code}"),
+                    Some(MaskError::BadChar { pos }) => format!("BADCHAR {pos}"),
+                    Some(MaskError::TooLong { votes, cands }) => format!("TOOLONG {votes} {cands}"),
+                    Some(MaskError::ShortOfCode { votes, n_code }) => format!("SHORT {votes} {n_code}"),
                 };
-                writeln!(out, "{s} {}", mask::accepted(List::from(m), num(f[3]))).unwrap();
+                writeln!(out, "{s} {}", rnav_core::accepted(&m, &num(f[3]))).unwrap();
             }
             "F" => {
                 let n: usize = f[1].parse().unwrap();
-                let hs: Vec<fingerprint::FpHunk> = (0..n)
+                let hs: Vec<FpHunk> = (0..n)
                     .map(|i| {
                         let g = &f[2 + 4 * i..];
-                        fingerprint::FpHunk {
-                            file: List::from(unhex(g[0])),
+                        FpHunk {
+                            file: Array::from(unhex(g[0])),
                             offset: num(g[1]),
                             len: num(g[2]),
-                            repl: List::from(unhex(g[3])),
+                            repl: Array::from(unhex(g[3])),
                         }
                     })
                     .collect();
-                writeln!(out, "{}", hx(&fingerprint::preimage(List::from(hs)).iter().copied().collect::<Vec<u8>>()))
-                    .unwrap();
+                writeln!(out, "{}", hx(&rnav_core::preimage(&Array::from(hs)))).unwrap();
             }
             _ => panic!("bad line"),
         }

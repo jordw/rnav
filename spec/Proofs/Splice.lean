@@ -265,38 +265,49 @@ theorem getD_eq_getElem (a : Array UInt8) (i : Nat) (h : i < a.size) :
     a.getD i 0 = a.toList[i]'(by simpa using h) := by
   rw [getD_toList, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h)]; rfl
 
+theorem skipGapAux_eq (src : Array UInt8) (rem lo : Nat) (hhi : lo + rem ≤ src.size) :
+    skipGapAux src lo rem = lo + gapLen (seg src.toList lo (lo + rem)) := by
+  match rem with
+  | 0 => simp [skipGapAux, gapLen]
+  | rem + 1 =>
+    have hc := seg_cons src.toList lo (lo + (rem + 1)) (by omega) (by simpa using hhi)
+    rw [← getD_eq_getElem src lo (by omega)] at hc
+    unfold skipGapAux
+    by_cases hn : src.getD lo 0 == nl
+    · simp only [hn, ↓reduceIte]
+      have h1 : lo + 1 + rem = lo + (rem + 1) := by omega
+      rw [skipGapAux_eq src rem (lo + 1) (by omega), h1, hc, beq_iff_eq.mp hn, gapLen_nl]; omega
+    · simp only [hn, Bool.false_eq_true, ↓reduceIte]
+      match rem with
+      | 0 =>
+        simp only [beq_iff_eq] at hn
+        rw [hc, seg_nil _ _ _ (by omega), gapLen_stop _ _ hn (by simp)]; simp
+      | rem' + 1 =>
+        by_cases hm : src.getD lo 0 == cr && src.getD (lo + 1) 0 == nl
+        · simp only [hm, ↓reduceIte]
+          simp only [Bool.and_eq_true, beq_iff_eq] at hm
+          obtain ⟨hcr, hnl⟩ := hm
+          have hc2 := seg_cons src.toList (lo + 1) (lo + (rem' + 1 + 1)) (by omega) (by simpa using hhi)
+          rw [← getD_eq_getElem src (lo + 1) (by omega)] at hc2
+          have h2 : lo + 2 + rem' = lo + (rem' + 1 + 1) := by omega
+          have h12 : lo + 1 + 1 = lo + 2 := by omega
+          rw [skipGapAux_eq src rem' (lo + 2) (by omega), h2, hc, hc2, hcr, hnl, gapLen_crnl, h12]; omega
+        · simp only [hm, Bool.false_eq_true, ↓reduceIte]
+          simp only [beq_iff_eq] at hn
+          simp only [Bool.and_eq_true, beq_iff_eq, not_and] at hm
+          have hc2 := seg_cons src.toList (lo + 1) (lo + (rem' + 1 + 1)) (by omega) (by simpa using hhi)
+          rw [← getD_eq_getElem src (lo + 1) (by omega)] at hc2
+          rw [hc, gapLen_stop _ _ hn]
+          · simp
+          · intro hcr; rw [hc2]; simpa using hm hcr
+termination_by rem
+
 /-- `skipGap` passes exactly the blank lines the reference loop's scan counts. -/
 theorem skipGap_eq (src : Array UInt8) (lo hi : Nat) (hhi : hi ≤ src.size) (hle : lo ≤ hi) :
     skipGap src lo hi = lo + gapLen (seg src.toList lo hi) := by
   unfold skipGap
-  by_cases hlt : lo < hi
-  · have hc := seg_cons src.toList lo hi hlt (by simpa using hhi)
-    rw [← getD_eq_getElem src lo (by omega)] at hc
-    by_cases hn : src.getD lo 0 == nl
-    · simp only [hlt, ↓reduceIte, hn]
-      rw [skipGap_eq src (lo + 1) hi hhi (by omega), hc, beq_iff_eq.mp hn, gapLen_nl]; omega
-    · by_cases hm : src.getD lo 0 == cr && decide (lo + 1 < hi) && src.getD (lo + 1) 0 == nl
-      · simp only [hlt, ↓reduceIte, hn, hm, Bool.false_eq_true]
-        simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hm
-        obtain ⟨⟨hcr, hlt2⟩, hnl⟩ := hm
-        have hc2 := seg_cons src.toList (lo + 1) hi hlt2 (by simpa using hhi)
-        rw [← getD_eq_getElem src (lo + 1) (by omega)] at hc2
-        rw [skipGap_eq src (lo + 2) hi hhi (by omega), hc, hc2, hcr, hnl, gapLen_crnl,
-          show lo + 1 + 1 = lo + 2 by omega]; omega
-      · simp only [hlt, ↓reduceIte, hn, hm, Bool.false_eq_true]
-        simp only [beq_iff_eq] at hn
-        simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, not_and] at hm
-        rw [hc, gapLen_stop _ _ hn]
-        · simp
-        · intro hcr
-          by_cases hlt2 : lo + 1 < hi
-          · have hc2 := seg_cons src.toList (lo + 1) hi hlt2 (by simpa using hhi)
-            rw [← getD_eq_getElem src (lo + 1) (by omega)] at hc2
-            rw [hc2]; simpa using hm ⟨hcr, hlt2⟩
-          · rw [seg_nil _ _ _ (by omega)]; simp
-  · simp only [hlt, ↓reduceIte]
-    rw [seg_nil _ _ _ (by omega)]; simp [gapLen]
-termination_by hi - lo
+  have := skipGapAux_eq src (hi - lo) lo (by omega)
+  rwa [show lo + (hi - lo) = hi by omega] at this
 
 theorem closesAt_eq (data : Array UInt8) (e : Edit) : closesAt data e = closes data.toList e := by
   simp only [closesAt, closes, wholeLines, getD_toList]
@@ -378,7 +389,7 @@ theorem loopRef_closed (d : List UInt8) (s : List Edit) (h : validate d.length n
 /-- The generated splice's result, in closed form. -/
 theorem splice_ok (data : Array UInt8) (es : Array Edit)
     (h : validate data.size none (sortDesc es.toList.reverse) = none) :
-    splice data es = .ok (fwd data (Array.emptyWithCapacity data.size) 0 (sortDesc es.toList.reverse).reverse) := by
+    splice data es = .ok (fwd data #[] 0 (sortDesc es.toList.reverse).reverse) := by
   simp only [splice, h]
 
 theorem sameAsGoLoop : Spec.sameAsGoLoop := by

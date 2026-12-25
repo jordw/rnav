@@ -27,7 +27,7 @@ fn search(root: &Path, rnav_dir: &Path, pattern: &str) -> Vec<(String, i64, Stri
 
 /// Builds the index with no extractor: trigrams only.
 fn build_index(repo: &TempDir, idx: &TempDir) {
-    assert!(matches!(crate::index::build_full_from_walk(repo.path(), idx.path(), None), Ok(true)), "index build");
+    assert!(crate::index::build_full_from_walk(repo.path(), idx.path(), None), "index build");
 }
 
 #[test]

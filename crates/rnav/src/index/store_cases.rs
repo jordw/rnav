@@ -115,7 +115,7 @@ fn func_extract(_path: &str, data: &[u8]) -> Vec<Sym> {
 }
 
 fn load(rnav_dir: &Path) -> Loaded {
-    load_index(rnav_dir, true).unwrap().expect("index loads")
+    load_index(rnav_dir, true).expect("index loads")
 }
 
 fn header(rnav_dir: &Path) -> Header {
@@ -159,7 +159,7 @@ fn patch_repo(files: &[(&str, &str)]) -> (TempDir, PathBuf) {
     for (rel, body) in files {
         write(root, rel, body.as_bytes());
     }
-    assert_eq!(build_full_from_walk(root, &rnav_dir, Some(func_extract)), Ok(true));
+    assert!(build_full_from_walk(root, &rnav_dir, Some(func_extract)));
     (t, rnav_dir)
 }
 
@@ -210,7 +210,7 @@ fn format_round_trip() {
     assert_eq!(posting(&l, tri(b"bar")), Some(vec![1, 3]));
     assert_eq!(posting(&l, tri(b"baz")), Some(vec![0, 1, 2, 3, 4, 5]));
     // The trigram-only reader agrees.
-    let lt = load_index(d.path(), false).unwrap().unwrap();
+    let lt = load_index(d.path(), false).unwrap();
     assert_eq!(lt.trigrams.len(), 3);
     assert_eq!(lt.files.len(), 6);
 }
@@ -236,14 +236,14 @@ fn build_and_query() {
     write(dir.path(), "hello.go", b"package main\nfunc main() { fmt.Println(\"hello world\") }");
     write(dir.path(), "foo.go", b"package main\nfunc foo() { return 42 }");
     write(dir.path(), "bar.go", b"package main\nfunc bar() { fmt.Println(\"hello\") }");
-    assert_eq!(build_full_from_walk(dir.path(), rnav.path(), None), Ok(true));
+    assert!(build_full_from_walk(dir.path(), rnav.path(), None));
     assert_eq!(query(rnav.path(), &query_trigrams(b"hello")), Some(vec!["bar.go".to_string(), "hello.go".to_string()]));
     assert_eq!(query(rnav.path(), &query_trigrams(b"return 42")), Some(vec!["foo.go".to_string()]));
     // A full build from a walk.
     let (dir, rnav) = (TempDir::new(), TempDir::new());
     write(dir.path(), "main.go", b"package main\nfunc main() { fmt.Println(\"trigram test\") }");
     write(dir.path(), "lib.go", b"package main\nfunc helper() string { return \"data\" }");
-    assert_eq!(build_full_from_walk(dir.path(), rnav.path(), None), Ok(true));
+    assert!(build_full_from_walk(dir.path(), rnav.path(), None));
     assert!(rnav.path().join(TRIGRAM_FILE).exists());
     assert_eq!(query(rnav.path(), &query_trigrams(b"trigram test")), Some(vec!["main.go".to_string()]));
 }
@@ -257,7 +257,7 @@ pub(crate) fn good_index_bytes() -> Vec<u8> {
     }
     let (dir, rnav) = (TempDir::new(), TempDir::new());
     write(dir.path(), "a.go", b"package a\nfunc Foo(){}\n");
-    assert_eq!(build_full_from_walk(dir.path(), rnav.path(), Some(foo)), Ok(true));
+    assert!(build_full_from_walk(dir.path(), rnav.path(), Some(foo)));
     let data = fs::read(rnav.path().join(TRIGRAM_FILE)).unwrap();
     assert_eq!(&data[..8], MAGIC);
     let h = read_header_bytes(&data).unwrap();
@@ -308,8 +308,8 @@ fn readers_corrupt_header_no_panic() {
             assert!(!(must && ok), "{label} accepted {name}");
         };
         run("LoadFileTable", &|| load_file_table(d).is_some(), must_fail[0]);
-        run("Unmarshal", &|| matches!(load_index(d, true), Ok(Some(_))), must_fail[1]);
-        run("UnmarshalTrigrams", &|| matches!(load_index(d, false), Ok(Some(_))), must_fail[2]);
+        run("Unmarshal", &|| load_index(d, true).is_some(), must_fail[1]);
+        run("UnmarshalTrigrams", &|| load_index(d, false).is_some(), must_fail[2]);
         // Every corruption breaks the header's layout.
         run("ReadHeader", &|| read_header(d).is_some(), true);
         run("ReadHeaderBytes", &|| read_header_bytes(&data).is_some(), true);
@@ -378,7 +378,7 @@ fn phantom_symbols_prune_on_delete() {
     assert_eq!(defined_in(&load(&rnav_dir), "phantomSymbol"), ["phantom.go"]);
     fs::remove_file(root.join("phantom.go")).unwrap();
     bump_git_index(root, "xx");
-    incremental_tick(root, &rnav_dir, Some(func_extract)).unwrap();
+    incremental_tick(root, &rnav_dir, Some(func_extract));
     let l = load(&rnav_dir);
     assert!(defined_in(&l, "phantomSymbol").is_empty(), "phantom-symbols regression");
     assert_eq!(defined_in(&l, "aliveSymbol"), ["alive.go"]);
@@ -395,7 +395,7 @@ fn patch_symbols_modify_reextracts() {
     assert_eq!(defined_in(&load(&rnav_dir), "foo"), ["a.go"]);
     write(root, "a.go", b"package a\nfunc bar() {}\n");
     bump_git_index(root, "xx");
-    incremental_tick(root, &rnav_dir, Some(func_extract)).unwrap();
+    incremental_tick(root, &rnav_dir, Some(func_extract));
     let l = load(&rnav_dir);
     assert!(defined_in(&l, "foo").is_empty(), "stale symbol not pruned");
     assert_eq!(defined_in(&l, "bar"), ["a.go"]);
@@ -408,7 +408,7 @@ fn patch_symbols_add_reextracts() {
     let root = t.path();
     write(root, "added.go", b"package a\nfunc baz() {}\n");
     bump_git_index(root, "xx");
-    incremental_tick(root, &rnav_dir, Some(func_extract)).unwrap();
+    incremental_tick(root, &rnav_dir, Some(func_extract));
     let l = load(&rnav_dir);
     assert_eq!(defined_in(&l, "baz"), ["added.go"]);
     assert_eq!(defined_in(&l, "existingFn"), ["existing.go"]);
@@ -422,7 +422,7 @@ fn patch_symbols_nil_extractor_drops_without_replacement() {
     let root = t.path();
     write(root, "a.go", b"package a\nfunc bar() {}\n");
     bump_git_index(root, "xx");
-    incremental_tick(root, &rnav_dir, None).unwrap();
+    incremental_tick(root, &rnav_dir, None);
     let l = load(&rnav_dir);
     assert!(defined_in(&l, "foo").is_empty(), "dirty symbols not dropped");
     assert!(defined_in(&l, "bar").is_empty(), "nil extractor should not re-extract");
@@ -439,20 +439,20 @@ fn symbols_complete_flag_text_only_repo() {
     // An edit keeps it complete.
     write(root, "notes.txt", b"changed text\n");
     bump_git_index(root, "1");
-    incremental_tick(root, &rnav_dir, Some(func_extract)).unwrap();
+    incremental_tick(root, &rnav_dir, Some(func_extract));
     let h = header(&rnav_dir);
     assert!(h.num_symbols == 0 && h.flags & FLAG_SYMBOLS_COMPLETE != 0, "after a text edit: {h:?}");
     // The first source file: the tick adds its symbols.
     write(root, "a.go", b"package a\nfunc first() {}\n");
     bump_git_index(root, "22");
-    incremental_tick(root, &rnav_dir, Some(func_extract)).unwrap();
+    incremental_tick(root, &rnav_dir, Some(func_extract));
     let h = header(&rnav_dir);
     assert!(h.num_symbols == 1 && h.flags & FLAG_SYMBOLS_COMPLETE != 0, "after adding a.go: {h:?}");
     assert_eq!(defined_in(&load(&rnav_dir), "first"), ["a.go"]);
     // A tick without the extractor clears the flag.
     write(root, "notes.txt", b"again\n");
     bump_git_index(root, "333");
-    incremental_tick(root, &rnav_dir, None).unwrap();
+    incremental_tick(root, &rnav_dir, None);
     assert!(header(&rnav_dir).flags & FLAG_SYMBOLS_COMPLETE == 0);
     assert!(!has_complete_symbols(&rnav_dir));
 }
@@ -463,17 +463,17 @@ fn symbols_complete_flag_trigram_only_build() {
     let (t, rnav_dir) = patch_repo(&[]);
     let root = t.path();
     write(root, "a.go", b"package a\nfunc foo() {}\n");
-    assert_eq!(build_full_from_walk(root, &rnav_dir, None), Ok(true));
+    assert!(build_full_from_walk(root, &rnav_dir, None));
     let h = header(&rnav_dir);
     assert!(h.num_symbols == 0 && h.flags & FLAG_SYMBOLS_COMPLETE == 0 && !has_complete_symbols(&rnav_dir));
     // A tick with the extractor must not start a partial symbol table.
     write(root, "b.go", b"package a\nfunc bar() {}\n");
     bump_git_index(root, "4444");
-    incremental_tick(root, &rnav_dir, Some(func_extract)).unwrap();
+    incremental_tick(root, &rnav_dir, Some(func_extract));
     let h = header(&rnav_dir);
     assert!(h.num_symbols == 0 && h.flags & FLAG_SYMBOLS_COMPLETE == 0, "tick of a trigram-only index: {h:?}");
     // A full build with the extractor re-extracts every file.
-    assert_eq!(build_full_from_walk(root, &rnav_dir, Some(func_extract)), Ok(true));
+    assert!(build_full_from_walk(root, &rnav_dir, Some(func_extract)));
     let h = header(&rnav_dir);
     assert!(h.num_symbols == 2 && h.flags & FLAG_SYMBOLS_COMPLETE != 0, "full build over it: {h:?}");
 }
@@ -508,7 +508,7 @@ fn rebuild_file_table_drops_deleted() {
     let files = [fe("a.go", 1, 10), fe("b.go", 2, 20), fe("c.go", 3, 30)];
     let syms = [entry(0, "A", 1), entry(1, "B", 1), entry(2, "C", 1)];
     let (root, rnav) = seeded(&[], &files, &[], &syms, FLAG_SYMBOLS_COMPLETE);
-    patch_dirty_files(root.path(), rnav.path(), &dirty(&["b.go"]), Some(func_extract)).unwrap();
+    patch_dirty_files(root.path(), rnav.path(), &dirty(&["b.go"]), Some(func_extract));
     let l = load(rnav.path());
     let got: Vec<_> = l.files.iter().map(|f| (f.path.as_str(), f.mtime, f.size)).collect();
     assert_eq!(got, [("a.go", 1, 10), ("c.go", 3, 30)]);
@@ -523,7 +523,7 @@ fn rebuild_file_table_replaces_modified_and_appends_new() {
     let files = [fe("a.go", 1, 10), fe("b.go", 2, 20)];
     let (root, rnav) =
         seeded(&[("b.go", b"package b\nfunc B() {}\n"), ("new.go", b"x")], &files, &[], &[], FLAG_SYMBOLS_COMPLETE);
-    patch_dirty_files(root.path(), rnav.path(), &dirty(&["b.go", "new.go"]), Some(func_extract)).unwrap();
+    patch_dirty_files(root.path(), rnav.path(), &dirty(&["b.go", "new.go"]), Some(func_extract));
     let l = load(rnav.path());
     assert_eq!(file_paths(&l), ["a.go", "b.go", "new.go"]);
     assert_eq!((l.files[0].mtime, l.files[0].size), (1, 10), "a.go disturbed");
@@ -543,7 +543,7 @@ fn rebuild_trigram_map_filters_deleted_and_dirty() {
     let files = [fe("a.go", 1, 1), fe("b.go", 1, 1), fe("c.go", 1, 1)];
     let tris = [(tri(b"abc"), vec![0, 1, 2]), (tri(b"xyz"), vec![1])];
     let (root, rnav) = seeded(&[("a.go", b"new")], &files, &tris, &[], 0);
-    patch_dirty_files(root.path(), rnav.path(), &dirty(&["a.go", "b.go"]), None).unwrap();
+    patch_dirty_files(root.path(), rnav.path(), &dirty(&["a.go", "b.go"]), None);
     let l = load(rnav.path());
     assert_eq!(file_paths(&l), ["a.go", "c.go"]);
     assert_eq!(posting(&l, tri(b"abc")), Some(vec![1]), "abc keeps only c.go, at its new id");
@@ -555,7 +555,7 @@ fn rebuild_trigram_map_filters_deleted_and_dirty() {
 fn rebuild_trigram_map_unchanged_files_get_remapped_ids() {
     let files = [fe("a.go", 1, 1), fe("b.go", 1, 1), fe("c.go", 1, 1)];
     let (root, rnav) = seeded(&[], &files, &[(tri(b"foo"), vec![0, 2])], &[], 0);
-    patch_dirty_files(root.path(), rnav.path(), &dirty(&["b.go"]), None).unwrap();
+    patch_dirty_files(root.path(), rnav.path(), &dirty(&["b.go"]), None);
     assert_eq!(posting(&load(rnav.path()), tri(b"foo")), Some(vec![0, 1]), "ids must remap from {{0,2}} to {{0,1}}");
 }
 
@@ -568,7 +568,7 @@ fn rebuild_ids_are_self_consistent() {
     let syms = [entry(0, "inA", 1), entry(1, "inB", 1), entry(2, "inC", 1), entry(3, "inD", 1)];
     let on_disk: &[(&str, &[u8])] = &[("new.go", b"nnn func inNew("), ("c.go", b"ccc func inC2(")];
     let (root, rnav) = seeded(on_disk, &files, &tris, &syms, FLAG_SYMBOLS_COMPLETE);
-    patch_dirty_files(root.path(), rnav.path(), &dirty(&["b.go", "c.go", "new.go"]), Some(func_extract)).unwrap();
+    patch_dirty_files(root.path(), rnav.path(), &dirty(&["b.go", "c.go", "new.go"]), Some(func_extract));
     let l = load(rnav.path());
     assert_eq!(file_paths(&l), ["a.go", "c.go", "d.go", "new.go"]);
     for (t, path) in [(b"aaa", "a.go"), (b"ddd", "d.go"), (b"ccc", "c.go"), (b"nnn", "new.go")] {
@@ -587,7 +587,7 @@ fn rebuild_ids_are_self_consistent() {
 fn rebuild_symbol_table_not_kept_when_old_has_none() {
     // Not complete, no symbols: a tick never starts a symbol table.
     let (root, rnav) = seeded(&[("a.go", b"func Foo(")], &[fe("a.go", 1, 1)], &[], &[], 0);
-    patch_dirty_files(root.path(), rnav.path(), &dirty(&["a.go"]), Some(func_extract)).unwrap();
+    patch_dirty_files(root.path(), rnav.path(), &dirty(&["a.go"]), Some(func_extract));
     let h = header(rnav.path());
     assert!(h.num_symbols == 0 && h.num_name_keys == 0 && h.flags & FLAG_SYMBOLS_COMPLETE == 0, "{h:?}");
 }
@@ -596,7 +596,7 @@ fn rebuild_symbol_table_not_kept_when_old_has_none() {
 fn rebuild_symbol_table_nil_extractor_drops_dirty() {
     let (root, rnav) =
         seeded(&[("a.go", b"func Foo(")], &[fe("a.go", 1, 1)], &[], &[entry(0, "Foo", 1)], FLAG_SYMBOLS_COMPLETE);
-    patch_dirty_files(root.path(), rnav.path(), &dirty(&["a.go"]), None).unwrap();
+    patch_dirty_files(root.path(), rnav.path(), &dirty(&["a.go"]), None);
     let l = load(rnav.path());
     assert!(l.symbols.is_empty(), "{:?}", l.symbols);
     assert!(l.header.flags & FLAG_SYMBOLS_COMPLETE == 0);
@@ -607,7 +607,7 @@ fn rebuild_symbol_table_extractor_merges_fresh_with_remapped() {
     let files = [fe("a.go", 1, 1), fe("b.go", 1, 1)];
     let syms = [entry(0, "OldFoo", 1), entry(1, "Bar", 1)];
     let (root, rnav) = seeded(&[("a.go", b"func NewFoo(")], &files, &[], &syms, FLAG_SYMBOLS_COMPLETE);
-    patch_dirty_files(root.path(), rnav.path(), &dirty(&["a.go"]), Some(func_extract)).unwrap();
+    patch_dirty_files(root.path(), rnav.path(), &dirty(&["a.go"]), Some(func_extract));
     let l = load(rnav.path());
     assert!(defined_in(&l, "OldFoo").is_empty());
     assert_eq!(defined_in(&l, "NewFoo"), ["a.go"]);
@@ -658,7 +658,7 @@ fn stat_changes_binary_file_is_not_perpetually_added() {
     let (root, rnav) = (TempDir::new(), TempDir::new());
     write(root.path(), "a.go", b"package a\n");
     write(root.path(), "tool.o", b"\x7fELF\x00\x00");
-    assert_eq!(build_full_from_walk(root.path(), rnav.path(), None), Ok(true));
+    assert!(build_full_from_walk(root.path(), rnav.path(), None));
     assert_eq!(file_paths(&load(rnav.path())), ["a.go", "tool.o"]);
     if let Some((d, _)) = stat_changes(root.path(), rnav.path()) {
         assert!(
@@ -676,7 +676,7 @@ fn stat_changes_ignores_what_the_walk_skips() {
     let r = root.path();
     write(r, ".gitignore", b"*.log\n");
     write(r, "a.go", b"package a\n");
-    assert_eq!(build_full_from_walk(r, rnav.path(), None), Ok(true));
+    assert!(build_full_from_walk(r, rnav.path(), None));
     std::thread::sleep(Duration::from_millis(10));
     write(r, "debug.log", b"noise");
     write(r, "huge.txt", &vec![0u8; 2 << 20]);
@@ -722,7 +722,7 @@ fn stat_changes_skips_ignored_dirs_in_new_scan() {
     let rnav_dir = r.join(".rnav");
     write(r, ".git/index", b"x");
     write(r, "alive.go", b"package a\n");
-    assert_eq!(build_full_from_walk(r, &rnav_dir, None), Ok(true));
+    assert!(build_full_from_walk(r, &rnav_dir, None));
     write(r, ".claude/worktrees/agent-foo/AGENTS.md", b"new\n");
     let (d, _) = stat_changes(r, &rnav_dir).expect("changes");
     assert!(!d.added.iter().any(|p| p.contains(".claude")), "{:?}", d.added);
@@ -879,7 +879,7 @@ fn tick_repo(files: &[(&str, &str)]) -> TickRepo {
     for (rel, body) in files {
         write(&root, rel, body.as_bytes());
     }
-    assert_eq!(build_full_from_walk(&root, &rnav_dir, Some(func_extract)), Ok(true));
+    assert!(build_full_from_walk(&root, &rnav_dir, Some(func_extract)));
     TickRepo { _t: t, root, rnav_dir }
 }
 
@@ -899,7 +899,7 @@ impl TickRepo {
             set_mtime(&stamp, SystemTime::now() - WALK_TTL - Duration::from_secs(1));
         }
         assert!(staleness(&self.root, &self.rnav_dir), "tick would fast-path");
-        incremental_tick(&self.root, &self.rnav_dir, Some(func_extract)).unwrap();
+        incremental_tick(&self.root, &self.rnav_dir, Some(func_extract));
     }
     fn want(&self, name: &str, files: &[&str]) {
         assert_eq!(defined_in(&load(&self.rnav_dir), name), files, "{name}");
@@ -915,7 +915,7 @@ fn short_name_upgrade_and_tick() {
     let home = &r.rnav_dir;
     let lookup = |name: &[u8]| query(home, &[crate::trigram::short_name(name).unwrap()]);
     assert_eq!(lookup(b"IP"), None);
-    assert_eq!(build(&r.root, home, Some(func_extract), true), Ok(true));
+    assert!(build(&r.root, home, Some(func_extract), true));
     assert_eq!(lookup(b"IP").unwrap(), ["a.txt"]);
     assert_eq!(lookup(b"ip").unwrap(), ["b.txt"]);
     assert_eq!(lookup(b"X").unwrap(), ["c.txt"]);
@@ -1037,7 +1037,7 @@ fn tick_new_file_then_newer_edit_in_same_dir() {
     r.write("a/y.go", "package a\nfunc InY() {}\n");
     r.write("a/w.go", "package a\nfunc InW2() {}\n");
     set_mtime(&r.root.join("a/w.go"), SystemTime::now() + Duration::from_secs(3600));
-    patch_dirty_files(&r.root, &r.rnav_dir, &dirty(&["a/w.go"]), Some(func_extract)).unwrap();
+    patch_dirty_files(&r.root, &r.rnav_dir, &dirty(&["a/w.go"]), Some(func_extract));
     r.want("InW2", &["a/w.go"]);
     r.tick();
     r.want("InW2", &["a/w.go"]);
@@ -1084,15 +1084,15 @@ fn staleness_walk_ttl_catches_external_edits() {
     let root = t.path();
     let rnav_dir = root.join(".rnav");
     write(root, "a.go", b"package a\nfunc oldName() {}\n");
-    assert_eq!(build_full_from_walk(root, &rnav_dir, Some(func_extract)), Ok(true));
+    assert!(build_full_from_walk(root, &rnav_dir, Some(func_extract)));
     write(root, "a.go", b"package a\nfunc renamedName() {}\n");
     // Within the TTL the fast path holds.
     stamp_walk(&rnav_dir);
-    incremental_tick(root, &rnav_dir, Some(func_extract)).unwrap();
+    incremental_tick(root, &rnav_dir, Some(func_extract));
     assert_eq!(defined_in(&load(&rnav_dir), "oldName"), ["a.go"], "inside WALK_TTL the tick should fast-path");
     // Past it the tick reconciles.
     set_mtime(&rnav_dir.join(WALK_STAMP_FILE), SystemTime::now() - WALK_TTL - Duration::from_secs(1));
-    incremental_tick(root, &rnav_dir, Some(func_extract)).unwrap();
+    incremental_tick(root, &rnav_dir, Some(func_extract));
     let l = load(&rnav_dir);
     assert!(defined_in(&l, "oldName").is_empty(), "external edit invisible");
     assert_eq!(defined_in(&l, "renamedName"), ["a.go"]);
@@ -1112,7 +1112,7 @@ fn incremental_tick_defers_small_patch_on_large_index() {
     let (r, d) = (root.path(), rnav.path());
     write(r, "a.go", b"package a\nfunc Alpha() {}\n");
     write(r, "b.go", b"package a\nfunc Beta() {}\n");
-    assert_eq!(build_full_from_walk(r, d, None), Ok(true));
+    assert!(build_full_from_walk(r, d, None));
     let _reset = Reset;
     DEFER_LIMITS.with(|c| c.set(Some((0, 1)))); // every index is "large"; cap of one file
     let idx = d.join(TRIGRAM_FILE);
@@ -1120,14 +1120,14 @@ fn incremental_tick_defers_small_patch_on_large_index() {
     std::thread::sleep(Duration::from_millis(10));
     write(r, "a.go", b"package a\nfunc AlphaRenamed() {}\n");
     let _ = fs::remove_file(d.join(WALK_STAMP_FILE)); // force a reconcile
-    incremental_tick(r, d, None).unwrap();
+    incremental_tick(r, d, None);
     assert_eq!(tracker_dirty(d), ["a.go"], "want a.go pending");
     let after = fs::read(&idx).unwrap();
     assert!(before[HEADER..] == after[HEADER..], "index body rewritten for a deferred change");
     // A second changed file exceeds the cap: both are patched, the tracker cleared.
     write(r, "b.go", b"package a\nfunc BetaRenamed() {}\n");
     let _ = fs::remove_file(d.join(WALK_STAMP_FILE));
-    incremental_tick(r, d, None).unwrap();
+    incremental_tick(r, d, None);
     assert!(tracker_dirty(d).is_empty(), "want tracker cleared after patch");
     if let Some((c, _)) = stat_changes(r, d) {
         assert!(c.modified.is_empty(), "index still stale after patch: {:?}", c.modified);
@@ -1152,7 +1152,7 @@ fn ensure_fresh_racing_first_builds_end_trusted() {
     write(root.path(), "a.go", b"package p\nfunc F() {}\n");
     std::thread::scope(|s| {
         for _ in 0..16 {
-            s.spawn(|| ensure_fresh_with(root.path(), rnav.path(), race_extract).unwrap());
+            s.spawn(|| ensure_fresh_with(root.path(), rnav.path(), race_extract));
         }
     });
     assert!(trusted(rnav.path()) && has_symbol_index(rnav.path()));
@@ -1167,7 +1167,7 @@ fn ensure_fresh_distinct_dirs_build_independently() {
     write(root.path(), "a.go", b"package p\nfunc F() {}\n");
     for _ in 0..2 {
         let rnav = TempDir::new();
-        ensure_fresh_with(root.path(), rnav.path(), race_extract).unwrap();
+        ensure_fresh_with(root.path(), rnav.path(), race_extract);
         assert!(has_symbol_index(rnav.path()));
     }
 }
@@ -1187,7 +1187,7 @@ fn ensure_fresh_foreign_index_is_rebuilt() {
     let d = rnav.path();
     write(root.path(), "a.go", b"package p\nfunc F() {}\n");
     let calls = || FOREIGN_CALLS.load(Ordering::SeqCst);
-    let build = || ensure_fresh_with(root.path(), d, foreign_extract).unwrap();
+    let build = || ensure_fresh_with(root.path(), d, foreign_extract);
     build();
     assert!(calls() == 1 && has_symbol_index(d), "first build: calls={}", calls());
     build(); // nothing changed: reused, not re-extracted
@@ -1202,8 +1202,8 @@ fn ensure_fresh_foreign_index_is_rebuilt() {
     assert!(read_header(d).is_none(), "ReadHeader accepted a foreign format version");
     assert!(read_header_bytes(&data).is_none(), "ReadHeaderBytes accepted a foreign format version");
     assert!(load_file_table(d).is_none(), "LoadFileTable accepted a foreign format version");
-    assert!(matches!(load_index(d, true), Ok(None)), "Unmarshal accepted a foreign format version");
-    assert!(matches!(load_index(d, false), Ok(None)), "UnmarshalTrigrams accepted a foreign format version");
+    assert!(load_index(d, true).is_none(), "Unmarshal accepted a foreign format version");
+    assert!(load_index(d, false).is_none(), "UnmarshalTrigrams accepted a foreign format version");
     assert!(query(d, &query_trigrams(b"func")).is_none());
     build();
     assert!(calls() == 2 && has_symbol_index(d), "foreign format: calls={} (want 2, a rebuild)", calls());

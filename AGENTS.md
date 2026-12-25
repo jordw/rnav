@@ -6,30 +6,26 @@ relative to the working directory. Output paths are repo-relative.
 ## Start with a name
 
 ```sh
-rnav Fetch                                 # definitions, calls, imports and references
-rnav Fetch --calls --import example/api    # all aliases of this Go import
-rnav primary.Add --package app --set-arg 0 50000000 --apply
-rnav Fetch --package api --include-callers --rename Lookup --doc --apply
-rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
-rnav formatAge --package app --drop-param verbose --apply
+rnav Fetch                                 # definitions, calls and references
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav Fetch --in src/api --rename Lookup --apply
 ```
 
 Search once, then reuse the selection. Use `--apply` directly when clear.
 Omit it to preview. Check the sample diff, counts and verification receipt.
 If the requested check passed, skip repeating it. Failed checks leave edits in place.
 
-- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--in SCOPE`
   to narrow results. `--expect N` counts selected code sites, including definitions.
 - Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
-  Go parameter edits update the declaration and matching calls together.
-  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
-  for one literal body change. `--doc` updates attached Go // comments on rename.
 - Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
-  and strings, `rnav help query` for options and `rnav help transform` for
-  multi-operation transactions. Fall back to voting for ambiguous renames.
+  and strings, `rnav help query` for options, `rnav help argument` for
+  `plan/commit argument`, and `rnav help transform` for multi-operation JSON
+  transactions (`rnav batch --json` for the SDK protocol). Fall back to voting
+  for ambiguous renames.
 
 More topics: `rnav help <topic>` — focus, search,
-replace, rename, drop, set, changed, verify.
+replace, rename, drop, set, changed, verify, query, transform, argument.
 
 ## Read
 
@@ -41,7 +37,7 @@ rnav focus <file>:<a>-<b>           # lines (<file>:<n>: the symbol around n); <
 rnav focus <addr> <addr> …          # several regions in one call
 rnav files <text> [<text2> …]       # literal fulltext; --regex '<re>' for a regex
 rnav files <text> --context <n>     # hits with their neighbourhood (automatic for ≤8 hits); --in, --word
-rnav files '**/*.go'                # path glob (auto on ** or */)
+rnav files '**/*.rs'                # path glob (auto on ** or */)
 rnav refs <Symbol> [--in <scope>]   # code uses, role-tagged def/call/ref
 rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 ```
@@ -111,8 +107,8 @@ rnav commit rename Old --to New <mask> --verify
 ## Verify and exit codes
 
 - Put `--verify` on every commit. It runs `.rnav/verify`, else
-  `$RNAV_VERIFY_CMD`, else `go vet` in a Go module; a failure lists its errors
-  as addresses. It doesn't undo the edit.
+  `$RNAV_VERIFY_CMD`; a failure lists its errors as addresses. It doesn't undo
+  the edit.
 - It checks consistency, not intent: a consistent wrong rename still builds.
   The vote is what picks the right symbol.
 - Exit 0 applied · 1 no match, refused (ambiguous, stale plan), or applied but

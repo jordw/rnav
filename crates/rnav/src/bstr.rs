@@ -6,11 +6,10 @@
 //! sorting).
 //!
 //! A path's bytes are the raw bytes on Unix; on Windows the WTF-8 of the
-//! UTF-16 name (as Go 1.21+'s syscall.UTF16ToString makes it: an unpaired
-//! surrogate becomes its 3-byte WTF-8 form, ED A0..BF xx), which is also
-//! what Rust's `OsStr::as_encoded_bytes` holds there. Back to the OS,
-//! Windows gets Go's encodeWTF16: the WTF-8 surrogates become their code
-//! units again, any other invalid byte U+FFFD.
+//! UTF-16 name (an unpaired surrogate becomes its 3-byte WTF-8 form,
+//! `ED A0..BF xx`, matching Rust's `OsStr::as_encoded_bytes`). Back to the OS,
+//! Windows decodes WTF-8 surrogates to their UTF-16 code units and replaces
+//! other invalid bytes with U+FFFD.
 //!
 //! Why a String encoding and not `Vec<u8>`/`OsString` paths: pathrules (Clean,
 //! Join, Rel), the gitignore matcher, scopes, symbol addresses, the edit
@@ -26,9 +25,9 @@
 //! exact inverse of `enc` for every byte string (the old encoding could not
 //! round-trip a name holding U+10FF00..U+10FFFF itself).
 //!
-//! Where Go's library looks at runes (strings.EqualFold, `%q`, JSON,
-//! filepath.Match), decode first (`dec`, `lossy_chars`): an invalid byte is then
-//! one RuneError of width 1, as in Go, and a real U+10FFxx is one rune again.
+//! When inspecting Unicode characters (case-folding, quoting, JSON, glob
+//! matching), decode first (`dec`, `lossy_chars`): invalid bytes become
+//! U+FFFD, and literal U+10FFxx code points round-trip intact.
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -142,7 +141,8 @@ pub fn cmp(a: &str, b: &str) -> Ordering {
     x[i..].cmp(&y[i..])
 }
 
-/// The runes Go's `for range` would see in `s`'s bytes: each byte of an
+/// Iterates over the decoded Unicode characters in `s`, replacing each invalid
+/// byte with U+FFFD.
 /// invalid sequence one U+FFFD.
 pub fn lossy_chars(s: &str) -> impl Iterator<Item = char> + '_ {
     let b = dec(s);
@@ -157,7 +157,7 @@ pub fn lossy_chars(s: &str) -> impl Iterator<Item = char> + '_ {
     })
 }
 
-/// The OS path for an `enc` string: the raw bytes on Unix; on Windows Go's
+/// The OS path for an `enc` string: raw bytes on Unix, WTF-8/UTF-16 on Windows.
 /// encodeWTF16 of them (module doc).
 pub fn os(s: &str) -> PathBuf {
     PathBuf::from(to_os(s))

@@ -133,7 +133,7 @@ pub fn dump(root: &Path, out: &Path) -> i32 {
     };
     std::thread::scope(|s| {
         for _ in 0..crate::walk::num_cpu() {
-            let _ = std::thread::Builder::new().stack_size(crate::extract::PARSE_STACK).spawn_scoped(s, work);
+            s.spawn(work);
         }
     });
     eprintln!("rsoracle: {} files", paths.len());

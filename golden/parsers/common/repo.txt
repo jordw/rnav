@@ -41,10 +41,10 @@ scripts/eval/fixtures/c-typedef/point	,"s":[["function","make_point",3,8,20,108,
 === repo .cpp
 -- lines 2
 36
--- dump 5609
+-- dump 5608
 rust/crates/parsers/testdata/targeted/cpp_crlf	,"s":[["constant","FOO",1,1,0,17,-1,""],["constant","BAR",3,3,24,42,-1,""],["variable","after_crlf",5,5,48,65,-1,""]],"i":[]}
 rust/crates/parsers/testdata/targeted/cpp_enumattr	,"s":[["enum","E",1,1,0,67,-1,""],["constant","A",1,1,0,67,0,""],["constant","B",1,1,0,67,0,""],["constant","C",1,1,0,67,0,""],["enum","F",2,5,67,104,-1,""],["constant","D",4,4,96,101,4,""],["variable","after_enum",6,6,104,120,-1,""],["enum","G",7,8,120,134,-1,""]],"i":[]}
-rust/crates/parsers/testdata/targeted/cpp_enuminit	,"s":[["namespace","n",1,2,0,32,-1,""],["enum","E",2,2,14,32,0,""],["constant","A",2,2,14,32,1,""],["variable","x",3,3,32,39,-1,""],["variable","y",5,5,41,48,-1,""]],"i":[]}
+rust/crates/parsers/testdata/targeted/cpp_enuminit	,"s":[["namespace","n",1,4,0,41,-1,""],["enum","E",2,2,14,32,0,""],["constant","A",2,2,14,32,1,""],["variable","x",3,3,32,39,0,""],["variable","y",5,5,41,48,-1,""]],"i":[]}
 rust/crates/parsers/testdata/targeted/cpp_final	,"s":[["class","final",1,3,0,26,-1,""],["field","a",2,2,14,23,0,""],["struct","final",4,4,26,50,-1,""],["class","C",8,11,97,154,-1,""],["method","f",9,9,107,127,3,"C"],["method","g",10,10,127,151,3,"C"]],"i":[]}
 rust/crates/refs/testdata/targeted/raw	,"s":[["variable","a",1,1,0,25,-1,""],["variable","b",2,2,25,44,-1,""]],"i":[]}
 scripts/eval/fixtures/cpp-ambiguous/src/Bar	,"s":[["function","run",2,2,19,54,-1,""]],"i":[["Bar.hpp",1]]}
@@ -83,14 +83,14 @@ scripts/eval/fixtures/cpp-template/src/main	,"s":[["function","main",4,12,42,284
 === repo .cs
 -- lines 2
 56
--- dump 10748
+-- dump 10779
 internal/codeindex/ondemand/testdata/crlf/sample	,"s":[["class","N",1,9,0,127,-1,""],["class","C",2,8,14,125,0,""],["method","F",5,7,62,119,1,"C"]],"i":[]}
 rust/crates/parsers/testdata/targeted/cs_attr_member	,"s":[["class","C",1,3,0,61,-1,""],["method","Foo",2,2,10,59,0,"C"]],"i":[]}
 rust/crates/parsers/testdata/targeted/cs_enum	,"s":[["class","E",1,1,0,23,-1,""],["constant","A",1,1,0,23,0,""],["constant","B",1,1,0,23,0,""],["class","F",2,2,23,57,-1,""],["class","K",3,3,57,76,-1,""]],"i":[]}
 rust/crates/parsers/testdata/targeted/cs_event	,"s":[["class","C",1,1,0,10,-1,""],["method","Bar",4,4,34,76,0,"C"]],"i":[]}
 rust/crates/parsers/testdata/targeted/cs_event_eof	,"s":[["class","C",1,1,0,19,-1,""]],"i":[]}
-rust/crates/parsers/testdata/targeted/cs_gobug_enum_lines	,"s":[["class","E",1,3,0,18,-1,""],["constant","A",2,2,9,14,0,""],["constant","B",3,3,14,18,0,""],["class","C",4,6,18,44,-1,""],["method","M",5,5,20,30,3,"C"]],"i":[]}
-rust/crates/parsers/testdata/targeted/cs_gobug_raw_interp	,"s":[["class","C",1,1,0,10,-1,""],["method","M",2,3,10,38,0,"C"]],"i":[]}
+rust/crates/parsers/testdata/targeted/cs_gobug_enum_lines	,"s":[["class","E",1,4,0,20,-1,""],["constant","A",2,2,9,14,0,""],["constant","B",3,3,14,18,0,""],["class","C",5,7,20,46,-1,""],["method","M",6,6,30,44,3,"C"]],"i":[]}
+rust/crates/parsers/testdata/targeted/cs_gobug_raw_interp	,"s":[["class","C",1,7,0,63,-1,""],["method","M",2,5,10,47,0,"C"],["method","N",6,6,47,61,0,"C"]],"i":[]}
 rust/crates/parsers/testdata/targeted/cs_using	,"s":[["class","N",8,8,128,155,-1,""],["class","C",8,8,128,155,0,""]],"i":[["System.Text",1],["System.Math",2],["Z",4],["using",5],["X.*",7]]}
 scripts/eval/fixtures/csharp-ambig/A	,"s":[["class","Demo",1,6,0,90,-1,""],["class","A",3,5,17,90,0,""],["method","Compute",4,4,41,88,1,"A"]],"i":[]}
 scripts/eval/fixtures/csharp-ambig/App	,"s":[["class","Demo",1,7,0,171,-1,""],["class","App",3,6,17,171,0,""],["method","Run",4,4,43,103,1,"App"],["method","Main",5,5,103,169,1,"App"]],"i":[]}
@@ -604,9 +604,9 @@ scripts/eval/fixtures/lua-varargs/app	,"s":[["function","sum",5,11,168,303,-1,""
 === repo .php
 -- lines 2
 51
--- dump 6537
-internal/codeindex/ondemand/testdata/crlf/sample	,"s":[["class","C",3,10,21,124,-1,""],["constant","S",4,4,31,52,0,""],["method","f",5,9,52,119,0,"C"],["function","g",11,11,124,130,-1,""]],"i":[]}
-rust/crates/parsers/testdata/targeted/php_gobug_const_lines	,"s":[["class","A",2,5,6,42,-1,""],["constant","B",3,3,16,30,0,""],["method","f",4,4,30,37,0,"A"],["function","g",9,9,76,78,-1,""]],"i":[]}
+-- dump 6540
+internal/codeindex/ondemand/testdata/crlf/sample	,"s":[["class","C",3,12,21,132,-1,""],["constant","S",4,4,31,52,0,""],["method","f",7,11,63,130,0,"C"],["function","g",13,13,132,148,-1,""]],"i":[]}
+rust/crates/parsers/testdata/targeted/php_gobug_const_lines	,"s":[["class","A",2,7,6,62,-1,""],["constant","B",3,3,16,30,0,""],["method","f",6,6,42,60,0,"A"],["function","g",11,11,80,96,-1,""]],"i":[]}
 rust/crates/parsers/testdata/targeted/php_hash	,"s":[["class","A",2,4,6,44,-1,""],["field","x",4,4,37,44,0,""],["function","g",5,6,44,65,-1,""]],"i":[["Foo\\Bar",7]]}
 rust/crates/parsers/testdata/targeted/php_heredoc	,"s":[["function","f",8,8,47,63,-1,""],["function","g",13,13,87,103,-1,""]],"i":[]}
 rust/crates/parsers/testdata/targeted/php_heredoc_cr	,"s":[["function","f",5,5,25,41,-1,""],["class","A",6,6,41,66,-1,""],["constant","B",6,6,41,66,1,""]],"i":[]}
@@ -976,22 +976,22 @@ rust/crates/parsers/testdata/targeted/importtab	,"s":[],"i":[["a.b",1],["c.d",2]
 === repo .swift
 -- lines 2
 57
--- dump 7087
+-- dump 7149
 internal/codeindex/ondemand/testdata/crlf/sample	,"s":[["class","S",1,6,0,80,-1,""],["field","s",2,2,11,27,0,""],["method","f",5,5,45,78,0,"S"],["function","g",7,7,80,92,-1,""]],"i":[]}
 rust/crates/parsers/testdata/targeted/swift_brace	,"s":[["class","T",1,1,0,19,-1,""],["field","z",1,1,0,19,0,""],["class","E",2,2,19,37,-1,""],["constant","a",2,2,19,37,2,""]],"i":[]}
 rust/crates/parsers/testdata/targeted/swift_case_eof	,"s":[["class","E",1,2,0,16,-1,""]],"i":[]}
-rust/crates/parsers/testdata/targeted/swift_enum	,"s":[["class","E",1,3,0,38,-1,""],["constant","a",3,3,22,38,0,""]],"i":[]}
-rust/crates/parsers/testdata/targeted/swift_enum_eof	,"s":[["class","E",1,2,0,22,-1,""],["constant","a",2,2,9,22,0,""]],"i":[]}
-rust/crates/parsers/testdata/targeted/swift_gobug_protocol	,"s":[["class","P",1,5,0,64,-1,""],["method","a",2,4,13,62,0,"P"]],"i":[]}
-rust/crates/parsers/testdata/targeted/swift_gobug_tuple_lines	,"s":[["class","S",1,4,0,50,-1,""],["field","a",2,2,11,21,0,""],["field","b",2,2,11,21,0,""],["method","f",3,3,21,36,0,"S"]],"i":[]}
-rust/crates/parsers/testdata/targeted/swift_props	,"s":[["class","S",1,11,0,311,-1,""],["field","a",2,2,11,35,0,""],["field","b",2,2,11,35,0,""],["field","c",3,3,35,88,0,""],["field","d",3,3,35,88,0,""],["field","e",3,3,35,88,0,""],["field","x",4,4,88,109,0,""],["field","m",5,5,109,181,0,""],["field","p",6,6,181,207,0,""],["field","q",6,6,181,207,0,""],["field","o",7,7,207,229,0,""],["field","s2",7,7,207,229,0,""],["field","r",8,8,229,254,0,""],["field","s",8,8,229,254,0,""],["field","t",9,9,254,282,0,""],["field","k",11,11,292,311,0,""]],"i":[]}
-rust/crates/parsers/testdata/targeted/swift_props_eof	,"s":[["class","S",1,2,0,20,-1,""],["field","a",2,2,11,20,0,""]],"i":[]}
+rust/crates/parsers/testdata/targeted/swift_enum	,"s":[["class","E",1,11,0,126,-1,""],["constant","a",3,3,22,38,0,""]],"i":[]}
+rust/crates/parsers/testdata/targeted/swift_enum_eof	,"s":[["class","E",1,3,0,22,-1,""],["constant","a",2,2,9,22,0,""]],"i":[]}
+rust/crates/parsers/testdata/targeted/swift_gobug_protocol	,"s":[["class","P",1,5,0,64,-1,""],["method","a",2,2,13,26,0,"P"],["method","b",3,3,26,39,0,"P"],["field","c",4,4,39,62,0,""]],"i":[]}
+rust/crates/parsers/testdata/targeted/swift_gobug_tuple_lines	,"s":[["class","S",1,5,0,52,-1,""],["field","a",2,2,11,21,0,""],["field","b",3,3,21,36,0,""],["method","f",4,4,36,50,0,"S"]],"i":[]}
+rust/crates/parsers/testdata/targeted/swift_props	,"s":[["class","S",1,13,0,313,-1,""],["field","a",2,2,11,35,0,""],["field","b",2,2,11,35,0,""],["field","c",3,3,35,88,0,""],["field","d",3,3,35,88,0,""],["field","e",3,3,35,88,0,""],["field","x",4,4,88,109,0,""],["field","m",5,5,109,181,0,""],["field","p",6,6,181,207,0,""],["field","q",6,6,181,207,0,""],["field","o",7,7,207,229,0,""],["field","s2",7,7,207,229,0,""],["field","r",8,8,229,254,0,""],["field","s",8,8,229,254,0,""],["field","t",9,9,254,282,0,""],["field","k",11,11,292,311,0,""]],"i":[]}
+rust/crates/parsers/testdata/targeted/swift_props_eof	,"s":[["class","S",1,3,0,20,-1,""],["field","a",2,2,11,20,0,""]],"i":[]}
 rust/crates/parsers/testdata/targeted/swift_props_eof2	,"s":[["class","S",1,2,0,16,-1,""]],"i":[]}
 scripts/eval/fixtures/swift-ambiguous/App	,"s":[["function","run",1,4,0,76,-1,""]],"i":[]}
 scripts/eval/fixtures/swift-ambiguous/Types	,"s":[["class","Foo",1,3,0,65,-1,""],["method","ping",2,2,20,63,0,"Foo"],["function","ping",5,5,66,106,-1,""]],"i":[]}
 scripts/eval/fixtures/swift-ambiguous/main	,"s":[],"i":[]}
 scripts/eval/fixtures/swift-assoctype/App	,"s":[["function","run",1,4,0,71,-1,""]],"i":[]}
-scripts/eval/fixtures/swift-assoctype/Container	,"s":[["class","Container",1,4,0,79,-1,""],["method","fetch",3,4,52,79,0,"Container"],["class","IntBox",6,8,80,161,-1,""],["method","fetch",7,7,114,159,2,"IntBox"]],"i":[]}
+scripts/eval/fixtures/swift-assoctype/Container	,"s":[["class","Container",1,4,0,79,-1,""],["method","fetch",3,3,52,77,0,"Container"],["class","IntBox",6,8,80,161,-1,""],["method","fetch",7,7,114,159,2,"IntBox"]],"i":[]}
 scripts/eval/fixtures/swift-assoctype/main	,"s":[],"i":[]}
 scripts/eval/fixtures/swift-async/App	,"s":[["function","run",1,3,0,62,-1,""]],"i":[]}
 scripts/eval/fixtures/swift-async/Lib	,"s":[["function","fetch",1,3,0,50,-1,""],["function","produce",5,8,51,133,-1,""]],"i":[]}
@@ -1012,7 +1012,7 @@ scripts/eval/fixtures/swift-generic/App	,"s":[["function","run",1,6,0,147,-1,""]
 scripts/eval/fixtures/swift-generic/Lib	,"s":[["function","identity",1,3,0,54,-1,""],["class","Pair",5,12,55,223,-1,""],["field","first",6,6,79,103,1,""],["field","second",7,7,103,128,1,""],["method","swap",9,11,129,221,1,"Pair"]],"i":[]}
 scripts/eval/fixtures/swift-generic/main	,"s":[],"i":[]}
 scripts/eval/fixtures/swift-hierarchy/App	,"s":[["function","run",1,5,0,123,-1,""]],"i":[]}
-scripts/eval/fixtures/swift-hierarchy/Greeter	,"s":[["class","IGreeter",1,3,0,56,-1,""],["method","greet",2,3,27,56,0,"IGreeter"],["class","Hi",5,7,57,137,-1,""],["method","greet",6,6,85,135,2,"Hi"],["class","Loud",9,11,138,224,-1,""],["method","greet",10,10,162,222,4,"Loud"]],"i":[]}
+scripts/eval/fixtures/swift-hierarchy/Greeter	,"s":[["class","IGreeter",1,3,0,56,-1,""],["method","greet",2,2,27,54,0,"IGreeter"],["class","Hi",5,7,57,137,-1,""],["method","greet",6,6,85,135,2,"Hi"],["class","Loud",9,11,138,224,-1,""],["method","greet",10,10,162,222,4,"Loud"]],"i":[]}
 scripts/eval/fixtures/swift-hierarchy/main	,"s":[],"i":[]}
 scripts/eval/fixtures/swift-method/App	,"s":[["function","run",1,5,0,102,-1,""]],"i":[]}
 scripts/eval/fixtures/swift-method/Counter	,"s":[["class","Counter",1,20,0,356,-1,""],["field","v",2,2,24,43,0,""],["field","defaultStep",3,3,43,86,0,""],["method","value",5,7,87,143,0,"Counter"],["field","doubled",9,9,144,174,0,""],["method","make",13,15,202,280,0,"Counter"],["method","bump",17,19,281,354,0,"Counter"]],"i":[]}
@@ -1023,7 +1023,7 @@ scripts/eval/fixtures/swift-multi/C	,"s":[["function","c1",1,1,0,60,-1,""]],"i":
 scripts/eval/fixtures/swift-multi/Lib	,"s":[["function","tag",1,3,0,56,-1,""]],"i":[]}
 scripts/eval/fixtures/swift-multi/main	,"s":[],"i":[]}
 scripts/eval/fixtures/swift-protocol/App	,"s":[["class","World",1,1,0,25,-1,""],["function","run",3,6,26,108,-1,""]],"i":[]}
-scripts/eval/fixtures/swift-protocol/Greeter	,"s":[["class","Greeter",1,3,0,55,-1,""],["method","greet",2,3,26,55,0,"Greeter"],["impl","Greeter",5,9,56,143,-1,""],["method","greet",6,8,76,141,2,"Greeter"]],"i":[]}
+scripts/eval/fixtures/swift-protocol/Greeter	,"s":[["class","Greeter",1,3,0,55,-1,""],["method","greet",2,2,26,53,0,"Greeter"],["impl","Greeter",5,9,56,143,-1,""],["method","greet",6,8,76,141,2,"Greeter"]],"i":[]}
 scripts/eval/fixtures/swift-protocol/main	,"s":[],"i":[]}
 scripts/eval/fixtures/swift-shadow/App	,"s":[["function","run",1,3,0,85,-1,""]],"i":[]}
 scripts/eval/fixtures/swift-shadow/Lib	,"s":[["function","helper",1,3,0,57,-1,""],["function","useLocal",5,8,58,131,-1,""],["function","useParam",10,12,132,199,-1,""]],"i":[]}

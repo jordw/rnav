@@ -435,6 +435,13 @@ fn lua_long_close(src: &[u8], i: usize, lvl: usize) -> (usize, bool) {
     scan_until(src, i + lvl + 2, &closer)
 }
 
+enum Tok {
+    None,
+    Advance(usize),
+    Template(usize),
+    PyFString { start: usize, quote: usize, delim: [u8; 3], delim_len: usize },
+}
+
 impl Classifier<'_> {
     fn add(&mut self, start: usize, end: usize, class: Class, open: bool) {
         let end = end.min(self.src.len());
@@ -443,40 +450,292 @@ impl Classifier<'_> {
         }
     }
 
-    /// code: scan code from i to EOF; with interp, the inside of a JS
-    /// template's ${…}: stop just past the '}' that closes it.
+    /// Iterative state machine for scanning code, JS/TS template literals
+    /// (`${…}`), and Python f-strings (`{…}` / `:spec`) with O(1) call stack.
     fn code(&mut self, mut i: usize, interp: bool) -> usize {
-        let n = self.src.len();
-        let mut depth = 0usize;
-        while i < n {
-            if !interp && i > self.last {
-                return n;
-            }
-            let b = self.src[i];
-            if b == b'\n' {
-                i += 1;
-                if !self.pending.is_empty() {
-                    i = self.heredoc_bodies(i);
-                }
-                continue;
-            }
-            if interp {
-                if b == b'{' {
-                    depth += 1;
-                } else if b == b'}' {
-                    if depth == 0 {
-                        return i + 1;
-                    }
-                    depth -= 1;
-                }
-            }
-            if let Some(j) = self.token(i) {
-                i = j;
-                continue;
-            }
-            i += 1;
+        enum Frame {
+            Code { interp: bool, depth: usize },
+            Template { seg: usize },
+            PyFString { seg: usize, delim: [u8; 3], delim_len: usize },
+            PyField { depth: isize },
+            PySpec { seg: usize },
         }
-        n
+
+        let n = self.src.len();
+        let mut stack = vec![Frame::Code { interp, depth: 0 }];
+
+        while let Some(top) = stack.last_mut() {
+            match top {
+                Frame::Code { interp, depth } => {
+                    let is_interp = *interp;
+                    let mut action: Option<Tok> = None;
+                    let mut closed = false;
+                    while i < n {
+                        if !is_interp && i > self.last {
+                            return n;
+                        }
+                        let b = self.src[i];
+                        if b == b'\n' {
+                            i += 1;
+                            if !self.pending.is_empty() {
+                                i = self.heredoc_bodies(i);
+                            }
+                            continue;
+                        }
+                        if is_interp {
+                            if b == b'{' {
+                                *depth += 1;
+                            } else if b == b'}' {
+                                if *depth == 0 {
+                                    i += 1;
+                                    closed = true;
+                                    break;
+                                }
+                                *depth -= 1;
+                            }
+                        }
+                        match self.token_step(i) {
+                            Tok::None => i += 1,
+                            Tok::Advance(j) => i = j,
+                            tok => {
+                                action = Some(tok);
+                                break;
+                            }
+                        }
+                    }
+                    if let Some(tok) = action {
+                        match tok {
+                            Tok::Template(start) => {
+                                stack.push(Frame::Template { seg: start });
+                                i = start + 1;
+                            }
+                            Tok::PyFString { start, quote, delim, delim_len } => {
+                                stack.push(Frame::PyFString { seg: start, delim, delim_len });
+                                i = quote + delim_len;
+                            }
+                            _ => unreachable!(),
+                        }
+                        continue;
+                    }
+                    stack.pop();
+                    if closed {
+                        if let Some(Frame::Template { seg }) = stack.last_mut() {
+                            if i >= n {
+                                // Matches recursive `if j >= n { return n; }`: unwind open templates.
+                                stack.pop();
+                                return n;
+                            }
+                            *seg = i - 1;
+                        }
+                    } else {
+                        // Hit EOF inside code or unclosed `${…}` interpolation: unwind.
+                        return n;
+                    }
+                }
+                Frame::Template { seg } => {
+                    let mut entered_interp = false;
+                    let mut finished = false;
+                    while i < n {
+                        let c = self.src[i];
+                        if c == b'\\' {
+                            i += 2;
+                            continue;
+                        } else if c == b'`' {
+                            self.add(*seg, i + 1, Class::String, false);
+                            i += 1;
+                            finished = true;
+                            break;
+                        } else if c == b'$' && i + 1 < n && self.src[i + 1] == b'{' {
+                            self.add(*seg, i + 2, Class::String, false);
+                            i += 2;
+                            entered_interp = true;
+                            break;
+                        }
+                        i += 1;
+                    }
+                    if entered_interp {
+                        stack.push(Frame::Code { interp: true, depth: 0 });
+                    } else if finished {
+                        stack.pop();
+                    } else {
+                        self.add(*seg, n, Class::String, true);
+                        i = n;
+                        stack.pop();
+                    }
+                }
+                Frame::PyFString { seg, delim, delim_len } => {
+                    let delim = *delim;
+                    let delim_len = *delim_len;
+                    let d = &delim[..delim_len];
+                    let mut entered_field = false;
+                    let mut finished = false;
+                    while i < n {
+                        let b = self.src[i];
+                        if b == b'\\' {
+                            if i + 1 < n && (self.src[i + 1] == b'{' || self.src[i + 1] == b'}') {
+                                i += 1;
+                            } else {
+                                i += 2;
+                            }
+                            continue;
+                        } else if hp(self.src, i, d) {
+                            let mut end = i + delim_len;
+                            while delim_len == 3 && end < n && self.src[end] == d[0] {
+                                end += 1;
+                            }
+                            self.add(*seg, end, Class::String, false);
+                            i = end;
+                            finished = true;
+                            break;
+                        } else if b == b'\n' && delim_len == 1 {
+                            self.add(*seg, i, Class::String, true);
+                            finished = true;
+                            break;
+                        } else if b == b'{' || b == b'}' {
+                            if i + 1 < n && self.src[i + 1] == b {
+                                i += 2;
+                                continue;
+                            }
+                            if b == b'{' {
+                                self.add(*seg, i + 1, Class::String, false);
+                                i += 1;
+                                entered_field = true;
+                                break;
+                            }
+                        }
+                        i += 1;
+                    }
+                    if entered_field {
+                        stack.push(Frame::PyField { depth: 0 });
+                    } else if finished {
+                        stack.pop();
+                    } else {
+                        self.add(*seg, n, Class::String, true);
+                        i = n;
+                        stack.pop();
+                    }
+                }
+                Frame::PyField { depth } => {
+                    let mut action: Option<Tok> = None;
+                    let mut enter_spec = false;
+                    let mut closed = false;
+                    while i < n {
+                        let b = self.src[i];
+                        if b == b'(' || b == b'[' || b == b'{' {
+                            *depth += 1;
+                        } else if b == b')' || b == b']' {
+                            *depth -= 1;
+                        } else if b == b'}' {
+                            if *depth == 0 {
+                                i += 1;
+                                closed = true;
+                                break;
+                            }
+                            *depth -= 1;
+                        } else if *depth == 0 && b == b':' {
+                            i += 1;
+                            enter_spec = true;
+                            break;
+                        } else if *depth == 0 && b == b'!' && !(i + 1 < n && self.src[i + 1] == b'=') {
+                            // !r / !s / !a
+                        } else {
+                            match self.token_step(i) {
+                                Tok::None => {}
+                                Tok::Advance(j) => {
+                                    i = j;
+                                    continue;
+                                }
+                                tok => {
+                                    action = Some(tok);
+                                    break;
+                                }
+                            }
+                        }
+                        i += 1;
+                    }
+                    if let Some(tok) = action {
+                        match tok {
+                            Tok::Template(start) => {
+                                stack.push(Frame::Template { seg: start });
+                                i = start + 1;
+                            }
+                            Tok::PyFString { start, quote, delim, delim_len } => {
+                                stack.push(Frame::PyFString { seg: start, delim, delim_len });
+                                i = quote + delim_len;
+                            }
+                            _ => unreachable!(),
+                        }
+                        continue;
+                    }
+                    if enter_spec {
+                        *top = Frame::PySpec { seg: i };
+                        continue;
+                    }
+                    stack.pop();
+                    if closed {
+                        match stack.last_mut() {
+                            Some(Frame::PyFString { seg, .. }) => *seg = i - 1,
+                            Some(Frame::PySpec { seg }) => *seg = i,
+                            _ => {}
+                        }
+                    } else {
+                        // Unclosed f-string field: unwind enclosing f-string/spec frames without emitting extra ranges.
+                        i = n;
+                        while matches!(
+                            stack.last(),
+                            Some(Frame::PyFString { .. } | Frame::PySpec { .. } | Frame::PyField { .. })
+                        ) {
+                            stack.pop();
+                        }
+                    }
+                }
+                Frame::PySpec { seg } => {
+                    let mut entered_field = false;
+                    let mut closed = false;
+                    while i < n {
+                        match self.src[i] {
+                            b'}' => {
+                                self.add(*seg, i, Class::String, false);
+                                i += 1;
+                                closed = true;
+                                break;
+                            }
+                            b'{' => {
+                                self.add(*seg, i, Class::String, false);
+                                i += 1;
+                                entered_field = true;
+                                break;
+                            }
+                            _ => i += 1,
+                        }
+                    }
+                    if entered_field {
+                        stack.push(Frame::PyField { depth: 0 });
+                    } else {
+                        if !closed {
+                            self.add(*seg, n, Class::String, true);
+                            i = n;
+                        }
+                        stack.pop();
+                        if closed {
+                            match stack.last_mut() {
+                                Some(Frame::PyFString { seg, .. }) => *seg = i - 1,
+                                Some(Frame::PySpec { seg }) => *seg = i,
+                                _ => {}
+                            }
+                        } else {
+                            while matches!(
+                                stack.last(),
+                                Some(Frame::PyFString { .. } | Frame::PySpec { .. } | Frame::PyField { .. })
+                            ) {
+                                stack.pop();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        i
     }
 
     fn prev_ident(&self, i: usize) -> bool {
@@ -487,8 +746,10 @@ impl Classifier<'_> {
         i == 0 || self.src[i - 1] == b'\n'
     }
 
-    /// token: a comment or string starting at i, recorded; the index past it.
-    fn token(&mut self, i: usize) -> Option<usize> {
+    /// token_step: a comment or string starting at i, either consumed directly
+    /// (`Tok::Advance`) or pushing an interpolated string frame (`Tok::Template`
+    /// / `Tok::PyFString`).
+    fn token_step(&mut self, i: usize) -> Tok {
         let src = self.src;
         let n = src.len();
         let lg = self.lg;
@@ -504,17 +765,17 @@ impl Classifier<'_> {
                 }
             }
             self.add(i, end, Class::Comment, !closed);
-            return Some(end);
+            return Tok::Advance(end);
         }
         if lg.zig {
             if b == b'\\' && i + 1 < n && src[i + 1] == b'\\' {
                 let end = line_end(src, i);
                 self.add(i, end, Class::String, false);
-                return Some(end);
+                return Tok::Advance(end);
             }
             if b == b'@' && i + 1 < n && src[i + 1] == b'"' {
                 let (end, _) = self.scan_escaped(i + 2, b'"', false);
-                return Some(end);
+                return Tok::Advance(end);
             }
         }
         if lg.lua_long && b == b'-' && hp(src, i, b"--") {
@@ -522,30 +783,30 @@ impl Classifier<'_> {
             if ok {
                 let (end, closed) = lua_long_close(src, i + 2, lvl);
                 self.add(i, end, Class::Comment, !closed);
-                return Some(end);
+                return Tok::Advance(end);
             }
         }
         for m in lg.line {
             if hp(src, i, m) {
                 let end = line_end(src, i);
                 self.add(i, end, Class::Comment, false);
-                return Some(end);
+                return Tok::Advance(end);
             }
         }
         if b == b'#' && self.hash_comment(i) {
             let end = line_end(src, i);
             self.add(i, end, Class::Comment, false);
-            return Some(end);
+            return Tok::Advance(end);
         }
         if lg.block && b == b'/' && i + 1 < n && src[i + 1] == b'*' {
             let (end, closed) = self.block_comment(i);
             self.add(i, end, Class::Comment, !closed);
-            return Some(end);
+            return Tok::Advance(end);
         }
         if lg.regex && b == b'/' {
             if let Some(end) = self.regex_literal(i) {
                 self.add(i, end, Class::String, false);
-                return Some(end);
+                return Tok::Advance(end);
             }
         }
         if lg.lua_long && b == b'[' {
@@ -553,48 +814,49 @@ impl Classifier<'_> {
             if ok {
                 let (end, closed) = lua_long_close(src, i, lvl);
                 self.add(i, end, Class::String, !closed);
-                return Some(end);
+                return Tok::Advance(end);
             }
         }
-        if let Some(j) = self.prefixed(i) {
-            return Some(j);
+        let pref = self.prefixed(i);
+        if !matches!(pref, Tok::None) {
+            return pref;
         }
         if lg.heredoc != Heredoc::None && b == b'<' {
             if let Some(j) = self.heredoc_start(i) {
-                return Some(j);
+                return Tok::Advance(j);
             }
         }
         match b {
             b'"' => {
                 if lg.yaml && !self.yaml_value_start(i) {
-                    return None;
+                    return Tok::None;
                 }
                 if lg.csharp && hp(src, i, b"\"\"\"") {
-                    return Some(self.cs_raw(i, i));
+                    return Tok::Advance(self.cs_raw(i, i));
                 }
                 if lg.triple && hp(src, i, b"\"\"\"") {
-                    return Some(self.triple_quoted(i, i, b"\"\"\"", lg.triple_esc));
+                    return Tok::Advance(self.triple_quoted(i, i, b"\"\"\"", lg.triple_esc));
                 }
                 let (end, closed) = self.scan_escaped(i + 1, b'"', lg.multiline);
                 self.add(i, end, Class::String, !closed);
-                Some(end)
+                Tok::Advance(end)
             }
-            b'\'' => self.single_quote(i),
+            b'\'' => self.single_quote(i).map_or(Tok::None, Tok::Advance),
             b'`' => match lg.bt {
                 Bt::Raw => {
                     let (end, closed) = scan_until(src, i + 1, b"`");
                     self.add(i, end, Class::String, !closed);
-                    Some(end)
+                    Tok::Advance(end)
                 }
-                Bt::Template => Some(self.template(i)),
+                Bt::Template => Tok::Template(i),
                 Bt::String => {
                     let (end, closed) = self.scan_escaped(i + 1, b'`', true);
                     self.add(i, end, Class::String, !closed);
-                    Some(end)
+                    Tok::Advance(end)
                 }
-                Bt::None => None,
+                Bt::None => Tok::None,
             },
-            _ => None,
+            _ => Tok::None,
         }
     }
 
@@ -677,12 +939,12 @@ impl Classifier<'_> {
         j < i && self.src[j].is_ascii_digit()
     }
 
-    fn prefixed(&mut self, i: usize) -> Option<usize> {
+    fn prefixed(&mut self, i: usize) -> Tok {
         let src = self.src;
         let n = src.len();
         let lg = self.lg;
         if self.prev_ident(i) {
-            return None;
+            return Tok::None;
         }
         let b = src[i];
         if lg.python && b"rRbBfFuUtT".contains(&b) {
@@ -693,16 +955,16 @@ impl Classifier<'_> {
             if j < n && (src[j] == b'"' || src[j] == b'\'') {
                 let q = src[j];
                 let triple = [q, q, q];
-                let delim: &[u8] = if hp(src, j, &triple) { &triple } else { &triple[..1] };
+                let delim_len = if hp(src, j, &triple) { 3 } else { 1 };
                 if src[i..j].iter().any(|c| b"fFtT".contains(c)) {
-                    return Some(self.py_fstring(i, j, delim));
+                    return Tok::PyFString { start: i, quote: j, delim: triple, delim_len };
                 }
-                if delim.len() == 3 {
-                    return Some(self.triple_quoted(i, j, delim, true));
+                if delim_len == 3 {
+                    return Tok::Advance(self.triple_quoted(i, j, &triple, true));
                 }
                 let (end, closed) = self.scan_escaped(j + 1, q, false);
                 self.add(i, end, Class::String, !closed);
-                return Some(end);
+                return Tok::Advance(end);
             }
         }
         if lg.rust_raw && (b == b'r' || b == b'b' || b == b'c') {
@@ -720,7 +982,7 @@ impl Classifier<'_> {
                     closer.extend(std::iter::repeat_n(b'#', k - j - 1));
                     let (end, closed) = scan_until(src, k + 1, &closer);
                     self.add(i, end, Class::String, !closed);
-                    return Some(end);
+                    return Tok::Advance(end);
                 }
             }
         }
@@ -743,7 +1005,7 @@ impl Classifier<'_> {
                     closer.push(b'"');
                     let (end, closed) = scan_until(src, k + 1, &closer);
                     self.add(i, end, Class::String, !closed);
-                    return Some(end);
+                    return Tok::Advance(end);
                 }
             }
         }
@@ -758,14 +1020,14 @@ impl Classifier<'_> {
                 if verbatim {
                     let (end, closed) = self.cs_verbatim(j + 1);
                     self.add(i, end, Class::String, !closed);
-                    return Some(end);
+                    return Tok::Advance(end);
                 }
                 if hp(src, j, b"\"\"\"") {
-                    return Some(self.cs_raw(i, j));
+                    return Tok::Advance(self.cs_raw(i, j));
                 }
                 let (end, closed) = self.scan_escaped(j + 1, b'"', false);
                 self.add(i, end, Class::String, !closed);
-                return Some(end);
+                return Tok::Advance(end);
             }
         }
         if lg.swift_raw && b == b'#' {
@@ -783,10 +1045,10 @@ impl Classifier<'_> {
                 closer.extend(std::iter::repeat_n(b'#', hashes));
                 let (end, closed) = scan_until(src, k + 1, &closer);
                 self.add(i, end, Class::String, !closed);
-                return Some(end);
+                return Tok::Advance(end);
             }
         }
-        None
+        Tok::None
     }
 
     fn regex_literal(&self, i: usize) -> Option<usize> {
@@ -918,106 +1180,6 @@ impl Classifier<'_> {
         n
     }
 
-    fn py_fstring(&mut self, start: usize, quote: usize, delim: &[u8]) -> usize {
-        let src = self.src;
-        let n = src.len();
-        let mut seg = start;
-        let mut j = quote + delim.len();
-        while j < n {
-            let b = src[j];
-            if b == b'\\' {
-                if j + 1 < n && (src[j + 1] == b'{' || src[j + 1] == b'}') {
-                    j += 1;
-                } else {
-                    j += 2;
-                }
-                continue;
-            } else if hp(src, j, delim) {
-                let mut end = j + delim.len();
-                while delim.len() == 3 && end < n && src[end] == delim[0] {
-                    end += 1;
-                }
-                self.add(seg, end, Class::String, false);
-                return end;
-            } else if b == b'\n' && delim.len() == 1 {
-                self.add(seg, j, Class::String, true);
-                return j;
-            } else if b == b'{' || b == b'}' {
-                if j + 1 < n && src[j + 1] == b {
-                    j += 2;
-                    continue;
-                }
-                if b == b'{' {
-                    self.add(seg, j + 1, Class::String, false);
-                    let (end, closed) = self.py_field(j + 1);
-                    if !closed {
-                        return end;
-                    }
-                    j = end;
-                    seg = end - 1;
-                    continue;
-                }
-            }
-            j += 1;
-        }
-        self.add(seg, n, Class::String, true);
-        n
-    }
-
-    fn py_field(&mut self, mut i: usize) -> (usize, bool) {
-        let n = self.src.len();
-        let mut depth: isize = 0;
-        while i < n {
-            let b = self.src[i];
-            if b == b'(' || b == b'[' || b == b'{' {
-                depth += 1;
-            } else if b == b')' || b == b']' {
-                depth -= 1;
-            } else if b == b'}' {
-                if depth == 0 {
-                    return (i + 1, true);
-                }
-                depth -= 1;
-            } else if depth == 0 && b == b':' {
-                return self.py_spec(i + 1);
-            } else if depth == 0 && b == b'!' && !(i + 1 < n && self.src[i + 1] == b'=') {
-                // !r / !s / !a
-            } else if let Some(j) = self.token(i) {
-                i = j;
-                continue;
-            }
-            i += 1;
-        }
-        (n, false)
-    }
-
-    fn py_spec(&mut self, mut i: usize) -> (usize, bool) {
-        let n = self.src.len();
-        let mut seg = i;
-        while i < n {
-            match self.src[i] {
-                b'}' => {
-                    self.add(seg, i, Class::String, false);
-                    return (i + 1, true);
-                }
-                b'{' => {
-                    self.add(seg, i, Class::String, false);
-                    let (end, closed) = self.py_field(i + 1);
-                    if !closed {
-                        return (n, false);
-                    }
-                    i = end;
-                    seg = end;
-                    continue;
-                }
-                _ => {}
-            }
-            i += 1;
-        }
-        self.add(seg, n, Class::String, true);
-        (n, false)
-    }
-
     fn cs_verbatim(&self, mut j: usize) -> (usize, bool) {
         let src = self.src;
         let n = src.len();
@@ -1045,33 +1207,6 @@ impl Classifier<'_> {
         let (end, closed) = scan_until(src, k, &closer);
         self.add(start, end, Class::String, !closed);
         end
-    }
-
-    fn template(&mut self, i: usize) -> usize {
-        let n = self.src.len();
-        let mut seg = i;
-        let mut j = i + 1;
-        while j < n {
-            let c = self.src[j];
-            if c == b'\\' {
-                j += 2;
-                continue;
-            } else if c == b'`' {
-                self.add(seg, j + 1, Class::String, false);
-                return j + 1;
-            } else if c == b'$' && j + 1 < n && self.src[j + 1] == b'{' {
-                self.add(seg, j + 2, Class::String, false);
-                j = self.code(j + 2, true);
-                if j >= n {
-                    return n;
-                }
-                seg = j - 1;
-                continue;
-            }
-            j += 1;
-        }
-        self.add(seg, n, Class::String, true);
-        n
     }
 
     fn block_comment(&self, i: usize) -> (usize, bool) {

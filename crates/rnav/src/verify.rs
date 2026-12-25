@@ -72,7 +72,7 @@ pub fn take_verify<T: AsRef<[u8]> + Clone>(args: &[T], o: &mut Out) -> Result<(V
     Ok((rest, mode))
 }
 
-/// os.Stat(p) succeeded.
+/// Whether `stat(p)` succeeds.
 fn exists(p: &str) -> bool {
     fs::metadata(bstr::os(p)).is_ok()
 }
@@ -86,8 +86,7 @@ pub fn rel_path(path: &str, root: &str) -> String {
     OS.rpath_rel(root, path).unwrap_or_else(|| path.to_string())
 }
 
-/// The configured check as (argv, label): .rnav/verify, else
-/// $RNAV_VERIFY_CMD, else `go vet ./...` in a Go module.
+/// The configured check as (argv, label): .rnav/verify, else $RNAV_VERIFY_CMD.
 fn verify_command(root: &str) -> Option<(Vec<String>, String)> {
     let hook = OS.join(&[root, ".rnav", "verify"]);
     if is_file(&hook) {
@@ -99,9 +98,6 @@ fn verify_command(root: &str) -> Option<(Vec<String>, String)> {
         // Never echo arbitrary command strings, which may contain credentials.
         let label = if cmd == "git diff --check" { "git diff --check" } else { "$RNAV_VERIFY_CMD" };
         return Some((vec!["sh".into(), "-c".into(), cmd], label.into()));
-    }
-    if exists(&OS.join(&[root, "go.mod"])) {
-        return Some((vec!["go".into(), "vet".into(), "./...".into()], "go vet ./...".into()));
     }
     None
 }
@@ -279,20 +275,12 @@ pub fn run_verify(root: &str, mode: Mode, changed: &[String], o: &mut Out) -> Re
             return Err(Exit(1));
         }
     };
-    let mut steps = vec![first];
+    let steps = vec![first];
     let mut env = vec![("RNAV_CHANGED_FILES".to_string(), rel.join(" "))];
     if mode == Mode::Related {
         let tests = related_tests(root, &rel);
         env.push(("RNAV_RELATED_TESTS".to_string(), tests.join(" ")));
-        if label == "go vet ./..." {
-            let pkgs = go_packages(&rel);
-            if !pkgs.is_empty() {
-                let mut a = vec!["go".to_string(), "test".to_string()];
-                a.extend(pkgs.iter().cloned());
-                steps.push(Step::Argv(a));
-                label = format!("go vet ./... && go test {}", pkgs.join(" "));
-            }
-        } else if !tests.is_empty() {
+        if !tests.is_empty() {
             label = format!("{label} (related: {})", tests.join(" "));
         } else {
             label += " (related: no tests mapped from the changed files — full check)";
@@ -368,6 +356,8 @@ fn detect_verify(root: &str) -> Option<Detected> {
         }
     } else if has("Cargo.toml") {
         return d("cargo check --all-targets", "Cargo.toml");
+    } else if has("go.mod") {
+        return d("go vet ./...", "go.mod");
     } else if has("Package.swift") {
         return d("swift build", "Package.swift");
     } else if has("pyproject.toml") || has("pytest.ini") || has("setup.cfg") || has("tox.ini") {
@@ -404,16 +394,17 @@ fn compose_service(root: &str) -> String {
     String::new()
 }
 
-/// package.json's scripts.test as json.Unmarshal reads it
-/// into struct{ Scripts map[string]string }.
+/// package.json's `scripts.test` value.
 fn npm_test_script(root: &str) -> String {
     let Some(data) = read(&OS.join(&[root, "package.json"])) else { return String::new() };
-    let Some(s) = gojson::scripts_test(&data) else { return String::new() };
-    let s = bstr::enc(&s);
+    let Ok(val) = serde_json::from_slice::<serde_json::Value>(&data) else { return String::new() };
+    let Some(s) = val.get("scripts").and_then(|s| s.get("test")).and_then(|t| t.as_str()) else {
+        return String::new();
+    };
     if s.contains("no test specified") {
         return String::new();
     }
-    s
+    s.to_string()
 }
 
 fn make_has_target(root: &str, target: &str) -> bool {
@@ -478,6 +469,9 @@ fn related_tests(root: &str, changed: &[String]) -> Vec<String> {
                     add(format!("spec/controllers/{rest}_controller_spec.rb"));
                 }
             }
+            ".go" => {
+                add(format!("{dir}/{stem}_test.go"));
+            }
             ".py" => {
                 add(format!("{dir}/test_{base}"));
                 add(format!("{dir}/{stem}_test.py"));
@@ -524,30 +518,6 @@ fn slash_parent(p: &str) -> String {
 /// Last element of a slash path.
 fn slash_base(p: &str) -> String {
     p.rsplit('/').next().unwrap_or(p).to_string()
-}
-
-/// The Go packages (`./dir`) of the changed .go files, sorted.
-fn go_packages(changed: &[String]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for f in changed {
-        if !f.ends_with(".go") {
-            continue;
-        }
-        let slash = OS.to_slash(f);
-        let d = match slash.rfind('/') {
-            Some(i) => crate::pathrules::clean(&slash[..i]).replace('\\', "/"),
-            None => ".".to_string(),
-        };
-        let mut p = format!("./{d}");
-        if p == "./." {
-            p = ".".into();
-        }
-        if !out.contains(&p) {
-            out.push(p);
-        }
-    }
-    out.sort_by(|a, b| bstr::cmp(a, b));
-    out
 }
 
 // --------------------------------------------------------------- effects
@@ -768,8 +738,7 @@ struct Regexes {
     py_node: regex::bytes::Regex,
 }
 
-/// The failure patterns in Go's RE2 meaning: ASCII \w and \d ((?-u)), and
-/// \s spelled out as Go's [\t\n\f\r ] (Rust's adds \v).
+/// Failure-location patterns with ASCII `\w`/`\d` (`(?-u)`) and explicit horizontal/vertical space.
 fn regexes() -> Regexes {
     let c = |p: &str| regex::bytes::Regex::new(p).unwrap();
     Regexes {
@@ -953,14 +922,7 @@ fn enclosing_symbol(abs: &str, line: i64) -> Option<Vec<u8>> {
     fs::metadata(bstr::os(abs)).ok()?;
     parsers::types::lang_for_path(abs)?;
     let src = crate::fsx::read(bstr::os(abs)).ok()?;
-    let abs_s = abs.to_string();
-    // Parsers recurse: run on a big stack.
-    let syms = std::thread::Builder::new()
-        .stack_size(crate::extract::PATCH_STACK)
-        .spawn(move || crate::extract::parse_symbols(&abs_s, &src))
-        .ok()?
-        .join()
-        .ok()?;
+    let syms = crate::extract::parse_symbols(abs, &src);
     let mut best: Option<&parsers::SymbolInfo> = None;
     for s in &syms {
         if (s.start_line as i64) <= line && line <= s.end_line as i64 {
@@ -973,7 +935,7 @@ fn enclosing_symbol(abs: &str, line: i64) -> Option<Vec<u8>> {
     best.map(|s| s.name.clone())
 }
 
-/// Line `n` of the file, trimmed (strings.TrimSpace).
+/// Line `n` of the file, trimmed of whitespace.
 fn read_line(abs: &str, n: i64) -> Vec<u8> {
     let Ok(data) = crate::fsx::read(bstr::os(abs)) else { return Vec::new() };
     let lines: Vec<&[u8]> = data.split(|&c| c == b'\n').collect();
@@ -1278,305 +1240,6 @@ pub fn atomic_write(path: &str, body: &[u8]) -> Result<(), String> {
 
 // ------------------------------------------------------------------ json
 
-/// Just enough of encoding/json to read package.json as Go's
-/// json.Unmarshal(data, &struct{ Scripts map[string]string }) does: the
-/// whole input validated first (a syntax error fails it), "scripts" matched
-/// case-insensitively (ſ folds to s), a later duplicate merging into the
-/// map, null resetting it, a value of the wrong type failing the whole call.
-mod gojson {
-    enum V {
-        Null,
-        Str(Vec<u8>),
-        Obj(Vec<(Vec<u8>, V)>),
-        Other,
-    }
-
-    struct P<'a> {
-        b: &'a [u8],
-        i: usize,
-        depth: usize,
-    }
-
-    impl P<'_> {
-        fn ws(&mut self) {
-            while self.i < self.b.len() && matches!(self.b[self.i], b' ' | b'\t' | b'\n' | b'\r') {
-                self.i += 1;
-            }
-        }
-        fn lit(&mut self, s: &[u8]) -> Option<()> {
-            if self.b[self.i..].starts_with(s) {
-                self.i += s.len();
-                Some(())
-            } else {
-                None
-            }
-        }
-        fn value(&mut self) -> Option<V> {
-            self.ws();
-            let c = *self.b.get(self.i)?;
-            match c {
-                b'{' => {
-                    self.depth += 1;
-                    if self.depth > 10000 {
-                        return None;
-                    }
-                    self.i += 1;
-                    let mut kv = Vec::new();
-                    self.ws();
-                    if self.b.get(self.i) == Some(&b'}') {
-                        self.i += 1;
-                        self.depth -= 1;
-                        return Some(V::Obj(kv));
-                    }
-                    loop {
-                        self.ws();
-                        if self.b.get(self.i) != Some(&b'"') {
-                            return None;
-                        }
-                        let k = self.string()?;
-                        self.ws();
-                        if self.b.get(self.i) != Some(&b':') {
-                            return None;
-                        }
-                        self.i += 1;
-                        let v = self.value()?;
-                        kv.push((k, v));
-                        self.ws();
-                        match self.b.get(self.i)? {
-                            b',' => self.i += 1,
-                            b'}' => {
-                                self.i += 1;
-                                self.depth -= 1;
-                                return Some(V::Obj(kv));
-                            }
-                            _ => return None,
-                        }
-                    }
-                }
-                b'[' => {
-                    self.depth += 1;
-                    if self.depth > 10000 {
-                        return None;
-                    }
-                    self.i += 1;
-                    self.ws();
-                    if self.b.get(self.i) == Some(&b']') {
-                        self.i += 1;
-                        self.depth -= 1;
-                        return Some(V::Other);
-                    }
-                    loop {
-                        self.value()?;
-                        self.ws();
-                        match self.b.get(self.i)? {
-                            b',' => self.i += 1,
-                            b']' => {
-                                self.i += 1;
-                                self.depth -= 1;
-                                return Some(V::Other);
-                            }
-                            _ => return None,
-                        }
-                    }
-                }
-                b'"' => Some(V::Str(self.string()?)),
-                b't' => self.lit(b"true").map(|_| V::Other),
-                b'f' => self.lit(b"false").map(|_| V::Other),
-                b'n' => self.lit(b"null").map(|_| V::Null),
-                b'-' | b'0'..=b'9' => self.number().map(|_| V::Other),
-                _ => None,
-            }
-        }
-        fn number(&mut self) -> Option<()> {
-            let b = self.b;
-            if b.get(self.i) == Some(&b'-') {
-                self.i += 1;
-            }
-            match b.get(self.i)? {
-                b'0' => self.i += 1,
-                b'1'..=b'9' => {
-                    while b.get(self.i).is_some_and(u8::is_ascii_digit) {
-                        self.i += 1;
-                    }
-                }
-                _ => return None,
-            }
-            if b.get(self.i) == Some(&b'.') {
-                self.i += 1;
-                if !b.get(self.i).is_some_and(u8::is_ascii_digit) {
-                    return None;
-                }
-                while b.get(self.i).is_some_and(u8::is_ascii_digit) {
-                    self.i += 1;
-                }
-            }
-            if matches!(b.get(self.i), Some(b'e' | b'E')) {
-                self.i += 1;
-                if matches!(b.get(self.i), Some(b'+' | b'-')) {
-                    self.i += 1;
-                }
-                if !b.get(self.i).is_some_and(u8::is_ascii_digit) {
-                    return None;
-                }
-                while b.get(self.i).is_some_and(u8::is_ascii_digit) {
-                    self.i += 1;
-                }
-            }
-            Some(())
-        }
-        fn hex4(&mut self) -> Option<u32> {
-            let h = self.b.get(self.i..self.i + 4)?;
-            let s = std::str::from_utf8(h).ok()?;
-            if !s.bytes().all(|c| c.is_ascii_hexdigit()) {
-                return None;
-            }
-            self.i += 4;
-            u32::from_str_radix(s, 16).ok()
-        }
-        /// A string literal, unquoted as Go's unquote does (invalid UTF-8 and
-        /// lone surrogates become U+FFFD).
-        fn string(&mut self) -> Option<Vec<u8>> {
-            self.i += 1;
-            let mut out = Vec::new();
-            let mut buf = [0u8; 4];
-            loop {
-                let c = *self.b.get(self.i)?;
-                match c {
-                    b'"' => {
-                        self.i += 1;
-                        return Some(out);
-                    }
-                    0..=0x1f => return None,
-                    b'\\' => {
-                        self.i += 1;
-                        let e = *self.b.get(self.i)?;
-                        self.i += 1;
-                        match e {
-                            b'"' | b'\\' | b'/' => out.push(e),
-                            b'b' => out.push(8),
-                            b'f' => out.push(12),
-                            b'n' => out.push(b'\n'),
-                            b'r' => out.push(b'\r'),
-                            b't' => out.push(b'\t'),
-                            b'u' => {
-                                let mut r = self.hex4()?;
-                                if (0xD800..0xDC00).contains(&r) {
-                                    // a pair only if a \uDC00-\uDFFF follows
-                                    let save = self.i;
-                                    if self.b.get(self.i..self.i + 2) == Some(b"\\u") {
-                                        self.i += 2;
-                                        match self.hex4() {
-                                            Some(r2) if (0xDC00..0xE000).contains(&r2) => {
-                                                r = 0x10000 + ((r - 0xD800) << 10) + (r2 - 0xDC00);
-                                            }
-                                            Some(_) => {
-                                                self.i = save;
-                                                r = 0xFFFD;
-                                            }
-                                            None => return None,
-                                        }
-                                    } else {
-                                        r = 0xFFFD;
-                                    }
-                                } else if (0xDC00..0xE000).contains(&r) {
-                                    r = 0xFFFD;
-                                }
-                                let ch = char::from_u32(r).unwrap_or('\u{FFFD}');
-                                out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
-                            }
-                            _ => return None,
-                        }
-                    }
-                    0x80.. => {
-                        let (r, w) = crate::textutil::decode_rune(&self.b[self.i..]);
-                        match r {
-                            Some(_) => out.extend_from_slice(&self.b[self.i..self.i + w]),
-                            None => out.extend_from_slice("\u{FFFD}".as_bytes()),
-                        }
-                        self.i += w;
-                    }
-                    _ => {
-                        out.push(c);
-                        self.i += 1;
-                    }
-                }
-            }
-        }
-    }
-
-    fn is_scripts(k: &[u8]) -> bool {
-        // bytes.EqualFold(k, "scripts"): ASCII folding plus ſ (U+017F) ~ s.
-        let s = String::from_utf8_lossy(k);
-        let mut it = s.chars().map(|c| if c == '\u{17F}' { 's' } else { c.to_ascii_lowercase() });
-        "scripts".chars().all(|w| it.next() == Some(w)) && it.next().is_none()
-    }
-
-    /// scripts["test"], or None when Unmarshal would fail.
-    pub fn scripts_test(data: &[u8]) -> Option<Vec<u8>> {
-        let mut p = P { b: data, i: 0, depth: 0 };
-        let v = p.value()?;
-        p.ws();
-        if p.i != data.len() {
-            return None;
-        }
-        let kv = match v {
-            V::Obj(kv) => kv,
-            V::Null => return Some(Vec::new()),
-            _ => return None,
-        };
-        let mut map: Option<Vec<(Vec<u8>, Vec<u8>)>> = None;
-        let mut failed = false;
-        for (k, v) in kv {
-            if !is_scripts(&k) {
-                continue;
-            }
-            match v {
-                V::Null => map = None,
-                V::Obj(entries) => {
-                    let m = map.get_or_insert_with(Vec::new);
-                    for (k2, v2) in entries {
-                        let val = match v2 {
-                            V::Str(s) => s,
-                            V::Null => Vec::new(),
-                            _ => {
-                                failed = true;
-                                continue;
-                            }
-                        };
-                        match m.iter_mut().find(|(k, _)| *k == k2) {
-                            Some(e) => e.1 = val,
-                            None => m.push((k2, val)),
-                        }
-                    }
-                }
-                _ => failed = true,
-            }
-        }
-        if failed {
-            return None;
-        }
-        Some(map.and_then(|m| m.into_iter().find(|(k, _)| k == b"test").map(|(_, v)| v)).unwrap_or_default())
-    }
-
-    #[cfg(test)]
-    mod tests {
-        use super::scripts_test as t;
-        #[test]
-        fn package_json() {
-            assert_eq!(t(br#"{"scripts":{"test":"jest"}}"#).unwrap(), b"jest");
-            assert_eq!(t(br#" {"Scripts":{"test":"a"},"SCRIPTS":{"build":"b"}} "#).unwrap(), b"a");
-            assert_eq!(t(br#"{"scripts":{"test":"a"},"scripts":null}"#).unwrap(), b"");
-            assert!(t(br#"{"scripts":{"test":5}}"#).is_none());
-            assert!(t(br#"{"scripts":{"test":"a",}}"#).is_none());
-            assert!(t(br#"[1]"#).is_none());
-            assert_eq!(t(b"null").unwrap(), b"");
-            assert_eq!(t("{\"\u{17F}cripts\":{\"test\":\"x\\u00e9\"}}".as_bytes()).unwrap(), "x\u{e9}".as_bytes());
-            assert!(t(br#"{"a":01}"#).is_none());
-            assert_eq!(t(br#"{"a":[1,2.5e3,{"b":true}],"scripts":{"test":"\ud800"}}"#).unwrap(), "\u{FFFD}".as_bytes());
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1681,7 +1344,6 @@ mod tests {
 
     #[test]
     fn related_and_packages() {
-        assert_eq!(go_packages(&["a.go".into(), "x/b.go".into(), "x/c.go".into(), "r.rb".into()]), vec![".", "./x"]);
         assert!(is_test_file("a/b_test.go") && is_test_file("x.spec.ts") && !is_test_file("a.go"));
         assert_eq!(slash_ext("a.b/c"), "");
         assert_eq!(slash_ext("a/c.tar.gz"), ".gz");
@@ -1693,7 +1355,7 @@ mod tests {
     /// parent is created, nothing but the target is left beside it, a name
     /// with spaces works, and concurrent writers never interleave.
     #[test]
-    fn atomic_write_like_go() {
+    fn atomic_write_cases() {
         let dir = std::env::temp_dir().join(format!("rnav-atomic-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();

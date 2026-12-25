@@ -23,6 +23,7 @@ pub struct Out {
     pub stderr: Vec<u8>,
 }
 
+#[derive(Debug)]
 pub struct Exit(pub i32);
 
 /// `msg` is built from `bstr`-encoded paths and plain text: its raw bytes go
@@ -1168,8 +1169,8 @@ fn io_errno(e: &std::io::Error) -> String {
 
 /// `__refresh-index`: build or refresh the index
 /// of the repo around the cwd, exactly as `files` does before it searches,
-/// printing nothing. Exit 0 when it wrote (or nothing needed writing), 3
-/// when the write could not start (index::WriteBlocked), 1 when the cwd is gone.
+/// printing nothing. Exit 0 when it wrote (or nothing needed writing), 1 when
+/// the cwd is gone.
 pub fn ensure_index_here() -> i32 {
     let Ok(cwd) = getwd() else { return 1 };
     let root = repo_root(&cwd);
@@ -1177,10 +1178,8 @@ pub fn ensure_index_here() -> i32 {
     if index::trusted(&rnav_dir) && !index::staleness_pub(&root, &rnav_dir) {
         return 0;
     }
-    match index::ensure_fresh_native(&root, &rnav_dir) {
-        Ok(()) => 0,
-        Err(_) => 3,
-    }
+    index::ensure_fresh_native(&root, &rnav_dir);
+    0
 }
 
 #[cfg(test)]

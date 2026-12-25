@@ -1,12 +1,12 @@
 === full build
 -- trigram.idx sha256 64
-062a2ebe3db43e22e4a23a9445f4d2f214dc2c0320169675e908f7023b96e782
+f2373a76e575bb32eefaab88616efcd34ab33c750ea35554ebfedf98706de6b7
 -- trigram.idx size 7
-2547090
+2547165
 -- trigram.idx header 60
-files=1293 trigrams=56881 symbols=8820 namekeys=4717 flags=1
+files=1293 trigrams=56881 symbols=8823 namekeys=4717 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -15,13 +15,13 @@ format 4 extractor 5
 
 === no change
 -- trigram.idx sha256 64
-062a2ebe3db43e22e4a23a9445f4d2f214dc2c0320169675e908f7023b96e782
+f2373a76e575bb32eefaab88616efcd34ab33c750ea35554ebfedf98706de6b7
 -- trigram.idx size 7
-2547090
+2547165
 -- trigram.idx header 60
-files=1293 trigrams=56881 symbols=8820 namekeys=4717 flags=1
+files=1293 trigrams=56881 symbols=8823 namekeys=4717 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -30,13 +30,13 @@ format 4 extractor 5
 
 === round 0
 -- trigram.idx sha256 64
-009443bc7a7174187aba8ab0f7f555e7f34e36c7618198fe609494d653af42a6
+30e5d483a72610e28de0ab5ffe44c07432684ce5a1e4953e6fccaf2b5be8e00a
 -- trigram.idx size 7
-2545449
+2545524
 -- trigram.idx header 60
-files=1297 trigrams=56856 symbols=8819 namekeys=4722 flags=1
+files=1297 trigrams=56856 symbols=8822 namekeys=4722 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -47,13 +47,13 @@ scripts/eval/fixtures/php-closure/zz_newdir_0/deeper
 
 === round 1
 -- trigram.idx sha256 64
-50bfff496e68d429c93e6660670abfb72a89ee3002977cfd7792866e779f6c89
+e78cb33264aae6a17d32b46b656e456e75ed2913cf1eea6fd72d4ddedb98976f
 -- trigram.idx size 7
-2544361
+2544436
 -- trigram.idx header 60
-files=1301 trigrams=56855 symbols=8807 namekeys=4718 flags=1
+files=1301 trigrams=56855 symbols=8810 namekeys=4718 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -64,13 +64,13 @@ internal/codeindex/ondemand/testdata/leanto/rb/zz_newdir_1/deeper
 
 === round 2
 -- trigram.idx sha256 64
-2217773cb81cfd2b2e4f175107f2162bcd85b47b82b8652379581d9a7eaebca5
+b6dfed8996492148ea92832c70ddcf6551885c6c6a350b5121ecac19b4030b16
 -- trigram.idx size 7
-2544105
+2544180
 -- trigram.idx header 60
-files=1305 trigrams=56869 symbols=8802 namekeys=4725 flags=1
+files=1305 trigrams=56869 symbols=8805 namekeys=4725 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -81,13 +81,13 @@ scripts/eval/fixtures/swift-shadow/zz_newdir_2/deeper
 
 === round 3
 -- trigram.idx sha256 64
-ae84604d918816bdb80046b68cdab70c894580f9899d4dba1a9e2765f72481da
+889f297deb1dd4124d96ea3b5f7859226f7fa6cf630ae919819b5d3a9532c492
 -- trigram.idx size 7
-2538036
+2538111
 -- trigram.idx header 60
-files=1309 trigrams=56799 symbols=8787 namekeys=4718 flags=1
+files=1309 trigrams=56799 symbols=8790 namekeys=4718 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -98,13 +98,13 @@ scripts/eval/fixtures/c-macro/zz_newdir_3/deeper
 
 === stale extractor stamp (rebuild)
 -- trigram.idx sha256 64
-d2bc0f64b77429a47b9120f493b1f06b1404dbbd7e23fabf8ffea4cfbe027330
+5d96f783eba6b20058b6035d7d577602bea4fff2b111f9c6a8262be7dc0fcc2d
 -- trigram.idx size 7
-2536711
+2536786
 -- trigram.idx header 60
-files=1308 trigrams=56797 symbols=8782 namekeys=4717 flags=1
+files=1308 trigrams=56797 symbols=8785 namekeys=4717 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -115,13 +115,13 @@ scripts/eval/fixtures/c-macro/zz_newdir_3/deeper
 
 === flag cleared (rebuild)
 -- trigram.idx sha256 64
-d2bc0f64b77429a47b9120f493b1f06b1404dbbd7e23fabf8ffea4cfbe027330
+5d96f783eba6b20058b6035d7d577602bea4fff2b111f9c6a8262be7dc0fcc2d
 -- trigram.idx size 7
-2536711
+2536786
 -- trigram.idx header 60
-files=1308 trigrams=56797 symbols=8782 namekeys=4717 flags=1
+files=1308 trigrams=56797 symbols=8785 namekeys=4717 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -132,13 +132,13 @@ scripts/eval/fixtures/c-macro/zz_newdir_3/deeper
 
 === round 100, own index
 -- trigram.idx sha256 64
-745c14536df0b96d3fda641676cb4de06c1d6359b9fa759e02563ea251802c75
+90ad78ede1811774c4a122d2a23bfad77565f731b3bb53b0b2c776305ca9f444
 -- trigram.idx size 7
-2534400
+2534475
 -- trigram.idx header 60
-files=1312 trigrams=56786 symbols=8771 namekeys=4713 flags=1
+files=1312 trigrams=56786 symbols=8774 namekeys=4713 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -155,9 +155,9 @@ eec51333c50a03d3f3bf68d5d70f12a6bd6de996323decf202f742a876de25d0
 -- files 4
 1312
 -- symbols sha256 64
-da5fc5da3cb499918000e9626b16029bf0c0f1dd700a8fb5537951e235aef7e7
+fa4a0a0cc7b02ec13b7308817111580d17546f274f5f53da4fbfa7492179c1fe
 -- symbols 4
-8769
+8772
 -- flags 1
 1
 -- stderr 0
@@ -171,9 +171,9 @@ eec51333c50a03d3f3bf68d5d70f12a6bd6de996323decf202f742a876de25d0
 -- files 4
 1312
 -- symbols sha256 64
-da5fc5da3cb499918000e9626b16029bf0c0f1dd700a8fb5537951e235aef7e7
+fa4a0a0cc7b02ec13b7308817111580d17546f274f5f53da4fbfa7492179c1fe
 -- symbols 4
-8769
+8772
 -- flags 1
 1
 -- stderr 106
@@ -182,13 +182,13 @@ rnav: parser panic on $CORPUS/rust/crates/rnav/src/trigram.rs: injected parser p
 
 === rebuild after the panic
 -- trigram.idx sha256 64
-36fccc04ff36465a9c7475981d2aa1c289bae6aa5cddff925cff72b902b011b2
+157a3be46aa74f94ec810333abb1a61a08ec93c2dae1f031261fbb7f72ceca00
 -- trigram.idx size 7
-2534640
+2534715
 -- trigram.idx header 60
-files=1312 trigrams=56789 symbols=8772 namekeys=4714 flags=1
+files=1312 trigrams=56789 symbols=8775 namekeys=4714 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -197,13 +197,13 @@ format 4 extractor 5
 
 === odd paths, tick (native)
 -- trigram.idx sha256 64
-67da2df7daed6341b413e73f9270e004e495ec8b834e5c7924a1b1d4471e0939
+e9520a552949496d2d12791eed5a95ce5f3d97cd2681ff964355a35debad3d94
 -- trigram.idx size 7
-2534956
+2535031
 -- trigram.idx header 60
-files=1315 trigrams=56790 symbols=8775 namekeys=4715 flags=1
+files=1315 trigrams=56790 symbols=8778 namekeys=4715 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -213,13 +213,13 @@ zz_dÿir
 
 === odd paths, tick patching one (native)
 -- trigram.idx sha256 64
-4ce7f19d1100d68f1b2ee1ac4154f9e901112a685a28b0446d404ed4098e850e
+e07bdf11303dd7061116160186671e0475191362bbd46c57d90f6c7f7bd1f627
 -- trigram.idx size 7
-2535014
+2535089
 -- trigram.idx header 60
-files=1315 trigrams=56790 symbols=8776 namekeys=4716 flags=1
+files=1315 trigrams=56790 symbols=8779 namekeys=4716 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -228,13 +228,13 @@ format 4 extractor 5
 
 === odd paths, full build (native)
 -- trigram.idx sha256 64
-4ce7f19d1100d68f1b2ee1ac4154f9e901112a685a28b0446d404ed4098e850e
+e07bdf11303dd7061116160186671e0475191362bbd46c57d90f6c7f7bd1f627
 -- trigram.idx size 7
-2535014
+2535089
 -- trigram.idx header 60
-files=1315 trigrams=56790 symbols=8776 namekeys=4716 flags=1
+files=1315 trigrams=56790 symbols=8779 namekeys=4716 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>
@@ -243,13 +243,13 @@ format 4 extractor 5
 
 === odd paths removed, tick (native)
 -- trigram.idx sha256 64
-36fccc04ff36465a9c7475981d2aa1c289bae6aa5cddff925cff72b902b011b2
+157a3be46aa74f94ec810333abb1a61a08ec93c2dae1f031261fbb7f72ceca00
 -- trigram.idx size 7
-2534640
+2534715
 -- trigram.idx header 60
-files=1312 trigrams=56789 symbols=8772 namekeys=4714 flags=1
+files=1312 trigrams=56789 symbols=8775 namekeys=4714 flags=1
 -- extractor-version 21
-format 4 extractor 5
+format 4 extractor 6
 
 -- trigram.dirty 6
 <none>

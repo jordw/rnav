@@ -27,8 +27,7 @@ fn main() {
             a => panic!("unknown arg {a}"),
         }
     }
-    let t = std::thread::Builder::new().stack_size(1 << 30).spawn(move || run(occ, occ_max)).expect("thread");
-    t.join().expect("dump thread");
+    run(occ, occ_max);
 }
 
 fn run(occ: usize, occ_max: usize) {

@@ -19,10 +19,10 @@
 use super::*;
 use crate::refscmd::{self, Hit};
 use refs::Class;
-use rnav_core::rnav_core::{fingerprint, mask as votemask};
-use rnav_core::rt::{List, Nat};
+use rnav_core::rnav_core::{self as core, FpHunk, MaskError};
+use rnav_core::rt::{Array, Nat};
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// A planned hunk with the fields a ballot reads.
 #[derive(Clone, Debug)]
@@ -545,21 +545,21 @@ impl VPlan {
         if self.hunks.is_empty() {
             return String::new();
         }
-        let fp: List<fingerprint::FpHunk> = self
+        let fp: Vec<FpHunk> = self
             .hunks
             .iter()
-            .map(|h| fingerprint::FpHunk {
-                file: List::from(crate::bstr::dec(&h.file).into_owned()),
+            .map(|h| FpHunk {
+                file: Array::from(crate::bstr::dec(&h.file).into_owned()),
                 offset: Nat::from(h.offset as u64),
                 len: Nat::from(h.len as u64),
-                repl: List::from(h.repl.clone()),
+                repl: Array::from(h.repl.clone()),
             })
             .collect();
-        let pre: Vec<u8> = fingerprint::preimage(fp).iter().copied().collect();
+        let pre = core::preimage(&Array::from(fp));
         use sha2::Digest;
         let mut digest = sha2::Sha256::new();
         digest.update(b"rnav-ballot-v2\0");
-        digest.update(pre);
+        digest.update(&*pre);
         for h in &self.hunks {
             digest.update(h.file_hash.as_bytes());
         }
@@ -569,11 +569,11 @@ impl VPlan {
     /// Applies the hunks the mask accepts through the hash-guarded
     /// transaction.
     pub fn apply(&self, mask: &[u8]) -> Result<usize, String> {
-        let m = List::from(mask.to_vec());
+        let m = Array::from(mask.to_vec());
         let mut tx = txn::Transaction::new();
         let mut n = 0;
         for h in &self.hunks {
-            if !votemask::accepted(m.clone(), Nat::from(h.id as u64)) {
+            if !core::accepted(&m, &Nat::from(h.id as u64)) {
                 continue;
             }
             if h.close_gap {
@@ -622,13 +622,13 @@ fn quote_rune(c: char) -> String {
     }
 }
 
-/// "" when the mask may be applied (votemask's check_mask, the
-/// generated rules), else why not.
+/// "" when the mask may be applied (`check_mask`, the generated rules), else
+/// why not.
 fn mask_problem(mask: &[u8], pl: &VPlan) -> Option<String> {
-    let classes: List<String> = pl.hunks.iter().map(|h| h.class.to_string()).collect();
-    let res = votemask::check_mask(List::from(mask.to_vec()), classes)?;
+    let classes: Vec<String> = pl.hunks.iter().map(|h| h.class.to_string()).collect();
+    let res = core::check_mask(&Array::from(mask.to_vec()), &Array::from(classes))?;
     Some(match res {
-        votemask::MaskError::BadChar { pos } => {
+        MaskError::BadChar { pos } => {
             let i = pos.to_usize().unwrap_or(0);
             let c = decode_rune(&mask[i..]).0.unwrap_or('\u{FFFD}');
             format!(
@@ -637,33 +637,34 @@ fn mask_problem(mask: &[u8], pl: &VPlan) -> Option<String> {
                 quote_rune(c)
             )
         }
-        votemask::MaskError::TooLong { votes, cands } => format!(
+        MaskError::TooLong { votes, cands } => format!(
             "mask has {votes} votes but the ballot has {cands} candidates — it was voted on a different ballot. Nothing applied; re-run plan and re-vote."
         ),
-        votemask::MaskError::ShortOfCode { votes, n_code } => format!(
+        MaskError::ShortOfCode { votes, n_code } => format!(
             "mask has {votes} votes but there are {n_code} code candidates — vote every code candidate (0 to skip one); only the comment/string tail may be left off. Nothing applied."
         ),
     })
 }
 
-/// Exits 2 on a refused mask.
-pub(super) fn check_mask(cmd: &str, mask: &[u8], pl: &VPlan) {
+/// Returns `Err(Exit(2))` on a refused mask.
+pub(super) fn check_mask(ctx: &mut Ctx, cmd: &str, mask: &[u8], pl: &VPlan) -> R<()> {
     if let Some(msg) = mask_problem(mask, pl) {
-        eout!("rnav {cmd}: {msg}\n");
-        exit(2);
+        eout!(ctx, "rnav {cmd}: {msg}\n");
+        return Err(Exit(2));
     }
+    Ok(())
 }
 
 // ------------------------------------------------------------------ ballot
 
 /// Prints the ballot: code candidates, then the comment/string tail.
-pub(super) fn render_ballot(pl: &VPlan, root: &str) {
+pub(super) fn render_ballot(ctx: &mut Ctx, pl: &VPlan, root: &str) {
     let mut tw = TabWriter::new();
     let mut tail = false;
     for h in &pl.hunks {
         if h.class != "code" && !tail {
-            out(&std::mem::replace(&mut tw, TabWriter::new()).finish());
-            out("— comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):\n".as_bytes());
+            ctx.out(&std::mem::replace(&mut tw, TabWriter::new()).finish());
+            ctx.out("— comment/string occurrences (usually skip; vote 1 only for a real code site the classifier mistagged, or a string that's dynamic dispatch):\n".as_bytes());
             tail = true;
         }
         let file = rel_path(&h.file, root);
@@ -674,7 +675,7 @@ pub(super) fn render_ballot(pl: &VPlan, root: &str) {
             tw.write(&[head.as_slice(), h.class.as_bytes(), b"\t", &h.text, b"\n"].concat());
         }
     }
-    out(&tw.finish());
+    ctx.out(&tw.finish());
 }
 
 /// The comment/string hunks the classifier may have got wrong.
@@ -802,40 +803,40 @@ fn sweep(dir: &str) {
 }
 
 /// Caches the ballot's fingerprint; say so if it can't be.
-pub(super) fn record_plan(root: &str, key: &str, pl: &VPlan) {
+pub(super) fn record_plan(ctx: &mut Ctx, root: &str, key: &str, pl: &VPlan) {
     let fp = pl.fingerprint();
     if fp.is_empty() {
         return;
     }
     let dir = rnav_dir(root);
     if let Err(e) = cache_write(&dir, key, &fp) {
-        eout!("warning: couldn't record this plan in {dir} ({e}): a partial-vote commit won't find it and will say \"no fresh plan\". Make that dir writable or set RNAV_HOME to one that is (or commit with --force to skip the freshness check).\n");
+        eout!(ctx, "warning: couldn't record this plan in {dir} ({e}): a partial-vote commit won't find it and will say \"no fresh plan\". Make that dir writable or set RNAV_HOME to one that is (or commit with --force to skip the freshness check).\n");
     }
 }
 
 /// The plan-cache check before a partial vote is applied. `what` names the
 /// intent ("rename", "drop"), `replan` the plan command to re-run.
-pub(super) fn require_fresh(dir: &str, key: &str, pl: &VPlan, what: &str, replan: &str) {
+pub(super) fn require_fresh(ctx: &mut Ctx, dir: &str, key: &str, pl: &VPlan, what: &str, replan: &str) -> R<()> {
     match lookup(dir, key) {
         None => {
-            eout!("rnav commit: no fresh plan for this {what} — a partial vote needs a matching plan. Run `{replan}` and re-vote (or --force to skip the freshness check).\n");
-            exit(1);
+            eout!(ctx, "rnav commit: no fresh plan for this {what} — a partial vote needs a matching plan. Run `{replan}` and re-vote (or --force to skip the freshness check).\n");
+            Err(Exit(1))
         }
         Some(want) if want != pl.fingerprint() => {
-            eout!("rnav commit: stale plan — the tree changed since you planned, so the ballot is no longer the one you voted on. Nothing applied. Re-run `{replan}` and re-vote.\n");
-            exit(1);
+            eout!(ctx, "rnav commit: stale plan — the tree changed since you planned, so the ballot is no longer the one you voted on. Nothing applied. Re-run `{replan}` and re-vote.\n");
+            Err(Exit(1))
         }
-        _ => {}
+        _ => Ok(()),
     }
 }
 
-/// `apply` under the commit's write guard; exit 1 on a failed splice.
-pub(super) fn apply_or_exit(pl: &VPlan, mask: &[u8]) -> usize {
+/// `apply` under the commit's write guard; returns `Err(Exit(1))` on a failed splice.
+pub(super) fn apply_or_err(ctx: &mut Ctx, pl: &VPlan, mask: &[u8]) -> R<usize> {
     match pl.apply(mask) {
-        Ok(n) => n,
+        Ok(n) => Ok(n),
         Err(e) => {
-            eout!("rnav commit: splice failed (repo moved under the plan? re-plan): {e}\n");
-            exit(1);
+            eout!(ctx, "rnav commit: splice failed (repo moved under the plan? re-plan): {e}\n");
+            Err(Exit(1))
         }
     }
 }

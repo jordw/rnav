@@ -40,7 +40,6 @@ pub const REGISTRY: &[Command] = &[
             Flag { name: "in", arg: "<scope>", help: "restrict to a file or directory (repeatable, or comma-separated)" },
             Flag { name: "lang", arg: "<id>", help: "restrict to one language" },
             Flag { name: "kind", arg: "<k>", help: "restrict to one symbol kind" },
-            Flag { name: "package", arg: "<dir>", help: "Go files directly in this directory" },
             Flag { name: "address", arg: "", help: "print the shortest address that names the target uniquely" },
             Flag { name: "ballot", arg: "", help: "number the results, so you can pick some by number" },
         ],
@@ -79,12 +78,35 @@ pub const REGISTRY: &[Command] = &[
             Flag { name: "ballot", arg: "", help: "number the uses, so you can pick some by number" },
             Flag { name: "in-loop", arg: "", help: "only uses inside a loop or iterating block (N+1 hunting)" },
             Flag { name: "syntax", arg: "", help: "JSON with lexical kind, receiver, scope, alias and argument spans" },
-            Flag { name: "package", arg: "<dir>", help: "Go files directly in this directory" },
             Flag { name: "receiver", arg: "<name>", help: "match the immediate receiver" },
-            Flag { name: "import", arg: "<path>", help: "Go selectors qualified by this import" },
-            Flag { name: "aliases", arg: "", help: "list Go import-qualified selectors with paths" },
             Flag { name: "json", arg: "", help: "machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)" },
         ],
+    },
+    Command {
+        name: "query",
+        category: Category::Read,
+        args: "<NAME> [selectors] [edit] [--apply]",
+        summary: "Search code by name and optionally preview or apply a rename or argument edit with the same selectors.",
+        flags: &[
+            Flag { name: "calls", arg: "", help: "keep only call sites" },
+            Flag { name: "defs", arg: "", help: "keep only definitions and declarations" },
+            Flag { name: "in", arg: "<scope>", help: "only files under this path" },
+            Flag { name: "receiver", arg: "<name>", help: "match the immediate receiver" },
+            Flag { name: "expect", arg: "<n>", help: "require exactly n matching sites" },
+            Flag { name: "rename", arg: "<new>", help: "rename matching code sites" },
+            Flag { name: "set-arg", arg: "<n> <text>", help: "replace zero-based call argument n" },
+            Flag { name: "insert-arg", arg: "<n> <text>", help: "insert call argument before index n" },
+            Flag { name: "drop-arg", arg: "<n>", help: "remove zero-based call argument n" },
+            Flag { name: "apply", arg: "", help: "write edits and run verification (default is diff preview)" },
+            Flag { name: "json", arg: "", help: "machine-readable JSON output" },
+        ],
+    },
+    Command {
+        name: "inspect",
+        category: Category::Read,
+        args: "<NAME>...",
+        summary: "List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.",
+        flags: &[],
     },
     Command {
         name: "changed",
@@ -125,7 +147,7 @@ pub const REGISTRY: &[Command] = &[
         args: "rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>",
         summary: "Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.",
         flags: &[
-            Flag { name: "verify", arg: "", help: "run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured" },
+            Flag { name: "verify", arg: "", help: "run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD); exits 3 if none is configured" },
             Flag { name: "verify=related", arg: "", help: "as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files" },
             Flag { name: "in", arg: "<target>", help: "as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit" },
             Flag { name: "to", arg: "<name>", help: "rename: the new name" },
@@ -171,6 +193,15 @@ pub const REGISTRY: &[Command] = &[
         ],
     },
     Command {
+        name: "batch",
+        category: Category::Meta,
+        args: "--json",
+        summary: "Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).",
+        flags: &[
+            Flag { name: "json", arg: "", help: "read one JSON request envelope on stdin and print one JSON response" },
+        ],
+    },
+    Command {
         name: "version",
         category: Category::Meta,
         args: "",
@@ -207,11 +238,14 @@ mod tests {
             ("focus", Read),
             ("files", Read),
             ("refs", Read),
+            ("query", Read),
+            ("inspect", Read),
             ("changed", Read),
             ("plan", Edit),
             ("commit", Edit),
             ("install", Meta),
             ("verify", Meta),
+            ("batch", Meta),
             ("version", Meta),
         ];
         assert_eq!(REGISTRY.len(), want.len(), "number of commands");
@@ -225,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn lookup_like_go() {
+    fn lookup_cases() {
         assert_eq!(lookup(b"plan").map(|c| c.name), Some("plan"));
         assert!(lookup(b"nope").is_none());
         assert_eq!(lookup(b"version").map(|c| c.category), Some(Category::Meta));

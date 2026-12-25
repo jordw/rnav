@@ -48,39 +48,79 @@ pub fn parse_kotlin(src: &[u8]) -> KotlinResult {
     p.result
 }
 
-/// An interpolated string scan with Kotlin's fixed `"` and `${`, each
-/// interpolation skipped as a balanced `{…}` (`kotlin_string_scanner`
-/// skipping the strings inside). Kept local so the shared lexkit is
-/// untouched.
+/// An interpolated string scan with Kotlin's `"` and `${…}`, iterative with an
+/// explicit brace-depth stack so arbitrarily deep nesting uses O(1) call stack.
 fn scan_kotlin_string(s: &mut Scanner) {
     if s.pos >= s.src.len() || s.src[s.pos] != b'"' {
         return;
     }
     s.pos += 1;
+    let mut depths: Vec<usize> = Vec::new();
+    let mut in_str = true;
     while s.pos < s.src.len() {
-        let c = s.src[s.pos];
-        if c == b'\\' && s.pos + 1 < s.src.len() {
-            if s.src[s.pos + 1] == b'\n' {
-                s.line += 1;
+        if in_str {
+            let c = s.src[s.pos];
+            if c == b'\\' && s.pos + 1 < s.src.len() {
+                if s.src[s.pos + 1] == b'\n' {
+                    s.line += 1;
+                }
+                s.pos += 2;
+                continue;
             }
-            s.pos += 2;
-            continue;
-        }
-        if c == b'\n' {
-            s.line += 1;
+            if c == b'\n' {
+                s.line += 1;
+                s.pos += 1;
+                continue;
+            }
+            if c == b'"' {
+                s.pos += 1;
+                if depths.is_empty() {
+                    return;
+                }
+                in_str = false;
+                continue;
+            }
+            if s.starts_with(b"${") {
+                s.advance(2);
+                depths.push(1);
+                in_str = false;
+                continue;
+            }
             s.pos += 1;
-            continue;
+        } else {
+            let c = s.peek();
+            match c {
+                b'"' => {
+                    if s.peek_at(1) == b'"' && s.peek_at(2) == b'"' {
+                        scan_kotlin_raw_string(s);
+                    } else {
+                        s.pos += 1;
+                        in_str = true;
+                    }
+                }
+                b'\'' => s.scan_simple_string(b'\''),
+                b'/' if s.peek_at(1) == b'/' => s.skip_line_comment(),
+                b'/' if s.peek_at(1) == b'*' => {
+                    s.advance(2);
+                    s.skip_block_comment(b"*/");
+                }
+                b'{' => {
+                    *depths.last_mut().unwrap() += 1;
+                    s.pos += 1;
+                }
+                b'}' => {
+                    let d = depths.last_mut().unwrap();
+                    *d -= 1;
+                    s.pos += 1;
+                    if *d == 0 {
+                        depths.pop();
+                        in_str = true;
+                    }
+                }
+                b'\n' => s.next(),
+                _ => s.pos += 1,
+            }
         }
-        if c == b'"' {
-            s.pos += 1;
-            return;
-        }
-        if s.starts_with(b"${") {
-            s.advance(2);
-            s.skip_balanced(b'{', b'}', Some(kotlin_string_scanner));
-            continue;
-        }
-        s.pos += 1;
     }
 }
 

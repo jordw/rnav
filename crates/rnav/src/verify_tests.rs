@@ -72,6 +72,9 @@ fn detect_verify_cases() {
     let placeholder = Dir::new("ph");
     placeholder.write("package.json", br#"{"scripts":{"test":"echo \"Error: no test specified\" && exit 1"}}"#);
     assert!(detect_verify(&placeholder.0).is_none(), "the npm init placeholder test script is not proposed");
+    let gomod = Dir::new("go");
+    gomod.write("go.mod", b"module example.com/m\n");
+    assert!(detect_verify(&gomod.0).is_some_and(|d| d.cmd == "go vet ./..."), "go.mod");
     assert!(detect_verify(&Dir::new("empty").0).is_none(), "empty dir: nothing to detect");
 }
 
@@ -99,13 +102,6 @@ fn related_tests_cases() {
         related_tests(&d.0, &changed),
         vec!["spec/models/user_spec.rb", "test/controllers/errors_controller_test.rb", "web/src/button.test.tsx"]
     );
-}
-
-#[test]
-fn go_packages_case() {
-    let c: Vec<String> =
-        ["main.go", "internal/a/x.go", "internal/a/y_test.go", "README.md"].iter().map(|s| s.to_string()).collect();
-    assert_eq!(go_packages(&c), vec![".", "./internal/a"]);
 }
 
 #[test]

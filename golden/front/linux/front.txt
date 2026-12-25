@@ -1,14 +1,17 @@
 === commands
--- names 66
+-- names 86
 orient
 focus
 files
 refs
+query
+inspect
 changed
 plan
 commit
 install
 verify
+batch
 version
 
 === no args
@@ -16,7 +19,7 @@ version
 
 -- exit 1
 0
--- stdout 2608
+-- stdout 3026
 rnav — agent-first code navigation and editing
 
 Usage: rnav NAME [selectors] [edit] [--apply]
@@ -26,7 +29,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -34,6 +37,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -43,6 +48,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- stderr 0
@@ -55,7 +61,7 @@ Meta
 -h
 -- exit 1
 0
--- stdout 2608
+-- stdout 3026
 rnav — agent-first code navigation and editing
 
 Usage: rnav NAME [selectors] [edit] [--apply]
@@ -65,7 +71,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -73,6 +79,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -82,6 +90,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- stderr 0
@@ -94,7 +103,7 @@ Meta
 --help
 -- exit 1
 0
--- stdout 2608
+-- stdout 3026
 rnav — agent-first code navigation and editing
 
 Usage: rnav NAME [selectors] [edit] [--apply]
@@ -104,7 +113,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -112,6 +121,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -121,6 +132,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- stderr 0
@@ -133,7 +145,7 @@ Meta
 help
 -- exit 1
 0
--- stdout 2763
+-- stdout 3209
 rnav — agent-first code navigation and editing
 
 Usage: rnav NAME [selectors] [edit] [--apply]
@@ -143,7 +155,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -151,6 +163,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -160,10 +174,11 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 Topics (rnav help <topic>, or rnav help all):
-  changed, drop, focus, rename, replace, search, set, verify
+  argument, changed, drop, focus, query, rename, replace, search, set, transform, verify
 rnav help <command> lists the command's flags.
 
 -- stderr 0
@@ -248,7 +263,24 @@ commands reuse it. Everything also works with no index.
 help all
 -- exit 1
 0
--- stdout 19401
+-- stdout 23067
+# rnav help argument — edit call arguments by index
+
+```
+rnav plan   argument NAME --index N (--replace TEXT | --insert TEXT | --drop) [--receiver ID] [--in SCOPE]
+rnav commit argument NAME --index N (--replace TEXT | --insert TEXT | --drop) [--receiver ID] [--in SCOPE] [--verify]
+```
+
+Argument indexes start at zero. `--insert TEXT` inserts before index `N` or
+appends when `N` equals the call's argument count. `--drop` removes argument
+`N` and its separating comma.
+
+Selections are lexical. Preview with `plan` before `commit`, or use the
+shorthand `rnav NAME --set-arg|--insert-arg|--drop-arg` (`rnav help query`).
+An out-of-range index, unbalanced call, or overlapping edit rejects the
+transaction. Verification runs after writing and leaves edits in place on
+failure.
+
 # rnav help changed — what changed, by symbol
 
 ```
@@ -342,6 +374,44 @@ rnav focus show.html.erb:content_for:sidebar                 # or show.html.erb:
 
 The first command in a repo builds an index under `~/.rnav/repos/`; later
 commands reuse it. Everything also works with no index.
+
+# rnav help query — name-first lexical search and edits
+
+Start with a bare identifier (or `Receiver.Name`) to search code, then reuse
+the exact same selectors with an edit flag:
+
+```
+rnav Fetch
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav stamp --in src/app --rename eventStamp --apply
+```
+
+Use `rnav query NAME` when `NAME` collides with a built-in command name.
+`Receiver.Name` is shorthand for `Name --receiver Receiver`.
+
+## Selectors
+
+- `--calls` / `--defs`: keep only call sites or definitions/declarations.
+- `--in <scope>`: restrict to a file or directory (repeatable, or comma-separated).
+- `--receiver <id>`: match the immediate receiver (`api` in `api.Fetch()`).
+- `--expect <n>`: fail if the selected count differs from `n`.
+- `--json`: emit structured JSON output.
+
+## Edits
+
+Edits preview a unified diff by default. Add `--apply` to write all files
+atomically and run the configured build check (`--verify` is implied by
+`--apply`). Failed checks leave edits in place.
+
+- `--rename <new>`: rename all selected code sites (refused when multiple
+  definitions match; narrow with `--in` or use `rnav plan rename` to vote).
+- `--set-arg <n> <text>`: replace zero-based argument `n` at matching calls.
+- `--insert-arg <n> <text>`: insert before argument `n` (or append at arity).
+- `--drop-arg <n>`: remove zero-based argument `n` at matching calls.
+
+All matching is lexical. Review the diff when a name could refer to several
+things, or use `rnav inspect NAME` to check comments and strings too.
 
 # rnav help rename — multi-site renames by vote
 
@@ -578,33 +648,62 @@ EOF
   path segment exits 1, naming the deepest prefix that matched and the keys (or
   list bounds and item names) found there.
 
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
 # rnav help verify — the build check after an edit
 
 `--verify` on any commit runs the project's check after the splice:
 
 1. an executable `.rnav/verify` script, if present;
-2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
-3. else `go vet ./...` in a Go module.
+2. else `$RNAV_VERIFY_CMD` (run via `sh -c`).
 
 **On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
 `sh.exe` (found on PATH or next to `git`); without Git for Windows it is
 refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
 when there is one, else through `cmd.exe /c` as typed
-(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+(`set RNAV_VERIFY_CMD=cargo check --all-targets`).
 
-With none of those the edit is still applied and the command **exits 3**,
-printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
-pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
-(or `rnav verify --save '<cmd>'`); `rnav verify --detect` shows what would run.
+With neither configured the edit is still applied and the command **exits 3**,
+printing the check it detected (Rails, rspec, npm/pnpm/yarn/bun, tsc, cargo,
+go vet, swift, pytest, `make test`, docker compose). Confirm it once with
+`rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+shows what would run.
 
 - `--verify=related` also sets `$RNAV_RELATED_TESTS` to the tests mapped from
   the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, `foo.ts` →
-  `foo.test.ts`, …; Go: the changed packages). A saved `.rnav/verify` passes it
-  to the runner so only those run. `$RNAV_CHANGED_FILES` is always set.
+  `foo.test.ts`, `foo.go` → `foo_test.go`, `foo.py` → `test_foo.py`, …). A
+  saved `.rnav/verify` passes it to the runner so only those run.
+  `$RNAV_CHANGED_FILES` is always set.
 - A **failed** verify ends with the failures as addresses: every first-party
-  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
-  resolved to its enclosing symbol, with the source line and a
-  `next: rnav focus …`. Long logs keep their tail; the full log is saved.
+  `file:line` in the log (compilers, test runners, linters) resolved to its
+  enclosing symbol, with the source line and a `next: rnav focus …`. Long logs
+  keep their tail; the full log is saved.
 - A failed verify does not undo the edit. Fix forward, or `git checkout --`.
 - Verify **watches the working tree**: if the check itself writes tracked files
   (a test run re-dumping a schema, a formatter), it prints
@@ -626,7 +725,24 @@ that you changed the right thing — a consistent over-rename compiles too.
 help ALL
 -- exit 1
 0
--- stdout 19401
+-- stdout 23067
+# rnav help argument — edit call arguments by index
+
+```
+rnav plan   argument NAME --index N (--replace TEXT | --insert TEXT | --drop) [--receiver ID] [--in SCOPE]
+rnav commit argument NAME --index N (--replace TEXT | --insert TEXT | --drop) [--receiver ID] [--in SCOPE] [--verify]
+```
+
+Argument indexes start at zero. `--insert TEXT` inserts before index `N` or
+appends when `N` equals the call's argument count. `--drop` removes argument
+`N` and its separating comma.
+
+Selections are lexical. Preview with `plan` before `commit`, or use the
+shorthand `rnav NAME --set-arg|--insert-arg|--drop-arg` (`rnav help query`).
+An out-of-range index, unbalanced call, or overlapping edit rejects the
+transaction. Verification runs after writing and leaves edits in place on
+failure.
+
 # rnav help changed — what changed, by symbol
 
 ```
@@ -720,6 +836,44 @@ rnav focus show.html.erb:content_for:sidebar                 # or show.html.erb:
 
 The first command in a repo builds an index under `~/.rnav/repos/`; later
 commands reuse it. Everything also works with no index.
+
+# rnav help query — name-first lexical search and edits
+
+Start with a bare identifier (or `Receiver.Name`) to search code, then reuse
+the exact same selectors with an edit flag:
+
+```
+rnav Fetch
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav stamp --in src/app --rename eventStamp --apply
+```
+
+Use `rnav query NAME` when `NAME` collides with a built-in command name.
+`Receiver.Name` is shorthand for `Name --receiver Receiver`.
+
+## Selectors
+
+- `--calls` / `--defs`: keep only call sites or definitions/declarations.
+- `--in <scope>`: restrict to a file or directory (repeatable, or comma-separated).
+- `--receiver <id>`: match the immediate receiver (`api` in `api.Fetch()`).
+- `--expect <n>`: fail if the selected count differs from `n`.
+- `--json`: emit structured JSON output.
+
+## Edits
+
+Edits preview a unified diff by default. Add `--apply` to write all files
+atomically and run the configured build check (`--verify` is implied by
+`--apply`). Failed checks leave edits in place.
+
+- `--rename <new>`: rename all selected code sites (refused when multiple
+  definitions match; narrow with `--in` or use `rnav plan rename` to vote).
+- `--set-arg <n> <text>`: replace zero-based argument `n` at matching calls.
+- `--insert-arg <n> <text>`: insert before argument `n` (or append at arity).
+- `--drop-arg <n>`: remove zero-based argument `n` at matching calls.
+
+All matching is lexical. Review the diff when a name could refer to several
+things, or use `rnav inspect NAME` to check comments and strings too.
 
 # rnav help rename — multi-site renames by vote
 
@@ -956,33 +1110,62 @@ EOF
   path segment exits 1, naming the deepest prefix that matched and the keys (or
   list bounds and item names) found there.
 
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
 # rnav help verify — the build check after an edit
 
 `--verify` on any commit runs the project's check after the splice:
 
 1. an executable `.rnav/verify` script, if present;
-2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
-3. else `go vet ./...` in a Go module.
+2. else `$RNAV_VERIFY_CMD` (run via `sh -c`).
 
 **On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
 `sh.exe` (found on PATH or next to `git`); without Git for Windows it is
 refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
 when there is one, else through `cmd.exe /c` as typed
-(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+(`set RNAV_VERIFY_CMD=cargo check --all-targets`).
 
-With none of those the edit is still applied and the command **exits 3**,
-printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
-pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
-(or `rnav verify --save '<cmd>'`); `rnav verify --detect` shows what would run.
+With neither configured the edit is still applied and the command **exits 3**,
+printing the check it detected (Rails, rspec, npm/pnpm/yarn/bun, tsc, cargo,
+go vet, swift, pytest, `make test`, docker compose). Confirm it once with
+`rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+shows what would run.
 
 - `--verify=related` also sets `$RNAV_RELATED_TESTS` to the tests mapped from
   the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, `foo.ts` →
-  `foo.test.ts`, …; Go: the changed packages). A saved `.rnav/verify` passes it
-  to the runner so only those run. `$RNAV_CHANGED_FILES` is always set.
+  `foo.test.ts`, `foo.go` → `foo_test.go`, `foo.py` → `test_foo.py`, …). A
+  saved `.rnav/verify` passes it to the runner so only those run.
+  `$RNAV_CHANGED_FILES` is always set.
 - A **failed** verify ends with the failures as addresses: every first-party
-  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
-  resolved to its enclosing symbol, with the source line and a
-  `next: rnav focus …`. Long logs keep their tail; the full log is saved.
+  `file:line` in the log (compilers, test runners, linters) resolved to its
+  enclosing symbol, with the source line and a `next: rnav focus …`. Long logs
+  keep their tail; the full log is saved.
 - A failed verify does not undo the edit. Fix forward, or `git checkout --`.
 - Verify **watches the working tree**: if the check itself writes tracked files
   (a test run re-dumping a schema, a formatter), it prints
@@ -1006,8 +1189,8 @@ help --help
 2
 -- stdout 0
 
--- stderr 128
-rnav help: no topic "--help" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 156
+rnav help: no topic "--help" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1019,8 +1202,8 @@ help -h
 2
 -- stdout 0
 
--- stderr 124
-rnav help: no topic "-h" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 152
+rnav help: no topic "-h" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1032,8 +1215,8 @@ help
 2
 -- stdout 0
 
--- stderr 122
-rnav help: no topic "" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 150
+rnav help: no topic "" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1045,8 +1228,8 @@ help nope
 2
 -- stdout 0
 
--- stderr 126
-rnav help: no topic "nope" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 154
+rnav help: no topic "nope" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1058,8 +1241,8 @@ help ../AGENTS
 2
 -- stdout 0
 
--- stderr 131
-rnav help: no topic "../AGENTS" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 159
+rnav help: no topic "../AGENTS" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1071,8 +1254,8 @@ help focus.md
 2
 -- stdout 0
 
--- stderr 130
-rnav help: no topic "focus.md" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 158
+rnav help: no topic "focus.md" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1084,8 +1267,8 @@ help help/focus
 2
 -- stdout 0
 
--- stderr 132
-rnav help: no topic "help/focus" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 160
+rnav help: no topic "help/focus" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1098,8 +1281,8 @@ help a"b\c
 2
 -- stdout 0
 
--- stderr 133
-rnav help: no topic "a\"b\\c\t\n" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 161
+rnav help: no topic "a\"b\\c\t\n" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1111,8 +1294,8 @@ help FÖCUS
 2
 -- stdout 0
 
--- stderr 128
-rnav help: no topic "FÖCUS" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 156
+rnav help: no topic "FÖCUS" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1124,8 +1307,8 @@ help İnstall
 2
 -- stdout 0
 
--- stderr 130
-rnav help: no topic "İnstall" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 158
+rnav help: no topic "İnstall" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1137,8 +1320,8 @@ help Kelvin
 2
 -- stdout 0
 
--- stderr 130
-rnav help: no topic "Kelvin" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 158
+rnav help: no topic "Kelvin" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1212,21 +1395,11 @@ Help
 -- argv 11
 HELP --help
 -- exit 1
-0
--- stdout 762
-rnav NAME [--calls | --defs] [--package DIR] [--receiver ID] [--import PATH]
-  [--include-callers] [--expect N] [--json] [--apply]
-  --rename NEW | --set-arg N TEXT | --insert-arg N TEXT | --drop-arg N
-  --add-param 'name type' --default EXPR | --prepend-param 'name type' --default EXPR
-  --drop-param NAME
-  With --rename use --doc for attached Go // comments. With parameter edits use
-  --replace-body OLD NEW for one literal replacement in the Go function body.
-Use rnav query NAME for reserved names. Receiver.Name means Name --receiver Receiver.
-Edits preview unless --apply (write then verify).
-Indexes start at zero. Go parameters require one simple function. --include-callers
-adds imports of --package from the root Go module. All matching is lexical.
+2
+-- stdout 0
 
--- stderr 0
+-- stderr 154
+rnav help: no topic "HELP" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1251,18 +1424,8 @@ nope a b
 2
 -- stdout 0
 
--- stderr 768
-rnav: rnav NAME [--calls | --defs] [--package DIR] [--receiver ID] [--import PATH]
-  [--include-callers] [--expect N] [--json] [--apply]
-  --rename NEW | --set-arg N TEXT | --insert-arg N TEXT | --drop-arg N
-  --add-param 'name type' --default EXPR | --prepend-param 'name type' --default EXPR
-  --drop-param NAME
-  With --rename use --doc for attached Go // comments. With parameter edits use
-  --replace-body OLD NEW for one literal replacement in the Go function body.
-Use rnav query NAME for reserved names. Receiver.Name means Name --receiver Receiver.
-Edits preview unless --apply (write then verify).
-Indexes start at zero. Go parameters require one simple function. --include-callers
-adds imports of --package from the root Go module. All matching is lexical.
+-- stderr 42
+rnav query: unknown or conflicting flag a
 
 -- tree 0
 
@@ -1271,21 +1434,11 @@ adds imports of --package from the root Go module. All matching is lexical.
 -- argv 11
 nope --help
 -- exit 1
-0
--- stdout 762
-rnav NAME [--calls | --defs] [--package DIR] [--receiver ID] [--import PATH]
-  [--include-callers] [--expect N] [--json] [--apply]
-  --rename NEW | --set-arg N TEXT | --insert-arg N TEXT | --drop-arg N
-  --add-param 'name type' --default EXPR | --prepend-param 'name type' --default EXPR
-  --drop-param NAME
-  With --rename use --doc for attached Go // comments. With parameter edits use
-  --replace-body OLD NEW for one literal replacement in the Go function body.
-Use rnav query NAME for reserved names. Receiver.Name means Name --receiver Receiver.
-Edits preview unless --apply (write then verify).
-Indexes start at zero. Go parameters require one simple function. --include-callers
-adds imports of --package from the root Go module. All matching is lexical.
+2
+-- stdout 0
 
--- stderr 0
+-- stderr 154
+rnav help: no topic "nope" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1294,21 +1447,11 @@ adds imports of --package from the root Go module. All matching is lexical.
 -- argv 7
 nope -h
 -- exit 1
-0
--- stdout 762
-rnav NAME [--calls | --defs] [--package DIR] [--receiver ID] [--import PATH]
-  [--include-callers] [--expect N] [--json] [--apply]
-  --rename NEW | --set-arg N TEXT | --insert-arg N TEXT | --drop-arg N
-  --add-param 'name type' --default EXPR | --prepend-param 'name type' --default EXPR
-  --drop-param NAME
-  With --rename use --doc for attached Go // comments. With parameter edits use
-  --replace-body OLD NEW for one literal replacement in the Go function body.
-Use rnav query NAME for reserved names. Receiver.Name means Name --receiver Receiver.
-Edits preview unless --apply (write then verify).
-Indexes start at zero. Go parameters require one simple function. --include-callers
-adds imports of --package from the root Go module. All matching is lexical.
+2
+-- stdout 0
 
--- stderr 0
+-- stderr 154
+rnav help: no topic "nope" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1320,7 +1463,7 @@ adds imports of --package from the root Go module. All matching is lexical.
 2
 -- stdout 0
 
--- stderr 2634
+-- stderr 3052
 rnav: unknown command ""
 
 rnav — agent-first code navigation and editing
@@ -1332,7 +1475,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1340,6 +1483,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1349,6 +1494,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1361,7 +1507,7 @@ Meta
 2
 -- stdout 0
 
--- stderr 2635
+-- stderr 3053
 rnav: unknown command "-"
 
 rnav — agent-first code navigation and editing
@@ -1373,7 +1519,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1381,6 +1527,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1390,6 +1538,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1402,7 +1551,7 @@ Meta
 2
 -- stdout 0
 
--- stderr 2636
+-- stderr 3054
 rnav: unknown command "-x"
 
 rnav — agent-first code navigation and editing
@@ -1414,7 +1563,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1422,6 +1571,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1431,6 +1582,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1443,7 +1595,7 @@ Meta
 2
 -- stdout 0
 
--- stderr 2640
+-- stderr 3058
 rnav: unknown command "--nope"
 
 rnav — agent-first code navigation and editing
@@ -1455,7 +1607,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1463,6 +1615,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1472,6 +1626,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1484,7 +1639,7 @@ Meta
 2
 -- stdout 0
 
--- stderr 2640
+-- stderr 3058
 rnav: unknown command "--Help"
 
 rnav — agent-first code navigation and editing
@@ -1496,7 +1651,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1504,6 +1659,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1513,6 +1670,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1525,7 +1683,7 @@ Meta
 2
 -- stdout 0
 
--- stderr 2639
+-- stderr 3057
 rnav: unknown command "-help"
 
 rnav — agent-first code navigation and editing
@@ -1537,7 +1695,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1545,6 +1703,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1554,6 +1714,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1566,7 +1727,7 @@ __symdump a b
 2
 -- stdout 0
 
--- stderr 2643
+-- stderr 3061
 rnav: unknown command "__symdump"
 
 rnav — agent-first code navigation and editing
@@ -1578,7 +1739,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1586,6 +1747,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1595,6 +1758,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1607,7 +1771,7 @@ __ensure-index
 2
 -- stdout 0
 
--- stderr 2648
+-- stderr 3066
 rnav: unknown command "__ensure-index"
 
 rnav — agent-first code navigation and editing
@@ -1619,7 +1783,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1627,6 +1791,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1636,6 +1802,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1648,7 +1815,7 @@ __build-index
 2
 -- stdout 0
 
--- stderr 2647
+-- stderr 3065
 rnav: unknown command "__build-index"
 
 rnav — agent-first code navigation and editing
@@ -1660,7 +1827,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1668,6 +1835,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1677,6 +1846,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1689,7 +1859,7 @@ __buildvcs .
 2
 -- stdout 0
 
--- stderr 2644
+-- stderr 3062
 rnav: unknown command "__buildvcs"
 
 rnav — agent-first code navigation and editing
@@ -1701,7 +1871,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1709,6 +1879,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1718,6 +1890,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -1730,8 +1903,8 @@ __ensure-index --help
 2
 -- stdout 0
 
--- stderr 136
-rnav help: no topic "__ensure-index" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 164
+rnav help: no topic "__ensure-index" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -1741,7 +1914,7 @@ rnav help: no topic "__ensure-index" — topics: changed, drop, focus, rename, r
 --help --help
 -- exit 1
 0
--- stdout 2608
+-- stdout 3026
 rnav — agent-first code navigation and editing
 
 Usage: rnav NAME [selectors] [edit] [--apply]
@@ -1751,7 +1924,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1759,6 +1932,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1768,6 +1943,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- stderr 0
@@ -1780,7 +1956,7 @@ Meta
 -h x
 -- exit 1
 0
--- stdout 2608
+-- stdout 3026
 rnav — agent-first code navigation and editing
 
 Usage: rnav NAME [selectors] [edit] [--apply]
@@ -1790,7 +1966,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -1798,6 +1974,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -1807,7 +1985,64 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help argument
+-- argv 13
+help argument
+-- exit 1
+0
+-- stdout 777
+# rnav help argument — edit call arguments by index
+
+```
+rnav plan   argument NAME --index N (--replace TEXT | --insert TEXT | --drop) [--receiver ID] [--in SCOPE]
+rnav commit argument NAME --index N (--replace TEXT | --insert TEXT | --drop) [--receiver ID] [--in SCOPE] [--verify]
+```
+
+Argument indexes start at zero. `--insert TEXT` inserts before index `N` or
+appends when `N` equals the call's argument count. `--drop` removes argument
+`N` and its separating comma.
+
+Selections are lexical. Preview with `plan` before `commit`, or use the
+shorthand `rnav NAME --set-arg|--insert-arg|--drop-arg` (`rnav help query`).
+An out-of-range index, unbalanced call, or overlapping edit rejects the
+transaction. Verification runs after writing and leaves edits in place on
+failure.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help upper argument
+-- argv 13
+help ARGUMENT
+-- exit 1
+0
+-- stdout 777
+# rnav help argument — edit call arguments by index
+
+```
+rnav plan   argument NAME --index N (--replace TEXT | --insert TEXT | --drop) [--receiver ID] [--in SCOPE]
+rnav commit argument NAME --index N (--replace TEXT | --insert TEXT | --drop) [--receiver ID] [--in SCOPE] [--verify]
+```
+
+Argument indexes start at zero. `--insert TEXT` inserts before index `N` or
+appends when `N` equals the call's argument count. `--drop` removes argument
+`N` and its separating comma.
+
+Selections are lexical. Preview with `plan` before `commit`, or use the
+shorthand `rnav NAME --set-arg|--insert-arg|--drop-arg` (`rnav help query`).
+An out-of-range index, unbalanced call, or overlapping edit rejects the
+transaction. Verification runs after writing and leaves edits in place on
+failure.
 
 -- stderr 0
 
@@ -2094,6 +2329,138 @@ rnav focus show.html.erb:content_for:sidebar                 # or show.html.erb:
 
 The first command in a repo builds an index under `~/.rnav/repos/`; later
 commands reuse it. Everything also works with no index.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help query
+-- argv 10
+help query
+-- exit 1
+0
+-- stdout 2383
+rnav query <NAME> [selectors] [edit] [--apply]
+
+Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+
+Flags:
+  --calls                  keep only call sites
+  --defs                   keep only definitions and declarations
+  --in <scope>             only files under this path
+  --receiver <name>        match the immediate receiver
+  --expect <n>             require exactly n matching sites
+  --rename <new>           rename matching code sites
+  --set-arg <n> <text>     replace zero-based call argument n
+  --insert-arg <n> <text>  insert call argument before index n
+  --drop-arg <n>           remove zero-based call argument n
+  --apply                  write edits and run verification (default is diff preview)
+  --json                   machine-readable JSON output
+
+# rnav help query — name-first lexical search and edits
+
+Start with a bare identifier (or `Receiver.Name`) to search code, then reuse
+the exact same selectors with an edit flag:
+
+```
+rnav Fetch
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav stamp --in src/app --rename eventStamp --apply
+```
+
+Use `rnav query NAME` when `NAME` collides with a built-in command name.
+`Receiver.Name` is shorthand for `Name --receiver Receiver`.
+
+## Selectors
+
+- `--calls` / `--defs`: keep only call sites or definitions/declarations.
+- `--in <scope>`: restrict to a file or directory (repeatable, or comma-separated).
+- `--receiver <id>`: match the immediate receiver (`api` in `api.Fetch()`).
+- `--expect <n>`: fail if the selected count differs from `n`.
+- `--json`: emit structured JSON output.
+
+## Edits
+
+Edits preview a unified diff by default. Add `--apply` to write all files
+atomically and run the configured build check (`--verify` is implied by
+`--apply`). Failed checks leave edits in place.
+
+- `--rename <new>`: rename all selected code sites (refused when multiple
+  definitions match; narrow with `--in` or use `rnav plan rename` to vote).
+- `--set-arg <n> <text>`: replace zero-based argument `n` at matching calls.
+- `--insert-arg <n> <text>`: insert before argument `n` (or append at arity).
+- `--drop-arg <n>`: remove zero-based argument `n` at matching calls.
+
+All matching is lexical. Review the diff when a name could refer to several
+things, or use `rnav inspect NAME` to check comments and strings too.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help upper query
+-- argv 10
+help QUERY
+-- exit 1
+0
+-- stdout 2383
+rnav query <NAME> [selectors] [edit] [--apply]
+
+Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+
+Flags:
+  --calls                  keep only call sites
+  --defs                   keep only definitions and declarations
+  --in <scope>             only files under this path
+  --receiver <name>        match the immediate receiver
+  --expect <n>             require exactly n matching sites
+  --rename <new>           rename matching code sites
+  --set-arg <n> <text>     replace zero-based call argument n
+  --insert-arg <n> <text>  insert call argument before index n
+  --drop-arg <n>           remove zero-based call argument n
+  --apply                  write edits and run verification (default is diff preview)
+  --json                   machine-readable JSON output
+
+# rnav help query — name-first lexical search and edits
+
+Start with a bare identifier (or `Receiver.Name`) to search code, then reuse
+the exact same selectors with an edit flag:
+
+```
+rnav Fetch
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav stamp --in src/app --rename eventStamp --apply
+```
+
+Use `rnav query NAME` when `NAME` collides with a built-in command name.
+`Receiver.Name` is shorthand for `Name --receiver Receiver`.
+
+## Selectors
+
+- `--calls` / `--defs`: keep only call sites or definitions/declarations.
+- `--in <scope>`: restrict to a file or directory (repeatable, or comma-separated).
+- `--receiver <id>`: match the immediate receiver (`api` in `api.Fetch()`).
+- `--expect <n>`: fail if the selected count differs from `n`.
+- `--json`: emit structured JSON output.
+
+## Edits
+
+Edits preview a unified diff by default. Add `--apply` to write all files
+atomically and run the configured build check (`--verify` is implied by
+`--apply`). Failed checks leave edits in place.
+
+- `--rename <new>`: rename all selected code sites (refused when multiple
+  definitions match; narrow with `--in` or use `rnav plan rename` to vote).
+- `--set-arg <n> <text>`: replace zero-based argument `n` at matching calls.
+- `--insert-arg <n> <text>`: insert before argument `n` (or append at arity).
+- `--drop-arg <n>`: remove zero-based argument `n` at matching calls.
+
+All matching is lexical. Review the diff when a name could refer to several
+things, or use `rnav inspect NAME` to check comments and strings too.
 
 -- stderr 0
 
@@ -2658,12 +3025,90 @@ EOF
 -- tree 0
 
 
+=== help transform
+-- argv 14
+help transform
+-- exit 1
+0
+-- stdout 1336
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help upper transform
+-- argv 14
+help TRANSFORM
+-- exit 1
+0
+-- stdout 1336
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
+-- stderr 0
+
+-- tree 0
+
+
 === help verify
 -- argv 11
 help verify
 -- exit 1
 0
--- stdout 2521
+-- stdout 2514
 rnav verify [changed files]
 
 Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
@@ -2678,28 +3123,29 @@ Flags:
 `--verify` on any commit runs the project's check after the splice:
 
 1. an executable `.rnav/verify` script, if present;
-2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
-3. else `go vet ./...` in a Go module.
+2. else `$RNAV_VERIFY_CMD` (run via `sh -c`).
 
 **On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
 `sh.exe` (found on PATH or next to `git`); without Git for Windows it is
 refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
 when there is one, else through `cmd.exe /c` as typed
-(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+(`set RNAV_VERIFY_CMD=cargo check --all-targets`).
 
-With none of those the edit is still applied and the command **exits 3**,
-printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
-pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
-(or `rnav verify --save '<cmd>'`); `rnav verify --detect` shows what would run.
+With neither configured the edit is still applied and the command **exits 3**,
+printing the check it detected (Rails, rspec, npm/pnpm/yarn/bun, tsc, cargo,
+go vet, swift, pytest, `make test`, docker compose). Confirm it once with
+`rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+shows what would run.
 
 - `--verify=related` also sets `$RNAV_RELATED_TESTS` to the tests mapped from
   the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, `foo.ts` →
-  `foo.test.ts`, …; Go: the changed packages). A saved `.rnav/verify` passes it
-  to the runner so only those run. `$RNAV_CHANGED_FILES` is always set.
+  `foo.test.ts`, `foo.go` → `foo_test.go`, `foo.py` → `test_foo.py`, …). A
+  saved `.rnav/verify` passes it to the runner so only those run.
+  `$RNAV_CHANGED_FILES` is always set.
 - A **failed** verify ends with the failures as addresses: every first-party
-  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
-  resolved to its enclosing symbol, with the source line and a
-  `next: rnav focus …`. Long logs keep their tail; the full log is saved.
+  `file:line` in the log (compilers, test runners, linters) resolved to its
+  enclosing symbol, with the source line and a `next: rnav focus …`. Long logs
+  keep their tail; the full log is saved.
 - A failed verify does not undo the edit. Fix forward, or `git checkout --`.
 - Verify **watches the working tree**: if the check itself writes tracked files
   (a test run re-dumping a schema, a formatter), it prints
@@ -2721,7 +3167,7 @@ that you changed the right thing — a consistent over-rename compiles too.
 help VERIFY
 -- exit 1
 0
--- stdout 2521
+-- stdout 2514
 rnav verify [changed files]
 
 Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
@@ -2736,28 +3182,29 @@ Flags:
 `--verify` on any commit runs the project's check after the splice:
 
 1. an executable `.rnav/verify` script, if present;
-2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
-3. else `go vet ./...` in a Go module.
+2. else `$RNAV_VERIFY_CMD` (run via `sh -c`).
 
 **On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
 `sh.exe` (found on PATH or next to `git`); without Git for Windows it is
 refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
 when there is one, else through `cmd.exe /c` as typed
-(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+(`set RNAV_VERIFY_CMD=cargo check --all-targets`).
 
-With none of those the edit is still applied and the command **exits 3**,
-printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
-pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
-(or `rnav verify --save '<cmd>'`); `rnav verify --detect` shows what would run.
+With neither configured the edit is still applied and the command **exits 3**,
+printing the check it detected (Rails, rspec, npm/pnpm/yarn/bun, tsc, cargo,
+go vet, swift, pytest, `make test`, docker compose). Confirm it once with
+`rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+shows what would run.
 
 - `--verify=related` also sets `$RNAV_RELATED_TESTS` to the tests mapped from
   the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, `foo.ts` →
-  `foo.test.ts`, …; Go: the changed packages). A saved `.rnav/verify` passes it
-  to the runner so only those run. `$RNAV_CHANGED_FILES` is always set.
+  `foo.test.ts`, `foo.go` → `foo_test.go`, `foo.py` → `test_foo.py`, …). A
+  saved `.rnav/verify` passes it to the runner so only those run.
+  `$RNAV_CHANGED_FILES` is always set.
 - A **failed** verify ends with the failures as addresses: every first-party
-  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
-  resolved to its enclosing symbol, with the source line and a
-  `next: rnav focus …`. Long logs keep their tail; the full log is saved.
+  `file:line` in the log (compilers, test runners, linters) resolved to its
+  enclosing symbol, with the source line and a `next: rnav focus …`. Long logs
+  keep their tail; the full log is saved.
 - A failed verify does not undo the edit. Fix forward, or `git checkout --`.
 - Verify **watches the working tree**: if the check itself writes tracked files
   (a test run re-dumping a schema, a formatter), it prints
@@ -2779,20 +3226,19 @@ that you changed the right thing — a consistent over-rename compiles too.
 help orient
 -- exit 1
 0
--- stdout 3511
+-- stdout 3435
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>      filter symbols by name (regex)
-  --glob <pat>     restrict to files matching the glob
-  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>      restrict to one language
-  --kind <k>       restrict to one symbol kind
-  --package <dir>  Go files directly in this directory
-  --address        print the shortest address that names the target uniquely
-  --ballot         number the results, so you can pick some by number
+  --grep <re>   filter symbols by name (regex)
+  --glob <pat>  restrict to files matching the glob
+  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>   restrict to one language
+  --kind <k>    restrict to one symbol kind
+  --address     print the shortest address that names the target uniquely
+  --ballot      number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -2858,20 +3304,19 @@ commands reuse it. Everything also works with no index.
 help ORIENT
 -- exit 1
 0
--- stdout 3511
+-- stdout 3435
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>      filter symbols by name (regex)
-  --glob <pat>     restrict to files matching the glob
-  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>      restrict to one language
-  --kind <k>       restrict to one symbol kind
-  --package <dir>  Go files directly in this directory
-  --address        print the shortest address that names the target uniquely
-  --ballot         number the results, so you can pick some by number
+  --grep <re>   filter symbols by name (regex)
+  --glob <pat>  restrict to files matching the glob
+  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>   restrict to one language
+  --kind <k>    restrict to one symbol kind
+  --address     print the shortest address that names the target uniquely
+  --ballot      number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -3477,7 +3922,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help refs
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -3487,10 +3932,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -3554,7 +3996,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help REFS
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -3564,10 +4006,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -4171,13 +4610,13 @@ applied, but `--verify` had no check to run.
 help commit
 -- exit 1
 0
--- stdout 6356
+-- stdout 6335
 rnav commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>
 
 Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
 
 Flags:
-  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured
+  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD); exits 3 if none is configured
   --verify=related             as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files
   --in <target>                as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit
   --to <name>                  rename: the new name
@@ -4301,13 +4740,13 @@ applied, but `--verify` had no check to run.
 help COMMIT
 -- exit 1
 0
--- stdout 6356
+-- stdout 6335
 rnav commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>
 
 Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
 
 Flags:
-  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured
+  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD); exits 3 if none is configured
   --verify=related             as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files
   --in <target>                as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit
   --to <name>                  rename: the new name
@@ -5076,6 +5515,92 @@ Commands cover the whole git repo from any subdirectory.
 -- tree 0
 
 
+=== help inspect
+-- argv 12
+help inspect
+-- exit 1
+0
+-- stdout 1474
+rnav inspect <NAME>...
+
+List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
+
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help upper inspect
+-- argv 12
+help INSPECT
+-- exit 1
+0
+-- stdout 1474
+rnav inspect <NAME>...
+
+List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
+
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
+-- stderr 0
+
+-- tree 0
+
+
 === help json
 -- argv 9
 help json
@@ -5265,20 +5790,19 @@ EOF
 help orient
 -- exit 1
 0
--- stdout 3511
+-- stdout 3435
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>      filter symbols by name (regex)
-  --glob <pat>     restrict to files matching the glob
-  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>      restrict to one language
-  --kind <k>       restrict to one symbol kind
-  --package <dir>  Go files directly in this directory
-  --address        print the shortest address that names the target uniquely
-  --ballot         number the results, so you can pick some by number
+  --grep <re>   filter symbols by name (regex)
+  --glob <pat>  restrict to files matching the glob
+  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>   restrict to one language
+  --kind <k>    restrict to one symbol kind
+  --address     print the shortest address that names the target uniquely
+  --ballot      number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -5344,20 +5868,19 @@ commands reuse it. Everything also works with no index.
 help ORIENT
 -- exit 1
 0
--- stdout 3511
+-- stdout 3435
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>      filter symbols by name (regex)
-  --glob <pat>     restrict to files matching the glob
-  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>      restrict to one language
-  --kind <k>       restrict to one symbol kind
-  --package <dir>  Go files directly in this directory
-  --address        print the shortest address that names the target uniquely
-  --ballot         number the results, so you can pick some by number
+  --grep <re>   filter symbols by name (regex)
+  --glob <pat>  restrict to files matching the glob
+  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>   restrict to one language
+  --kind <k>    restrict to one symbol kind
+  --address     print the shortest address that names the target uniquely
+  --ballot      number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -5717,7 +6240,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help refs
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -5727,10 +6250,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -5794,7 +6314,7 @@ Symlinked files are skipped (their target is listed under its own path).
 help REFS
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -5804,10 +6324,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -5860,6 +6377,224 @@ loops and aren't tagged. Brace languages: `for`/`while`/`do` with braces,
 line (`@photos.each do`) is not inside it. `--json` field: `loop`.
 
 Symlinked files are skipped (their target is listed under its own path).
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help query #2
+-- argv 10
+help query
+-- exit 1
+0
+-- stdout 2383
+rnav query <NAME> [selectors] [edit] [--apply]
+
+Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+
+Flags:
+  --calls                  keep only call sites
+  --defs                   keep only definitions and declarations
+  --in <scope>             only files under this path
+  --receiver <name>        match the immediate receiver
+  --expect <n>             require exactly n matching sites
+  --rename <new>           rename matching code sites
+  --set-arg <n> <text>     replace zero-based call argument n
+  --insert-arg <n> <text>  insert call argument before index n
+  --drop-arg <n>           remove zero-based call argument n
+  --apply                  write edits and run verification (default is diff preview)
+  --json                   machine-readable JSON output
+
+# rnav help query — name-first lexical search and edits
+
+Start with a bare identifier (or `Receiver.Name`) to search code, then reuse
+the exact same selectors with an edit flag:
+
+```
+rnav Fetch
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav stamp --in src/app --rename eventStamp --apply
+```
+
+Use `rnav query NAME` when `NAME` collides with a built-in command name.
+`Receiver.Name` is shorthand for `Name --receiver Receiver`.
+
+## Selectors
+
+- `--calls` / `--defs`: keep only call sites or definitions/declarations.
+- `--in <scope>`: restrict to a file or directory (repeatable, or comma-separated).
+- `--receiver <id>`: match the immediate receiver (`api` in `api.Fetch()`).
+- `--expect <n>`: fail if the selected count differs from `n`.
+- `--json`: emit structured JSON output.
+
+## Edits
+
+Edits preview a unified diff by default. Add `--apply` to write all files
+atomically and run the configured build check (`--verify` is implied by
+`--apply`). Failed checks leave edits in place.
+
+- `--rename <new>`: rename all selected code sites (refused when multiple
+  definitions match; narrow with `--in` or use `rnav plan rename` to vote).
+- `--set-arg <n> <text>`: replace zero-based argument `n` at matching calls.
+- `--insert-arg <n> <text>`: insert before argument `n` (or append at arity).
+- `--drop-arg <n>`: remove zero-based argument `n` at matching calls.
+
+All matching is lexical. Review the diff when a name could refer to several
+things, or use `rnav inspect NAME` to check comments and strings too.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help upper query #2
+-- argv 10
+help QUERY
+-- exit 1
+0
+-- stdout 2383
+rnav query <NAME> [selectors] [edit] [--apply]
+
+Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+
+Flags:
+  --calls                  keep only call sites
+  --defs                   keep only definitions and declarations
+  --in <scope>             only files under this path
+  --receiver <name>        match the immediate receiver
+  --expect <n>             require exactly n matching sites
+  --rename <new>           rename matching code sites
+  --set-arg <n> <text>     replace zero-based call argument n
+  --insert-arg <n> <text>  insert call argument before index n
+  --drop-arg <n>           remove zero-based call argument n
+  --apply                  write edits and run verification (default is diff preview)
+  --json                   machine-readable JSON output
+
+# rnav help query — name-first lexical search and edits
+
+Start with a bare identifier (or `Receiver.Name`) to search code, then reuse
+the exact same selectors with an edit flag:
+
+```
+rnav Fetch
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav stamp --in src/app --rename eventStamp --apply
+```
+
+Use `rnav query NAME` when `NAME` collides with a built-in command name.
+`Receiver.Name` is shorthand for `Name --receiver Receiver`.
+
+## Selectors
+
+- `--calls` / `--defs`: keep only call sites or definitions/declarations.
+- `--in <scope>`: restrict to a file or directory (repeatable, or comma-separated).
+- `--receiver <id>`: match the immediate receiver (`api` in `api.Fetch()`).
+- `--expect <n>`: fail if the selected count differs from `n`.
+- `--json`: emit structured JSON output.
+
+## Edits
+
+Edits preview a unified diff by default. Add `--apply` to write all files
+atomically and run the configured build check (`--verify` is implied by
+`--apply`). Failed checks leave edits in place.
+
+- `--rename <new>`: rename all selected code sites (refused when multiple
+  definitions match; narrow with `--in` or use `rnav plan rename` to vote).
+- `--set-arg <n> <text>`: replace zero-based argument `n` at matching calls.
+- `--insert-arg <n> <text>`: insert before argument `n` (or append at arity).
+- `--drop-arg <n>`: remove zero-based argument `n` at matching calls.
+
+All matching is lexical. Review the diff when a name could refer to several
+things, or use `rnav inspect NAME` to check comments and strings too.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help inspect #2
+-- argv 12
+help inspect
+-- exit 1
+0
+-- stdout 1474
+rnav inspect <NAME>...
+
+List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
+
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help upper inspect #2
+-- argv 12
+help INSPECT
+-- exit 1
+0
+-- stdout 1474
+rnav inspect <NAME>...
+
+List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
+
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
 
 -- stderr 0
 
@@ -6199,13 +6934,13 @@ applied, but `--verify` had no check to run.
 help commit
 -- exit 1
 0
--- stdout 6356
+-- stdout 6335
 rnav commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>
 
 Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
 
 Flags:
-  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured
+  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD); exits 3 if none is configured
   --verify=related             as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files
   --in <target>                as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit
   --to <name>                  rename: the new name
@@ -6329,13 +7064,13 @@ applied, but `--verify` had no check to run.
 help COMMIT
 -- exit 1
 0
--- stdout 6356
+-- stdout 6335
 rnav commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>
 
 Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
 
 Flags:
-  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured
+  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD); exits 3 if none is configured
   --verify=related             as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files
   --in <target>                as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit
   --to <name>                  rename: the new name
@@ -6501,7 +7236,7 @@ Flags:
 help verify
 -- exit 1
 0
--- stdout 2521
+-- stdout 2514
 rnav verify [changed files]
 
 Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
@@ -6516,28 +7251,29 @@ Flags:
 `--verify` on any commit runs the project's check after the splice:
 
 1. an executable `.rnav/verify` script, if present;
-2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
-3. else `go vet ./...` in a Go module.
+2. else `$RNAV_VERIFY_CMD` (run via `sh -c`).
 
 **On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
 `sh.exe` (found on PATH or next to `git`); without Git for Windows it is
 refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
 when there is one, else through `cmd.exe /c` as typed
-(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+(`set RNAV_VERIFY_CMD=cargo check --all-targets`).
 
-With none of those the edit is still applied and the command **exits 3**,
-printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
-pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
-(or `rnav verify --save '<cmd>'`); `rnav verify --detect` shows what would run.
+With neither configured the edit is still applied and the command **exits 3**,
+printing the check it detected (Rails, rspec, npm/pnpm/yarn/bun, tsc, cargo,
+go vet, swift, pytest, `make test`, docker compose). Confirm it once with
+`rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+shows what would run.
 
 - `--verify=related` also sets `$RNAV_RELATED_TESTS` to the tests mapped from
   the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, `foo.ts` →
-  `foo.test.ts`, …; Go: the changed packages). A saved `.rnav/verify` passes it
-  to the runner so only those run. `$RNAV_CHANGED_FILES` is always set.
+  `foo.test.ts`, `foo.go` → `foo_test.go`, `foo.py` → `test_foo.py`, …). A
+  saved `.rnav/verify` passes it to the runner so only those run.
+  `$RNAV_CHANGED_FILES` is always set.
 - A **failed** verify ends with the failures as addresses: every first-party
-  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
-  resolved to its enclosing symbol, with the source line and a
-  `next: rnav focus …`. Long logs keep their tail; the full log is saved.
+  `file:line` in the log (compilers, test runners, linters) resolved to its
+  enclosing symbol, with the source line and a `next: rnav focus …`. Long logs
+  keep their tail; the full log is saved.
 - A failed verify does not undo the edit. Fix forward, or `git checkout --`.
 - Verify **watches the working tree**: if the check itself writes tracked files
   (a test run re-dumping a schema, a formatter), it prints
@@ -6559,7 +7295,7 @@ that you changed the right thing — a consistent over-rename compiles too.
 help VERIFY
 -- exit 1
 0
--- stdout 2521
+-- stdout 2514
 rnav verify [changed files]
 
 Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
@@ -6574,28 +7310,29 @@ Flags:
 `--verify` on any commit runs the project's check after the splice:
 
 1. an executable `.rnav/verify` script, if present;
-2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
-3. else `go vet ./...` in a Go module.
+2. else `$RNAV_VERIFY_CMD` (run via `sh -c`).
 
 **On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
 `sh.exe` (found on PATH or next to `git`); without Git for Windows it is
 refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
 when there is one, else through `cmd.exe /c` as typed
-(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+(`set RNAV_VERIFY_CMD=cargo check --all-targets`).
 
-With none of those the edit is still applied and the command **exits 3**,
-printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
-pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
-(or `rnav verify --save '<cmd>'`); `rnav verify --detect` shows what would run.
+With neither configured the edit is still applied and the command **exits 3**,
+printing the check it detected (Rails, rspec, npm/pnpm/yarn/bun, tsc, cargo,
+go vet, swift, pytest, `make test`, docker compose). Confirm it once with
+`rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+shows what would run.
 
 - `--verify=related` also sets `$RNAV_RELATED_TESTS` to the tests mapped from
   the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, `foo.ts` →
-  `foo.test.ts`, …; Go: the changed packages). A saved `.rnav/verify` passes it
-  to the runner so only those run. `$RNAV_CHANGED_FILES` is always set.
+  `foo.test.ts`, `foo.go` → `foo_test.go`, `foo.py` → `test_foo.py`, …). A
+  saved `.rnav/verify` passes it to the runner so only those run.
+  `$RNAV_CHANGED_FILES` is always set.
 - A **failed** verify ends with the failures as addresses: every first-party
-  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
-  resolved to its enclosing symbol, with the source line and a
-  `next: rnav focus …`. Long logs keep their tail; the full log is saved.
+  `file:line` in the log (compilers, test runners, linters) resolved to its
+  enclosing symbol, with the source line and a `next: rnav focus …`. Long logs
+  keep their tail; the full log is saved.
 - A failed verify does not undo the edit. Fix forward, or `git checkout --`.
 - Verify **watches the working tree**: if the check itself writes tracked files
   (a test run re-dumping a schema, a formatter), it prints
@@ -6606,6 +7343,42 @@ pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
 
 `--verify` checks that the result is consistent (it builds, tests pass), not
 that you changed the right thing — a consistent over-rename compiles too.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help batch
+-- argv 10
+help batch
+-- exit 1
+0
+-- stdout 193
+rnav batch --json
+
+Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
+
+Flags:
+  --json  read one JSON request envelope on stdin and print one JSON response
+
+-- stderr 0
+
+-- tree 0
+
+
+=== help upper batch
+-- argv 10
+help BATCH
+-- exit 1
+0
+-- stdout 193
+rnav batch --json
+
+Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
+
+Flags:
+  --json  read one JSON request envelope on stdin and print one JSON response
 
 -- stderr 0
 
@@ -6647,20 +7420,19 @@ Print rnav's version (also --version).
 orient --help
 -- exit 1
 0
--- stdout 3511
+-- stdout 3435
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>      filter symbols by name (regex)
-  --glob <pat>     restrict to files matching the glob
-  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>      restrict to one language
-  --kind <k>       restrict to one symbol kind
-  --package <dir>  Go files directly in this directory
-  --address        print the shortest address that names the target uniquely
-  --ballot         number the results, so you can pick some by number
+  --grep <re>   filter symbols by name (regex)
+  --glob <pat>  restrict to files matching the glob
+  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>   restrict to one language
+  --kind <k>    restrict to one symbol kind
+  --address     print the shortest address that names the target uniquely
+  --ballot      number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -6726,20 +7498,19 @@ commands reuse it. Everything also works with no index.
 orient -h
 -- exit 1
 0
--- stdout 3511
+-- stdout 3435
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>      filter symbols by name (regex)
-  --glob <pat>     restrict to files matching the glob
-  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>      restrict to one language
-  --kind <k>       restrict to one symbol kind
-  --package <dir>  Go files directly in this directory
-  --address        print the shortest address that names the target uniquely
-  --ballot         number the results, so you can pick some by number
+  --grep <re>   filter symbols by name (regex)
+  --glob <pat>  restrict to files matching the glob
+  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>   restrict to one language
+  --kind <k>    restrict to one symbol kind
+  --address     print the shortest address that names the target uniquely
+  --ballot      number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -6805,20 +7576,19 @@ commands reuse it. Everything also works with no index.
 ORIENT --help
 -- exit 1
 0
--- stdout 3511
+-- stdout 3435
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>      filter symbols by name (regex)
-  --glob <pat>     restrict to files matching the glob
-  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>      restrict to one language
-  --kind <k>       restrict to one symbol kind
-  --package <dir>  Go files directly in this directory
-  --address        print the shortest address that names the target uniquely
-  --ballot         number the results, so you can pick some by number
+  --grep <re>   filter symbols by name (regex)
+  --glob <pat>  restrict to files matching the glob
+  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>   restrict to one language
+  --kind <k>    restrict to one symbol kind
+  --address     print the shortest address that names the target uniquely
+  --ballot      number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -7325,7 +8095,7 @@ Symlinked files are skipped (their target is listed under its own path).
 refs --help
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -7335,10 +8105,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -7402,7 +8169,7 @@ Symlinked files are skipped (their target is listed under its own path).
 refs -h
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -7412,10 +8179,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -7479,7 +8243,7 @@ Symlinked files are skipped (their target is listed under its own path).
 REFS --help
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -7489,10 +8253,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -7545,6 +8306,333 @@ loops and aren't tagged. Brace languages: `for`/`while`/`do` with braces,
 line (`@photos.each do`) is not inside it. `--json` field: `loop`.
 
 Symlinked files are skipped (their target is listed under its own path).
+
+-- stderr 0
+
+-- tree 0
+
+
+=== query --help
+-- argv 12
+query --help
+-- exit 1
+0
+-- stdout 2383
+rnav query <NAME> [selectors] [edit] [--apply]
+
+Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+
+Flags:
+  --calls                  keep only call sites
+  --defs                   keep only definitions and declarations
+  --in <scope>             only files under this path
+  --receiver <name>        match the immediate receiver
+  --expect <n>             require exactly n matching sites
+  --rename <new>           rename matching code sites
+  --set-arg <n> <text>     replace zero-based call argument n
+  --insert-arg <n> <text>  insert call argument before index n
+  --drop-arg <n>           remove zero-based call argument n
+  --apply                  write edits and run verification (default is diff preview)
+  --json                   machine-readable JSON output
+
+# rnav help query — name-first lexical search and edits
+
+Start with a bare identifier (or `Receiver.Name`) to search code, then reuse
+the exact same selectors with an edit flag:
+
+```
+rnav Fetch
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav stamp --in src/app --rename eventStamp --apply
+```
+
+Use `rnav query NAME` when `NAME` collides with a built-in command name.
+`Receiver.Name` is shorthand for `Name --receiver Receiver`.
+
+## Selectors
+
+- `--calls` / `--defs`: keep only call sites or definitions/declarations.
+- `--in <scope>`: restrict to a file or directory (repeatable, or comma-separated).
+- `--receiver <id>`: match the immediate receiver (`api` in `api.Fetch()`).
+- `--expect <n>`: fail if the selected count differs from `n`.
+- `--json`: emit structured JSON output.
+
+## Edits
+
+Edits preview a unified diff by default. Add `--apply` to write all files
+atomically and run the configured build check (`--verify` is implied by
+`--apply`). Failed checks leave edits in place.
+
+- `--rename <new>`: rename all selected code sites (refused when multiple
+  definitions match; narrow with `--in` or use `rnav plan rename` to vote).
+- `--set-arg <n> <text>`: replace zero-based argument `n` at matching calls.
+- `--insert-arg <n> <text>`: insert before argument `n` (or append at arity).
+- `--drop-arg <n>`: remove zero-based argument `n` at matching calls.
+
+All matching is lexical. Review the diff when a name could refer to several
+things, or use `rnav inspect NAME` to check comments and strings too.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== query -h
+-- argv 8
+query -h
+-- exit 1
+0
+-- stdout 2383
+rnav query <NAME> [selectors] [edit] [--apply]
+
+Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+
+Flags:
+  --calls                  keep only call sites
+  --defs                   keep only definitions and declarations
+  --in <scope>             only files under this path
+  --receiver <name>        match the immediate receiver
+  --expect <n>             require exactly n matching sites
+  --rename <new>           rename matching code sites
+  --set-arg <n> <text>     replace zero-based call argument n
+  --insert-arg <n> <text>  insert call argument before index n
+  --drop-arg <n>           remove zero-based call argument n
+  --apply                  write edits and run verification (default is diff preview)
+  --json                   machine-readable JSON output
+
+# rnav help query — name-first lexical search and edits
+
+Start with a bare identifier (or `Receiver.Name`) to search code, then reuse
+the exact same selectors with an edit flag:
+
+```
+rnav Fetch
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav stamp --in src/app --rename eventStamp --apply
+```
+
+Use `rnav query NAME` when `NAME` collides with a built-in command name.
+`Receiver.Name` is shorthand for `Name --receiver Receiver`.
+
+## Selectors
+
+- `--calls` / `--defs`: keep only call sites or definitions/declarations.
+- `--in <scope>`: restrict to a file or directory (repeatable, or comma-separated).
+- `--receiver <id>`: match the immediate receiver (`api` in `api.Fetch()`).
+- `--expect <n>`: fail if the selected count differs from `n`.
+- `--json`: emit structured JSON output.
+
+## Edits
+
+Edits preview a unified diff by default. Add `--apply` to write all files
+atomically and run the configured build check (`--verify` is implied by
+`--apply`). Failed checks leave edits in place.
+
+- `--rename <new>`: rename all selected code sites (refused when multiple
+  definitions match; narrow with `--in` or use `rnav plan rename` to vote).
+- `--set-arg <n> <text>`: replace zero-based argument `n` at matching calls.
+- `--insert-arg <n> <text>`: insert before argument `n` (or append at arity).
+- `--drop-arg <n>`: remove zero-based argument `n` at matching calls.
+
+All matching is lexical. Review the diff when a name could refer to several
+things, or use `rnav inspect NAME` to check comments and strings too.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== QUERY --help
+-- argv 12
+QUERY --help
+-- exit 1
+0
+-- stdout 2383
+rnav query <NAME> [selectors] [edit] [--apply]
+
+Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+
+Flags:
+  --calls                  keep only call sites
+  --defs                   keep only definitions and declarations
+  --in <scope>             only files under this path
+  --receiver <name>        match the immediate receiver
+  --expect <n>             require exactly n matching sites
+  --rename <new>           rename matching code sites
+  --set-arg <n> <text>     replace zero-based call argument n
+  --insert-arg <n> <text>  insert call argument before index n
+  --drop-arg <n>           remove zero-based call argument n
+  --apply                  write edits and run verification (default is diff preview)
+  --json                   machine-readable JSON output
+
+# rnav help query — name-first lexical search and edits
+
+Start with a bare identifier (or `Receiver.Name`) to search code, then reuse
+the exact same selectors with an edit flag:
+
+```
+rnav Fetch
+rnav primary.Add --in src/app
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav stamp --in src/app --rename eventStamp --apply
+```
+
+Use `rnav query NAME` when `NAME` collides with a built-in command name.
+`Receiver.Name` is shorthand for `Name --receiver Receiver`.
+
+## Selectors
+
+- `--calls` / `--defs`: keep only call sites or definitions/declarations.
+- `--in <scope>`: restrict to a file or directory (repeatable, or comma-separated).
+- `--receiver <id>`: match the immediate receiver (`api` in `api.Fetch()`).
+- `--expect <n>`: fail if the selected count differs from `n`.
+- `--json`: emit structured JSON output.
+
+## Edits
+
+Edits preview a unified diff by default. Add `--apply` to write all files
+atomically and run the configured build check (`--verify` is implied by
+`--apply`). Failed checks leave edits in place.
+
+- `--rename <new>`: rename all selected code sites (refused when multiple
+  definitions match; narrow with `--in` or use `rnav plan rename` to vote).
+- `--set-arg <n> <text>`: replace zero-based argument `n` at matching calls.
+- `--insert-arg <n> <text>`: insert before argument `n` (or append at arity).
+- `--drop-arg <n>`: remove zero-based argument `n` at matching calls.
+
+All matching is lexical. Review the diff when a name could refer to several
+things, or use `rnav inspect NAME` to check comments and strings too.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== inspect --help
+-- argv 14
+inspect --help
+-- exit 1
+0
+-- stdout 1474
+rnav inspect <NAME>...
+
+List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
+
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== inspect -h
+-- argv 10
+inspect -h
+-- exit 1
+0
+-- stdout 1474
+rnav inspect <NAME>...
+
+List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
+
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== INSPECT --help
+-- argv 14
+INSPECT --help
+-- exit 1
+0
+-- stdout 1474
+rnav inspect <NAME>...
+
+List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
+
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
 
 -- stderr 0
 
@@ -8048,13 +9136,13 @@ applied, but `--verify` had no check to run.
 commit --help
 -- exit 1
 0
--- stdout 6356
+-- stdout 6335
 rnav commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>
 
 Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
 
 Flags:
-  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured
+  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD); exits 3 if none is configured
   --verify=related             as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files
   --in <target>                as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit
   --to <name>                  rename: the new name
@@ -8178,13 +9266,13 @@ applied, but `--verify` had no check to run.
 commit -h
 -- exit 1
 0
--- stdout 6356
+-- stdout 6335
 rnav commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>
 
 Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
 
 Flags:
-  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured
+  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD); exits 3 if none is configured
   --verify=related             as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files
   --in <target>                as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit
   --to <name>                  rename: the new name
@@ -8308,13 +9396,13 @@ applied, but `--verify` had no check to run.
 COMMIT --help
 -- exit 1
 0
--- stdout 6356
+-- stdout 6335
 rnav commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>
 
 Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
 
 Flags:
-  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured
+  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD); exits 3 if none is configured
   --verify=related             as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files
   --in <target>                as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit
   --to <name>                  rename: the new name
@@ -8501,7 +9589,7 @@ Flags:
 verify --help
 -- exit 1
 0
--- stdout 2521
+-- stdout 2514
 rnav verify [changed files]
 
 Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
@@ -8516,28 +9604,29 @@ Flags:
 `--verify` on any commit runs the project's check after the splice:
 
 1. an executable `.rnav/verify` script, if present;
-2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
-3. else `go vet ./...` in a Go module.
+2. else `$RNAV_VERIFY_CMD` (run via `sh -c`).
 
 **On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
 `sh.exe` (found on PATH or next to `git`); without Git for Windows it is
 refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
 when there is one, else through `cmd.exe /c` as typed
-(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+(`set RNAV_VERIFY_CMD=cargo check --all-targets`).
 
-With none of those the edit is still applied and the command **exits 3**,
-printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
-pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
-(or `rnav verify --save '<cmd>'`); `rnav verify --detect` shows what would run.
+With neither configured the edit is still applied and the command **exits 3**,
+printing the check it detected (Rails, rspec, npm/pnpm/yarn/bun, tsc, cargo,
+go vet, swift, pytest, `make test`, docker compose). Confirm it once with
+`rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+shows what would run.
 
 - `--verify=related` also sets `$RNAV_RELATED_TESTS` to the tests mapped from
   the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, `foo.ts` →
-  `foo.test.ts`, …; Go: the changed packages). A saved `.rnav/verify` passes it
-  to the runner so only those run. `$RNAV_CHANGED_FILES` is always set.
+  `foo.test.ts`, `foo.go` → `foo_test.go`, `foo.py` → `test_foo.py`, …). A
+  saved `.rnav/verify` passes it to the runner so only those run.
+  `$RNAV_CHANGED_FILES` is always set.
 - A **failed** verify ends with the failures as addresses: every first-party
-  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
-  resolved to its enclosing symbol, with the source line and a
-  `next: rnav focus …`. Long logs keep their tail; the full log is saved.
+  `file:line` in the log (compilers, test runners, linters) resolved to its
+  enclosing symbol, with the source line and a `next: rnav focus …`. Long logs
+  keep their tail; the full log is saved.
 - A failed verify does not undo the edit. Fix forward, or `git checkout --`.
 - Verify **watches the working tree**: if the check itself writes tracked files
   (a test run re-dumping a schema, a formatter), it prints
@@ -8559,7 +9648,7 @@ that you changed the right thing — a consistent over-rename compiles too.
 verify -h
 -- exit 1
 0
--- stdout 2521
+-- stdout 2514
 rnav verify [changed files]
 
 Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
@@ -8574,28 +9663,29 @@ Flags:
 `--verify` on any commit runs the project's check after the splice:
 
 1. an executable `.rnav/verify` script, if present;
-2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
-3. else `go vet ./...` in a Go module.
+2. else `$RNAV_VERIFY_CMD` (run via `sh -c`).
 
 **On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
 `sh.exe` (found on PATH or next to `git`); without Git for Windows it is
 refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
 when there is one, else through `cmd.exe /c` as typed
-(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+(`set RNAV_VERIFY_CMD=cargo check --all-targets`).
 
-With none of those the edit is still applied and the command **exits 3**,
-printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
-pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
-(or `rnav verify --save '<cmd>'`); `rnav verify --detect` shows what would run.
+With neither configured the edit is still applied and the command **exits 3**,
+printing the check it detected (Rails, rspec, npm/pnpm/yarn/bun, tsc, cargo,
+go vet, swift, pytest, `make test`, docker compose). Confirm it once with
+`rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+shows what would run.
 
 - `--verify=related` also sets `$RNAV_RELATED_TESTS` to the tests mapped from
   the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, `foo.ts` →
-  `foo.test.ts`, …; Go: the changed packages). A saved `.rnav/verify` passes it
-  to the runner so only those run. `$RNAV_CHANGED_FILES` is always set.
+  `foo.test.ts`, `foo.go` → `foo_test.go`, `foo.py` → `test_foo.py`, …). A
+  saved `.rnav/verify` passes it to the runner so only those run.
+  `$RNAV_CHANGED_FILES` is always set.
 - A **failed** verify ends with the failures as addresses: every first-party
-  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
-  resolved to its enclosing symbol, with the source line and a
-  `next: rnav focus …`. Long logs keep their tail; the full log is saved.
+  `file:line` in the log (compilers, test runners, linters) resolved to its
+  enclosing symbol, with the source line and a `next: rnav focus …`. Long logs
+  keep their tail; the full log is saved.
 - A failed verify does not undo the edit. Fix forward, or `git checkout --`.
 - Verify **watches the working tree**: if the check itself writes tracked files
   (a test run re-dumping a schema, a formatter), it prints
@@ -8617,7 +9707,7 @@ that you changed the right thing — a consistent over-rename compiles too.
 VERIFY --help
 -- exit 1
 0
--- stdout 2521
+-- stdout 2514
 rnav verify [changed files]
 
 Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
@@ -8632,28 +9722,29 @@ Flags:
 `--verify` on any commit runs the project's check after the splice:
 
 1. an executable `.rnav/verify` script, if present;
-2. else `$RNAV_VERIFY_CMD` (run via `sh -c`);
-3. else `go vet ./...` in a Go module.
+2. else `$RNAV_VERIFY_CMD` (run via `sh -c`).
 
 **On Windows**, `.rnav/verify` is a shell script, run with Git for Windows'
 `sh.exe` (found on PATH or next to `git`); without Git for Windows it is
 refused. `$RNAV_VERIFY_CMD` is the Windows-native route: it runs through `sh`
 when there is one, else through `cmd.exe /c` as typed
-(`set RNAV_VERIFY_CMD=go build ./... && go test ./...`).
+(`set RNAV_VERIFY_CMD=cargo check --all-targets`).
 
-With none of those the edit is still applied and the command **exits 3**,
-printing the check it detected (Rails, rspec, npm/pnpm/yarn, cargo, swift,
-pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
-(or `rnav verify --save '<cmd>'`); `rnav verify --detect` shows what would run.
+With neither configured the edit is still applied and the command **exits 3**,
+printing the check it detected (Rails, rspec, npm/pnpm/yarn/bun, tsc, cargo,
+go vet, swift, pytest, `make test`, docker compose). Confirm it once with
+`rnav verify --save` (or `rnav verify --save '<cmd>'`); `rnav verify --detect`
+shows what would run.
 
 - `--verify=related` also sets `$RNAV_RELATED_TESTS` to the tests mapped from
   the changed files (`app/x/foo.rb` → `test/x/foo_test.rb`, `foo.ts` →
-  `foo.test.ts`, …; Go: the changed packages). A saved `.rnav/verify` passes it
-  to the runner so only those run. `$RNAV_CHANGED_FILES` is always set.
+  `foo.test.ts`, `foo.go` → `foo_test.go`, `foo.py` → `test_foo.py`, …). A
+  saved `.rnav/verify` passes it to the runner so only those run.
+  `$RNAV_CHANGED_FILES` is always set.
 - A **failed** verify ends with the failures as addresses: every first-party
-  `file:line` in the log (compilers, go test, minitest, rspec, pytest, tsc)
-  resolved to its enclosing symbol, with the source line and a
-  `next: rnav focus …`. Long logs keep their tail; the full log is saved.
+  `file:line` in the log (compilers, test runners, linters) resolved to its
+  enclosing symbol, with the source line and a `next: rnav focus …`. Long logs
+  keep their tail; the full log is saved.
 - A failed verify does not undo the edit. Fix forward, or `git checkout --`.
 - Verify **watches the working tree**: if the check itself writes tracked files
   (a test run re-dumping a schema, a formatter), it prints
@@ -8664,6 +9755,60 @@ pytest, `make test`, docker compose). Confirm it once with `rnav verify --save`
 
 `--verify` checks that the result is consistent (it builds, tests pass), not
 that you changed the right thing — a consistent over-rename compiles too.
+
+-- stderr 0
+
+-- tree 0
+
+
+=== batch --help
+-- argv 12
+batch --help
+-- exit 1
+0
+-- stdout 193
+rnav batch --json
+
+Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
+
+Flags:
+  --json  read one JSON request envelope on stdin and print one JSON response
+
+-- stderr 0
+
+-- tree 0
+
+
+=== batch -h
+-- argv 8
+batch -h
+-- exit 1
+0
+-- stdout 193
+rnav batch --json
+
+Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
+
+Flags:
+  --json  read one JSON request envelope on stdin and print one JSON response
+
+-- stderr 0
+
+-- tree 0
+
+
+=== BATCH --help
+-- argv 12
+BATCH --help
+-- exit 1
+0
+-- stdout 193
+rnav batch --json
+
+Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
+
+Flags:
+  --json  read one JSON request envelope on stdin and print one JSON response
 
 -- stderr 0
 
@@ -8716,20 +9861,19 @@ Print rnav's version (also --version).
 orient -h
 -- exit 1
 0
--- stdout 3511
+-- stdout 3435
 rnav orient [name]
 
 Find symbols by name (filter with --kind, --lang, --glob, --in, --grep), or overview the repo or a directory.
 
 Flags:
-  --grep <re>      filter symbols by name (regex)
-  --glob <pat>     restrict to files matching the glob
-  --in <scope>     restrict to a file or directory (repeatable, or comma-separated)
-  --lang <id>      restrict to one language
-  --kind <k>       restrict to one symbol kind
-  --package <dir>  Go files directly in this directory
-  --address        print the shortest address that names the target uniquely
-  --ballot         number the results, so you can pick some by number
+  --grep <re>   filter symbols by name (regex)
+  --glob <pat>  restrict to files matching the glob
+  --in <scope>  restrict to a file or directory (repeatable, or comma-separated)
+  --lang <id>   restrict to one language
+  --kind <k>    restrict to one symbol kind
+  --address     print the shortest address that names the target uniquely
+  --ballot      number the results, so you can pick some by number
 
 # rnav help focus — reading code by address
 
@@ -9065,7 +10209,7 @@ Symlinked files are skipped (their target is listed under its own path).
 refs -h
 -- exit 1
 0
--- stdout 3821
+-- stdout 3638
 rnav refs <Symbol>
 
 List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
@@ -9075,10 +10219,7 @@ Flags:
   --ballot           number the uses, so you can pick some by number
   --in-loop          only uses inside a loop or iterating block (N+1 hunting)
   --syntax           JSON with lexical kind, receiver, scope, alias and argument spans
-  --package <dir>    Go files directly in this directory
   --receiver <name>  match the immediate receiver
-  --import <path>    Go selectors qualified by this import
-  --aliases          list Go import-qualified selectors with paths
   --json             machine-readable output: one JSON object listing every use (https://github.com/jordw/rnav/blob/main/docs/json.md)
 
 # rnav help search — files and refs
@@ -9412,13 +10553,13 @@ applied, but `--verify` had no check to run.
 commit -h
 -- exit 1
 0
--- stdout 6356
+-- stdout 6335
 rnav commit rename … <mask> | replace … | insert --after|--before <addr> | drop --in file:lo-hi | drop --match X <mask> | set <file> <path> <value> | create <path>
 
 Apply an edit, all-or-nothing; it stops if a file changed since rnav read it (or, for a vote, since the plan). rename and drop --match take a vote mask (1 change, 0 skip, ? unsure); replace, insert, drop --in, set and create apply directly.
 
 Flags:
-  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD, else `go vet ./...`); exits 3 if none is configured
+  --verify                     run the build check after the splice (.rnav/verify script, else $RNAV_VERIFY_CMD); exits 3 if none is configured
   --verify=related             as --verify, with $RNAV_RELATED_TESTS set to the tests mapped from the changed files
   --in <target>                as for plan: the scope, or the file, file:Symbol or file:lo-hi to edit
   --to <name>                  rename: the new name
@@ -9862,6 +11003,49 @@ Commands cover the whole git repo from any subdirectory.
 -- tree 0
 
 
+=== inspect -h #2
+-- argv 10
+inspect -h
+-- exit 1
+0
+-- stdout 1474
+rnav inspect <NAME>...
+
+List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
+
+# rnav help transform — inspect and multi-operation JSON transactions
+
+`rnav inspect NAME ...` lists every occurrence of one or more names across the
+repo (definitions with nearby source, calls, references, comments, and strings).
+
+`rnav plan transform < edits.json` previews, and
+`rnav commit transform [--verify] < edits.json` applies, a JSON array of edits
+in one all-or-nothing transaction. Paths are repo-relative; all operations
+address the original file bytes.
+
+```json
+[
+  {"op":"literal","path":"src/api.rs","old":"fetch(key: &str)","new":"fetch(key: &str, limit: usize)"},
+  {"op":"argument","name":"fetch","action":"insert","index":1,"new":"10","filter":{"in":"src/app"},"expect":4},
+  {"op":"rename","name":"fetch","new":"lookup","filter":{"in":"src"},"expect":5}
+]
+```
+
+Operations:
+- `literal`: requires one unique match in `path` unless `"all": true`.
+- `rename`: selects code sites for `name`; optional `"role"` (`def`, `call`,
+  or `ref`), `"filter"` (`receiver`, `in`), and `"expect"` (exact match count).
+- `argument`: selects call sites for `name`; `"action"` is `insert`, `replace`,
+  or `drop` with zero-based `"index"`, optional `"filter"` and `"expect"`.
+
+An unexpected count, missing match, or overlapping edit rejects the entire
+transaction. Verification runs after writing and does not roll back on failure.
+
+-- stderr 0
+
+-- tree 0
+
+
 === json -h
 -- argv 7
 json -h
@@ -9961,7 +11145,7 @@ EOF
 2
 -- stdout 0
 
--- stderr 2642
+-- stderr 3060
 rnav: unknown command "\xff\xfe"
 
 rnav — agent-first code navigation and editing
@@ -9973,7 +11157,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -9981,6 +11165,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -9990,6 +11176,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -10002,8 +11189,8 @@ help fo�cus
 2
 -- stdout 0
 
--- stderr 131
-rnav help: no topic "fo\xffcus" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 159
+rnav help: no topic "fo\xffcus" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -10015,8 +11202,8 @@ rnav help: no topic "fo\xffcus" — topics: changed, drop, focus, rename, replac
 2
 -- stdout 0
 
--- stderr 126
-rnav help: no topic "\xc3" — topics: changed, drop, focus, rename, replace, search, set, verify (or all; or a command name)
+-- stderr 154
+rnav help: no topic "\xc3" — topics: argument, changed, drop, focus, query, rename, replace, search, set, transform, verify (or all; or a command name)
 
 -- tree 0
 
@@ -10028,7 +11215,7 @@ rnav help: no topic "\xc3" — topics: changed, drop, focus, rename, replace, se
 2
 -- stdout 0
 
--- stderr 2648
+-- stderr 3066
 rnav: unknown command "\x01\x7f\u200b"
 
 rnav — agent-first code navigation and editing
@@ -10040,7 +11227,7 @@ Start with a name
   rnav Fetch                         Search definitions, references and calls.
   rnav primary.Add --set-arg 0 10    Preview a change to matching calls.
   rnav stamp --rename eventStamp --apply   Write and verify.
-  rnav help query                    Selectors, indexes and Go parameter edits.
+  rnav help query                    Selectors, argument edits and renames.
   rnav help transform                Combine edits in one transaction.
 
 Read (changes nothing)
@@ -10048,6 +11235,8 @@ Read (changes nothing)
   focus <target>...                           Read code: a file's outline (or its source, if short), a symbol (file:Symbol, Class:method or a bare Symbol), lines (file:a-b) or a span (file:Sym1-Sym2). Several targets in one call.
   files <pattern>...                          Search file contents for literal text (several patterns match any of them; --regex for a regex), or list paths matching a glob (when the pattern has ** or */).
   refs <Symbol>                               List the code uses of a name, each tagged def, call or ref; mentions in comments and strings are counted, not listed.
+  query <NAME> [selectors] [edit] [--apply]   Search code by name and optionally preview or apply a rename or argument edit with the same selectors.
+  inspect <NAME>...                           List lexical occurrences of one or more names across code, comments and strings, with nearby declaration source.
   changed [<rev> | <a>..<b> | --since <rev>]  Symbols added, removed or modified per file: working tree vs HEAD (default), since <rev> (including uncommitted changes), one commit, or a range.
 
 Edit (plan previews, commit applies)
@@ -10057,6 +11246,7 @@ Edit (plan previews, commit applies)
 Meta
   install                 Write rnav's agent cheatsheet into ~/.claude/CLAUDE.md as a managed block, replaced in place when a new rnav changes it.
   verify [changed files]  Run the build check that --verify uses. --detect shows what it would run; --save [cmd] stores one in .rnav/verify.
+  batch --json            Versioned JSON batch protocol for SDKs and scripts (reads a request envelope on stdin).
   version                 Print rnav's version (also --version).
 
 -- tree 0
@@ -10068,13 +11258,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: print
@@ -10082,8 +11272,8 @@ rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a633
 install --print
 -- exit 1
 0
--- stdout 6508
-<!-- rnav-instructions hash:a6335a40 -->
+-- stdout 6118
+<!-- rnav-instructions hash:baa1d27f -->
 # CRITICAL/MANDATORY: Use `rnav` for code navigation and editing
 
 The user installed `rnav` to front their code navigation and edits. Prefer it over the
@@ -10099,30 +11289,26 @@ relative to the working directory. Output paths are repo-relative.
 ## Start with a name
 
 ```sh
-rnav Fetch                                 # definitions, calls, imports and references
-rnav Fetch --calls --import example/api    # all aliases of this Go import
-rnav primary.Add --package app --set-arg 0 50000000 --apply
-rnav Fetch --package api --include-callers --rename Lookup --doc --apply
-rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
-rnav formatAge --package app --drop-param verbose --apply
+rnav Fetch                                 # definitions, calls and references
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav Fetch --in src/api --rename Lookup --apply
 ```
 
 Search once, then reuse the selection. Use `--apply` directly when clear.
 Omit it to preview. Check the sample diff, counts and verification receipt.
 If the requested check passed, skip repeating it. Failed checks leave edits in place.
 
-- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--in SCOPE`
   to narrow results. `--expect N` counts selected code sites, including definitions.
 - Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
-  Go parameter edits update the declaration and matching calls together.
-  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
-  for one literal body change. `--doc` updates attached Go // comments on rename.
 - Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
-  and strings, `rnav help query` for options and `rnav help transform` for
-  multi-operation transactions. Fall back to voting for ambiguous renames.
+  and strings, `rnav help query` for options, `rnav help argument` for
+  `plan/commit argument`, and `rnav help transform` for multi-operation JSON
+  transactions (`rnav batch --json` for the SDK protocol). Fall back to voting
+  for ambiguous renames.
 
 More topics: `rnav help <topic>` — focus, search,
-replace, rename, drop, set, changed, verify.
+replace, rename, drop, set, changed, verify, query, transform, argument.
 
 ## Read
 
@@ -10134,7 +11320,7 @@ rnav focus <file>:<a>-<b>           # lines (<file>:<n>: the symbol around n); <
 rnav focus <addr> <addr> …          # several regions in one call
 rnav files <text> [<text2> …]       # literal fulltext; --regex '<re>' for a regex
 rnav files <text> --context <n>     # hits with their neighbourhood (automatic for ≤8 hits); --in, --word
-rnav files '**/*.go'                # path glob (auto on ** or */)
+rnav files '**/*.rs'                # path glob (auto on ** or */)
 rnav refs <Symbol> [--in <scope>]   # code uses, role-tagged def/call/ref
 rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 ```
@@ -10204,8 +11390,8 @@ rnav commit rename Old --to New <mask> --verify
 ## Verify and exit codes
 
 - Put `--verify` on every commit. It runs `.rnav/verify`, else
-  `$RNAV_VERIFY_CMD`, else `go vet` in a Go module; a failure lists its errors
-  as addresses. It doesn't undo the edit.
+  `$RNAV_VERIFY_CMD`; a failure lists its errors as addresses. It doesn't undo
+  the edit.
 - It checks consistency, not intent: a consistent wrong rename still builds.
   The vote is what picks the right symbol.
 - Exit 0 applied · 1 no match, refused (ambiguous, stale plan), or applied but
@@ -10224,7 +11410,7 @@ install --dry-run
 -- exit 1
 0
 -- stdout 92
-rnav install: would added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: would added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10263,13 +11449,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 540edcd093acb936
+.claude/CLAUDE.md	file 0o600 0a300caa10fabd5e
 
 
 === install: existing, trailing newline
@@ -10278,13 +11464,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 d121d656bfc4396f
+.claude/CLAUDE.md	file 0o600 812f15a79947705c
 
 
 === install: existing, blank lines
@@ -10293,13 +11479,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 72f4e5ecd82eda54
+.claude/CLAUDE.md	file 0o600 86d12a404befe662
 
 
 === install: existing empty
@@ -10308,13 +11494,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: stale block updated
@@ -10323,13 +11509,13 @@ install
 -- exit 1
 0
 -- stdout 88
-rnav install: updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 5cba489a4240ecea
+.claude/CLAUDE.md	file 0o600 e7194f326b633b23
 
 
 === install: stale block dry-run
@@ -10338,7 +11524,7 @@ install --dry-run
 -- exit 1
 0
 -- stdout 94
-rnav install: would updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: would updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10353,13 +11539,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 9c5a969d0350ff68
+.claude/CLAUDE.md	file 0o600 9cdf125d2ca3fb8f
 
 
 === install: close before open
@@ -10368,13 +11554,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 42a5227b71f1f973
+.claude/CLAUDE.md	file 0o600 d8baad6933578d2a
 
 
 === install: uninstall stale block
@@ -10383,7 +11569,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10398,7 +11584,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10413,7 +11599,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10428,7 +11614,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10443,7 +11629,7 @@ install --uninstall --dry-run
 -- exit 1
 0
 -- stdout 94
-rnav install: would removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: would removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10473,13 +11659,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 90ccf85b248b07ea
+.claude/CLAUDE.md	file 0o600 3480d509feef8be0
 
 
 === install: crlf stale block
@@ -10488,13 +11674,13 @@ install
 -- exit 1
 0
 -- stdout 88
-rnav install: updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: updated the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 7ef26472df86220a
+.claude/CLAUDE.md	file 0o600 dd203c95a6e6f380
 
 
 === install: crlf uninstall
@@ -10503,7 +11689,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10518,13 +11704,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 f477107b15a47c4d
+.claude/CLAUDE.md	file 0o600 e11b695ce07df5e9
 
 
 === install: lone cr
@@ -10533,13 +11719,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 3424710a3ca09781
+.claude/CLAUDE.md	file 0o600 5fa78144995e71bd
 
 
 === install: target relative
@@ -10548,13 +11734,13 @@ install --target x/AGENTS.md
 -- exit 1
 0
 -- stdout 69
-rnav install: added the managed block in x/AGENTS.md (hash a6335a40)
+rnav install: added the managed block in x/AGENTS.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 53
 x	dir 0o700 
-x/AGENTS.md	file 0o600 0a62d96f77ad0232
+x/AGENTS.md	file 0o600 a4f3708221ecbb70
 
 
 === install: target relative, cwd sub
@@ -10563,13 +11749,13 @@ install --target AGENTS.md
 -- exit 1
 0
 -- stdout 67
-rnav install: added the managed block in AGENTS.md (hash a6335a40)
+rnav install: added the managed block in AGENTS.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 57
 sub	dir 0o755 
-sub/AGENTS.md	file 0o600 0a62d96f77ad0232
+sub/AGENTS.md	file 0o600 a4f3708221ecbb70
 
 
 === install: target absolute
@@ -10578,13 +11764,13 @@ install --target @/abs/t.md
 -- exit 1
 0
 -- stdout 77
-rnav install: added the managed block in $SCRATCH/w/abs/t.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/abs/t.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 52
 abs	dir 0o700 
-abs/t.md	file 0o600 0a62d96f77ad0232
+abs/t.md	file 0o600 a4f3708221ecbb70
 
 
 === install: target nested dirs
@@ -10593,7 +11779,7 @@ install --target a/b/c/d.md
 -- exit 1
 0
 -- stdout 68
-rnav install: added the managed block in a/b/c/d.md (hash a6335a40)
+rnav install: added the managed block in a/b/c/d.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10601,7 +11787,7 @@ rnav install: added the managed block in a/b/c/d.md (hash a6335a40)
 a	dir 0o700 
 a/b	dir 0o700 
 a/b/c	dir 0o700 
-a/b/c/d.md	file 0o600 0a62d96f77ad0232
+a/b/c/d.md	file 0o600 a4f3708221ecbb70
 
 
 === install: target twice
@@ -10610,12 +11796,12 @@ install --target one.md --target two.md
 -- exit 1
 0
 -- stdout 64
-rnav install: added the managed block in two.md (hash a6335a40)
+rnav install: added the managed block in two.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 35
-two.md	file 0o600 0a62d96f77ad0232
+two.md	file 0o600 a4f3708221ecbb70
 
 
 === install: target last, no value
@@ -10624,13 +11810,13 @@ install --target
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: target swallows --print
@@ -10638,8 +11824,8 @@ rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a633
 install --target --print
 -- exit 1
 0
--- stdout 6508
-<!-- rnav-instructions hash:a6335a40 -->
+-- stdout 6118
+<!-- rnav-instructions hash:baa1d27f -->
 # CRITICAL/MANDATORY: Use `rnav` for code navigation and editing
 
 The user installed `rnav` to front their code navigation and edits. Prefer it over the
@@ -10655,30 +11841,26 @@ relative to the working directory. Output paths are repo-relative.
 ## Start with a name
 
 ```sh
-rnav Fetch                                 # definitions, calls, imports and references
-rnav Fetch --calls --import example/api    # all aliases of this Go import
-rnav primary.Add --package app --set-arg 0 50000000 --apply
-rnav Fetch --package api --include-callers --rename Lookup --doc --apply
-rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
-rnav formatAge --package app --drop-param verbose --apply
+rnav Fetch                                 # definitions, calls and references
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav Fetch --in src/api --rename Lookup --apply
 ```
 
 Search once, then reuse the selection. Use `--apply` directly when clear.
 Omit it to preview. Check the sample diff, counts and verification receipt.
 If the requested check passed, skip repeating it. Failed checks leave edits in place.
 
-- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--in SCOPE`
   to narrow results. `--expect N` counts selected code sites, including definitions.
 - Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
-  Go parameter edits update the declaration and matching calls together.
-  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
-  for one literal body change. `--doc` updates attached Go // comments on rename.
 - Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
-  and strings, `rnav help query` for options and `rnav help transform` for
-  multi-operation transactions. Fall back to voting for ambiguous renames.
+  and strings, `rnav help query` for options, `rnav help argument` for
+  `plan/commit argument`, and `rnav help transform` for multi-operation JSON
+  transactions (`rnav batch --json` for the SDK protocol). Fall back to voting
+  for ambiguous renames.
 
 More topics: `rnav help <topic>` — focus, search,
-replace, rename, drop, set, changed, verify.
+replace, rename, drop, set, changed, verify, query, transform, argument.
 
 ## Read
 
@@ -10690,7 +11872,7 @@ rnav focus <file>:<a>-<b>           # lines (<file>:<n>: the symbol around n); <
 rnav focus <addr> <addr> …          # several regions in one call
 rnav files <text> [<text2> …]       # literal fulltext; --regex '<re>' for a regex
 rnav files <text> --context <n>     # hits with their neighbourhood (automatic for ≤8 hits); --in, --word
-rnav files '**/*.go'                # path glob (auto on ** or */)
+rnav files '**/*.rs'                # path glob (auto on ** or */)
 rnav refs <Symbol> [--in <scope>]   # code uses, role-tagged def/call/ref
 rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 ```
@@ -10760,8 +11942,8 @@ rnav commit rename Old --to New <mask> --verify
 ## Verify and exit codes
 
 - Put `--verify` on every commit. It runs `.rnav/verify`, else
-  `$RNAV_VERIFY_CMD`, else `go vet` in a Go module; a failure lists its errors
-  as addresses. It doesn't undo the edit.
+  `$RNAV_VERIFY_CMD`; a failure lists its errors as addresses. It doesn't undo
+  the edit.
 - It checks consistency, not intent: a consistent wrong rename still builds.
   The vote is what picks the right symbol.
 - Exit 0 applied · 1 no match, refused (ambiguous, stale plan), or applied but
@@ -10780,13 +11962,13 @@ install --target
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: target is a dir
@@ -10864,12 +12046,12 @@ install --target t.md
 -- exit 1
 0
 -- stdout 62
-rnav install: added the managed block in t.md (hash a6335a40)
+rnav install: added the managed block in t.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 33
-t.md	file 0o600 00e71124979bdb4a
+t.md	file 0o600 33474b89d8c9955d
 
 
 === install: target dotdot
@@ -10878,12 +12060,12 @@ install --target ../outside.md
 -- exit 1
 0
 -- stdout 71
-rnav install: added the managed block in ../outside.md (hash a6335a40)
+rnav install: added the managed block in ../outside.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 54
-outside.md	file 0o600 0a62d96f77ad0232
+outside.md	file 0o600 a4f3708221ecbb70
 sub	dir 0o755 
 
 
@@ -10893,12 +12075,12 @@ install --target t.md
 -- exit 1
 0
 -- stdout 54
-rnav install: t.md already up to date (hash a6335a40)
+rnav install: t.md already up to date (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 33
-t.md	file 0o600 00e71124979bdb4a
+t.md	file 0o600 33474b89d8c9955d
 
 
 === install: current then dry-run
@@ -10907,12 +12089,12 @@ install --target t.md --dry-run
 -- exit 1
 0
 -- stdout 54
-rnav install: t.md already up to date (hash a6335a40)
+rnav install: t.md already up to date (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 33
-t.md	file 0o600 0a62d96f77ad0232
+t.md	file 0o600 a4f3708221ecbb70
 
 
 === install: current then uninstall
@@ -10921,7 +12103,7 @@ install --uninstall
 -- exit 1
 0
 -- stdout 88
-rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: removed the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
@@ -10962,13 +12144,13 @@ install -
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: double dash then bogus
@@ -10977,13 +12159,13 @@ install -- --bogus
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: bogus after value
@@ -10992,12 +12174,12 @@ install --target --bogus
 -- exit 1
 0
 -- stdout 65
-rnav install: added the managed block in --bogus (hash a6335a40)
+rnav install: added the managed block in --bogus (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 36
---bogus	file 0o600 0a62d96f77ad0232
+--bogus	file 0o600 a4f3708221ecbb70
 
 
 === install: positional junk
@@ -11006,13 +12188,13 @@ install junk more
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: uninstall twice
@@ -11033,8 +12215,8 @@ rnav install: no managed block in $SCRATCH/w/.claude/CLAUDE.md — nothing to re
 install --print --uninstall
 -- exit 1
 0
--- stdout 6508
-<!-- rnav-instructions hash:a6335a40 -->
+-- stdout 6118
+<!-- rnav-instructions hash:baa1d27f -->
 # CRITICAL/MANDATORY: Use `rnav` for code navigation and editing
 
 The user installed `rnav` to front their code navigation and edits. Prefer it over the
@@ -11050,30 +12232,26 @@ relative to the working directory. Output paths are repo-relative.
 ## Start with a name
 
 ```sh
-rnav Fetch                                 # definitions, calls, imports and references
-rnav Fetch --calls --import example/api    # all aliases of this Go import
-rnav primary.Add --package app --set-arg 0 50000000 --apply
-rnav Fetch --package api --include-callers --rename Lookup --doc --apply
-rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
-rnav formatAge --package app --drop-param verbose --apply
+rnav Fetch                                 # definitions, calls and references
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav Fetch --in src/api --rename Lookup --apply
 ```
 
 Search once, then reuse the selection. Use `--apply` directly when clear.
 Omit it to preview. Check the sample diff, counts and verification receipt.
 If the requested check passed, skip repeating it. Failed checks leave edits in place.
 
-- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--in SCOPE`
   to narrow results. `--expect N` counts selected code sites, including definitions.
 - Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
-  Go parameter edits update the declaration and matching calls together.
-  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
-  for one literal body change. `--doc` updates attached Go // comments on rename.
 - Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
-  and strings, `rnav help query` for options and `rnav help transform` for
-  multi-operation transactions. Fall back to voting for ambiguous renames.
+  and strings, `rnav help query` for options, `rnav help argument` for
+  `plan/commit argument`, and `rnav help transform` for multi-operation JSON
+  transactions (`rnav batch --json` for the SDK protocol). Fall back to voting
+  for ambiguous renames.
 
 More topics: `rnav help <topic>` — focus, search,
-replace, rename, drop, set, changed, verify.
+replace, rename, drop, set, changed, verify, query, transform, argument.
 
 ## Read
 
@@ -11085,7 +12263,7 @@ rnav focus <file>:<a>-<b>           # lines (<file>:<n>: the symbol around n); <
 rnav focus <addr> <addr> …          # several regions in one call
 rnav files <text> [<text2> …]       # literal fulltext; --regex '<re>' for a regex
 rnav files <text> --context <n>     # hits with their neighbourhood (automatic for ≤8 hits); --in, --word
-rnav files '**/*.go'                # path glob (auto on ** or */)
+rnav files '**/*.rs'                # path glob (auto on ** or */)
 rnav refs <Symbol> [--in <scope>]   # code uses, role-tagged def/call/ref
 rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 ```
@@ -11155,8 +12333,8 @@ rnav commit rename Old --to New <mask> --verify
 ## Verify and exit codes
 
 - Put `--verify` on every commit. It runs `.rnav/verify`, else
-  `$RNAV_VERIFY_CMD`, else `go vet` in a Go module; a failure lists its errors
-  as addresses. It doesn't undo the edit.
+  `$RNAV_VERIFY_CMD`; a failure lists its errors as addresses. It doesn't undo
+  the edit.
 - It checks consistency, not intent: a consistent wrong rename still builds.
   The vote is what picks the right symbol.
 - Exit 0 applied · 1 no match, refused (ambiguous, stale plan), or applied but
@@ -11174,8 +12352,8 @@ rnav commit rename Old --to New <mask> --verify
 install --print --target f/x
 -- exit 1
 0
--- stdout 6508
-<!-- rnav-instructions hash:a6335a40 -->
+-- stdout 6118
+<!-- rnav-instructions hash:baa1d27f -->
 # CRITICAL/MANDATORY: Use `rnav` for code navigation and editing
 
 The user installed `rnav` to front their code navigation and edits. Prefer it over the
@@ -11191,30 +12369,26 @@ relative to the working directory. Output paths are repo-relative.
 ## Start with a name
 
 ```sh
-rnav Fetch                                 # definitions, calls, imports and references
-rnav Fetch --calls --import example/api    # all aliases of this Go import
-rnav primary.Add --package app --set-arg 0 50000000 --apply
-rnav Fetch --package api --include-callers --rename Lookup --doc --apply
-rnav render --package app --prepend-param 'ctx context.Context' --default ctx --apply
-rnav formatAge --package app --drop-param verbose --apply
+rnav Fetch                                 # definitions, calls and references
+rnav primary.Add --in src/app --set-arg 0 50000000 --apply
+rnav Fetch --in src/api --rename Lookup --apply
 ```
 
 Search once, then reuse the selection. Use `--apply` directly when clear.
 Omit it to preview. Check the sample diff, counts and verification receipt.
 If the requested check passed, skip repeating it. Failed checks leave edits in place.
 
-- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--package DIR`
+- Names are lexical. Use `--defs`, `--calls`, `--receiver ID` or `--in SCOPE`
   to narrow results. `--expect N` counts selected code sites, including definitions.
 - Argument indexes start at zero. Use `--insert-arg N TEXT` or `--drop-arg N`.
-  Go parameter edits update the declaration and matching calls together.
-  Combine `--add-param 'base int' --default 16` with `--replace-body OLD NEW`
-  for one literal body change. `--doc` updates attached Go // comments on rename.
 - Use `rnav query NAME` for reserved names, `rnav inspect NAME` for comments
-  and strings, `rnav help query` for options and `rnav help transform` for
-  multi-operation transactions. Fall back to voting for ambiguous renames.
+  and strings, `rnav help query` for options, `rnav help argument` for
+  `plan/commit argument`, and `rnav help transform` for multi-operation JSON
+  transactions (`rnav batch --json` for the SDK protocol). Fall back to voting
+  for ambiguous renames.
 
 More topics: `rnav help <topic>` — focus, search,
-replace, rename, drop, set, changed, verify.
+replace, rename, drop, set, changed, verify, query, transform, argument.
 
 ## Read
 
@@ -11226,7 +12400,7 @@ rnav focus <file>:<a>-<b>           # lines (<file>:<n>: the symbol around n); <
 rnav focus <addr> <addr> …          # several regions in one call
 rnav files <text> [<text2> …]       # literal fulltext; --regex '<re>' for a regex
 rnav files <text> --context <n>     # hits with their neighbourhood (automatic for ≤8 hits); --in, --word
-rnav files '**/*.go'                # path glob (auto on ** or */)
+rnav files '**/*.rs'                # path glob (auto on ** or */)
 rnav refs <Symbol> [--in <scope>]   # code uses, role-tagged def/call/ref
 rnav changed [--since <rev>]        # symbols added/removed/modified vs HEAD
 ```
@@ -11296,8 +12470,8 @@ rnav commit rename Old --to New <mask> --verify
 ## Verify and exit codes
 
 - Put `--verify` on every commit. It runs `.rnav/verify`, else
-  `$RNAV_VERIFY_CMD`, else `go vet` in a Go module; a failure lists its errors
-  as addresses. It doesn't undo the edit.
+  `$RNAV_VERIFY_CMD`; a failure lists its errors as addresses. It doesn't undo
+  the edit.
 - It checks consistency, not intent: a consistent wrong rename still builds.
   The vote is what picks the right symbol.
 - Exit 0 applied · 1 no match, refused (ambiguous, stale plan), or applied but
@@ -11343,13 +12517,13 @@ install
 -- exit 1
 0
 -- stdout 75
-rnav install: added the managed block in .claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in .claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: empty HOME
@@ -11358,13 +12532,13 @@ install
 -- exit 1
 0
 -- stdout 75
-rnav install: added the managed block in .claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in .claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o700 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: HOME trailing slash
@@ -11373,14 +12547,14 @@ install
 -- exit 1
 0
 -- stdout 88
-rnav install: added the managed block in $SCRATCH/w/h/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/h/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 82
 h	dir 0o700 
 h/.claude	dir 0o700 
-h/.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+h/.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: HOME relative
@@ -11389,14 +12563,14 @@ install
 -- exit 1
 0
 -- stdout 79
-rnav install: added the managed block in rel/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in rel/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 88
 rel	dir 0o700 
 rel/.claude	dir 0o700 
-rel/.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+rel/.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: HOME dotdot
@@ -11405,14 +12579,14 @@ install
 -- exit 1
 0
 -- stdout 88
-rnav install: added the managed block in $SCRATCH/w/g/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/g/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 82
 g	dir 0o700 
 g/.claude	dir 0o700 
-g/.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+g/.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: --help
@@ -11476,13 +12650,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 70
 .claude	dir 0o755 
-.claude/CLAUDE.md	file (chmod'ed) 00e71124979bdb4a
+.claude/CLAUDE.md	file (chmod'ed) 33474b89d8c9955d
 
 
 === install: mode 0755 file
@@ -11491,13 +12665,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 70
 .claude	dir 0o755 
-.claude/CLAUDE.md	file (chmod'ed) 00e71124979bdb4a
+.claude/CLAUDE.md	file (chmod'ed) 33474b89d8c9955d
 
 
 === install: symlink target
@@ -11506,13 +12680,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 101
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 00e71124979bdb4a
+.claude/CLAUDE.md	file 0o600 33474b89d8c9955d
 real.md	file 0o644 73cb3858a687a849
 
 
@@ -11522,13 +12696,13 @@ install
 -- exit 1
 0
 -- stdout 86
-rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 65
 .claude	dir 0o755 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: unreadable file
@@ -11567,13 +12741,13 @@ install
 -- exit 1
 0
 -- stdout 78
-rnav install: $SCRATCH/w/.claude/CLAUDE.md already up to date (hash a6335a40)
+rnav install: $SCRATCH/w/.claude/CLAUDE.md already up to date (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 70
 .claude	dir (chmod'ed) 
-.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 
 === install: unwritable parent for mkdir
@@ -11596,12 +12770,12 @@ install --target t�.md
 -- exit 1
 0
 -- stdout 63
-rnav install: added the managed block in t�.md (hash a6335a40)
+rnav install: added the managed block in t�.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 34
-t�.md	file 0o600 0a62d96f77ad0232
+t�.md	file 0o600 a4f3708221ecbb70
 
 
 === install: non-UTF-8 bogus flag
@@ -11623,13 +12797,13 @@ install
 -- exit 1
 0
 -- stdout 89
-rnav install: added the managed block in $SCRATCH/w/h�/.claude/CLAUDE.md (hash a6335a40)
+rnav install: added the managed block in $SCRATCH/w/h�/.claude/CLAUDE.md (hash baa1d27f)
 
 -- stderr 0
 
 -- tree 85
 h�	dir 0o700 
 h�/.claude	dir 0o700 
-h�/.claude/CLAUDE.md	file 0o600 0a62d96f77ad0232
+h�/.claude/CLAUDE.md	file 0o600 a4f3708221ecbb70
 
 

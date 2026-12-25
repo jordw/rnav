@@ -148,14 +148,7 @@ fn dump(out: &mut Vec<u8>, path: &str, src: &[u8]) {
     out.push(b'\n');
 }
 
-/// The TS parser recurses (template `${`, JSX, patterns) as deep as the
-/// input nests. Run on a thread with a 1 GiB stack so deep input degrades
-/// instead of aborting at 8 MiB.
 fn main() {
-    std::thread::Builder::new().stack_size(1 << 30).spawn(real_main).unwrap().join().unwrap();
-}
-
-fn real_main() {
     let args: Vec<String> = std::env::args().collect();
     let mut bench = 0usize;
     let mut i = 1;

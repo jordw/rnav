@@ -169,7 +169,7 @@ fn go_diff(src: &[u8]) -> Vec<String> {
 }
 
 fn big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
-    std::thread::Builder::new().stack_size(256 << 20).spawn(f).unwrap().join().unwrap()
+    f()
 }
 
 /// $GOROOT/src, else `go env GOROOT`'s, if on disk.

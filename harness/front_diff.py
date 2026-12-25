@@ -52,7 +52,7 @@ def commands():
 
 
 ALIASES = ["orient", "read", "address", "addresses", "files", "refs", "grep", "edit", "create",
-           "commit", "plan", "vote", "mask", "ballot", "json", "yaml"]
+           "commit", "plan", "vote", "mask", "ballot", "inspect", "json", "yaml"]
 
 
 def C(name, argv, files=None, env=None, cwd="", unix=False, pre=None):

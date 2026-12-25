@@ -6,7 +6,6 @@ pub mod cpp;
 pub mod csharp;
 pub mod erb;
 pub mod go;
-pub mod go_imports;
 pub mod java;
 pub mod kotlin;
 pub mod lexkit;

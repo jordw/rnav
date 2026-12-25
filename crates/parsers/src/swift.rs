@@ -291,7 +291,7 @@ impl<'a> SwiftParser<'a> {
                             let name = self.s.scan_ident_table(&IS, &IC);
                             self.result.symbols.push(sym("field", name, start_line, start_line, parent));
                         }
-                        _ => self.s.pos += 1,
+                        _ => self.s.next(),
                     }
                 }
                 self.member_start = false;
@@ -329,9 +329,9 @@ impl<'a> SwiftParser<'a> {
                             self.member_start = false;
                             return;
                         }
-                        self.s.pos += 1;
+                        self.s.next();
                     }
-                    _ => self.s.pos += 1,
+                    _ => self.s.next(),
                 }
             }
             return;
@@ -376,9 +376,9 @@ impl<'a> SwiftParser<'a> {
                         if depth == 0 {
                             return;
                         }
-                        self.s.pos += 1;
+                        self.s.next();
                     }
-                    _ => self.s.pos += 1,
+                    _ => self.s.next(),
                 }
             }
             return;
@@ -491,7 +491,7 @@ impl<'a> SwiftParser<'a> {
     fn skip_to_func_body_or_end(&mut self, idx: i64) {
         let mut past_params = false;
         while !self.s.eof() {
-            self.skip_ws_and_comments();
+            self.skip_hspace_and_comments();
             if self.s.eof() {
                 return;
             }
@@ -518,8 +518,17 @@ impl<'a> SwiftParser<'a> {
                 }
                 b'\n' => {
                     if past_params {
+                        let end_line = self.s.line;
+                        let (save_pos, save_line) = (self.s.pos, self.s.line);
+                        self.s.next();
+                        self.skip_ws_and_comments();
+                        if !self.s.eof() && self.s.peek() == b'{' {
+                            continue;
+                        }
+                        self.s.pos = save_pos;
+                        self.s.line = save_line;
                         if idx >= 0 {
-                            self.result.symbols[idx as usize].end_line = self.s.line;
+                            self.result.symbols[idx as usize].end_line = end_line;
                         }
                         self.s.next();
                         self.member_start = true;
@@ -538,6 +547,20 @@ impl<'a> SwiftParser<'a> {
                     self.s.scan_ident_table(&IS, &IC);
                 }
                 _ => self.s.pos += 1,
+            }
+        }
+    }
+
+    fn skip_hspace_and_comments(&mut self) {
+        while !self.s.eof() {
+            match self.s.peek() {
+                b' ' | b'\t' | b'\r' => self.s.pos += 1,
+                b'/' if self.s.peek_at(1) == b'/' => self.s.skip_line_comment(),
+                b'/' if self.s.peek_at(1) == b'*' => {
+                    self.s.advance(2);
+                    self.s.skip_block_comment(b"*/");
+                }
+                _ => return,
             }
         }
     }

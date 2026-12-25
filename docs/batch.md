@@ -32,10 +32,8 @@ bytes. Pass it back unchanged. It guards a snapshot against accidental changes
 and does not authenticate requests. References are lexical. A query provides
 per-file snapshots and makes no repository-wide consistency guarantee.
 
-The optional `refs.filter` object accepts `receiver`, `package`, `import_path`
-and boolean `aliases`. Import filters add `import_path` and `confidence` to
-each row. `symbols` accepts `package` directly. Package directories are
-repository-relative. See [filter semantics](../README.md#filter-calls-and-edit-arguments).
+The optional `refs.filter` object accepts `receiver` and `in` (a file or
+directory scope, repo-relative). See [filter semantics](../README.md#filter-calls-and-edit-arguments).
 
 ## Editing
 

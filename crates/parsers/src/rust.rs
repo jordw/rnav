@@ -166,7 +166,9 @@ impl<'a> RustParser<'a> {
             } else if c == b'r' && (self.s.peek_at(1) == b'"' || self.s.peek_at(1) == b'#') {
                 scan_rust_raw_string(&mut self.s);
             } else if c == b'b'
-                && (self.s.peek_at(1) == b'"' || self.s.peek_at(1) == b'\'' || self.s.peek_at(1) == b'r')
+                && (self.s.peek_at(1) == b'"'
+                    || self.s.peek_at(1) == b'\''
+                    || (self.s.peek_at(1) == b'r' && (self.s.peek_at(2) == b'"' || self.s.peek_at(2) == b'#')))
             {
                 self.s.pos += 1;
                 if self.s.peek() == b'r' {

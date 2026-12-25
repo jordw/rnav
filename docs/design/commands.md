@@ -8,8 +8,6 @@ Per-command decisions and pinned behaviour. The user-facing reference is
 
 Code: `readcmd.rs`, `symstore.rs`, `signature.rs`.
 
-- They run on one `PATCH_STACK` (1 GiB) thread: `focus` parses whole files
-  of any size (a file over 1 MiB is outside the index but still focusable).
 - Output is buffered and written at exit; a file that cannot be read in the
   middle of a batch ends the command with what was rendered so far.
 - **Symbols** come from the index's symbol table (ghosts, symbols ending
@@ -51,9 +49,8 @@ boundaries.
 
 Code: `refscmd.rs`, `crates/refs`.
 
-- The command runs on a `PATCH_STACK` thread; file scans and the
-  parse/loop prefetch run on up to 8 `PARSE_STACK` threads sharing one work
-  counter (if none starts, the command thread does it all).
+- File scans and the parse/loop prefetch run on up to 8 worker threads
+  sharing one work counter.
 - Hits are sorted on (class, absolute OS path bytes, line, byte offset).
 - `--in` filters files before they are read.
 - `file:Symbol` checks the symbol only when `root/file` is a file; an
@@ -109,10 +106,10 @@ transaction. Pinned behaviour:
 
 Code: `verify.rs`, `changed.rs`, `subproc.rs`.
 
-**Order of checks**: `.rnav/verify`, else `$RNAV_VERIFY_CMD`, else a
-detected default (`go vet ./...` in a Go module, others by project file),
-else none (exit 3, the edit stays applied). `--verify=related` passes the
-related tests (`RNAV_RELATED_TESTS`; for Go, the changed packages).
+**Order of checks**: `.rnav/verify`, else `$RNAV_VERIFY_CMD`, else none
+(exit 3, the edit stays applied, printing what `rnav verify --detect`
+suggests for the project). `--verify=related` passes the related tests in
+`RNAV_RELATED_TESTS`.
 
 **Output before the check.** A commit writes its own report before the check
 starts: a check can run for minutes, and a kill must not lose the report of

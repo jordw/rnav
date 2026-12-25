@@ -125,8 +125,6 @@ class Reference(_Location):
     receiver: str | None = None
     scope: str | None = None
     alias: str | None = None
-    import_path: str | None = None
-    confidence: str | None = None
     arguments: tuple[tuple[int, int], ...] | None = None
 
     def __post_init__(self):
@@ -180,10 +178,15 @@ class Repo:
         return result
 
     def refs(self, name: str, *, include_noncode: bool = False, receiver: str | None = None,
-             package: str | None = None, import_path: str | None = None, aliases: bool = False) -> Selection:
+             in_scope: str | None = None) -> Selection:
         options = {}
-        if receiver is not None or package is not None or import_path is not None or aliases:
-            options["filter"] = dict(receiver=receiver, package=package, import_path=import_path, aliases=aliases)
+        if receiver is not None or in_scope is not None:
+            filt = {}
+            if receiver is not None:
+                filt["receiver"] = receiver
+            if in_scope is not None:
+                filt["in"] = in_scope
+            options["filter"] = filt
         try:
             result = self._batch("refs", name=name, include_noncode=include_noncode, syntax=True, **options)
         except RnavError as exc:
@@ -194,9 +197,8 @@ class Repo:
         return Selection(Reference(self.root, **r) for r in result["references"])
 
     def symbols(self, *, kind: str | None = None, name: str | None = None,
-                path: str | None = None, package: str | None = None) -> tuple[Symbol, ...]:
-        options = {} if package is None else {"package": package}
-        result = self._batch("symbols", kind=kind, name=name, path=path, **options)
+                path: str | None = None) -> tuple[Symbol, ...]:
+        result = self._batch("symbols", kind=kind, name=name, path=path)
         return tuple(Symbol(self.root, **s) for s in result["symbols"])
 
     def file(self, path: str) -> File:

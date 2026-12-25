@@ -22,6 +22,37 @@ covered and may change in any release.
 
 ## [Unreleased]
 
+### Removed
+
+- All Go-specific core logic and CLI flags: `go_imports`, `--package`,
+  `--import`, `--aliases`, `--include-callers`, `--add-param`,
+  `--prepend-param`, `--drop-param`, `--default`, `--replace-body`, `--doc`,
+  and the automatic `go vet ./...` fallback in `--verify` (moved into
+  `rnav verify --detect` alongside Cargo, Swift, Python, npm and Ruby).
+- Process-global `Mutex`/`exit` state in `edit/cmd.rs` and the 256 MiB / 1 GiB
+  big-stack worker thread workaround (`PARSE_STACK`/`PATCH_STACK`).
+- The hand-rolled `gojson` parser in `verify.rs` (replaced with `serde_json`).
+
+### Changed
+
+- Unified CLI dispatch, help topics (`help/query.md`, `help/transform.md`,
+  `help/argument.md`), and `cmdspec` registration across `query`, `inspect`,
+  `transform`, `argument`, and `batch`.
+- Extracted a typed internal `ops` layer so `query`, `transform`, `argument`,
+  and `batch` no longer pass untyped `serde_json::Value` internally.
+- Converted recursive interpolation/JSX scanners in TypeScript, Ruby, Kotlin,
+  and the comment/string classifier to iterative explicit-stack loops.
+- Consolidated `unified_diff` onto Myers O((m+n)·d) matching before DP/greedy
+  fallback.
+
+### Fixed
+
+- Previously pinned parser line-drift and scoping bugs in C# (enum members and
+  `$"""` raw interpolated strings), Swift (protocol bodyless `func` and
+  multiline tuple properties), PHP (multiline `const`), C++ (enum initializer
+  closing outer scope), Ruby (`class Foo::` empty name), and Rust (`break`
+  mis-scanned as `br` raw byte string). `EXTRACTOR_VERSION` bumped to 6.
+
 ## [1.1.0] - 2026-12-15
 
 After upgrading, run `rnav install` again to refresh the managed agent

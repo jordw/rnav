@@ -64,57 +64,70 @@ struct RbParser<'a> {
     pending_heredocs: Vec<RbHeredoc>,
 }
 
-/// An interpolated string scan with "#{" opening an interpolation and
-/// `rb_skip_interp` skipping it (kept local so the shared lexkit stays
-/// untouched).
+/// An interpolated string scan with `#{…}` interpolations, iterative with an
+/// explicit `(quote, brace_depth)` stack so deep nesting uses O(1) call stack.
 pub(crate) fn rb_scan_interp_string(s: &mut Scanner, quote: u8) {
     if s.pos >= s.src.len() || s.src[s.pos] != quote {
         return;
     }
     s.pos += 1;
+    let mut frames: Vec<(u8, usize)> = Vec::new();
+    let mut cur_quote = quote;
+    let mut in_str = true;
     while s.pos < s.src.len() {
-        let c = s.src[s.pos];
-        if c == b'\\' && s.pos + 1 < s.src.len() {
-            if s.src[s.pos + 1] == b'\n' {
+        if in_str {
+            let c = s.src[s.pos];
+            if c == b'\\' && s.pos + 1 < s.src.len() {
+                if s.src[s.pos + 1] == b'\n' {
+                    s.line += 1;
+                }
+                s.pos += 2;
+                continue;
+            }
+            if c == b'\n' {
                 s.line += 1;
-            }
-            s.pos += 2;
-            continue;
-        }
-        if c == b'\n' {
-            s.line += 1;
-            s.pos += 1;
-            continue;
-        }
-        if c == quote {
-            s.pos += 1;
-            return;
-        }
-        if s.starts_with(b"#{") {
-            s.advance(2);
-            rb_skip_interp(s);
-            continue;
-        }
-        s.pos += 1;
-    }
-}
-
-fn rb_skip_interp(s: &mut Scanner) {
-    let mut depth = 1;
-    while !s.eof() && depth > 0 {
-        match s.peek() {
-            b'{' => {
-                depth += 1;
                 s.pos += 1;
+                continue;
             }
-            b'}' => {
-                depth -= 1;
+            if c == cur_quote {
                 s.pos += 1;
+                if frames.is_empty() {
+                    return;
+                }
+                in_str = false;
+                continue;
             }
-            b'"' => rb_scan_interp_string(s, b'"'),
-            b'\'' => s.scan_simple_string(b'\''),
-            b'\n' => s.next(),
-            _ => s.pos += 1,
+            if s.starts_with(b"#{") {
+                s.advance(2);
+                frames.push((cur_quote, 1));
+                in_str = false;
+                continue;
+            }
+            s.pos += 1;
+        } else {
+            match s.peek() {
+                b'{' => {
+                    frames.last_mut().unwrap().1 += 1;
+                    s.pos += 1;
+                }
+                b'}' => {
+                    let f = frames.last_mut().unwrap();
+                    f.1 -= 1;
+                    s.pos += 1;
+                    if f.1 == 0 {
+                        cur_quote = frames.pop().unwrap().0;
+                        in_str = true;
+                    }
+                }
+                b'"' => {
+                    s.pos += 1;
+                    cur_quote = b'"';
+                    in_str = true;
+                }
+                b'\'' => s.scan_simple_string(b'\''),
+                b'\n' => s.next(),
+                _ => s.pos += 1,
+            }
         }
     }
 }
@@ -492,6 +505,11 @@ impl<'a> RbParser<'a> {
         }
         if let Some(i) = name.windows(2).rposition(|w| w == b"::") {
             name = &name[i + 2..];
+        }
+        if name.is_empty() {
+            self.stmt_start = false;
+            self.regex_ok = false;
+            return;
         }
         let parent = self.stack.nearest_sym();
         let idx = self.result.symbols.len() as i64;

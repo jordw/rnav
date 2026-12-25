@@ -93,13 +93,15 @@ fn in_note_and_excerpt() {
 fn load_arg_cases() {
     let s = txn::cases::Scratch::new("loadarg");
     let path = s.file("body.txt", b"loaded\n");
+    let mut o = Out { stdout: Vec::new(), stderr: Vec::new() };
+    let mut ctx = Ctx::new(&mut o);
     for (input, want) in [
         ("literal".to_string(), "literal".to_string()),
         (format!("@{path}"), "loaded\n".to_string()),
         ("@@notafile".to_string(), "@notafile".to_string()),
         (format!("@@{path}"), format!("@{path}")),
     ] {
-        assert_eq!(load_arg("plan", "--old", input.as_bytes()), want.as_bytes(), "{input}");
+        assert_eq!(ctx.load_arg("plan", "--old", input.as_bytes()).unwrap(), want.as_bytes(), "{input}");
     }
 }
 

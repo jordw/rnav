@@ -119,17 +119,23 @@ def spliceRef (d : List UInt8) (es : List Edit) : Except SpliceError (List UInt8
 
 /-! ## The implementation: one forward pass -/
 
+/-- Helper for `skipGap`, structurally recursive on the remaining distance `rem = hi - lo`. -/
+def skipGapAux (src : Array UInt8) (lo : Nat) : Nat → Nat
+  | 0 => lo
+  | rem + 1 =>
+    if src.getD lo 0 == nl then skipGapAux src (lo + 1) rem
+    else match rem with
+      | rem' + 1 =>
+        if src.getD lo 0 == cr && src.getD (lo + 1) 0 == nl then
+          skipGapAux src (lo + 2) rem'
+        else lo
+      | 0 => lo
+
 /-- From `lo`, past the blank lines (`"\n"` or `"\r\n"`) below `hi`: the
 first index that starts none (or `hi`). A `"\r"` at `hi - 1` is not passed:
 its `"\n"` would be at or past `hi`. -/
 def skipGap (src : Array UInt8) (lo hi : Nat) : Nat :=
-  if lo < hi then
-    if src.getD lo 0 == nl then skipGap src (lo + 1) hi
-    else if src.getD lo 0 == cr && decide (lo + 1 < hi) && src.getD (lo + 1) 0 == nl then
-      skipGap src (lo + 2) hi
-    else lo
-  else lo
-termination_by hi - lo
+  skipGapAux src lo (hi - lo)
 
 /-- Whether `e` is a whole-line deletion that closes the gap after it,
 judged on the original bytes. -/
@@ -160,6 +166,6 @@ say why they are refused. -/
   let s := sortDesc es.toList.reverse
   match validate data.size none s with
   | some err => .error err
-  | none => .ok (fwd data (Array.emptyWithCapacity data.size) 0 s.reverse)
+  | none => .ok (fwd data #[] 0 s.reverse)
 
 end RnavCore.Splice

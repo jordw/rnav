@@ -57,28 +57,21 @@ fn die(o: &mut Out, msg: impl AsRef<str>, code: i32) -> Stop {
     Stop::Exit(Exit(code))
 }
 
-/// The command: Some((output, exit code)), or None when no big-stack thread
-/// can start.
-pub fn run(args: Vec<Vec<u8>>) -> Option<(Out, i32)> {
+/// Runs `refs` and returns its exit code.
+pub fn run(args: Vec<Vec<u8>>, o: &mut Out) -> i32 {
     let sargs: Vec<String> = args.iter().map(|a| crate::bstr::enc(a)).collect();
-    // The classifier and the parsers recurse per nesting level, so the
-    // command runs on a thread with a 1 GiB stack.
-    let t = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
-        let mut o = Out { stdout: Vec::new(), stderr: Vec::new() };
-        match run_refs(&sargs, &mut o) {
-            Ok(()) => Some((o, 0)),
-            Err(Stop::Exit(Exit(c))) => Some((o, c)),
-            Err(Stop::Panic(LineZero)) => {
-                o.stderr.extend_from_slice(LINE_ZERO_PANIC.as_bytes());
-                Some((o, 2))
-            }
+    match run_refs(&sargs, o) {
+        Ok(()) => 0,
+        Err(Stop::Exit(Exit(c))) => c,
+        Err(Stop::Panic(LineZero)) => {
+            o.stderr.extend_from_slice(LINE_ZERO_PANIC.as_bytes());
+            2
         }
-    });
-    t.ok()?.join().ok()?
+    }
 }
 
-const VALUE_FLAGS: &[&str] = &["--in", "--receiver", "--package", "--import"];
-const BOOL_FLAGS: &[&str] = &["--ballot", "--json", "--in-loop", "--syntax", "--aliases"];
+const VALUE_FLAGS: &[&str] = &["--in", "--receiver"];
+const BOOL_FLAGS: &[&str] = &["--ballot", "--json", "--in-loop", "--syntax"];
 
 /// Rejects flags `refs` does not take.
 fn check_flags(args: &[String], o: &mut Out) -> R<()> {
@@ -190,6 +183,15 @@ pub(crate) struct Files {
     defs: HashMap<String, Arc<HashMap<usize, &'static str>>>,
 }
 
+#[derive(Clone, Debug, serde::Serialize)]
+pub(crate) struct SyntaxDetail {
+    pub alias: Option<String>,
+    pub arguments: Option<Vec<[usize; 2]>>,
+    pub kind: &'static str,
+    pub receiver: Option<String>,
+    pub scope: Option<String>,
+}
+
 impl Files {
     /// Use the same bytes for role classification and the batch selection hash.
     pub(crate) fn use_snapshot(&mut self, abs: &str, data: &[u8]) {
@@ -201,12 +203,12 @@ impl Files {
     }
 
     /// Derive hints from the same bytes as the hit, without resolving bindings.
-    pub(crate) fn syntax(&mut self, h: &Hit, name: &[u8], role: &str) -> serde_json::Value {
+    pub(crate) fn syntax(&mut self, h: &Hit, name: &[u8], role: &str) -> SyntaxDetail {
         let scope = self
             .symbols(&h.abs)
             .and_then(|syms| enclosing(&syms, h.occ.line).map(|s| String::from_utf8_lossy(&s.name).into_owned()));
         if !matches!(h.occ.class, Class::Code) {
-            return serde_json::json!({"kind":"noncode","scope":scope,"receiver":null,"alias":null,"arguments":null});
+            return SyntaxDetail { alias: None, arguments: None, kind: "noncode", receiver: None, scope };
         }
         let lines = self.file_lines(&h.abs, &h.data);
         let line = &lines[h.occ.line - 1];
@@ -222,8 +224,7 @@ impl Files {
         } else {
             None
         };
-        serde_json::json!({"kind":ctx.kind,"scope":scope,"receiver":ctx.receiver,
-            "alias":ctx.alias,"arguments":arguments})
+        SyntaxDetail { alias: ctx.alias, arguments, kind: ctx.kind, receiver: ctx.receiver, scope }
     }
 
     /// The file split on "\n" (the bytes the scan read).
@@ -396,9 +397,9 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
     };
     let cwd = pathrules::path_string(&cwd);
     let root = files::repo_root_str(&cwd);
-    let (mut filter, args) =
-        crate::selection::Filter::parse(&root, &cwd, args).map_err(|e| die(o, format!("rnav refs: {e}\n"), 2))?;
-    let (args, scope) = take_scope(&root, &cwd, args);
+    let (args, scope) = take_scope(&root, &cwd, args.to_vec());
+    let (filter, args) =
+        crate::selection::Filter::parse(&root, &cwd, &args).map_err(|e| die(o, format!("rnav refs: {e}\n"), 2))?;
     let (args, ballot) = take_flag(args, "--ballot");
     let (args, as_json) = take_flag(args, "--json");
     let (args, syntax) = take_flag(args, "--syntax");
@@ -451,7 +452,7 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
         return Err(die(o, format!("rnav refs: open {}: {}\n", root, e), 1));
     }
     let norms = files::scope_norms(&root, &scope);
-    let keep = |rel: &str| files::in_scope(rel, &scope, &norms) && filter.path(rel);
+    let keep = |rel: &str| files::in_scope(rel, &scope, &norms);
     let occ = find(&root, &rnav_dir, name_b, &keep);
     mark("found (walk, filter, read, classify)");
 
@@ -531,21 +532,10 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
             }
             j.extend_from_slice(b",\"role\":");
             crate::textutil::json_string(j, r.role.as_bytes());
-            if filter.aliases || filter.import_path.is_some() {
-                if let Some((path, explicit)) = filter.import(r.h) {
-                    j.extend_from_slice(b",\"import_path\":");
-                    crate::textutil::json_string(j, path.as_bytes());
-                    j.extend_from_slice(if *explicit {
-                        b",\"confidence\":\"explicit\""
-                    } else {
-                        b",\"confidence\":\"inferred\""
-                    });
-                }
-            }
             if syntax {
                 j.extend_from_slice(b",\"syntax\":");
                 let detail = files.syntax(r.h, name_b, r.role);
-                j.extend_from_slice(detail.to_string().as_bytes());
+                j.extend_from_slice(serde_json::to_string(&detail).unwrap().as_bytes());
             }
             if !r.where_.is_empty() {
                 j.extend_from_slice(b",\"where\":");
@@ -594,11 +584,6 @@ fn run_refs(args: &[String], o: &mut Out) -> R<()> {
             }
         }
         let mut tag = r.role.to_string();
-        if filter.aliases || filter.import_path.is_some() {
-            if let Some((path, explicit)) = filter.import(r.h) {
-                tag.push_str(&format!(",{}={path}", if *explicit { "explicit" } else { "inferred" }));
-            }
-        }
         if !r.where_.is_empty() {
             tag.push(',');
             tag.push_str(r.where_);
@@ -760,10 +745,7 @@ pub(crate) fn find(root: &str, rnav_dir: &Path, name: &[u8], keep: &(dyn Fn(&str
     out
 }
 
-/// `f` over `items` on up to 8 threads with `PARSE_STACK` stacks (the
-/// classifier and the parsers recurse per nesting level; walked files are
-/// at most 1 MiB), results in item order. Workers share one counter; if none
-/// can start, the calling thread (1 GiB stack) does the work.
+/// `f` over `items` on up to 8 worker threads, results in item order.
 pub(crate) fn par_big<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let nthreads = walk::num_cpu().clamp(1, 8).min(items.len().max(1));
@@ -772,7 +754,7 @@ pub(crate) fn par_big<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync)
         let hs: Vec<_> = (0..nthreads)
             .map(|_| {
                 let next = &next;
-                std::thread::Builder::new().stack_size(crate::extract::PARSE_STACK).spawn_scoped(s, move || {
+                std::thread::Builder::new().spawn_scoped(s, move || {
                     let mut v = Vec::new();
                     loop {
                         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

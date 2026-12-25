@@ -8,24 +8,8 @@
 //!   profile unwinds (panic = "unwind") so `catch_unwind` works; the panic
 //!   hook (`install_panic_hook`) keeps such a panic silent unless
 //!   RNAV_DEBUG is set, and then prints a line for it.
-//! - Parsers recurse per nesting level (TS templates, Ruby and Kotlin
-//!   interpolation, ...) and a thread's stack does not grow, so every
-//!   extraction runs on a thread with a big stack (`PARSE_STACK`,
-//!   `PATCH_STACK`; `index.rs` spawns them).
 use std::cell::RefCell;
 use std::sync::OnceLock;
-
-/// Stack size of the full build's parser threads. Their files are at most
-/// 1 MiB (the walk's cap), and the deepest nesting found in a 1 MiB file
-/// (an unclosed TS template `` `${ `` repeated) needs about 43 MiB
-/// (docs/design/index.md, "Parser stacks"): a 6x margin. The stack is reserved
-/// address space; pages are committed only as recursion reaches them.
-pub const PARSE_STACK: usize = 256 << 20;
-
-/// Stack size of the patch's parser thread: a modified file is re-read
-/// whatever its size (the patch has no cap), so this one gets 1 GiB. One
-/// thread, reserved like the above.
-pub const PATCH_STACK: usize = 1 << 30;
 
 /// An index symbol entry without its file id (the build assigns it).
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -47,8 +47,7 @@ binaries.
 ## Filter calls and edit arguments
 
 ```python
-refs = repo.refs("Fetch", package="app", import_path="example.org/project/client",
-                 receiver="api")
+refs = repo.refs("Fetch", in_scope="src/app", receiver="api")
 tx = repo.transaction()
 for ref in refs:
     if ref.is_call:
@@ -59,12 +58,8 @@ print(tx.diff())
 Use `tx.insert_argument(ref, index, value)` or `tx.drop_argument(ref, index)`
 for the other operations. Indexes refer to the original call, starting at zero.
 Append at `len(ref.arguments)`. All changes use the reference snapshot hash.
-Call `tx.commit(verify=True)` to apply the transaction.
-
-`repo.symbols(package="app")` and `repo.refs(package="app")` take a repository-relative
-Go directory. `repo.refs("Fetch", aliases=True)` returns Go import-qualified
-selectors with `import_path` and `confidence` (explicit or inferred). Inspect
-the lexical matches before applying edits.
+Call `tx.commit(verify=True)` to apply the transaction. Inspect the lexical
+matches before applying edits.
 
 ## Preview and commit
 
@@ -100,7 +95,7 @@ which references to select. A failed write triggers rollback. Each file is
 published atomically. A crash can leave a partial multi-file edit.
 
 Verification defaults to off. With `verify=True`, the CLI runs one check
-after all writes, using the repository hook, RNAV_VERIFY_CMD or Go default.
+after all writes, using `.rnav/verify` or `RNAV_VERIFY_CMD`.
 Use this only with trusted repositories. A `VerificationError` means the edit
 landed. Inspect `exc.result.verification` for code 1 (failed) or 3 (no check)
 and output. Verify the working tree before retrying a failed request.

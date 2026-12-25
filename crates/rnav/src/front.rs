@@ -22,10 +22,12 @@ pub const AGENT_DOC: &str = embedded::AGENT_DOC;
 pub const VERSION: &str = env!("RNAV_VERSION_STRING");
 
 /// The entry argv falls under, tested in this order: `help` for
-/// no arguments, `-h`/`--help`, `help`, `<x> --help|-h` and an unknown
-/// command (the usage on stderr); `version` for `version` and `--version`;
+/// no arguments, `-h`/`--help`, `help`, `<x> --help|-h`,
+/// `plan|commit argument|transform --help|-h` and an unknown command;
+/// `version` for `version` and `--version`;
 /// one of the hidden `__` hooks when `hooks` (RNAV_HOOKS=1: the golden
 /// harnesses) — otherwise a hook is an unknown command;
+/// `query` for bare identifiers (`rnav Fetch`, `rnav primary.Add`);
 /// otherwise argv[1], a command.
 pub fn native_key(args: &[Vec<u8>], hooks: bool) -> String {
     let Some(a0) = args.first() else { return "help".into() };
@@ -37,13 +39,22 @@ pub fn native_key(args: &[Vec<u8>], hooks: bool) -> String {
     if args.len() == 2 && (args[1] == b"--help" || args[1] == b"-h") {
         return "help".into();
     }
+    if matches!(a0.as_slice(), b"plan" | b"commit")
+        && args.get(1).is_some_and(|v| matches!(v.as_slice(), b"argument" | b"transform"))
+        && args.get(2).is_some_and(|v| matches!(v.as_slice(), b"--help" | b"-h"))
+    {
+        return "help".into();
+    }
     if let Some(hook) = HOOKS.iter().find(|h| hooks && h.as_bytes() == a0.as_slice()) {
         return hook.to_string();
     }
-    if cmdspec::lookup(a0).is_none() {
-        return "help".into();
+    if cmdspec::lookup(a0).is_some() {
+        return String::from_utf8_lossy(a0).into_owned();
     }
-    String::from_utf8_lossy(a0).into_owned()
+    if crate::query::accepts(args) {
+        return "bare-query".into();
+    }
+    "help".into()
 }
 
 /// The hidden entries (main.rs): the golden harnesses' hooks, on only with
@@ -58,6 +69,12 @@ pub fn run_help_key(args: &[Vec<u8>], o: &mut Out) -> i32 {
             0
         }
         Some(b"help") => run_help(&args[1..], o),
+        Some(b"plan" | b"commit")
+            if args.get(1).is_some_and(|v| matches!(v.as_slice(), b"argument" | b"transform"))
+                && args.get(2).is_some_and(|v| matches!(v.as_slice(), b"--help" | b"-h")) =>
+        {
+            run_help(&args[1..2], o)
+        }
         Some(_) if args.len() == 2 && (args[1] == b"--help" || args[1] == b"-h") => run_help(&args[..1], o),
         Some(a0) => {
             o.stderr.extend_from_slice(format!("rnav: unknown command {}\n\n", quote(a0)).as_bytes());
@@ -90,6 +107,7 @@ const ALIASES: &[(&str, &str)] = &[
     ("vote", "rename"),
     ("mask", "rename"),
     ("ballot", "rename"),
+    ("inspect", "transform"),
     ("json", "set"),
     ("yaml", "set"),
 ];
@@ -190,7 +208,7 @@ pub fn surface() -> Vec<u8> {
         "  rnav Fetch                         Search definitions, references and calls.\n",
         "  rnav primary.Add --set-arg 0 10    Preview a change to matching calls.\n",
         "  rnav stamp --rename eventStamp --apply   Write and verify.\n",
-        "  rnav help query                    Selectors, indexes and Go parameter edits.\n",
+        "  rnav help query                    Selectors, argument edits and renames.\n",
         "  rnav help transform                Combine edits in one transaction.\n",
     )
     .as_bytes()
@@ -228,11 +246,13 @@ mod tests {
         assert_eq!(native_key(&a(&[]), true), "help");
         assert_eq!(native_key(&a(&["__symdump", "a", "b"]), true), "__symdump");
         assert_eq!(native_key(&a(&["__build-index", "a", "b"]), true), "__build-index");
-        for v in
-            [&["-h"][..], &["--help"], &["help", "x"], &["orient", "--help"], &["nope", "-h"], &["nope"], &["ORIENT"]]
-        {
+        for v in [&["-h"][..], &["--help"], &["help", "x"], &["orient", "--help"], &["nope", "-h"], &["-x"]] {
             assert_eq!(native_key(&a(v), true), "help", "{v:?}");
         }
+        assert_eq!(native_key(&a(&["nope"]), true), "bare-query");
+        assert_eq!(native_key(&a(&["ORIENT"]), true), "bare-query");
+        assert_eq!(native_key(&a(&["plan", "argument", "--help"]), true), "help");
+        assert_eq!(native_key(&a(&["commit", "transform", "--help"]), true), "help");
         assert_eq!(native_key(&a(&["version", "--help"]), true), "version");
         assert_eq!(native_key(&a(&["--version"]), true), "version");
         assert_eq!(native_key(&a(&["install", "--print"]), true), "install");

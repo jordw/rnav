@@ -712,7 +712,7 @@ def probe_ballot(binary, base, argv, scratch):
     home = os.path.join(scratch, "probe-home")
     fresh(home)
     av = [a.replace("/ABS/", base + "/") for a in argv]
-    env = dict(os.environ, RNAV_HOME=home, PWD=base, HOME=home, USERPROFILE=home)
+    env = dict(os.environ, RNAV_HOME=home, PWD=base, HOME=home, USERPROFILE=home, RNAV_NO_WARM="1")
     p = subprocess.run([binary] + av, cwd=base, capture_output=True, env=env, timeout=120)
     if p.returncode != 0:
         return None
@@ -865,7 +865,7 @@ def run_one(binary, work, argv, stdin, cwd, extra, scratch, stdin_mode, env, ven
             f.write(v)
     wd = os.path.join(work, cwd)
     env = dict(env, PWD=wd, TMPDIR=os.path.join(scratch, "tmp"), RNAV_HOME=os.path.join(scratch, "home"),
-               RNAV_VERIFY_CMD="")
+               RNAV_VERIFY_CMD="", RNAV_NO_WARM="1")
     env.update(venv)
     if stdin_mode == "pipe":
         p = subprocess.run([binary] + av, cwd=wd, input=stdin or b"", capture_output=True, env=env, timeout=120)

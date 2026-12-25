@@ -28,27 +28,140 @@ use crate::tabwriter::TabWriter;
 use crate::textutil::{atoi, decode_rune, quote, trim_space};
 use crate::verify;
 use std::collections::BTreeMap;
-use std::ffi::OsString;
 use std::io::Read;
-use std::sync::{Mutex, OnceLock};
 
-// ------------------------------------------------------------ output, exit
+// ------------------------------------------------------------ command context
 
-static OUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
-static ERR: Mutex<Vec<u8>> = Mutex::new(Vec::new());
-/// What stdin held once read (an implicit piped read or @-).
-static STDIN: Mutex<Option<Vec<u8>>> = Mutex::new(None);
-/// The invocation (its name, for no_thread).
-static ARGS: OnceLock<Vec<OsString>> = OnceLock::new();
-
-fn out(b: &[u8]) {
-    OUT.lock().unwrap().extend_from_slice(b);
-}
-fn err(b: &[u8]) {
-    ERR.lock().unwrap().extend_from_slice(b);
-}
 /// Formatted text holding `bstr`-encoded paths: their raw bytes go to stderr.
-macro_rules! eout { ($($t:tt)*) => { err(&crate::bstr::dec(&format!($($t)*))) } }
+macro_rules! eout { ($ctx:expr, $($t:tt)*) => { $ctx.err(&crate::bstr::dec(&format!($($t)*))) } }
+
+pub(super) type R<T> = Result<T, Exit>;
+
+/// Per-invocation state for `plan`/`commit` commands (no process-global statics).
+pub(super) struct Ctx<'a> {
+    out: &'a mut Out,
+    stdin: Option<Vec<u8>>,
+    verify: verify::Mode,
+}
+
+impl<'a> Ctx<'a> {
+    fn new(out: &'a mut Out) -> Self {
+        Self { out, stdin: None, verify: verify::Mode::Off }
+    }
+
+    pub(super) fn out(&mut self, b: &[u8]) {
+        self.out.stdout.extend_from_slice(b);
+    }
+
+    pub(super) fn err(&mut self, b: &[u8]) {
+        self.out.stderr.extend_from_slice(b);
+    }
+
+    pub(super) fn take_verify(&mut self, args: &[Arg]) -> R<Vec<Arg>> {
+        let (rest, mode) = verify::take_verify(args, self.out)?;
+        self.verify = mode;
+        Ok(rest)
+    }
+
+    pub(super) fn warn_generated(&mut self, root: &str, verb: &str, files: &[String]) {
+        verify::warn_generated(root, verb, files, self.out);
+    }
+
+    pub(super) fn run_verify(&mut self, root: &str, changed: &[String]) -> R<()> {
+        verify::run_verify(root, self.verify, changed, self.out)
+    }
+
+    /// Whether stdin carries input for an implicit read (a regular file always;
+    /// a pipe only if a byte or EOF arrives within 300 ms; never a terminal),
+    /// caching it in `self.stdin` if so.
+    fn piped_stdin(&mut self) -> bool {
+        let Some(f) = stdin_file() else { return false };
+        match stdin_kind(&f) {
+            None | Some(StdinKind::Char) => false,
+            Some(StdinKind::Regular) => {
+                let r = read_stdin_all();
+                let ok = matches!(&r, Ok(d) if !d.is_empty());
+                self.stdin = Some(r.unwrap_or_default());
+                ok
+            }
+            Some(StdinKind::Other) => {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let mut tf = f;
+                std::thread::spawn(move || {
+                    let mut buf = vec![0u8; 4096];
+                    let n = tf.read(&mut buf).unwrap_or(0);
+                    buf.truncate(n);
+                    let _ = tx.send((buf, tf));
+                });
+                match rx.recv_timeout(std::time::Duration::from_millis(300)) {
+                    Ok((b, mut tf)) => {
+                        if b.is_empty() {
+                            return false;
+                        }
+                        let mut rest = Vec::new();
+                        let _ = tf.read_to_end(&mut rest);
+                        self.stdin = Some([b, rest].concat());
+                        true
+                    }
+                    Err(_) => false,
+                }
+            }
+        }
+    }
+
+    /// `@path` loads a file, `@-` reads stdin (once), `@@x` is `@x`.
+    pub(super) fn load_arg(&mut self, cmd: &str, flag: &str, v: &[u8]) -> R<Vec<u8>> {
+        if let Some(rest) = v.strip_prefix(b"@@") {
+            return Ok([b"@", rest].concat());
+        }
+        if v == b"@-" {
+            if let Some(d) = self.stdin.clone() {
+                return Ok(d);
+            }
+            match read_stdin_all() {
+                Ok(d) => {
+                    self.stdin = Some(d.clone());
+                    return Ok(d);
+                }
+                Err(e) => {
+                    eout!(self, "rnav {cmd}: {flag} @- could not read stdin: {e}\n");
+                    return Err(Exit(2));
+                }
+            }
+        }
+        if let Some(p) = v.strip_prefix(b"@") {
+            let path = os_path(p);
+            let r = crate::fsx::open(&path).map_err(|e| ("open", e)).and_then(|mut f| {
+                let mut d = Vec::new();
+                f.read_to_end(&mut d).map(|_| d).map_err(|e| ("read", e))
+            });
+            match r {
+                Ok(d) => return Ok(d),
+                Err((op, e)) => {
+                    self.err(
+                        &[
+                            gb(format!("rnav {cmd}: {flag} ")).as_slice(),
+                            v,
+                            b" could not be read: ",
+                            op.as_bytes(),
+                            b" ",
+                            p,
+                            gb(format!(": {}\n", txn::errno(&e))).as_slice(),
+                            b"  (@path loads a file, @- reads stdin, @@",
+                            p,
+                            b" passes a literal ",
+                            quote(v).as_bytes(),
+                            b")\n",
+                        ]
+                        .concat(),
+                    );
+                    return Err(Exit(2));
+                }
+            }
+        }
+        Ok(v.to_vec())
+    }
+}
 
 mod set; // plan/commit set (after eout!, which it uses)
          // plan/commit rename and drop --match: the ballot and the vote.
@@ -56,91 +169,31 @@ mod dropmatch;
 mod rename;
 mod vote;
 
-/// Exits after writing the buffered output.
-fn exit(code: i32) -> ! {
-    let o = std::mem::take(&mut *OUT.lock().unwrap());
-    let e = std::mem::take(&mut *ERR.lock().unwrap());
-    crate::write_out(std::io::stdout(), &o);
-    crate::write_out(std::io::stderr(), &e);
-    std::process::exit(code)
-}
-
-/// No thread with the parsers' stack could be started: exit 2, nothing
-/// read or written.
-fn no_thread() -> ! {
-    let name = ARGS.get().and_then(|a| a.first()).map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
-    eprintln!("rnav {name}: cannot start a worker thread; nothing applied");
-    std::process::exit(2)
-}
-
 // ------------------------------------------------------------------ entry
 
 type Arg = Vec<u8>;
 
-/// `rnav plan …` / `rnav commit …`. Never returns.
-pub fn run(args: Vec<OsString>) -> ! {
-    let raw: Vec<Arg> = args.iter().cloned().map(crate::arg_bytes).collect();
-    let _ = ARGS.set(args);
+/// `rnav plan …` / `rnav commit …`.
+pub fn run(raw: &[Vec<u8>], o: &mut Out) -> i32 {
     let cmd = String::from_utf8_lossy(&raw[0]).into_owned();
     let rest: Vec<Arg> = raw[1..].to_vec();
     let sub = first_positional(&rest);
-    // Anything that is not a named subcommand is the rename path
-    // (`plan Old --to New`, `commit <file> set …`).
-    // The parsers recurse per nesting level (symbol targets, the "now:"
-    // report): a big stack, as orient/focus and the index writer use.
-    let h = std::thread::Builder::new().stack_size(crate::extract::PATCH_STACK).spawn(move || {
-        match (cmd.as_str(), sub.as_slice()) {
-            (_, b"argument") if rest.first().is_some_and(|a| a == b"argument") => {
-                let Ok(args) = rest[1..].iter().map(|a| String::from_utf8(a.clone())).collect::<Result<Vec<_>, _>>()
-                else {
-                    err(b"rnav argument: expected UTF-8\n");
-                    exit(2);
-                };
-                exit(crate::batch::argument::run(cmd == "commit", &args))
-            }
-            ("plan", b"replace") => run_plan_replace(&rest),
-            ("plan", b"set") => set::run_set("plan", &rest, false),
-            (_, b"set") => set::run_set("commit", &rest, true),
-            ("plan", b"drop") => run_plan_drop(&rest),
-            ("plan", _) => rename::run_plan(&rest),
-            (_, b"replace") => run_commit_replace(&rest),
-            (_, b"create") => run_commit_create(&rest),
-            (_, b"insert") => run_commit_insert(&rest),
-            (_, b"drop") => run_commit_drop(&rest),
-            _ => rename::run_commit(&rest),
-        }
-        exit(0)
-    });
-    match h {
-        Ok(h) => {
-            let _ = h.join();
-            exit(101) // the command panicked (its message is on stderr)
-        }
-        Err(_) => no_thread(),
-    }
-}
-
-/// The verify mode `take_verify` found (`run_verify` reads it at the end).
-static VERIFY: Mutex<verify::Mode> = Mutex::new(verify::Mode::Off);
-
-/// Runs `f` on an `Out` holding this command's buffered output, then puts
-/// what is left back (verify.rs's output model on top of `out`/`err`).
-fn with_out<R>(f: impl FnOnce(&mut Out) -> R) -> R {
-    let mut o =
-        Out { stdout: std::mem::take(&mut *OUT.lock().unwrap()), stderr: std::mem::take(&mut *ERR.lock().unwrap()) };
-    let r = f(&mut o);
-    OUT.lock().unwrap().splice(0..0, o.stdout);
-    ERR.lock().unwrap().splice(0..0, o.stderr);
-    r
-}
-
-/// `verify::run_verify` with the mode `take_verify` found. It writes the
-/// command's output so far before the check starts; exits 1 (check failed)
-/// or 3 (no check configured, the edit stays applied).
-fn run_verify(root: &str, changed: &[String]) {
-    let mode = *VERIFY.lock().unwrap();
-    if let Err(Exit(code)) = with_out(|o| verify::run_verify(root, mode, changed, o)) {
-        exit(code);
+    let mut ctx = Ctx::new(o);
+    let res = match (cmd.as_str(), sub.as_slice()) {
+        ("plan", b"replace") => run_plan_replace(&mut ctx, &rest),
+        ("plan", b"set") => set::run_set(&mut ctx, "plan", &rest, false),
+        (_, b"set") => set::run_set(&mut ctx, "commit", &rest, true),
+        ("plan", b"drop") => run_plan_drop(&mut ctx, &rest),
+        ("plan", _) => rename::run_plan(&mut ctx, &rest),
+        (_, b"replace") => run_commit_replace(&mut ctx, &rest),
+        (_, b"create") => run_commit_create(&mut ctx, &rest),
+        (_, b"insert") => run_commit_insert(&mut ctx, &rest),
+        (_, b"drop") => run_commit_drop(&mut ctx, &rest),
+        _ => rename::run_commit(&mut ctx, &rest),
+    };
+    match res {
+        Ok(()) => 0,
+        Err(Exit(code)) => code,
     }
 }
 
@@ -215,55 +268,44 @@ fn flag_spec(cmd: &str) -> (&'static [&'static str], &'static [&'static str]) {
 }
 
 /// Rejects a flag `cmd` does not take (exit 2).
-fn check_cmd_flags(cmd: &str, args: &[Arg]) {
+fn check_cmd_flags(ctx: &mut Ctx, cmd: &str, args: &[Arg]) -> R<()> {
     let (values, bools) = flag_spec(cmd);
     let isin = |a: &[u8], set: &[&str]| set.iter().any(|s| s.as_bytes() == a);
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_slice();
         if a == b"--" {
-            return;
+            return Ok(());
         } else if isin(a, values) {
             i += 1;
         } else if isin(a, bools) || (a.starts_with(b"--verify=") && isin(b"--verify", bools)) {
         } else if a.len() > 1 && a[0] == b'-' {
             let known: Vec<&str> = values.iter().chain(bools.iter()).copied().collect();
-            eout!("rnav {cmd}: unknown flag {} (accepts {})\n", quote(a), known.join(", "));
-            exit(2);
+            eout!(ctx, "rnav {cmd}: unknown flag {} (accepts {})\n", quote(a), known.join(", "));
+            return Err(Exit(2));
         }
         i += 1;
     }
-}
-
-/// Strips --verify / --verify=all / --verify=related (the mode
-/// is kept for `run_verify`); any other `--verify=…` exits 2.
-fn take_verify(args: &[Arg]) -> Vec<Arg> {
-    match with_out(|o| verify::take_verify(args, o)) {
-        Ok((rest, mode)) => {
-            *VERIFY.lock().unwrap() = mode;
-            rest
-        }
-        Err(Exit(code)) => exit(code),
-    }
+    Ok(())
 }
 
 /// The repo root around the working directory.
-fn must_wd(cmd: &str) -> String {
+fn must_wd(ctx: &mut Ctx, cmd: &str) -> R<String> {
     match pathrules::getwd() {
-        Ok(p) => repo_root(&pathrules::path_string(&p)),
+        Ok(p) => Ok(repo_root(&pathrules::path_string(&p))),
         Err(e) => {
-            eout!("rnav {cmd}: getwd: {}\n", txn::errno(&e));
-            exit(1)
+            eout!(ctx, "rnav {cmd}: getwd: {}\n", txn::errno(&e));
+            Err(Exit(1))
         }
     }
 }
 
-fn getwd(cmd: &str) -> String {
+fn getwd(ctx: &mut Ctx, cmd: &str) -> R<String> {
     match pathrules::getwd() {
-        Ok(p) => pathrules::path_string(&p),
+        Ok(p) => Ok(pathrules::path_string(&p)),
         Err(e) => {
-            eout!("rnav {cmd}: getwd: {}\n", txn::errno(&e));
-            exit(1)
+            eout!(ctx, "rnav {cmd}: getwd: {}\n", txn::errno(&e));
+            Err(Exit(1))
         }
     }
 }
@@ -433,98 +475,9 @@ fn read_stdin_all() -> Result<Vec<u8>, String> {
     Ok(v)
 }
 
-/// Whether stdin carries input for an implicit read (a regular file always;
-/// a pipe only if a byte or EOF arrives within 300 ms; never a terminal),
-/// reading it into `STDIN` if so.
-fn piped_stdin() -> bool {
-    let Some(f) = stdin_file() else { return false };
-    match stdin_kind(&f) {
-        None | Some(StdinKind::Char) => false,
-        Some(StdinKind::Regular) => {
-            let r = read_stdin_all();
-            let ok = matches!(&r, Ok(d) if !d.is_empty());
-            *STDIN.lock().unwrap() = Some(r.unwrap_or_default());
-            ok
-        }
-        Some(StdinKind::Other) => {
-            let (tx, rx) = std::sync::mpsc::channel();
-            let mut tf = f;
-            std::thread::spawn(move || {
-                let mut buf = vec![0u8; 4096];
-                let n = tf.read(&mut buf).unwrap_or(0);
-                buf.truncate(n);
-                let _ = tx.send((buf, tf));
-            });
-            match rx.recv_timeout(std::time::Duration::from_millis(300)) {
-                Ok((b, mut tf)) => {
-                    if b.is_empty() {
-                        return false;
-                    }
-                    let mut rest = Vec::new();
-                    let _ = tf.read_to_end(&mut rest);
-                    *STDIN.lock().unwrap() = Some([b, rest].concat());
-                    true
-                }
-                Err(_) => false,
-            }
-        }
-    }
-}
-
 /// A path argument's bytes as an OS path (bstr.rs's conversion).
 fn os_path(p: &[u8]) -> std::path::PathBuf {
     crate::bstr::os_from_bytes(p).into()
-}
-
-/// `@path` loads a file, `@-` reads stdin (once), `@@x` is `@x`.
-fn load_arg(cmd: &str, flag: &str, v: &[u8]) -> Vec<u8> {
-    if let Some(rest) = v.strip_prefix(b"@@") {
-        return [b"@", rest].concat();
-    }
-    if v == b"@-" {
-        if let Some(d) = STDIN.lock().unwrap().clone() {
-            return d;
-        }
-        match read_stdin_all() {
-            Ok(d) => {
-                *STDIN.lock().unwrap() = Some(d.clone());
-                return d;
-            }
-            Err(e) => {
-                eout!("rnav {cmd}: {flag} @- could not read stdin: {e}\n");
-                exit(2);
-            }
-        }
-    }
-    if let Some(p) = v.strip_prefix(b"@") {
-        let path = os_path(p);
-        let r = crate::fsx::open(&path).map_err(|e| ("open", e)).and_then(|mut f| {
-            let mut d = Vec::new();
-            f.read_to_end(&mut d).map(|_| d).map_err(|e| ("read", e))
-        });
-        match r {
-            Ok(d) => return d,
-            Err((op, e)) => {
-                err(&[
-                    gb(format!("rnav {cmd}: {flag} ")).as_slice(),
-                    v,
-                    b" could not be read: ",
-                    op.as_bytes(),
-                    b" ",
-                    p,
-                    gb(format!(": {}\n", txn::errno(&e))).as_slice(),
-                    b"  (@path loads a file, @- reads stdin, @@",
-                    p,
-                    b" passes a literal ",
-                    quote(v).as_bytes(),
-                    b")\n",
-                ]
-                .concat());
-                exit(2);
-            }
-        }
-    }
-    v.to_vec()
 }
 
 // --------------------------------------------------------- addresses, lines
@@ -589,12 +542,12 @@ fn shell_addr(file: &str, name: &[u8]) -> Vec<u8> {
 }
 
 /// Lines lo..hi numbered (a CRLF file's \r dropped).
-fn focus_lines(file: &str, lo: i64, hi: i64) {
+fn focus_lines(ctx: &mut Ctx, file: &str, lo: i64, hi: i64) -> R<()> {
     let data = match txn::read_file(file) {
         Ok(d) => d,
         Err((e, _)) => {
-            eout!("rnav focus: {e}\n");
-            exit(1);
+            eout!(ctx, "rnav focus: {e}\n");
+            return Err(Exit(1));
         }
     };
     let lines: Vec<&[u8]> = data.split(|&c| c == b'\n').collect();
@@ -604,18 +557,13 @@ fn focus_lines(file: &str, lo: i64, hi: i64) {
     while i <= hi {
         let l = lines[(i - 1) as usize];
         let l = l.strip_suffix(b"\r").unwrap_or(l);
-        out(&[gb(format!("{i}\t")).as_slice(), l, b"\n"].concat());
+        ctx.out(&[gb(format!("{i}\t")).as_slice(), l, b"\n"].concat());
         i += 1;
     }
+    Ok(())
 }
 
 // ----------------------------------------------------- generated warnings
-
-/// Warns about edited generated files (verify.rs holds the one
-/// implementation).
-fn warn_generated(root: &str, verb: &str, files: &[String]) {
-    with_out(|o| verify::warn_generated(root, verb, files, o));
-}
 
 fn plan_files(pl: &Plan) -> Vec<String> {
     pl.hunks.iter().map(|h| h.file.clone()).collect()
@@ -772,21 +720,21 @@ fn resolve_edit_addr(root: &str, addr: &str) -> Result<EditAddr, Vec<u8>> {
     }
 }
 
-/// Is the scope file:Symbol? Resolve it (exit 1 if it fails).
-fn symbol_scope(root: &str, scope: &str) -> Option<EditAddr> {
+/// Is the scope file:Symbol? Resolve it (`Err(Exit(1))` if it fails).
+fn symbol_scope(ctx: &mut Ctx, root: &str, scope: &str) -> R<Option<EditAddr>> {
     let (file, rest, ok) = cut_addr(scope);
     if !ok || rest.is_empty() || scope.contains(',') || is_line_number(rest) || is_line_range(rest) {
-        return None;
+        return Ok(None);
     }
     match fs::metadata(&resolve_file(root, file)) {
         Ok(md) if !md.is_dir() => {}
-        _ => return None,
+        _ => return Ok(None),
     }
     match resolve_edit_addr(root, scope) {
-        Ok(a) => Some(a),
+        Ok(a) => Ok(Some(a)),
         Err(e) => {
-            err(&[b"rnav commit replace: ".as_slice(), &e, b"\n"].concat());
-            exit(1);
+            ctx.err(&[b"rnav commit replace: ".as_slice(), &e, b"\n"].concat());
+            Err(Exit(1))
         }
     }
 }
@@ -814,7 +762,7 @@ fn changed_files(before: &Snapshot) -> Vec<String> {
 }
 
 /// Reports the fresh address of each symbol an edit landed in.
-fn report_touched(root: &str, before: &Snapshot, changed: &[String]) {
+fn report_touched(ctx: &mut Ctx, root: &str, before: &Snapshot, changed: &[String]) {
     const PER_FILE: usize = 6;
     const TOTAL: usize = 12;
     let (mut shown, mut omitted) = (0usize, 0usize);
@@ -824,7 +772,7 @@ fn report_touched(root: &str, before: &Snapshot, changed: &[String]) {
         let syms = parse(f, &after);
         let spans = diff::changed_line_spans(&before[f], &after);
         if syms.is_empty() && !spans.is_empty() {
-            eout!("  now: {rel}:{}-{}\n", spans[0].lo, spans[spans.len() - 1].hi);
+            eout!(ctx, "  now: {rel}:{}-{}\n", spans[0].lo, spans[spans.len() - 1].hi);
             shown += 1;
             continue;
         }
@@ -860,18 +808,18 @@ fn report_touched(root: &str, before: &Snapshot, changed: &[String]) {
                 omitted += lines.len() - i;
                 break;
             }
-            err(l);
-            err(b"\n");
+            ctx.err(l);
+            ctx.err(b"\n");
             shown += 1;
         }
     }
     if omitted > 0 {
-        eout!("  … {omitted} more edited symbol(s) not listed\n");
+        eout!(ctx, "  … {omitted} more edited symbol(s) not listed\n");
     }
 }
 
 /// Shows the removed and added lines, capped.
-fn show_changes(root: &str, before: &Snapshot, changed: &[String]) {
+fn show_changes(ctx: &mut Ctx, root: &str, before: &Snapshot, changed: &[String]) {
     const MAX_LINES: usize = 30;
     const MAX_RUN: usize = 4;
     let (mut printed, mut hidden) = (0usize, 0usize);
@@ -880,8 +828,8 @@ fn show_changes(root: &str, before: &Snapshot, changed: &[String]) {
             hidden += 1;
             return;
         }
-        err(&line);
-        err(b"\n");
+        ctx.err(&line);
+        ctx.err(b"\n");
         printed += 1;
     };
     for f in changed {
@@ -910,26 +858,26 @@ fn show_changes(root: &str, before: &Snapshot, changed: &[String]) {
         }
     }
     if hidden > 0 {
-        eout!("  … {hidden} more diff lines (git diff for the rest)\n");
+        eout!(ctx, "  … {hidden} more diff lines (git diff for the rest)\n");
     }
 }
 
 /// The report after a commit: touched symbols, changed lines, generated
-/// file warnings.
-fn after_commit(root: &str, before: &Snapshot) {
+/// file warnings, verify.
+fn after_commit(ctx: &mut Ctx, root: &str, before: &Snapshot) -> R<()> {
     let changed = changed_files(before);
-    report_touched(root, before, &changed);
-    show_changes(root, before, &changed);
-    warn_generated(root, "edited", &changed);
-    run_verify(root, &changed);
+    report_touched(ctx, root, before, &changed);
+    show_changes(ctx, root, before, &changed);
+    ctx.warn_generated(root, "edited", &changed);
+    ctx.run_verify(root, &changed)
 }
 
-fn apply_or_exit(pl: &Plan, moved: &str) -> usize {
+fn apply_or_err(ctx: &mut Ctx, pl: &Plan, moved: &str) -> R<usize> {
     match pl.apply() {
-        Ok(n) => n,
+        Ok(n) => Ok(n),
         Err(e) => {
-            eout!("rnav commit: splice failed ({moved}): {e}\n");
-            exit(1);
+            eout!(ctx, "rnav commit: splice failed ({moved}): {e}\n");
+            Err(Exit(1))
         }
     }
 }
@@ -959,83 +907,102 @@ fn escape_hint(root: &str, old: &[u8], scope: &[u8]) -> Vec<u8> {
     "  hint: the old text contains backslashes, which are matched literally — if they were shell escaping, pass the text via a heredoc (--edits @-).\n".as_bytes().to_vec()
 }
 
-fn parse_edits_or_exit(cmd: &str, v: &[u8]) -> Vec<Edit> {
+fn parse_edits_or_err(ctx: &mut Ctx, cmd: &str, v: &[u8]) -> R<Vec<Edit>> {
     match plan::parse_edits(v) {
-        Ok(e) => e,
+        Ok(e) => Ok(e),
         Err(m) => {
-            err(&[gb(format!("rnav {cmd} replace: ")).as_slice(), &m, b"\n"].concat());
-            err("  format: <<<<<<< old / <text> / ======= / <text> / >>>>>>> new, one block per edit\n".as_bytes());
-            exit(2);
+            ctx.err(&[gb(format!("rnav {cmd} replace: ")).as_slice(), &m, b"\n"].concat());
+            ctx.err("  format: <<<<<<< old / <text> / ======= / <text> / >>>>>>> new, one block per edit\n".as_bytes());
+            Err(Exit(2))
         }
     }
 }
 
 /// The edit blocks of `--edits` (or piped stdin); None when --old/--new
 /// give the one edit.
-fn batch_edits(cmd: &str, args: &[Arg], old_s: &[u8], new_s: &[u8]) -> Option<Vec<Edit>> {
+fn batch_edits(ctx: &mut Ctx, cmd: &str, args: &[Arg], old_s: &[u8], new_s: &[u8]) -> R<Option<Vec<Edit>>> {
     let (_, v) = take_flag_value(args, "--edits");
     let v = if !v.is_empty() {
         if !old_s.is_empty() || !new_s.is_empty() {
-            eout!("rnav {cmd} replace: --edits carries its own old/new sections; drop --old/--new\n");
-            exit(2);
+            eout!(ctx, "rnav {cmd} replace: --edits carries its own old/new sections; drop --old/--new\n");
+            return Err(Exit(2));
         }
-        load_arg(cmd, "--edits", &v)
-    } else if old_s.is_empty() && new_s.is_empty() && piped_stdin() {
-        load_arg(cmd, "--edits", b"@-")
+        ctx.load_arg(cmd, "--edits", &v)?
+    } else if old_s.is_empty() && new_s.is_empty() && ctx.piped_stdin() {
+        ctx.load_arg(cmd, "--edits", b"@-")?
     } else if old_s.is_empty() {
-        eout!("rnav {cmd} replace: nothing to find — give --old <text>, a range (--in file:lo-hi), or edit blocks on stdin:\n  rnav {cmd} replace --in <file> <<'EOF'\n  <<<<<<< old\n  <text>\n  =======\n  <replacement>\n  >>>>>>> new\n  EOF\n");
-        exit(2);
+        eout!(ctx, "rnav {cmd} replace: nothing to find — give --old <text>, a range (--in file:lo-hi), or edit blocks on stdin:\n  rnav {cmd} replace --in <file> <<'EOF'\n  <<<<<<< old\n  <text>\n  =======\n  <replacement>\n  >>>>>>> new\n  EOF\n");
+        return Err(Exit(2));
     } else {
-        return None;
+        return Ok(None);
     };
-    Some(parse_edits_or_exit(cmd, &v))
+    Ok(Some(parse_edits_or_err(ctx, cmd, &v)?))
 }
 
 /// Edit blocks for a symbol or range target with no
 /// --old/--new; Some((file scope, edits)).
-fn targeted_blocks(cmd: &str, args: &[Arg], root: &str, scope: &str) -> Option<(String, Vec<Edit>)> {
+fn targeted_blocks(ctx: &mut Ctx, cmd: &str, args: &[Arg], root: &str, scope: &str) -> R<Option<(String, Vec<Edit>)>> {
     if has_value_flag(args, "--old") || has_value_flag(args, "--new") {
-        return None;
+        return Ok(None);
     }
-    let file = if let Some((f, _, _)) = parse_range_target(scope) { f } else { symbol_scope(root, scope)?.rel };
+    let file = if let Some((f, _, _)) = parse_range_target(scope) {
+        f
+    } else if let Some(a) = symbol_scope(ctx, root, scope)? {
+        a.rel
+    } else {
+        return Ok(None);
+    };
     let (_, v) = take_flag_value(args, "--edits");
     let v = if !v.is_empty() {
-        load_arg(cmd, "--edits", &v)
-    } else if piped_stdin() {
-        load_arg(cmd, "--edits", b"@-")
+        ctx.load_arg(cmd, "--edits", &v)?
+    } else if ctx.piped_stdin() {
+        ctx.load_arg(cmd, "--edits", b"@-")?
     } else {
-        eout!("rnav {cmd} replace: --in {scope} needs --new <text|@file> (its replacement; --new '' deletes it) or edit blocks on stdin — nothing written\n");
-        exit(2);
+        eout!(ctx, "rnav {cmd} replace: --in {scope} needs --new <text|@file> (its replacement; --new '' deletes it) or edit blocks on stdin — nothing written\n");
+        return Err(Exit(2));
     };
-    Some((file, parse_edits_or_exit(cmd, &v)))
+    Ok(Some((file, parse_edits_or_err(ctx, cmd, &v)?)))
 }
 
 /// Plans (and, with `apply`, commits) a batch of replace edits.
-fn run_replace_batch(cmd: &str, edits: &[Edit], scope: &str, root: &str, apply: bool, all: bool) {
+fn run_replace_batch(
+    ctx: &mut Ctx,
+    cmd: &str,
+    edits: &[Edit],
+    scope: &str,
+    root: &str,
+    apply: bool,
+    all: bool,
+) -> R<()> {
     let (pl, res) = match plan::replace_batch(root, edits, &crate::bstr::dec(scope)) {
         Ok(x) => x,
         Err(BatchErr::NoMatch { index, edit, scope: bs }) => {
-            err(&[
-                gb(format!("rnav {cmd} replace: edit {} of {}: no occurrences of ", index + 1, edits.len())).as_slice(),
-                &excerpt(&edit.old),
-                &in_note(&bs),
-                " — nothing written\n".as_bytes(),
-            ]
-            .concat());
+            ctx.err(
+                &[
+                    gb(format!("rnav {cmd} replace: edit {} of {}: no occurrences of ", index + 1, edits.len()))
+                        .as_slice(),
+                    &excerpt(&edit.old),
+                    &in_note(&bs),
+                    " — nothing written\n".as_bytes(),
+                ]
+                .concat(),
+            );
             if index > 0 {
-                err(b"  (edits apply in order: it is matched against the text the edits before it produced)\n");
+                ctx.err(b"  (edits apply in order: it is matched against the text the edits before it produced)\n");
             }
-            err(&escape_hint(root, &edit.old, &bs));
-            exit(1);
+            ctx.err(&escape_hint(root, &edit.old, &bs));
+            return Err(Exit(1));
         }
     };
     for (k, r) in res.iter().enumerate() {
-        err(&[
-            gb(format!("edit {}: {}\u{d7} {}:{}", k + 1, r.count, rel_path(&r.file, root), r.line)).as_slice(),
-            &src_symbol(&r.file, &r.src, r.line),
-            b"\n",
-        ]
-        .concat());
+        ctx.err(
+            &[
+                gb(format!("edit {}: {}\u{d7} {}:{}", k + 1, r.count, rel_path(&r.file, root), r.line)).as_slice(),
+                &src_symbol(&r.file, &r.src, r.line),
+                b"\n",
+            ]
+            .concat(),
+        );
     }
     let multi: Vec<String> = res
         .iter()
@@ -1049,41 +1016,48 @@ fn run_replace_batch(cmd: &str, edits: &[Edit], scope: &str, root: &str, apply: 
             multi.join(", ")
         );
         if apply {
-            eout!("rnav commit replace: {msg} — nothing written\n");
-            exit(1);
+            eout!(ctx, "rnav commit replace: {msg} — nothing written\n");
+            return Err(Exit(1));
         }
-        eout!("warning: {msg}; commit refuses without it\n");
+        eout!(ctx, "warning: {msg}; commit refuses without it\n");
     }
     if !apply {
         for h in &pl.hunks {
-            out(&pl.diffs[&h.file]);
+            ctx.out(&pl.diffs[&h.file]);
         }
-        warn_generated(root, "plan touches", &plan_files(&pl));
-        err(&[
-            gb(format!("\nplan — {} edit(s) across {} file(s)", edits.len(), pl.hunks.len())).as_slice(),
-            &in_note(&crate::bstr::dec(scope)),
-            b", all matched. Apply: same command with `commit` in place of `plan` (add --verify)\n",
-        ]
-        .concat());
-        return;
+        ctx.warn_generated(root, "plan touches", &plan_files(&pl));
+        ctx.err(
+            &[
+                gb(format!("\nplan — {} edit(s) across {} file(s)", edits.len(), pl.hunks.len())).as_slice(),
+                &in_note(&crate::bstr::dec(scope)),
+                b", all matched. Apply: same command with `commit` in place of `plan` (add --verify)\n",
+            ]
+            .concat(),
+        );
+        return Ok(());
     }
     let before = snapshot(&pl);
-    apply_or_exit(&pl, "repo moved? re-plan");
-    err(&[
-        gb(format!("replaced: {} edit(s) across {} file(s)", edits.len(), pl.hunks.len())).as_slice(),
-        &in_note(&crate::bstr::dec(scope)),
-        b"\n",
-    ]
-    .concat());
-    after_commit(root, &before);
+    apply_or_err(ctx, &pl, "repo moved? re-plan")?;
+    ctx.err(
+        &[
+            gb(format!("replaced: {} edit(s) across {} file(s)", edits.len(), pl.hunks.len())).as_slice(),
+            &in_note(&crate::bstr::dec(scope)),
+            b"\n",
+        ]
+        .concat(),
+    );
+    after_commit(ctx, root, &before)
 }
 
 /// --old/--new (loaded) and the rebased --in.
-fn replace_flags(cmd: &str, args: &[Arg]) -> (Vec<u8>, Vec<u8>, String) {
-    let (args, scope) = take_scope(&must_wd(cmd), args);
+fn replace_flags(ctx: &mut Ctx, cmd: &str, args: &[Arg]) -> R<(Vec<u8>, Vec<u8>, String)> {
+    let root = must_wd(ctx, cmd)?;
+    let (args, scope) = take_scope(&root, args);
     let (args, o) = take_flag_value(&args, "--old");
     let (_, n) = take_flag_value(&args, "--new");
-    (load_arg(cmd, "--old", &o), load_arg(cmd, "--new", &n), scope)
+    let old = ctx.load_arg(cmd, "--old", &o)?;
+    let new = ctx.load_arg(cmd, "--new", &n)?;
+    Ok((old, new, scope))
 }
 
 /// The tabwriter rnav's tables use (minwidth 0, tabwidth 4, padding 2).
@@ -1093,49 +1067,49 @@ fn tabwrite(input: &[u8]) -> Vec<u8> {
     tw.finish()
 }
 
-fn run_plan_replace(args: &[Arg]) {
-    check_cmd_flags("plan replace", args);
-    let (old_s, new_s, scope) = replace_flags("plan", args);
-    let root = must_wd("plan");
-    if let Some((file, edits)) = targeted_blocks("plan", args, &root, &scope) {
+fn run_plan_replace(ctx: &mut Ctx, args: &[Arg]) -> R<()> {
+    check_cmd_flags(ctx, "plan replace", args)?;
+    let (old_s, new_s, scope) = replace_flags(ctx, "plan", args)?;
+    let root = must_wd(ctx, "plan")?;
+    if let Some((file, edits)) = targeted_blocks(ctx, "plan", args, &root, &scope)? {
         let (_, all) = take_flag(args, "--all");
-        run_replace_batch("plan", &edits, &file, &root, false, all);
-        return;
+        return run_replace_batch(ctx, "plan", &edits, &file, &root, false, all);
     }
     if let (Some((file, lo, hi)), true) = (parse_range_target(&scope), old_s.is_empty()) {
         let f = resolve_file(&root, &file);
         if let Err(e) = plan::range_edit(&f, lo, hi, &new_s, "replace") {
-            eout!("rnav plan: {e}\n");
-            exit(1);
+            eout!(ctx, "rnav plan: {e}\n");
+            return Err(Exit(1));
         }
-        out(gb(format!("replace {scope} with {} new byte(s); current content:\n", new_s.len())).as_slice());
-        focus_lines(&f, lo, hi);
-        warn_generated(&root, "plan touches", &[f]);
-        eout!("\nplan replace {scope}. Apply:\n  rnav commit replace --in {scope} --new <…> --verify\n");
-        return;
+        ctx.out(gb(format!("replace {scope} with {} new byte(s); current content:\n", new_s.len())).as_slice());
+        focus_lines(ctx, &f, lo, hi)?;
+        ctx.warn_generated(&root, "plan touches", &[f]);
+        eout!(ctx, "\nplan replace {scope}. Apply:\n  rnav commit replace --in {scope} --new <…> --verify\n");
+        return Ok(());
     }
     let (_, all) = take_flag(args, "--all");
-    if let Some(edits) = batch_edits("plan", args, &old_s, &new_s) {
-        run_replace_batch("plan", &edits, &scope, &root, false, all);
-        return;
+    if let Some(edits) = batch_edits(ctx, "plan", args, &old_s, &new_s)? {
+        return run_replace_batch(ctx, "plan", &edits, &scope, &root, false, all);
     }
     let pl = match plan::replace(&root, &old_s, &new_s, &crate::bstr::dec(&scope)) {
         Ok(p) => p,
         Err(e) => {
-            eout!("rnav plan: {e}\n");
-            exit(1);
+            eout!(ctx, "rnav plan: {e}\n");
+            return Err(Exit(1));
         }
     };
     if pl.hunks.is_empty() {
-        err(&[
-            b"rnav plan replace: no occurrences of ".as_slice(),
-            &excerpt(&old_s),
-            &in_note(&crate::bstr::dec(&scope)),
-            " — nothing to apply\n".as_bytes(),
-        ]
-        .concat());
-        err(&escape_hint(&root, &old_s, &crate::bstr::dec(&scope)));
-        exit(1);
+        ctx.err(
+            &[
+                b"rnav plan replace: no occurrences of ".as_slice(),
+                &excerpt(&old_s),
+                &in_note(&crate::bstr::dec(&scope)),
+                " — nothing to apply\n".as_bytes(),
+            ]
+            .concat(),
+        );
+        ctx.err(&escape_hint(&root, &old_s, &crate::bstr::dec(&scope)));
+        return Err(Exit(1));
     }
     let mut tw = Vec::new();
     for h in &pl.hunks {
@@ -1143,13 +1117,14 @@ fn run_plan_replace(args: &[Arg]) {
         tw.extend_from_slice(&h.text);
         tw.push(b'\n');
     }
-    out(&tabwrite(&tw));
-    warn_generated(&root, "plan touches", &plan_files(&pl));
+    ctx.out(&tabwrite(&tw));
+    ctx.warn_generated(&root, "plan touches", &plan_files(&pl));
     let mut all_flag = "";
     if pl.hunks.len() > 1 {
         all_flag = " --all";
         if !all {
             eout!(
+                ctx,
                 "\nwarning: the old text matches {} sites; commit refuses without --all (or widen --old until it is unique)\n",
                 pl.hunks.len()
             );
@@ -1157,148 +1132,147 @@ fn run_plan_replace(args: &[Arg]) {
     }
     let note = s(&in_note(&crate::bstr::dec(&scope)));
     eout!(
+        ctx,
         "\nplan — {} occurrence(s) of the old text{note} — apply with:\n  rnav commit replace --old <…> --new <…>{note}{all_flag} --verify\n",
         pl.hunks.len()
     );
+    Ok(())
 }
 
-fn run_commit_replace(args: &[Arg]) {
-    check_cmd_flags("commit replace", args);
-    let args = &take_verify(args);
-    let (old_s, new_s, scope) = replace_flags("commit", args);
-    let root = must_wd("commit");
-    if let Some((file, edits)) = targeted_blocks("commit", args, &root, &scope) {
+fn run_commit_replace(ctx: &mut Ctx, args: &[Arg]) -> R<()> {
+    check_cmd_flags(ctx, "commit replace", args)?;
+    let args = &ctx.take_verify(args)?;
+    let (old_s, new_s, scope) = replace_flags(ctx, "commit", args)?;
+    let root = must_wd(ctx, "commit")?;
+    if let Some((file, edits)) = targeted_blocks(ctx, "commit", args, &root, &scope)? {
         let (_, all) = take_flag(args, "--all");
-        run_replace_batch("commit", &edits, &file, &root, true, all);
-        return;
+        return run_replace_batch(ctx, "commit", &edits, &file, &root, true, all);
     }
-    if let Some(a) = symbol_scope(&root, &scope) {
+    if let Some(a) = symbol_scope(ctx, &root, &scope)? {
         let (_, all) = take_flag(args, "--all");
-        commit_symbol_replace(&root, &a, &old_s, &new_s, all);
-        return;
+        return commit_symbol_replace(ctx, &root, &a, &old_s, &new_s, all);
     }
     if let (Some((file, lo, hi)), true) = (parse_range_target(&scope), old_s.is_empty()) {
         let pl = match plan::range_edit(&resolve_file(&root, &file), lo, hi, &new_s, "replace") {
             Ok(p) => p,
             Err(e) => {
-                eout!("rnav commit: {e}\n");
-                exit(1);
+                eout!(ctx, "rnav commit: {e}\n");
+                return Err(Exit(1));
             }
         };
         let before = snapshot(&pl);
-        apply_or_exit(&pl, "repo moved? re-plan");
-        eout!("replaced {scope} ({} line(s))\n", hi - lo + 1);
-        after_commit(&root, &before);
-        return;
+        apply_or_err(ctx, &pl, "repo moved? re-plan")?;
+        eout!(ctx, "replaced {scope} ({} line(s))\n", hi - lo + 1);
+        return after_commit(ctx, &root, &before);
     }
     let (_, all) = take_flag(args, "--all");
-    if let Some(edits) = batch_edits("commit", args, &old_s, &new_s) {
-        run_replace_batch("commit", &edits, &scope, &root, true, all);
-        return;
+    if let Some(edits) = batch_edits(ctx, "commit", args, &old_s, &new_s)? {
+        return run_replace_batch(ctx, "commit", &edits, &scope, &root, true, all);
     }
     let pl = match plan::replace(&root, &old_s, &new_s, &crate::bstr::dec(&scope)) {
         Ok(p) => p,
         Err(e) => {
-            eout!("rnav commit: {e}\n");
-            exit(1);
+            eout!(ctx, "rnav commit: {e}\n");
+            return Err(Exit(1));
         }
     };
     if pl.hunks.is_empty() {
-        err(&[
-            b"rnav commit replace: no occurrences of ".as_slice(),
-            &excerpt(&old_s),
-            &in_note(&crate::bstr::dec(&scope)),
-            " — nothing changed\n".as_bytes(),
-        ]
-        .concat());
-        err(&escape_hint(&root, &old_s, &crate::bstr::dec(&scope)));
-        exit(1);
+        ctx.err(
+            &[
+                b"rnav commit replace: no occurrences of ".as_slice(),
+                &excerpt(&old_s),
+                &in_note(&crate::bstr::dec(&scope)),
+                " — nothing changed\n".as_bytes(),
+            ]
+            .concat(),
+        );
+        ctx.err(&escape_hint(&root, &old_s, &crate::bstr::dec(&scope)));
+        return Err(Exit(1));
     }
     if pl.hunks.len() > 1 && !all {
-        eout!("rnav commit replace: the old text matches {} sites — nothing written. Widen --old until it is unique, narrow --in, or pass --all to replace every one:\n", pl.hunks.len());
+        eout!(ctx, "rnav commit replace: the old text matches {} sites — nothing written. Widen --old until it is unique, narrow --in, or pass --all to replace every one:\n", pl.hunks.len());
         for (i, h) in pl.hunks.iter().enumerate() {
             if i == 10 {
-                eout!("  … {} more\n", pl.hunks.len() - i);
+                eout!(ctx, "  … {} more\n", pl.hunks.len() - i);
                 break;
             }
-            err(&[gb(format!("  {}:{}  ", rel_path(&h.file, &root), h.line)).as_slice(), &h.text, b"\n"].concat());
+            ctx.err(&[gb(format!("  {}:{}  ", rel_path(&h.file, &root), h.line)).as_slice(), &h.text, b"\n"].concat());
         }
-        exit(1);
+        return Err(Exit(1));
     }
     let before = snapshot(&pl);
-    let n = apply_or_exit(&pl, "repo moved? re-plan");
-    err(&[gb(format!("replaced {n} occurrence(s)")).as_slice(), &in_note(&crate::bstr::dec(&scope)), b"\n"].concat());
-    after_commit(&root, &before);
+    let n = apply_or_err(ctx, &pl, "repo moved? re-plan")?;
+    ctx.err(
+        &[gb(format!("replaced {n} occurrence(s)")).as_slice(), &in_note(&crate::bstr::dec(&scope)), b"\n"].concat(),
+    );
+    after_commit(ctx, &root, &before)
 }
 
 /// Refuses a symbol-addressed splice when the symbol's indexed span leaves a
 /// bracket open: the parser likely cut it short, and splicing by that span
 /// would corrupt the file. A line range (`file:a-b`) is the unguarded way to
 /// name the real region.
-fn guard_symbol_span(a: &EditAddr, data: &[u8], verb: &str) {
-    let Some(sym) = a.sym.as_ref() else { return };
+fn guard_symbol_span(ctx: &mut Ctx, a: &EditAddr, data: &[u8], verb: &str) -> R<()> {
+    let Some(sym) = a.sym.as_ref() else { return Ok(()) };
     let (lo, hi) = (sym.start_byte as usize, sym.end_byte as usize);
     if lo > hi || hi > data.len() || !span_guard::leaves_bracket_open(&data[lo..hi]) {
-        return;
+        return Ok(());
     }
-    err(&[
-        b"rnav commit: ".as_slice(),
-        &a.display(),
-        gb(format!(
-            " — the indexed span (lines {}-{}) ends with a bracket still open, so the parser likely cut it short; \
+    ctx.err(
+        &[
+            b"rnav commit: ".as_slice(),
+            &a.display(),
+            gb(format!(
+                " — the indexed span (lines {}-{}) ends with a bracket still open, so the parser likely cut it short; \
              refusing to {verb} it by symbol. Name the lines instead: {}:{}-<last line>\n",
-            sym.start_line, sym.end_line, a.rel, sym.start_line
-        ))
-        .as_slice(),
-    ]
-    .concat());
-    exit(1);
+                sym.start_line, sym.end_line, a.rel, sym.start_line
+            ))
+            .as_slice(),
+        ]
+        .concat(),
+    );
+    Err(Exit(1))
 }
 
 /// Replaces the symbol's lines (no --old), or a literal that
 /// must match once inside it.
-fn commit_symbol_replace(root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], all: bool) {
+fn commit_symbol_replace(ctx: &mut Ctx, root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], all: bool) -> R<()> {
     let sym = a.sym.as_ref().unwrap();
     if old_s.is_empty() {
         let mut start = sym.start_line as i64;
         let data = match txn::read_file(&a.file) {
             Ok(d) => d,
             Err((e, _)) => {
-                eout!("rnav commit: {e}\n");
-                exit(1);
+                eout!(ctx, "rnav commit: {e}\n");
+                return Err(Exit(1));
             }
         };
-        guard_symbol_span(a, &data, "replace");
+        guard_symbol_span(ctx, a, &data, "replace")?;
         if starts_with_leading_line(new_s) {
             start = leading_start(&split_lines(&data), start);
         }
         let pl = match plan::range_edit(&a.file, start, sym.end_line as i64, new_s, "replace") {
             Ok(p) => p,
             Err(e) => {
-                eout!("rnav commit: {e}\n");
-                exit(1);
+                eout!(ctx, "rnav commit: {e}\n");
+                return Err(Exit(1));
             }
         };
         let before = snapshot(&pl);
-        apply_or_exit(&pl, "repo moved? re-plan");
-        err(&[
-            b"replaced ".as_slice(),
-            &a.display(),
-            gb(format!(" (was lines {start}-{})\n", sym.end_line)).as_slice(),
-        ]
-        .concat());
-        after_commit(root, &before);
-        return;
+        apply_or_err(ctx, &pl, "repo moved? re-plan")?;
+        ctx.err(
+            &[b"replaced ".as_slice(), &a.display(), gb(format!(" (was lines {start}-{})\n", sym.end_line)).as_slice()]
+                .concat(),
+        );
+        return after_commit(ctx, root, &before);
     }
     let mut pl = match plan::replace(root, old_s, new_s, &crate::bstr::dec(&a.rel)) {
         Ok(p) => p,
         Err(e) => {
-            eout!("rnav commit: {e}\n");
-            exit(1);
+            eout!(ctx, "rnav commit: {e}\n");
+            return Err(Exit(1));
         }
     };
-    // Hunks are kept by byte span alone (a scope that also matched another
-    // file keeps that file's hunks inside the same span).
     let kept: Vec<plan::Hunk> = pl
         .hunks
         .drain(..)
@@ -1311,32 +1285,36 @@ fn commit_symbol_replace(root: &str, a: &EditAddr, old_s: &[u8], new_s: &[u8], a
         .collect();
     pl.hunks = kept;
     if pl.hunks.is_empty() {
-        err(&[
-            b"rnav commit replace: no occurrences of ".as_slice(),
-            &excerpt(old_s),
-            b" in ",
-            &a.display(),
-            " — nothing changed\n".as_bytes(),
-        ]
-        .concat());
-        exit(1);
+        ctx.err(
+            &[
+                b"rnav commit replace: no occurrences of ".as_slice(),
+                &excerpt(old_s),
+                b" in ",
+                &a.display(),
+                " — nothing changed\n".as_bytes(),
+            ]
+            .concat(),
+        );
+        return Err(Exit(1));
     }
     if pl.hunks.len() > 1 && !all {
-        err(&[
-            gb(format!("rnav commit replace: the old text matches {} sites in ", pl.hunks.len())).as_slice(),
-            &a.display(),
-            " — nothing written. Widen --old, or pass --all:\n".as_bytes(),
-        ]
-        .concat());
+        ctx.err(
+            &[
+                gb(format!("rnav commit replace: the old text matches {} sites in ", pl.hunks.len())).as_slice(),
+                &a.display(),
+                " — nothing written. Widen --old, or pass --all:\n".as_bytes(),
+            ]
+            .concat(),
+        );
         for h in &pl.hunks {
-            err(&[gb(format!("  {}:{}  ", a.rel, h.line)).as_slice(), &h.text, b"\n"].concat());
+            ctx.err(&[gb(format!("  {}:{}  ", a.rel, h.line)).as_slice(), &h.text, b"\n"].concat());
         }
-        exit(1);
+        return Err(Exit(1));
     }
     let before = snapshot(&pl);
-    let n = apply_or_exit(&pl, "repo moved? re-plan");
-    err(&[gb(format!("replaced {n} occurrence(s) in ")).as_slice(), &a.display(), b"\n"].concat());
-    after_commit(root, &before);
+    let n = apply_or_err(ctx, &pl, "repo moved? re-plan")?;
+    ctx.err(&[gb(format!("replaced {n} occurrence(s) in ")).as_slice(), &a.display(), b"\n"].concat());
+    after_commit(ctx, root, &before)
 }
 
 // ---------------------------------------------------------------- insert
@@ -1454,48 +1432,48 @@ fn insert_point(data: &[u8], a: &EditAddr, after: bool, content: &[u8]) -> (usiz
     (0, content)
 }
 
-fn run_commit_insert(args: &[Arg]) {
-    check_cmd_flags("commit insert", args);
-    let args = take_verify(args);
+fn run_commit_insert(ctx: &mut Ctx, args: &[Arg]) -> R<()> {
+    check_cmd_flags(ctx, "commit insert", args)?;
+    let args = ctx.take_verify(args)?;
     let (args, after) = take_flag_value(&args, "--after");
     let (args, before_addr) = take_flag_value(&args, "--before");
     let (_, content) = take_flag_value(&args, "--content");
-    let content = load_arg("commit", "--content", &content);
+    let content = ctx.load_arg("commit", "--content", &content)?;
     if after.is_empty() == before_addr.is_empty() {
-        err(b"rnav commit insert: give exactly one of --after <addr> or --before <addr> (file, file:N or file:Symbol)\n");
-        exit(2);
+        ctx.err(b"rnav commit insert: give exactly one of --after <addr> or --before <addr> (file, file:N or file:Symbol)\n");
+        return Err(Exit(2));
     }
     if content.is_empty() {
-        err(b"rnav commit insert: --content is empty\n");
-        exit(2);
+        ctx.err(b"rnav commit insert: --content is empty\n");
+        return Err(Exit(2));
     }
     let (addr, is_after) = if after.is_empty() { (before_addr, false) } else { (after, true) };
-    let root = must_wd("commit");
+    let root = must_wd(ctx, "commit")?;
     let a = match resolve_edit_addr(&root, &rebase_arg(&root, &s(&addr))) {
         Ok(a) => a,
         Err(e) => {
-            err(&[b"rnav commit insert: ".as_slice(), &e, b"\n"].concat());
-            exit(1);
+            ctx.err(&[b"rnav commit insert: ".as_slice(), &e, b"\n"].concat());
+            return Err(Exit(1));
         }
     };
     let data = match txn::read_file(&a.file) {
         Ok(d) => d,
         Err((e, _)) => {
-            eout!("rnav commit insert: {e}\n");
-            exit(1);
+            eout!(ctx, "rnav commit insert: {e}\n");
+            return Err(Exit(1));
         }
     };
-    guard_symbol_span(&a, &data, "insert next to");
+    guard_symbol_span(ctx, &a, &data, "insert next to")?;
     let (off, text) = insert_point(&data, &a, is_after, &content);
     let pl = match plan::insert(&a.file, off, &text) {
         Ok(p) => p,
         Err(e) => {
-            eout!("rnav commit insert: {e}\n");
-            exit(1);
+            eout!(ctx, "rnav commit insert: {e}\n");
+            return Err(Exit(1));
         }
     };
     let snap = snapshot(&pl);
-    apply_or_exit(&pl, "repo moved? re-plan");
+    apply_or_err(ctx, &pl, "repo moved? re-plan")?;
     let trimmed = {
         let mut t = content.as_slice();
         while let Some(x) = t.strip_suffix(b"\n") {
@@ -1504,85 +1482,88 @@ fn run_commit_insert(args: &[Arg]) {
         t
     };
     let n = memchr::memchr_iter(b'\n', trimmed).count() + 1;
-    err(&[
-        gb(format!("inserted {n} line(s) {} ", if is_after { "after" } else { "before" })).as_slice(),
-        &a.display(),
-        b"\n",
-    ]
-    .concat());
-    after_commit(&root, &snap);
+    ctx.err(
+        &[
+            gb(format!("inserted {n} line(s) {} ", if is_after { "after" } else { "before" })).as_slice(),
+            &a.display(),
+            b"\n",
+        ]
+        .concat(),
+    );
+    after_commit(ctx, &root, &snap)
 }
 
 // ------------------------------------------------------------ drop, create
 
-fn run_plan_drop(args: &[Arg]) {
-    check_cmd_flags("plan drop", args);
-    let root = must_wd("plan");
+fn run_plan_drop(ctx: &mut Ctx, args: &[Arg]) -> R<()> {
+    check_cmd_flags(ctx, "plan drop", args)?;
+    let root = must_wd(ctx, "plan")?;
     let (args, m) = take_flag_value(args, "--match");
     let (_, scope) = take_scope(&root, &args);
     if !m.is_empty() {
-        return dropmatch::run_plan(&root, &m, &scope);
+        return dropmatch::run_plan(ctx, &root, &m, &scope);
     }
     let Some((file, lo, hi)) = parse_range_target(&scope) else {
-        err(b"rnav plan drop: needs --in <file:lo-hi> or --match <text>\n");
-        exit(2);
+        ctx.err(b"rnav plan drop: needs --in <file:lo-hi> or --match <text>\n");
+        return Err(Exit(2));
     };
     let f = resolve_file(&root, &file);
     if let Err(e) = plan::range_edit(&f, lo, hi, b"", "drop") {
-        eout!("rnav plan: {e}\n");
-        exit(1);
+        eout!(ctx, "rnav plan: {e}\n");
+        return Err(Exit(1));
     }
-    out(gb(format!("drop {scope} — {} line(s) to remove:\n", hi - lo + 1)).as_slice());
-    focus_lines(&f, lo, hi);
-    warn_generated(&root, "plan touches", &[f]);
-    eout!("\nplan drop {scope}. Apply:\n  rnav commit drop --in {scope} --verify\n");
+    ctx.out(gb(format!("drop {scope} — {} line(s) to remove:\n", hi - lo + 1)).as_slice());
+    focus_lines(ctx, &f, lo, hi)?;
+    ctx.warn_generated(&root, "plan touches", &[f]);
+    eout!(ctx, "\nplan drop {scope}. Apply:\n  rnav commit drop --in {scope} --verify\n");
+    Ok(())
 }
 
-fn run_commit_drop(args: &[Arg]) {
-    check_cmd_flags("commit drop", args);
-    let args = take_verify(args);
+fn run_commit_drop(ctx: &mut Ctx, args: &[Arg]) -> R<()> {
+    check_cmd_flags(ctx, "commit drop", args)?;
+    let args = ctx.take_verify(args)?;
     let (args, force) = take_flag(&args, "--force");
-    let root = must_wd("commit");
+    let root = must_wd(ctx, "commit")?;
     let (args, m) = take_flag_value(&args, "--match");
     let (args, scope) = take_scope(&root, &args);
     if !m.is_empty() {
-        return dropmatch::run_commit(&root, &m, &scope, &args, force);
+        return dropmatch::run_commit(ctx, &root, &m, &scope, &args, force);
     }
     let Some((file, lo, hi)) = parse_range_target(&scope) else {
-        err(b"rnav commit drop: needs --in <file:lo-hi> or --match <text>\n");
-        exit(2);
+        ctx.err(b"rnav commit drop: needs --in <file:lo-hi> or --match <text>\n");
+        return Err(Exit(2));
     };
     let pl = match plan::range_edit(&resolve_file(&root, &file), lo, hi, b"", "drop") {
         Ok(p) => p,
         Err(e) => {
-            eout!("rnav commit: {e}\n");
-            exit(1);
+            eout!(ctx, "rnav commit: {e}\n");
+            return Err(Exit(1));
         }
     };
     let before = snapshot(&pl);
-    apply_or_exit(&pl, "repo moved? re-plan");
-    eout!("dropped {scope} ({} line(s))\n", hi - lo + 1);
-    after_commit(&root, &before);
+    apply_or_err(ctx, &pl, "repo moved? re-plan")?;
+    eout!(ctx, "dropped {scope} ({} line(s))\n", hi - lo + 1);
+    after_commit(ctx, &root, &before)
 }
 
-fn run_commit_create(args: &[Arg]) {
-    check_cmd_flags("commit create", args);
-    let args = take_verify(args);
+fn run_commit_create(ctx: &mut Ctx, args: &[Arg]) -> R<()> {
+    check_cmd_flags(ctx, "commit create", args)?;
+    let args = ctx.take_verify(args)?;
     let (args, content) = take_flag_value(&args, "--content");
     if args.len() < 2 {
-        err(b"rnav commit: usage: commit create <path> --content <text|@file>\n");
-        exit(2);
+        ctx.err(b"rnav commit: usage: commit create <path> --content <text|@file>\n");
+        return Err(Exit(2));
     }
     let path = s(&args[1]);
-    let root = must_wd("commit");
-    let abs = if OS.is_abs(&path) { path.clone() } else { OS.join(&[&getwd("commit"), &path]) };
-    let body = load_arg("commit", "--content", &content);
+    let root = must_wd(ctx, "commit")?;
+    let abs = if OS.is_abs(&path) { path.clone() } else { OS.join(&[&getwd(ctx, "commit")?, &path]) };
+    let body = ctx.load_arg("commit", "--content", &content)?;
     if let Err(e) = txn::create_file(&abs, &body) {
-        eout!("rnav commit: {e}\n");
-        exit(1);
+        eout!(ctx, "rnav commit: {e}\n");
+        return Err(Exit(1));
     }
-    eout!("created {path} ({} bytes)\n", body.len());
-    run_verify(&root, &[abs]);
+    eout!(ctx, "created {path} ({} bytes)\n", body.len());
+    ctx.run_verify(&root, &[abs])
 }
 
 #[cfg(test)]

@@ -16,7 +16,7 @@ it, as raw bytes ([paths.md](paths.md)), never through `fs::canonicalize`.
 | file | what |
 |---|---|
 | `trigram.idx` | header, file table, trigram postings, symbol table, name postings (format 4) |
-| `extractor-version` | the stamp: `format 4 extractor 4\n` |
+| `extractor-version` | the stamp: `format 4 extractor 6\n` |
 | `.walk.stamp` | when the tree was last checked, and the directories the tick watches |
 | `trigram.dirty` | the dirty tracker: files changed but not yet patched in |
 | `.tick.lock` | the writers' lock |
@@ -137,38 +137,13 @@ keeps such a panic silent unless `RNAV_DEBUG` is set (then it prints
 default hook. The hidden test hook `RNAV_RS_TEST_PANIC=<path suffix>`
 injects one.
 
-## Parser stacks: big-stack threads
+## Parser stacks: iterative scanning
 
-Several parsers recurse once per nesting level, and some 1 MiB inputs need
-far more than a default 8 MiB stack. Measured through the real parsers on
-1 MiB files (the walk's size cap), deepest shape per family:
-
-| shape (1 MiB) | stack needed |
-|---|---:|
-| `` `${ `` unclosed (TS) | ~43 MiB |
-| `<a b={` unclosed (TSX) | ~30 MiB |
-| `` `${…}` `` closed (TS) | ~26 MiB |
-| `<a b={…}/>` (TSX) | ~20 MiB |
-| `"#{` unclosed (Ruby) | ~17 MiB |
-| 32 other shapes, all 16 languages | < 8 MiB |
-
-Decision: run parsers on big-stack threads rather than rewrite them with an
-explicit stack (which would risk their pinned output):
-
-- `PARSE_STACK` (256 MiB, about 6× the worst measured) for the full build's
-  workers, whose files are at most 1 MiB;
-- `PATCH_STACK` (1 GiB) for the patch's single extraction thread and for
-  commands that parse whole files of any size (`focus`, `refs`, `changed`,
-  the edit commands): a modified or focused file is read whatever its size.
-
-Stacks are reserved address space and committed only as recursion reaches
-them, so peak RSS does not grow. If no thread with such a stack can be
-started, the index write is skipped (`WriteBlocked::NoStack`; search stays
-correct on a stale or missing index), worker pools fall back to fewer
-threads (they share one work counter, so the command thread can do it
-all), and a command whose own thread cannot start exits 2 (`internal
-error`) rather than parse on a small stack. `scripts/rs-writer-ticks --deep` builds and patches
-1 MiB TS, TSX, Ruby and Kotlin nestings on every CI run.
+Previously, TS template literals/JSX, Ruby string interpolation, Kotlin string
+interpolation, and the classifier's JS template / Python f-string loops
+recursed on the call stack and required 256 MiB / 1 GiB worker thread stacks.
+Those scanners now use explicit heap stacks, so 1 MiB adversarial nestings
+parse and classify in constant call-stack space on normal threads.
 
 ## SIMD byte search: memchr on by default
 

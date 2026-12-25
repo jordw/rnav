@@ -5,10 +5,19 @@
 use refs::classify::{self, Lang};
 use refs::{class_of, classified_ranges, lang_for, name_occurrences, scan_file, Class, LineTable, Range};
 
-/// The classifier recurses per nesting level (classify.rs module doc): run
-/// on a big stack, as the rnav binary does.
+/// Runs `f` on a 512 KiB stack to prove the classifier uses O(1) call stack.
 fn big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
-    std::thread::Builder::new().stack_size(256 << 20).spawn(f).unwrap().join().unwrap()
+    std::thread::Builder::new().stack_size(512 << 10).spawn(f).unwrap().join().unwrap()
+}
+
+#[test]
+fn deep_nesting_classifier_constant_stack() {
+    big_stack(|| {
+        let ts = b"`${".repeat(350_000);
+        let _ = classified_ranges(&ts, lang_for(b"a.ts"));
+        let py = b"f\"{".repeat(350_000);
+        let _ = classified_ranges(&py, lang_for(b"a.py"));
+    });
 }
 
 /// `classes`: the class of every word-bounded occurrence of name in src, in

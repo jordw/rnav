@@ -78,6 +78,11 @@ fn cs_string_scanner(s: &mut Scanner) -> bool {
             }
         }
         b'$' => {
+            if s.peek_at(1) == b'"' && s.peek_at(2) == b'"' && s.peek_at(3) == b'"' {
+                s.advance(4);
+                scan_raw_string_body(s);
+                return true;
+            }
             if s.peek_at(1) == b'"' {
                 s.advance(2);
                 s.scan_simple_string(b'"');
@@ -86,12 +91,6 @@ fn cs_string_scanner(s: &mut Scanner) -> bool {
             if s.peek_at(1) == b'@' && s.peek_at(2) == b'"' {
                 s.advance(3);
                 scan_verbatim_body(s);
-                return true;
-            }
-            // Unreachable after the `$"` case above (kept as it was).
-            if s.peek_at(1) == b'"' && s.peek_at(2) == b'"' && s.peek_at(3) == b'"' {
-                s.advance(4);
-                scan_raw_string_body(s);
                 return true;
             }
         }
@@ -198,9 +197,24 @@ impl<'a> CsParser<'a> {
                     scan_verbatim_body(&mut self.s);
                     self.member_start = false;
                 }
+                b'@' if self.s.peek_at(1) == b'$' && self.s.peek_at(2) == b'"' => {
+                    self.s.advance(3);
+                    scan_verbatim_body(&mut self.s);
+                    self.member_start = false;
+                }
+                b'$' if self.s.peek_at(1) == b'"' && self.s.peek_at(2) == b'"' && self.s.peek_at(3) == b'"' => {
+                    self.s.advance(4);
+                    scan_raw_string_body(&mut self.s);
+                    self.member_start = false;
+                }
                 b'$' if self.s.peek_at(1) == b'"' => {
                     self.s.advance(2);
                     self.s.scan_simple_string(b'"');
+                    self.member_start = false;
+                }
+                b'$' if self.s.peek_at(1) == b'@' && self.s.peek_at(2) == b'"' => {
+                    self.s.advance(3);
+                    scan_verbatim_body(&mut self.s);
                     self.member_start = false;
                 }
                 b'{' => self.handle_open_brace(),
@@ -349,7 +363,7 @@ impl<'a> CsParser<'a> {
                     }
                     self.s.pos += 1;
                 }
-                _ => self.s.pos += 1,
+                _ => self.s.next(),
             }
         }
     }
