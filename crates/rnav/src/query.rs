@@ -53,6 +53,22 @@ enum QueryErr {
     Fail(String),
 }
 
+/// Count primary definitions, excluding Rust `impl` and Swift `extension`
+/// blocks that attach methods to an existing type rather than declaring a new one.
+fn primary_defs(rows: &[ops::RefRow]) -> usize {
+    rows.iter()
+        .filter(|r| {
+            r.is_def()
+                && !((r.language == "rust"
+                    && (r.text.starts_with("impl ")
+                        || r.text.starts_with("impl<")
+                        || r.text.starts_with("unsafe impl ")
+                        || r.text.starts_with("unsafe impl<")))
+                    || (r.language == "swift" && r.text.starts_with("extension ")))
+        })
+        .count()
+}
+
 fn command(args: &[String], o: &mut Out) -> Result<i32, QueryErr> {
     let (name, rest) = args.split_first().ok_or_else(|| QueryErr::Usage("rnav query: missing NAME".into()))?;
     if let Some((receiver, method)) = name.split_once('.') {
@@ -95,6 +111,9 @@ fn command(args: &[String], o: &mut Out) -> Result<i32, QueryErr> {
             "--rename" if op.is_empty() => {
                 op = flag;
                 value = take()?;
+                if !ops::identifier(value) {
+                    return Err(QueryErr::Usage(format!("rnav query: invalid identifier {value:?}")));
+                }
             }
             "--set-arg" | "--insert-arg" | "--drop-arg" if op.is_empty() => {
                 op = flag;
@@ -137,15 +156,15 @@ fn command(args: &[String], o: &mut Out) -> Result<i32, QueryErr> {
                 );
             }
             o.stdout.extend_from_slice(format!("{count} occurrences, {defs} definitions, {calls} calls\n").as_bytes());
-            o.stdout.extend_from_slice(hints(args, defs, calls, count).as_bytes());
+            o.stdout.extend_from_slice(hints(args, primary_defs(&rows), calls, count).as_bytes());
         }
         return Ok(i32::from(count == 0));
     }
     if count == 0 {
         return Err(QueryErr::Fail("no matching sites".into()));
     }
-    if op == "--rename" && (!ops::identifier(value) || defs > 1) {
-        return Err(QueryErr::Fail("invalid name or multiple definitions. Narrow the selection.".into()));
+    if op == "--rename" && primary_defs(&rows) > 1 {
+        return Err(QueryErr::Fail("multiple definitions — narrow with --in SCOPE or use `rnav plan rename`".into()));
     }
     let action = match op {
         "--insert-arg" => ArgAction::Insert,

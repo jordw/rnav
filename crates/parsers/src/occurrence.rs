@@ -39,12 +39,13 @@ pub fn context(line: &[u8], start: usize, end: usize, ext: &str, role: &str) -> 
         result.kind = "definition";
         return result;
     }
-    if let Some(prefix) = left.strip_suffix('.') {
+    if let Some(prefix) = left.strip_suffix('.').or_else(|| left.strip_suffix("::")).or_else(|| left.strip_suffix("->"))
+    {
         let receiver = prefix.trim_end().trim_end_matches('?');
         let name = receiver.rsplit(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$')).next().unwrap_or("");
         result.receiver = (!name.is_empty()).then(|| name.to_owned());
     }
-    if role == "call" || right.starts_with('(') {
+    if role == "call" || right.starts_with('(') || crate::arguments::find_call_open(line, end, ext).is_some() {
         result.kind = "call";
     } else if (right.starts_with('=') && !right.starts_with("==") && !right.starts_with("=>"))
         || right.starts_with(":=")
@@ -69,6 +70,12 @@ mod tests {
         let call = get("client.fetch()", "fetch", "py", "call");
         assert_eq!(call.kind, "call");
         assert_eq!(call.receiver.as_deref(), Some("client"));
+        let rs_call = get("OpsError::invalid(msg)", "invalid", "rs", "call");
+        assert_eq!(rs_call.kind, "call");
+        assert_eq!(rs_call.receiver.as_deref(), Some("OpsError"));
+        let cpp_call = get("ptr->fetch(1)", "fetch", "cpp", "call");
+        assert_eq!(cpp_call.kind, "call");
+        assert_eq!(cpp_call.receiver.as_deref(), Some("ptr"));
         assert_eq!(get("result = value", "result", "py", "reference").kind, "assignment");
         assert_eq!(get("if a == b:", "a", "py", "reference").kind, "reference");
     }

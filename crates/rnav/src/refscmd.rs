@@ -217,9 +217,8 @@ impl Files {
         let ext = slash_ext(&h.rel).trim_start_matches('.').to_ascii_lowercase();
         let ctx = parsers::occurrence::context(line, start, end, &ext, role);
         let arguments = if ctx.kind == "call" {
-            let spaces = line[end..].iter().take_while(|&&c| c == b' ' || c == b'\t').count();
-            let open = h.occ.byte + name.len() + spaces;
-            parsers::arguments::argument_spans(&h.data, open, &ext)
+            parsers::arguments::find_call_open(&h.data, h.occ.byte + name.len(), &ext)
+                .and_then(|open| parsers::arguments::argument_spans(&h.data, open, &ext))
                 .map(|args| args.into_iter().map(|r| [r.start, r.end]).collect::<Vec<_>>())
         } else {
             None
@@ -654,9 +653,8 @@ pub(crate) fn role(files: &mut Files, h: &Hit, name: &[u8]) -> Result<&'static s
         let line = &ls[ln - 1];
         let at = h.occ.col - 1 + name.len();
         if at <= line.len() {
-            let rest = &line[at..];
-            let k = rest.iter().take_while(|&&c| c == b' ' || c == b'\t').count();
-            if rest[k..].starts_with(b"(") {
+            let ext = slash_ext(&h.rel).trim_start_matches('.').to_ascii_lowercase();
+            if parsers::arguments::find_call_open(line, at, &ext).is_some() {
                 return Ok("call");
             }
         }

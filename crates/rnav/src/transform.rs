@@ -135,6 +135,18 @@ pub fn run_inspect(args: &[Vec<u8>], o: &mut Out) -> i32 {
         o.stderr.extend_from_slice(b"rnav inspect: missing NAME (see `rnav help inspect`)\n");
         return 2;
     }
+    let mut names = Vec::with_capacity(args.len());
+    for arg in args {
+        let Ok(name) = std::str::from_utf8(arg) else {
+            o.stderr.extend_from_slice(b"rnav inspect: expected UTF-8 identifier\n");
+            return 2;
+        };
+        if !ops::identifier(name) {
+            o.stderr.extend_from_slice(format!("rnav inspect: invalid identifier {name:?}\n").as_bytes());
+            return 2;
+        }
+        names.push(name);
+    }
     let cwd = match files::getwd() {
         Ok(c) => c,
         Err(e) => {
@@ -145,15 +157,7 @@ pub fn run_inspect(args: &[Vec<u8>], o: &mut Out) -> i32 {
     let root = files::repo_root_str(&crate::pathrules::path_string(&cwd));
     let home = files::home_rnav_dir(&bstr::os(&root));
     let mut found = false;
-    for arg in args {
-        let Ok(name) = std::str::from_utf8(arg) else {
-            o.stderr.extend_from_slice(b"rnav inspect: expected UTF-8 identifier\n");
-            return 2;
-        };
-        if !ops::identifier(name) {
-            o.stderr.extend_from_slice(format!("rnav inspect: invalid identifier {name:?}\n").as_bytes());
-            return 2;
-        }
+    for name in names {
         let mut cache = refscmd::Files::default();
         let mut loaded = HashSet::new();
         for h in refscmd::find(&root, &home, name.as_bytes(), &|_| true) {

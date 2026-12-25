@@ -392,6 +392,64 @@ class SdkTest(unittest.TestCase):
         self.assertFalse((self.root.parent / "escape").exists())
         self.assertFalse((self.root / "test").exists())
 
+    def test_complex_arguments_and_cli_validation(self):
+        rs = self.root / "lib.rs"
+        rs.write_text(
+            "fn apply<F: Fn(i32, i32) -> i32>(f: F, n: i32) -> i32 { f(n, n) }\n"
+            "fn combine<T>(a: T, b: T) -> (T, T) { (a, b) }\n"
+            "fn f<A>(a: A, b: i32) {}\n"
+            "fn run() {\n"
+            "    let _ = apply(|x, y| x + y, 10);\n"
+            "    let _ = combine::<i32>(1, 2);\n"
+            "    let _ = f(r#\"a \" b, )\"#, 1);\n"
+            "    let _ = f(h::<&'a str>(), 2);\n"
+            "    let _ = f(Map::<i32, i32>::new(), 3);\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        py = self.root / "lam.py"
+        py.write_text("apply_py(lambda x, y: x + y, 10)\n", encoding="utf-8")
+        os.environ["RNAV_VERIFY_CMD"] = "true"
+
+        def cli(*args):
+            return subprocess.run([self.repo.binary, *args], cwd=self.root, capture_output=True, text=True)
+
+        self.assertEqual(cli("apply", "--set-arg", "1", "99", "--apply").returncode, 0)
+        self.assertIn("apply(|x, y| x + y, 99)", rs.read_text(encoding="utf-8"))
+        self.assertEqual(cli("combine", "--insert-arg", "2", "0", "--apply").returncode, 0)
+        self.assertIn("combine::<i32>(1, 2, 0)", rs.read_text(encoding="utf-8"))
+        self.assertEqual(cli("f", "--in", "lib.rs", "--set-arg", "1", "77", "--apply").returncode, 0)
+        txt = rs.read_text(encoding="utf-8")
+        self.assertIn('f(r#"a " b, )"#, 77)', txt)
+        self.assertIn("f(h::<&'a str>(), 77)", txt)
+        self.assertIn("f(Map::<i32, i32>::new(), 77)", txt)
+        self.assertEqual(cli("apply_py", "--set-arg", "1", "99", "--apply").returncode, 0)
+        self.assertEqual(py.read_text(encoding="utf-8"), "apply_py(lambda x, y: x + y, 99)\n")
+
+        bad_inspect = cli("inspect", "apply", "--in")
+        self.assertEqual(bad_inspect.returncode, 2)
+        self.assertEqual(bad_inspect.stdout, "")
+
+        bad_rename = cli("query", "apply", "--rename", "123bad")
+        self.assertEqual(bad_rename.returncode, 2)
+        self.assertIn("invalid identifier", bad_rename.stderr)
+
+        # Rust struct + impl in the same file counts as one definition for query --rename,
+        # and `::` associated calls match `--receiver`.
+        mod = self.root / "engine.rs"
+        mod.write_text(
+            "pub struct Engine;\n"
+            "impl Engine {\n"
+            "    pub fn make(x: i32) -> Self { Self }\n"
+            "}\n"
+            "fn use_it() { let _ = Engine::make(1); }\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(cli("Engine.make", "--set-arg", "0", "42", "--apply").returncode, 0)
+        self.assertIn("Engine::make(42)", mod.read_text(encoding="utf-8"))
+        self.assertEqual(cli("Engine", "--rename", "Runner", "--in", "engine.rs", "--apply").returncode, 0)
+        self.assertIn("Runner::make(42)", mod.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

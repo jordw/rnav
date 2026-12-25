@@ -290,11 +290,10 @@ pub(crate) fn splice_argument(
     action: ArgAction,
     new: &str,
 ) -> Result<Splice, OpsError> {
-    use parsers::arguments::call_layout;
+    use parsers::arguments::{call_layout, find_call_open};
     let err = || OpsError::invalid(format!("unsafe call or invalid argument index {index} in {abs} at byte {end}"));
-    let tail = src.get(end as usize..).ok_or_else(err)?;
-    let open = src.len() - tail.trim_start_matches([' ', '\t']).len();
     let ext = abs.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    let open = find_call_open(src.as_bytes(), end as usize, &ext).ok_or_else(err)?;
     let layout = call_layout(src.as_bytes(), open, &ext).ok_or_else(err)?;
     let args = &layout.args;
     let sep = |at: usize| {

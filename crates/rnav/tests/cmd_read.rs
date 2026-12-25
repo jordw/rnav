@@ -227,6 +227,20 @@ fn files_word() {
     assert!(out.contains("a.c:1") && !out.contains("b.c"), "{out}");
 }
 
+#[test]
+fn focus_container_member_resolves_across_struct_and_impl() {
+    let r = Repo::plain(
+        "rustmember",
+        &[(
+            "lib.rs",
+            "pub struct Engine {\n    pub n: i32,\n}\nimpl Engine {\n    pub fn compute(&self) -> i32 { self.n }\n}\n",
+        )],
+    );
+    let run = r.rnav(&["focus", "Engine:compute"]);
+    run.ok();
+    assert!(run.stdout.contains("pub fn compute"), "{}", run.stdout);
+}
+
 /// An ERB loop tags its body; the receiver line and framework iteration
 /// (collection renders) stay untagged.
 #[test]

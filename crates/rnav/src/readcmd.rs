@@ -562,13 +562,44 @@ fn focus_target(od: &Store, root: &str, target: &str, pad: i64, o: &mut Out) -> 
         // Container:member.
         let parent = match od.resolve_symbol(&b(file)) {
             Ok(p) => p,
-            Err(e) => {
-                match ambiguity_ballot(&e, root) {
-                    Some(b) => o.stderr.extend_from_slice(&b),
-                    None => {
-                        gw!(o.stderr, "rnav focus: {} is neither a file nor a symbol\n", quote(&b(file)));
+            Err(Error::Ambiguous { ref candidates, .. }) => {
+                let member = b(rest);
+                let mut found: Vec<SymbolInfo> = Vec::new();
+                for c in candidates {
+                    if let Some(m) = member_symbol(od, c, &member) {
+                        if !found.iter().any(|x| {
+                            x.file == m.file
+                                && x.start_line == m.start_line
+                                && x.end_line == m.end_line
+                                && x.name == m.name
+                        }) {
+                            found.push(m);
+                        }
                     }
                 }
+                match found.len() {
+                    1 => {
+                        print_symbol(&found[0], root, pad, o)?;
+                        return Ok(true);
+                    }
+                    n if n > 1 => {
+                        let e = Error::Ambiguous { name: b(target).into_owned(), candidates: found };
+                        if let Some(b) = ambiguity_ballot(&e, root) {
+                            o.stderr.extend_from_slice(&b);
+                        }
+                        return Ok(false);
+                    }
+                    _ => {
+                        let e = Error::Ambiguous { name: b(file).into_owned(), candidates: candidates.clone() };
+                        if let Some(b) = ambiguity_ballot(&e, root) {
+                            o.stderr.extend_from_slice(&b);
+                        }
+                        return Ok(false);
+                    }
+                }
+            }
+            Err(_) => {
+                gw!(o.stderr, "rnav focus: {} is neither a file nor a symbol\n", quote(&b(file)));
                 return Ok(false);
             }
         };
